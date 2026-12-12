@@ -6,6 +6,10 @@ window.BookReaderScroll = function () {
   if (!cfg || !content || !content.childElementCount) return;
 
   var progressLabel = document.getElementById("reader-progress");
+  var readerSlider = document.getElementById("reader-slider");
+  var findToggle = document.getElementById("find-toggle");
+  var findBar = document.getElementById("find-bar");
+  var findClose = document.getElementById("find-close");
   var tocPanel = document.getElementById("toc-panel");
   var tocList = document.getElementById("toc-list");
   var bookmarksDialog = document.getElementById("bookmarks-dialog");
@@ -17,6 +21,19 @@ window.BookReaderScroll = function () {
     if (max <= 0) return 0;
     return Math.min(1, Math.max(0, window.scrollY / max));
   }
+
+  if (findToggle) findToggle.addEventListener("click", function () {
+    findBar.hidden = !findBar.hidden;
+    if (!findBar.hidden) {
+      var input = document.getElementById("find-input");
+      if (input) input.focus();
+    }
+  });
+  if (findClose) findClose.addEventListener("click", function () { findBar.hidden = true; });
+  if (readerSlider) readerSlider.addEventListener("input", function () {
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    window.scrollTo(0, max * Math.max(0, Math.min(100, Number(readerSlider.value))) / 100);
+  });
 
   function saveProgress(keepalive) {
     var value = percent();
@@ -37,6 +54,7 @@ window.BookReaderScroll = function () {
     if (progressLabel) progressLabel.textContent = Math.round(value * 100) + "%";
     var fill = document.getElementById("reader-progress-fill");
     if (fill) fill.style.width = (Math.max(0, Math.min(1, value)) * 100) + "%";
+    if (readerSlider) readerSlider.value = String(Math.round(value * 100));
     if (Date.now() - lastSave > 1500) {
       lastSave = Date.now();
       saveProgress(false);

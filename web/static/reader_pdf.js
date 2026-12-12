@@ -25,6 +25,13 @@
   var pageForm = document.getElementById("page-form");
   var findForm = document.getElementById("find-form");
   var findInput = document.getElementById("find-input");
+  var findToggle = document.getElementById("find-toggle");
+  var findBar = document.getElementById("find-bar");
+  var findClose = document.getElementById("find-close");
+  var readerSlider = document.getElementById("reader-slider");
+  var displayBtn = document.getElementById("display-btn");
+  var displayDialog = document.getElementById("display-dialog");
+  var displayClose = document.getElementById("display-close");
   var spreadBtn = document.getElementById("spread-btn");
   var doc = null;
   var pageNum = 1;
@@ -78,6 +85,7 @@
     }
     var fill = document.getElementById("reader-progress-fill");
     if (fill) fill.style.width = pct + "%";
+    if (readerSlider) readerSlider.value = String(pct);
   }
 
   function step(delta) {
@@ -213,6 +221,17 @@
   if (prev) prev.addEventListener("click", function () { step(-1); });
   if (next) next.addEventListener("click", function () { step(1); });
 
+  if (readerSlider) readerSlider.addEventListener("input", function () {
+    if (!numPages) return;
+    render(Math.max(1, Math.round(numPages * Number(readerSlider.value) / 100)));
+  });
+  if (displayBtn) displayBtn.addEventListener("click", function () { displayDialog.showModal(); });
+  if (displayClose) displayClose.addEventListener("click", function () { displayDialog.close(); });
+  if (findToggle) findToggle.addEventListener("click", function () {
+    findBar.hidden = !findBar.hidden;
+    if (!findBar.hidden) findInput.focus();
+  });
+  if (findClose) findClose.addEventListener("click", function () { findBar.hidden = true; });
   if (pageForm) pageForm.addEventListener("submit", function (e) {
     e.preventDefault();
     render(parseInt(pageInput.value, 10));

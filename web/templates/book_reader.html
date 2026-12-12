@@ -10,60 +10,31 @@
   <link rel="stylesheet" href="{{static "/static/bookui.css"}}">
 </head>
 <body class="book-reader">
-  <header class="reader-bar">
-    <a href="/books/{{.Image.ID}}" class="reader-back" title="Back to book" aria-label="Back to book">‹</a>
-    <div class="reader-heading">
-      <strong>{{.Book.Title}}</strong>
-      <span>{{if .Book.Author}}{{.Book.Author}}{{end}}{{if .Book.Series}} · {{.Book.Series}}{{if .Book.SeriesIndex}} #{{.Book.SeriesIndex}}{{end}}{{end}}</span>
+  <header class="reader-header">
+    <div class="reader-header-left">
+      {{if ne .Image.FileType "pdf"}}<button id="toc-btn" type="button" class="reader-icon-btn" title="Contents"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>{{end}}
+      <button id="bookmarks-btn" type="button" class="reader-icon-btn" title="Bookmarks"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button>
+      <button id="bookmark-add" type="button" class="reader-icon-btn" title="Add bookmark"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="find-toggle" type="button" class="reader-icon-btn" title="Search"><svg class="reader-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>
     </div>
-    <div class="reader-actions">
-      {{if ne .Image.FileType "pdf"}}<button id="toc-btn" type="button">Contents</button>{{end}}
-      <button id="bookmarks-btn" type="button">Bookmarks</button>
-      <button id="bookmark-add" type="button">+ Bookmark</button>
+    <span class="reader-chapter">{{.Book.Title}}</span>
+    <div class="reader-header-right">
       {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
-      <button id="annotations-btn" type="button">Highlights</button>
-      <button id="annotate-add" type="button" disabled>Highlight</button>
-      <button id="display-btn" type="button">Display</button>
+      <button id="annotations-btn" type="button" class="reader-icon-btn" title="Highlights"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button>
       {{end}}
+      {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
+      <button id="display-btn" type="button" class="reader-icon-btn" title="Display settings"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+      {{end}}
+      <a href="/books/{{.Image.ID}}" class="reader-close" title="Close reader"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
     </div>
   </header>
 
-  <div class="reader-progress-track" aria-hidden="true"><div id="reader-progress-fill"></div></div>
-
-  <div class="reader-toolbar">
-    {{if ne .Image.FileType "pdf"}}
-    <div class="reader-tool-group">
-      <select id="font-family" title="Font" aria-label="Font">
-        <option value="Georgia, 'Times New Roman', serif" selected>Georgia</option>
-        <option value="'Times New Roman', serif">Times New Roman</option>
-        <option value="'Segoe UI', sans-serif">Segoe UI</option>
-        <option value="Arial, sans-serif">Arial</option>
-      </select>
-    </div>
-    {{end}}
-    <div class="reader-tool-group">
-      <button id="font-dec" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom out{{else}}Smaller text{{end}}">A−</button>
-      <button id="font-inc" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom in{{else}}Larger text{{end}}">A+</button>
-    </div>
-    {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
-    <div class="reader-tool-group">
-      <button id="spread-btn" type="button">2 pages</button>
-      {{if eq .Image.FileType "epub"}}<button id="scroll-btn" type="button">Scroll</button>{{end}}
-    </div>
-    <div class="reader-tool-group">
-      <form id="page-form" class="reader-inline-form" novalidate>
-        <input id="page-input" type="number" min="1" value="1" aria-label="Page number">
-        <button type="submit">Go</button>
-      </form>
-    </div>
-    {{end}}
-    <div class="reader-tool-group reader-find-group">
-      <form id="find-form" class="reader-inline-form">
-        <input id="find-input" type="search" placeholder="Find in book" aria-label="Find in book">
-        <button type="submit">Find</button>
-      </form>
-    </div>
-    <span id="reader-progress" class="reader-progress">{{.ProgressLabel}}</span>
+  <div id="find-bar" class="reader-find-bar" hidden>
+    <form id="find-form" class="reader-inline-form">
+      <input id="find-input" type="search" placeholder="Find in book" aria-label="Find in book">
+      <button type="submit">Find</button>
+      <button id="find-close" type="button" class="reader-icon-btn">×</button>
+    </form>
   </div>
 
   {{if eq .Image.FileType "pdf"}}
@@ -78,11 +49,6 @@
         <div id="pdf-text-layer2" class="pdf-text-layer"></div>
       </div>
     </div>
-    <div class="pdf-nav">
-      <button id="pdf-prev" type="button">‹ Prev</button>
-      <span id="pdf-page"></span>
-      <button id="pdf-next" type="button">Next ›</button>
-    </div>
   </div>
   {{else}}
   <aside id="toc-panel" class="reader-toc" hidden>
@@ -93,11 +59,6 @@
   {{if eq .Image.FileType "epub"}}
   <div class="reader-main reader-main-epub">
     <div id="viewer"></div>
-    <div class="reader-pager" id="epub-pager">
-      <button id="epub-prev" type="button" aria-label="Previous page">‹</button>
-      <span id="epub-page-label"></span>
-      <button id="epub-next" type="button" aria-label="Next page">›</button>
-    </div>
   </div>
   {{else if eq .Image.FileType "fb2"}}
   <div class="reader-main">
@@ -114,6 +75,14 @@
   {{end}}
   {{end}}
 
+  <footer class="reader-navbar">
+    {{if eq .Image.FileType "pdf"}}<button id="pdf-prev" type="button" class="reader-icon-btn" title="Previous page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{else if eq .Image.FileType "epub"}}<button id="epub-prev" type="button" class="reader-icon-btn" title="Previous page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{end}}
+    <button id="reader-progress" type="button" class="reader-percent">{{.ProgressLabel}}</button>
+    <input id="reader-slider" class="reader-slider" type="range" min="0" max="100" value="{{.ProgressPercent}}" aria-label="Reading progress">
+    {{if eq .Image.FileType "pdf"}}<span id="pdf-page" class="reader-page-label"></span>{{else if eq .Image.FileType "epub"}}<span id="epub-page-label" class="reader-page-label"></span>{{end}}
+    {{if eq .Image.FileType "pdf"}}<button id="pdf-next" type="button" class="reader-icon-btn" title="Next page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>{{else if eq .Image.FileType "epub"}}<button id="epub-next" type="button" class="reader-icon-btn" title="Next page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>{{end}}
+  </footer>
+
   <dialog id="bookmarks-dialog" class="bookmarks-dialog">
     <div class="reader-toc-head">Bookmarks <button id="bookmarks-close" type="button">×</button></div>
     <div id="bookmark-list" class="bookmark-list"></div>
@@ -126,8 +95,38 @@
 
   <dialog id="display-dialog" class="bookmarks-dialog">
     <div class="reader-toc-head">Display <button id="display-close" type="button">×</button></div>
+    {{if eq .Image.FileType "epub"}}
     <p class="field-hint">Reading theme for this book.</p>
     <div id="theme-grid" class="theme-grid"></div>
+    {{end}}
+    <div class="reader-display-controls">
+      {{if ne .Image.FileType "pdf"}}
+      <div class="reader-tool-group">
+        <select id="font-family" title="Font" aria-label="Font">
+          <option value="Georgia, 'Times New Roman', serif" selected>Georgia</option>
+          <option value="'Times New Roman', serif">Times New Roman</option>
+          <option value="'Segoe UI', sans-serif">Segoe UI</option>
+          <option value="Arial, sans-serif">Arial</option>
+        </select>
+      </div>
+      {{end}}
+      <div class="reader-tool-group">
+        <button id="font-dec" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom out{{else}}Smaller text{{end}}">A−</button>
+        <button id="font-inc" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom in{{else}}Larger text{{end}}">A+</button>
+      </div>
+      {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
+      <div class="reader-tool-group">
+        <button id="spread-btn" type="button">2 pages</button>
+        {{if eq .Image.FileType "epub"}}<button id="scroll-btn" type="button">Scroll</button>{{end}}
+      </div>
+      <div class="reader-tool-group">
+        <form id="page-form" class="reader-inline-form" novalidate>
+          <input id="page-input" type="number" min="1" value="1" aria-label="Page number">
+          <button type="submit">Go</button>
+        </form>
+      </div>
+      {{end}}
+    </div>
   </dialog>
 
   <div id="selection-popup" class="selection-popup" hidden>

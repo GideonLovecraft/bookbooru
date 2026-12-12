@@ -39,6 +39,10 @@ const displayClose = document.getElementById("display-close");
 const themeGrid = document.getElementById("theme-grid");
 const selectionPopup = document.getElementById("selection-popup");
 const selectionNote = document.getElementById("selection-note");
+const findToggle = document.getElementById("find-toggle");
+const findBar = document.getElementById("find-bar");
+const findClose = document.getElementById("find-close");
+const readerSlider = document.getElementById("reader-slider");
 
 let view = null;
 let currentCfi = "";
@@ -116,6 +120,7 @@ function updateChrome(detail) {
   }
   if (progressLabel) progressLabel.textContent = Math.round(pct * 100) + "%";
   if (progressFill) progressFill.style.width = pct * 100 + "%";
+  if (readerSlider) readerSlider.value = String(Math.round(pct * 100));
 }
 
 function saveProgress() {
@@ -473,6 +478,14 @@ if (bookmarkAdd) bookmarkAdd.addEventListener("click", () => {
     body: JSON.stringify({ locator_type: "cfi", locator: currentCfi, note: "" })
   }).then(loadBookmarks);
 });
+if (readerSlider) readerSlider.addEventListener("input", () => {
+  view.goToFraction(Math.max(0, Math.min(100, Number(readerSlider.value))) / 100);
+});
+if (findToggle) findToggle.addEventListener("click", () => {
+  findBar.hidden = !findBar.hidden;
+  if (!findBar.hidden) findInput.focus();
+});
+if (findClose) findClose.addEventListener("click", () => { findBar.hidden = true; });
 if (annotationsBtn) annotationsBtn.addEventListener("click", () => {
   loadAnnotations();
   annotationDialog.showModal();
