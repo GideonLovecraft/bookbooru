@@ -329,9 +329,14 @@ body.book-reader {
   user-select: text;
 }
 
+.pdf-text-layer {
+  opacity: 1;
+}
+
 .pdf-text-layer span,
 .pdf-text-layer br {
-  color: transparent;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
   position: absolute;
   white-space: pre;
   cursor: text;
@@ -340,7 +345,9 @@ body.book-reader {
 
 .pdf-text-layer span::selection,
 .pdf-text-layer br::selection {
-  background: rgba(90, 160, 255, .4);
+  background: rgba(255, 184, 0, .38);
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
 }
 
 #pdf-canvas {
