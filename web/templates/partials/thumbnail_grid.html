@@ -68,6 +68,9 @@
         {{if .IsMissing}}
           <span class="badge badge-missing" title="Missing from disk"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></span>
         {{end}}
+        {{if .IsGhost}}
+          <span class="badge badge-ghost" title="Catalog entry, no file">ghost</span>
+        {{end}}
         {{if eq $.Sort "filesize"}}
           <span class="badge badge-filesize">{{humanBytes .FileSize}}</span>
         {{end}}

@@ -25,6 +25,8 @@ const (
 	FileTypePDF  = "pdf"
 	FileTypeFB2  = "fb2"
 	FileTypeHTML = "html"
+	// FileTypeGhost is a catalog-only book: metadata, tags and reviews, no file.
+	FileTypeGhost = "ghost"
 
 	SourceTypeA1111   = "a1111"
 	SourceTypeComfyUI = "comfyui"
@@ -33,6 +35,8 @@ const (
 
 	OriginIngest = "ingest"
 	OriginUpload = "upload"
+	// OriginManual marks a catalog-only ghost book.
+	OriginManual = "manual"
 	// OriginExtract marks a page extracted from a cbz archive in the reader.
 	OriginExtract = "extract"
 	// OriginGenerate marks a cbz archive bookbooru built from a collection.
@@ -83,6 +87,8 @@ var FileTypes = []FileType{
 	{Name: FileTypePDF, Exts: []string{".pdf"}, MIME: "application/pdf", Kind: "book", Accept: []string{"application/pdf"}},
 	{Name: FileTypeFB2, Exts: []string{".fb2"}, MIME: "application/x-fictionbook+xml", Kind: "book", Accept: []string{".fb2", "application/x-fictionbook+xml"}},
 	{Name: FileTypeHTML, Exts: []string{".html", ".htm"}, MIME: "text/html", Kind: "book", Accept: []string{"text/html"}},
+	// No extension: a ghost book is created in the UI, never ingested.
+	{Name: FileTypeGhost, Kind: "book"},
 }
 
 func LookupFileType(name string) (FileType, bool) {
@@ -122,6 +128,7 @@ type Image struct {
 	IsMissing      bool
 	IsFavorited    bool
 	IsInbox        bool
+	IsGhost        bool // catalog entry without a file
 	AutoTaggedAt   *time.Time
 	SourceType     string
 	Origin         string // an Origin* constant or the API caller's via label
@@ -245,6 +252,15 @@ type BookMetadata struct {
 	Updated     string
 	Source      string
 	Extra       string
+}
+
+type BookReview struct {
+	ID        int64
+	ImageID   int64
+	Rating    int
+	Body      string
+	CreatedAt string
+	UpdatedAt string
 }
 
 type ImagePath struct {
@@ -453,24 +469,25 @@ type RowScanner interface {
 const ImageRowColumns = `i.id, i.sha256, i.md5, i.canonical_path, i.folder_path, i.file_type,
 	        i.width, i.height, i.file_size, i.is_missing, i.is_favorited,
 	        i.is_inbox, i.auto_tagged_at, i.source_type, i.origin, i.source, i.url, i.note, i.original_source,
-	        i.page_count, i.last_read_page, i.duration_seconds, i.series, i.series_order, i.phash, i.ingested_at, i.upload_batch`
+	        i.page_count, i.last_read_page, i.duration_seconds, i.series, i.series_order, i.phash, i.ingested_at, i.upload_batch, i.is_ghost`
 
 func ScanImageRow(row RowScanner) (Image, error) {
 	var img Image
-	var isMissing, isFav, isInbox int
+	var isMissing, isFav, isInbox, isGhost int
 	var autoTaggedAt *string
 	var ingestedAt string
 	if err := row.Scan(
 		&img.ID, &img.SHA256, &img.MD5, &img.CanonicalPath, &img.FolderPath, &img.FileType,
 		&img.Width, &img.Height, &img.FileSize, &isMissing, &isFav,
 		&isInbox, &autoTaggedAt, &img.SourceType, &img.Origin, &img.Source, &img.URL, &img.Note, &img.OriginalSource,
-		&img.PageCount, &img.LastReadPage, &img.DurationSec, &img.Series, &img.SeriesOrder, &img.Phash, &ingestedAt, &img.UploadBatch,
+		&img.PageCount, &img.LastReadPage, &img.DurationSec, &img.Series, &img.SeriesOrder, &img.Phash, &ingestedAt, &img.UploadBatch, &isGhost,
 	); err != nil {
 		return Image{}, err
 	}
 	img.IsMissing = isMissing == 1
 	img.IsFavorited = isFav == 1
 	img.IsInbox = isInbox == 1
+	img.IsGhost = isGhost == 1
 	if autoTaggedAt != nil {
 		t, _ := time.Parse(time.RFC3339, *autoTaggedAt)
 		img.AutoTaggedAt = &t

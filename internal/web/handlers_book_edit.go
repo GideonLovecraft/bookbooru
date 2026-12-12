@@ -1,0 +1,283 @@
+package web
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"bookbooru/internal/book"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/models"
+)
+
+type bookFormData struct {
+	baseData
+	Editing bool
+	ImageID int64
+	Book    models.BookMetadata
+	Tags    string
+	Error   string
+}
+
+func (s *Server) loadBookRecord(w http.ResponseWriter, r *http.Request) (*models.Image, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.notFoundHandler(w, r)
+		return nil, false
+	}
+	img, err := loadImage(r.Context(), s.db(), id)
+	if err != nil || models.MediaKind(img.FileType) != "book" {
+		s.notFoundHandler(w, r)
+		return nil, false
+	}
+	return img, true
+}
+
+func (s *Server) bookNewForm(w http.ResponseWriter, r *http.Request) {
+	s.renderTemplate(w, "book_form.html", bookFormData{
+		baseData: s.base(r, "gallery", "Add book - "+s.booruName()),
+	})
+}
+
+func parseBookForm(r *http.Request) (models.BookMetadata, string) {
+	bm := models.BookMetadata{
+		Title:       strings.TrimSpace(r.FormValue("title")),
+		Author:      strings.TrimSpace(r.FormValue("author")),
+		BookType:    book.NormalizeType(r.FormValue("book_type")),
+		Series:      strings.TrimSpace(r.FormValue("series")),
+		SeriesIndex: strings.TrimSpace(r.FormValue("series_index")),
+		Language:    strings.TrimSpace(r.FormValue("language")),
+		Summary:     strings.TrimSpace(r.FormValue("summary")),
+		Rating:      strings.TrimSpace(r.FormValue("rating")),
+		Status:      strings.TrimSpace(r.FormValue("status")),
+	}
+	return bm, strings.TrimSpace(r.FormValue("tags"))
+}
+
+func ghostSHA() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return fmt.Sprintf("ghost-%d", time.Now().UnixNano())
+	}
+	return "ghost-" + hex.EncodeToString(b[:])
+}
+
+func (s *Server) insertGhost(bm models.BookMetadata) (int64, error) {
+	res, err := s.db().Write.Exec(
+		`INSERT INTO images (sha256, canonical_path, folder_path, file_type, file_size, is_inbox, is_ghost, origin)
+		 VALUES (?, '', '', ?, 0, 0, 1, ?)`,
+		ghostSHA(), models.FileTypeGhost, models.OriginManual)
+	if err != nil {
+		return 0, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	_, err = s.db().Write.Exec(
+		`INSERT INTO book_metadata (image_id, title, author, book_type, series, series_index, language, summary, rating, status)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, bm.Title, bm.Author, bm.BookType, bm.Series, bm.SeriesIndex, bm.Language, bm.Summary, bm.Rating, bm.Status)
+	if err != nil {
+		_, _ = s.db().Write.Exec(`DELETE FROM images WHERE id = ?`, id)
+		return 0, err
+	}
+	return id, nil
+}
+
+func (s *Server) updateGhost(id int64, bm models.BookMetadata) error {
+	_, err := s.db().Write.Exec(
+		`UPDATE book_metadata SET title = ?, author = ?, book_type = ?, series = ?, series_index = ?,
+		 language = ?, summary = ?, rating = ?, status = ? WHERE image_id = ?`,
+		bm.Title, bm.Author, bm.BookType, bm.Series, bm.SeriesIndex,
+		bm.Language, bm.Summary, bm.Rating, bm.Status, id)
+	return err
+}
+
+func (s *Server) setGhostTags(id int64, raw string) {
+	_ = s.tagSvc().RemoveAllTagsFromImage(id)
+	var categoryID int64
+	if err := s.db().Read.QueryRow(`SELECT id FROM tag_categories WHERE name = 'general'`).Scan(&categoryID); err != nil {
+		return
+	}
+	var ids []int64
+	seen := map[string]bool{}
+	for _, part := range strings.Split(raw, ",") {
+		name := strings.TrimSpace(part)
+		if name == "" || seen[strings.ToLower(name)] {
+			continue
+		}
+		seen[strings.ToLower(name)] = true
+		tag, err := s.tagSvc().GetOrCreateTag(name, categoryID)
+		if err == nil && tag != nil {
+			ids = append(ids, tag.ID)
+		}
+	}
+	if len(ids) > 0 {
+		_, _ = s.tagSvc().AddTagsToOneImage(id, ids, "")
+	}
+}
+
+func (s *Server) writeGhostCover(id int64, bm models.BookMetadata) {
+	if err := os.MkdirAll(s.thumbnailsPath(), 0o755); err != nil {
+		return
+	}
+	path := filepath.Join(s.thumbnailsPath(), fmt.Sprintf("%d.jpg", id))
+	_ = book.WritePlaceholder(book.Metadata{Title: bm.Title, Author: bm.Author, Type: bm.BookType}, path)
+}
+
+func (s *Server) bookCreatePost(w http.ResponseWriter, r *http.Request) {
+	if !parseFormOK(w, r) {
+		return
+	}
+	bm, tags := parseBookForm(r)
+	if bm.Title == "" {
+		s.renderTemplate(w, "book_form.html", bookFormData{
+			baseData: s.base(r, "gallery", "Add book - "+s.booruName()),
+			Book:     bm,
+			Tags:     tags,
+			Error:    "A title is required.",
+		})
+		return
+	}
+	id, err := s.insertGhost(bm)
+	if err != nil {
+		s.renderTemplate(w, "book_form.html", bookFormData{
+			baseData: s.base(r, "gallery", "Add book - "+s.booruName()),
+			Book:     bm,
+			Tags:     tags,
+			Error:    "Could not create the book: " + err.Error(),
+		})
+		return
+	}
+	s.setGhostTags(id, tags)
+	s.writeGhostCover(id, bm)
+	http.Redirect(w, r, fmt.Sprintf("/images/%d", id), http.StatusSeeOther)
+}
+
+func (s *Server) bookEditForm(w http.ResponseWriter, r *http.Request) {
+	img, ok := s.loadBookRecord(w, r)
+	if !ok {
+		return
+	}
+	if !img.IsGhost {
+		s.notFoundHandler(w, r)
+		return
+	}
+	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
+	if err != nil {
+		s.notFoundHandler(w, r)
+		return
+	}
+	var tags []string
+	if _, imageTags, err := s.tagSvc().GetImageTags(img.ID); err == nil {
+		for _, t := range imageTags {
+			tags = append(tags, t.TagName)
+		}
+	}
+	s.renderTemplate(w, "book_form.html", bookFormData{
+		baseData: s.base(r, "gallery", "Edit "+bm.Title+" - "+s.booruName()),
+		Editing:  true,
+		ImageID:  img.ID,
+		Book:     *bm,
+		Tags:     strings.Join(tags, ", "),
+	})
+}
+
+func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
+	img, ok := s.loadBookRecord(w, r)
+	if !ok {
+		return
+	}
+	if !img.IsGhost {
+		s.notFoundHandler(w, r)
+		return
+	}
+	if !parseFormOK(w, r) {
+		return
+	}
+	bm, tags := parseBookForm(r)
+	if bm.Title == "" {
+		s.renderTemplate(w, "book_form.html", bookFormData{
+			baseData: s.base(r, "gallery", "Edit book - "+s.booruName()),
+			Editing:  true,
+			ImageID:  img.ID,
+			Book:     bm,
+			Tags:     tags,
+			Error:    "A title is required.",
+		})
+		return
+	}
+	if err := s.updateGhost(img.ID, bm); err != nil {
+		s.renderTemplate(w, "book_form.html", bookFormData{
+			baseData: s.base(r, "gallery", "Edit book - "+s.booruName()),
+			Editing:  true,
+			ImageID:  img.ID,
+			Book:     bm,
+			Tags:     tags,
+			Error:    "Could not save: " + err.Error(),
+		})
+		return
+	}
+	s.setGhostTags(img.ID, tags)
+	s.writeGhostCover(img.ID, bm)
+	http.Redirect(w, r, fmt.Sprintf("/images/%d", img.ID), http.StatusSeeOther)
+}
+
+func (s *Server) bookReviews(id int64) []models.BookReview {
+	rows, err := s.db().Read.Query(
+		`SELECT id, image_id, rating, body, created_at, updated_at FROM book_reviews WHERE image_id = ? ORDER BY created_at DESC`, id)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	out := []models.BookReview{}
+	for rows.Next() {
+		var rev models.BookReview
+		if err := rows.Scan(&rev.ID, &rev.ImageID, &rev.Rating, &rev.Body, &rev.CreatedAt, &rev.UpdatedAt); err != nil {
+			break
+		}
+		out = append(out, rev)
+	}
+	return out
+}
+
+func (s *Server) bookReviewPost(w http.ResponseWriter, r *http.Request) {
+	img, ok := s.loadBookRecord(w, r)
+	if !ok {
+		return
+	}
+	if !parseFormOK(w, r) {
+		return
+	}
+	rating, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("rating")))
+	rating = min(max(rating, 0), 5)
+	body := strings.TrimSpace(r.FormValue("body"))
+	if rating == 0 && body == "" {
+		http.Redirect(w, r, fmt.Sprintf("/images/%d#reviews", img.ID), http.StatusSeeOther)
+		return
+	}
+	_, _ = s.db().Write.Exec(
+		`INSERT INTO book_reviews (image_id, rating, body) VALUES (?, ?, ?)`, img.ID, rating, body)
+	http.Redirect(w, r, fmt.Sprintf("/images/%d#reviews", img.ID), http.StatusSeeOther)
+}
+
+func (s *Server) bookReviewDelete(w http.ResponseWriter, r *http.Request) {
+	img, ok := s.loadBookRecord(w, r)
+	if !ok {
+		return
+	}
+	reviewID, err := strconv.ParseInt(r.PathValue("reviewID"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	_, _ = s.db().Write.Exec(`DELETE FROM book_reviews WHERE id = ? AND image_id = ?`, reviewID, img.ID)
+	http.Redirect(w, r, fmt.Sprintf("/images/%d#reviews", img.ID), http.StatusSeeOther)
+}

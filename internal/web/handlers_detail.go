@@ -521,6 +521,7 @@ type bookPageData struct {
 	Book        models.BookMetadata
 	Tags        []models.ImageTag
 	Collections []models.Collection
+	Reviews     []models.BookReview
 	Filename    string
 }
 
@@ -535,12 +536,16 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		}
 	}
 	filename := filepath.Base(img.CanonicalPath)
+	if img.IsGhost {
+		filename = ""
+	}
 	s.renderTemplate(w, "book_detail.html", bookPageData{
 		baseData:    s.base(r, "gallery", book.Title+" - "+s.booruName()),
 		Image:       *img,
 		Book:        *book,
 		Tags:        imageTags,
 		Collections: collections,
+		Reviews:     s.bookReviews(img.ID),
 		Filename:    filename,
 	})
 }

@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS images (
     is_favorited   INTEGER NOT NULL DEFAULT 0,
     -- 1 = in the inbox awaiting triage, 0 = archived.
     is_inbox       INTEGER NOT NULL DEFAULT 1,
+    -- 1 = catalog-only book: metadata, tags and reviews, no file.
+    is_ghost       INTEGER NOT NULL DEFAULT 0,
     auto_tagged_at TEXT,
     source_type    TEXT    NOT NULL DEFAULT 'none',
     origin         TEXT    NOT NULL DEFAULT 'ingest',
@@ -488,6 +490,16 @@ CREATE TABLE IF NOT EXISTS collection_items (
     PRIMARY KEY (collection_id, image_id)
 );
 
+CREATE TABLE IF NOT EXISTS book_reviews (
+    id           INTEGER PRIMARY KEY,
+    image_id     INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    rating       INTEGER NOT NULL DEFAULT 0,
+    body         TEXT NOT NULL DEFAULT '',
+    created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+    updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_book_metadata_title   ON book_metadata(title);
 CREATE INDEX IF NOT EXISTS idx_book_bookmarks_image  ON book_bookmarks(image_id);
+CREATE INDEX IF NOT EXISTS idx_book_reviews_image     ON book_reviews(image_id);
 CREATE INDEX IF NOT EXISTS idx_collection_items_image ON collection_items(image_id);

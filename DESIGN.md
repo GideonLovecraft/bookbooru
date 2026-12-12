@@ -222,6 +222,16 @@ Phase 1 ~1 session; phase 2 ~1–2; phase 3 ~2; phase 4 ~1–2; phase 5 ~1. The 
 - Upstream divergence: this is a one-way fork; keep AGPL and attribution.
 - `go build` must use workspace caches; the default `%LOCALAPPDATA%\go-build` is sandbox-denied.
 
+## Ghost books
+
+A ghost book is a catalog entry with no file: `images.is_ghost = 1`, `file_type = 'ghost'`, empty path and size, plus normal `book_metadata`, tags, status and reviews. It is created and edited in the UI (`/books/new`, `/books/{id}/edit`) and appears in the library like any other book, badged ghost. Readers and file routes reject it. It can later be given a file without losing its metadata (attach-file is the deferred half).
+
+## Deferred reader features
+
+- **Dictionary lookup**: select a word in the reader and right-click for a definition from Oxford or Google — the behaviour the old Edge EPUB reader had. Needs a provider choice and, for Oxford, an API key. Deferred, noted deliberately.
+- Attach a file to an existing ghost book.
+- Reviews are local and single-user; no federation or sharing.
+
 ## Not in v1
 
 Docker, multi-user/auth, OPDS (later), AI tagging/summaries, loader/scraper, Kobo/KOReader sync, mobile apps.

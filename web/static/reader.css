@@ -57,19 +57,52 @@ body.book-reader {
 
 .reader-main {
   max-width: 780px;
+  width: 100%;
+  align-self: stretch;
   margin: 0 auto;
   padding: 42px 24px 90px;
 }
 
 .reader-main-epub {
+  position: relative;
   max-width: none;
+  width: 100%;
+  align-self: stretch;
   height: calc(100vh - 56px);
   padding: 0;
 }
 
+.reader-pager {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 5px 10px;
+  border: 1px solid var(--border, #2a2e38);
+  border-radius: 999px;
+  background: color-mix(in srgb, #0e1014 88%, transparent);
+  color: var(--fg-dim, #9ca3af);
+  transform: translateX(-50%);
+  backdrop-filter: blur(8px);
+}
+
+.reader-pager button {
+  border: 0;
+  background: transparent;
+  color: var(--fg, #e5e7eb);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
 #viewer {
   width: 100%;
+  max-width: 900px;
   height: 100%;
+  margin: 0 auto;
 }
 
 #viewer iframe {
@@ -219,6 +252,8 @@ body.book-reader {
 
 .reader-main-pdf {
   max-width: none;
+  width: 100%;
+  align-self: stretch;
   height: calc(100vh - 56px);
   padding: 0;
   display: flex;

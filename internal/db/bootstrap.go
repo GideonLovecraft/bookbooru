@@ -56,6 +56,9 @@ func Bootstrap(db *DB) error {
 	b.exec("create idx_image_sources_upgradable", `CREATE INDEX IF NOT EXISTS idx_image_sources_upgradable ON image_sources(image_id)
 		WHERE url <> '' AND upgrade_kept = 0 AND (md5_match = 'differ' OR (similarity > 0 AND md5_match = ''))`)
 	b.ensureColumn("images", "page_count", `ALTER TABLE images ADD COLUMN page_count INTEGER`)
+	b.ensureColumn("images", "is_ghost", `ALTER TABLE images ADD COLUMN is_ghost INTEGER NOT NULL DEFAULT 0`)
+	// A ghost has no path to stat; the missing sweep must never claim it.
+	b.exec("ghosts are never missing", `UPDATE images SET is_missing = 0 WHERE is_ghost = 1`)
 	b.ensureColumn("images", "last_read_page", `ALTER TABLE images ADD COLUMN last_read_page INTEGER`)
 	b.ensureColumn("images", "read_state", `ALTER TABLE images ADD COLUMN read_state TEXT NOT NULL DEFAULT 'unread'`)
 	b.ensureColumn("images", "meta_mtime", `ALTER TABLE images ADD COLUMN meta_mtime REAL NOT NULL DEFAULT 0`)

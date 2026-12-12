@@ -42,13 +42,11 @@ type bookBookmarkPayload struct {
 }
 
 func (s *Server) loadBookImage(w http.ResponseWriter, r *http.Request) (*models.Image, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		s.notFoundHandler(w, r)
+	img, ok := s.loadBookRecord(w, r)
+	if !ok {
 		return nil, false
 	}
-	img, err := loadImage(r.Context(), s.db(), id)
-	if err != nil || models.MediaKind(img.FileType) != "book" {
+	if img.IsGhost {
 		s.notFoundHandler(w, r)
 		return nil, false
 	}

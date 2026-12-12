@@ -70,8 +70,9 @@
     doc.getPage(n).then(function (page) {
       if (token !== renderToken) return;
       var base = page.getViewport({ scale: 1 });
-      var available = Math.max(240, (stageEl ? stageEl.clientWidth : window.innerWidth) - 32);
-      var scale = Math.max(0.4, Math.min(3, available / base.width));
+      var availableW = Math.max(240, (stageEl ? stageEl.clientWidth : window.innerWidth) - 32);
+      var availableH = Math.max(240, (stageEl ? stageEl.clientHeight : window.innerHeight) - 32);
+      var scale = Math.max(0.4, Math.min(3, availableW / base.width, availableH / base.height));
       var viewport = page.getViewport({ scale: scale });
       var dpr = window.devicePixelRatio || 1;
       canvas.width = Math.floor(viewport.width * dpr);
@@ -89,7 +90,7 @@
   pdfjsLib.getDocument(cfg.file).promise.then(function (loaded) {
     doc = loaded;
     numPages = doc.numPages;
-    render(initialPage());
+    requestAnimationFrame(function () { render(initialPage()); });
   }).catch(function () {
     if (stageEl) stageEl.textContent = "This PDF could not be opened.";
   });

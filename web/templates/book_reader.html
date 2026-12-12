@@ -24,14 +24,14 @@
   </header>
 
   {{if eq .Image.FileType "pdf"}}
-  <main class="reader-main reader-main-pdf">
+  <div class="reader-main reader-main-pdf">
     <div id="pdf-stage"><canvas id="pdf-canvas"></canvas></div>
     <div class="pdf-nav">
       <button id="pdf-prev" type="button">‹ Prev</button>
       <span id="pdf-page"></span>
       <button id="pdf-next" type="button">Next ›</button>
     </div>
-  </main>
+  </div>
   {{else}}
   <aside id="toc-panel" class="reader-toc" hidden>
     <div class="reader-toc-head">Contents <button id="toc-close" type="button">×</button></div>
@@ -39,21 +39,26 @@
   </aside>
 
   {{if eq .Image.FileType "epub"}}
-  <main class="reader-main reader-main-epub">
+  <div class="reader-main reader-main-epub">
     <div id="viewer"></div>
-  </main>
+    <div class="reader-pager" id="epub-pager">
+      <button id="epub-prev" type="button" aria-label="Previous page">‹</button>
+      <span id="epub-page-label"></span>
+      <button id="epub-next" type="button" aria-label="Next page">›</button>
+    </div>
+  </div>
   {{else if eq .Image.FileType "fb2"}}
-  <main class="reader-main">
+  <div class="reader-main">
     <article id="book-content" class="book-content"></article>
-  </main>
+  </div>
   {{else}}
-  <main class="reader-main">
+  <div class="reader-main">
     {{if .Content}}
     <article id="book-content" class="book-content">{{.Content}}</article>
     {{else}}
     <p class="reader-msg">This format does not have an in-browser reader yet. Use <a href="/read/{{.Image.ID}}/file">the file</a>.</p>
     {{end}}
-  </main>
+  </div>
   {{end}}
   {{end}}
 
@@ -67,7 +72,7 @@
       id: {{.Image.ID}},
       type: "{{.Image.FileType}}",
       percent: {{.ProgressPercent}},
-      file: "/read/{{.Image.ID}}/file",
+      file: "/read/{{.Image.ID}}/book.{{.Image.FileType}}",
       locator: "{{.ProgressLocator}}",
       locatorType: "{{.ProgressLocatorType}}",
       bookmarks: {{.BookmarksJSON}},
@@ -81,6 +86,7 @@
   <script src="{{static "/static/vendor/pdf.min.js"}}"></script>
   <script src="{{static "/static/reader_pdf.js"}}"></script>
   {{else if eq .Image.FileType "epub"}}
+  <script src="{{static "/static/vendor/jszip.min.js"}}"></script>
   <script src="{{static "/static/vendor/epub.min.js"}}"></script>
   <script src="{{static "/static/reader_epub.js"}}"></script>
   {{else}}

@@ -430,6 +430,12 @@ func (s *Server) registerRoutes(rt *routes) {
 
 	// Switches the active gallery when the image lives in another one.
 	rt.write("GET /i/{sha}", s.imageByHashHandler)
+	rt.read("GET /books/new", s.bookNewForm)
+	rt.read("POST /books", s.bookCreatePost)
+	rt.read("GET /books/{id}/edit", s.bookEditForm)
+	rt.read("POST /books/{id}/edit", s.bookEditPost)
+	rt.read("POST /images/{id}/reviews", s.bookReviewPost)
+	rt.read("POST /images/{id}/reviews/{reviewID}/delete", s.bookReviewDelete)
 	rt.read("GET /images/{id}", s.detailHandler)
 	rt.free("GET /images/{id}/file", s.serveImageFile)
 	rt.free("GET /images/{id}/view", s.serveImageView)
@@ -440,6 +446,10 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /images/{id}/pages", s.pagesGridHandler)
 	rt.read("GET /read/{id}", s.bookReaderHandler)
 	rt.free("GET /read/{id}/file", s.bookFileHandler)
+	rt.free("GET /read/{id}/book.epub", s.bookFileHandler)
+	rt.free("GET /read/{id}/book.pdf", s.bookFileHandler)
+	rt.free("GET /read/{id}/book.fb2", s.bookFileHandler)
+	rt.free("GET /read/{id}/book.html", s.bookFileHandler)
 	rt.read("POST /read/{id}/progress", s.bookProgressPost)
 	rt.read("GET /read/{id}/bookmarks", s.bookBookmarksGet)
 	rt.read("POST /read/{id}/bookmarks", s.bookBookmarksPost)

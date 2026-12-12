@@ -12,11 +12,24 @@
   }
 
   var book = ePub(cfg.file);
+  window.__book = book;
+  book.opened.then(function () {
+    console.log("book opened");
+  }).catch(function (err) {
+    console.error("book open failed", err);
+    if (viewer) viewer.textContent = "This EPUB could not be opened.";
+  });
   var rendition = book.renderTo(viewer, {
     width: "100%",
     height: "100%",
     flow: "paginated",
     spread: "auto"
+  });
+  rendition.on("rendered", function (section) {
+    console.log("rendered", section && section.idref);
+  });
+  rendition.on("displayError", function (err) {
+    console.error("display error", err);
   });
 
   rendition.themes.default({
@@ -70,8 +83,17 @@
     }).catch(function () {});
   }
 
+  var pageLabel = document.getElementById("epub-page-label");
+  var prevBtn = document.getElementById("epub-prev");
+  var nextBtn = document.getElementById("epub-next");
+  if (prevBtn) prevBtn.addEventListener("click", function () { rendition.prev(); });
+  if (nextBtn) nextBtn.addEventListener("click", function () { rendition.next(); });
+
   rendition.on("relocated", function (location) {
     currentCfi = location.start.cfi;
+    if (pageLabel && location.start.displayed) {
+      pageLabel.textContent = location.start.displayed.page + " / " + location.start.displayed.total;
+    }
     var value = percentOf(currentCfi);
     showPercent(value);
     if (Date.now() - lastSave > 1500) {

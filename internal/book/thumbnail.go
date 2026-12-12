@@ -54,6 +54,14 @@ func WriteThumbnail(file, fileType, dst string) error {
 	return writeJPEG(canvas, dst)
 }
 
+// WritePlaceholder renders the typographic cover without a file behind it.
+func WritePlaceholder(m Metadata, dst string) error {
+	canvas := image.NewRGBA(image.Rect(0, 0, thumbW, thumbH))
+	draw.Draw(canvas, canvas.Bounds(), image.NewUniform(color.RGBA{18, 20, 26, 255}), image.Point{}, draw.Src)
+	drawPlaceholder(canvas, m)
+	return writeJPEG(canvas, dst)
+}
+
 func writeJPEG(img image.Image, dst string) error {
 	f, err := os.Create(dst)
 	if err != nil {

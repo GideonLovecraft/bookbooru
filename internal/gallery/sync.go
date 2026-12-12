@@ -601,7 +601,7 @@ func selectImagesToMarkMissing(database *db.DB, bound *Boundary, foundPaths map[
 // syscalls.
 func unseenImages(database *db.DB, foundPaths map[string]struct{}, skips walkSkips) (map[int64]string, error) {
 	rows, err := database.Read.Query(
-		`SELECT id, canonical_path FROM images WHERE is_missing = 0`,
+		`SELECT id, canonical_path FROM images WHERE is_missing = 0 AND is_ghost = 0`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("querying existing images: %w", err)
