@@ -1,0 +1,63 @@
+package web
+
+import (
+	"net/http"
+	"regexp"
+	"strings"
+
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/tags"
+)
+
+var yearRe = regexp.MustCompile(`(?:^|\D)((?:19|20)\d{2})(?:\D|$)`)
+
+func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
+	img, ok := s.loadBookRecord(w, r)
+	if !ok {
+		return
+	}
+	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
+	if err != nil {
+		s.notFoundHandler(w, r)
+		return
+	}
+	type desired struct {
+		name string
+		cat  string
+	}
+	var list []desired
+	add := func(prefix, value, category string) {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			return
+		}
+		list = append(list, desired{name: prefix + ":" + strings.ReplaceAll(value, " ", "_"), cat: category})
+	}
+	add("author", bm.Author, "person")
+	add("series", bm.Series, "general")
+	add("booktype", bm.BookType, "general")
+	add("status", bm.Status, "general")
+	add("rating", bm.Rating, "general")
+	add("language", bm.Language, "general")
+	if m := yearRe.FindStringSubmatch(bm.Published); m != nil {
+		list = append(list, desired{name: "year:" + m[1], cat: "year"})
+	}
+
+	seen := map[string]bool{}
+	for _, d := range list {
+		d.name = tags.NormalizeTagName(d.name)
+		if d.name == "" || seen[d.name] {
+			continue
+		}
+		seen[d.name] = true
+		var catID int64
+		if err := s.db().Read.QueryRow(`SELECT id FROM tag_categories WHERE name = ?`, d.cat).Scan(&catID); err != nil {
+			_ = s.db().Read.QueryRow(`SELECT id FROM tag_categories WHERE name = 'general'`).Scan(&catID)
+		}
+		tag, err := s.tagSvc().GetOrCreateTag(d.name, catID)
+		if err == nil && tag != nil {
+			_, _ = s.tagSvc().AddTagsToOneImage(img.ID, []int64{tag.ID}, "")
+		}
+	}
+	http.Redirect(w, r, "/books/"+r.PathValue("id"), http.StatusSeeOther)
+}

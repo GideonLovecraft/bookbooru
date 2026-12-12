@@ -440,6 +440,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /books/{id}", s.detailHandler)
 	rt.read("GET /images/{id}", s.legacyBookRedirect)
 	rt.read("POST /books/{id}/tags", s.addTagToImage)
+	rt.read("POST /books/{id}/generate-tags", s.bookGenerateTags)
 	rt.read("POST /books/{id}/favorite", s.toggleFavorite)
 	rt.read("POST /books/{id}/inbox", s.toggleInbox)
 	rt.read("POST /books/{id}/reviews", s.bookReviewPost)

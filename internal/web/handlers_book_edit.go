@@ -3,6 +3,7 @@ package web
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"bookbooru/internal/book"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/tags"
 )
 
 type bookFormData struct {
@@ -108,27 +111,85 @@ func (s *Server) updateGhost(id int64, bm models.BookMetadata) error {
 	return err
 }
 
-func (s *Server) setGhostTags(id int64, raw string) {
-	_ = s.tagSvc().RemoveAllTagsFromImage(id)
+func (s *Server) setBookTags(id int64, raw string) {
+	_, current, _ := s.tagSvc().GetImageTags(id)
+	wanted := map[string]bool{}
+	var names []string
+	for _, part := range strings.Split(raw, ",") {
+		name := strings.TrimSpace(part)
+		if name == "" {
+			continue
+		}
+		normalized := tags.NormalizeTagName(name)
+		if normalized == "" || wanted[normalized] {
+			continue
+		}
+		wanted[normalized] = true
+		names = append(names, name)
+	}
+	existing := map[string]int64{}
+	for _, t := range current {
+		existing[t.TagName] = t.TagID
+		if !wanted[t.TagName] {
+			_, _ = s.tagSvc().RemoveTagFromImage(id, t.TagID)
+		}
+	}
 	var categoryID int64
 	if err := s.db().Read.QueryRow(`SELECT id FROM tag_categories WHERE name = 'general'`).Scan(&categoryID); err != nil {
 		return
 	}
-	var ids []int64
-	seen := map[string]bool{}
-	for _, part := range strings.Split(raw, ",") {
-		name := strings.TrimSpace(part)
-		if name == "" || seen[strings.ToLower(name)] {
+	var add []int64
+	for _, name := range names {
+		if _, ok := existing[tags.NormalizeTagName(name)]; ok {
 			continue
 		}
-		seen[strings.ToLower(name)] = true
 		tag, err := s.tagSvc().GetOrCreateTag(name, categoryID)
 		if err == nil && tag != nil {
-			ids = append(ids, tag.ID)
+			add = append(add, tag.ID)
 		}
 	}
-	if len(ids) > 0 {
-		_, _ = s.tagSvc().AddTagsToOneImage(id, ids, "")
+	if len(add) > 0 {
+		_, _ = s.tagSvc().AddTagsToOneImage(id, add, "")
+	}
+}
+
+func (s *Server) writeBookSidecar(img *models.Image, bm models.BookMetadata) {
+	if img.IsGhost || img.CanonicalPath == "" {
+		return
+	}
+	_, imageTags, _ := s.tagSvc().GetImageTags(img.ID)
+	meta := book.Metadata{
+		ID:          img.ID,
+		Title:       bm.Title,
+		Author:      bm.Author,
+		Type:        bm.BookType,
+		Series:      bm.Series,
+		SeriesIndex: bm.SeriesIndex,
+		Language:    bm.Language,
+		Summary:     bm.Summary,
+		Rating:      bm.Rating,
+		Warnings:    bm.Warnings,
+		Category:    bm.Category,
+		Status:      bm.Status,
+		Words:       int(bm.Words),
+		Chapters:    bm.Chapters,
+		Kudos:       int(bm.Kudos),
+		Hits:        int(bm.Hits),
+		Bookmarks:   int(bm.Bookmarks),
+		Comments:    int(bm.Comments),
+		Published:   bm.Published,
+		Updated:     bm.Updated,
+		Source:      bm.Source,
+	}
+	for _, t := range imageTags {
+		meta.Tags = append(meta.Tags, book.Tag{Name: t.TagName, Category: t.Category})
+	}
+	raw, err := json.MarshalIndent(meta, "", "  ")
+	if err != nil {
+		return
+	}
+	if err := os.WriteFile(book.SidecarPath(img.CanonicalPath), raw, 0o644); err != nil {
+		logx.Warnf("write sidecar for book %d: %v", img.ID, err)
 	}
 }
 
@@ -164,7 +225,7 @@ func (s *Server) bookCreatePost(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	s.setGhostTags(id, tags)
+	s.setBookTags(id, tags)
 	s.writeGhostCover(id, bm)
 	http.Redirect(w, r, fmt.Sprintf("/books/%d", id), http.StatusSeeOther)
 }
@@ -172,10 +233,6 @@ func (s *Server) bookCreatePost(w http.ResponseWriter, r *http.Request) {
 func (s *Server) bookEditForm(w http.ResponseWriter, r *http.Request) {
 	img, ok := s.loadBookRecord(w, r)
 	if !ok {
-		return
-	}
-	if !img.IsGhost {
-		s.notFoundHandler(w, r)
 		return
 	}
 	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
@@ -201,10 +258,6 @@ func (s *Server) bookEditForm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 	img, ok := s.loadBookRecord(w, r)
 	if !ok {
-		return
-	}
-	if !img.IsGhost {
-		s.notFoundHandler(w, r)
 		return
 	}
 	if !parseFormOK(w, r) {
@@ -233,8 +286,12 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	s.setGhostTags(img.ID, tags)
-	s.writeGhostCover(img.ID, bm)
+	s.setBookTags(img.ID, tags)
+	if img.IsGhost {
+		s.writeGhostCover(img.ID, bm)
+	} else {
+		s.writeBookSidecar(img, bm)
+	}
 	http.Redirect(w, r, fmt.Sprintf("/books/%d", img.ID), http.StatusSeeOther)
 }
 

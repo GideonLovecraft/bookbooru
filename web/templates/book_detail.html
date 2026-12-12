@@ -39,7 +39,11 @@
         <span class="book-ghost-note">Not in library</span>
         {{else}}
         <a class="btn-primary" href="/read/{{.Image.ID}}">Open book</a>
+        <a class="btn-secondary" href="/books/{{.Image.ID}}/edit">Edit metadata</a>
         {{end}}
+        <form method="post" action="/books/{{.Image.ID}}/generate-tags">
+          <button type="submit" class="btn-secondary" title="Create author/series/type/status/rating/year tags from metadata">Generate tags</button>
+        </form>
         <form hx-post="/books/{{.Image.ID}}/favorite" hx-target="#book-fav" hx-swap="outerHTML">
           <button type="submit" id="book-fav" class="btn-fav{{if .Image.IsFavorited}} active{{end}}">
             {{if .Image.IsFavorited}}♥ Favorited{{else}}♡ Favorite{{end}}
