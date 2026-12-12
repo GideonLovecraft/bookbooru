@@ -4,8 +4,11 @@
 {{template "layout_mid" .}}
 
 <div class="library-hero">
-  <h1>{{if .InboxNavActive}}Inbox{{else}}Library{{end}}</h1>
-  <p>{{.VisibleCount}} {{if eq .VisibleCount 1}}book{{else}}books{{end}}{{if .Query}} matching “{{.Query}}”{{end}}</p>
+  <div>
+    <h1>{{if .InboxNavActive}}Inbox{{else}}Library{{end}}</h1>
+    <p>{{.VisibleCount}} {{if eq .VisibleCount 1}}book{{else}}books{{end}}{{if .Query}} matching “{{.Query}}”{{end}}</p>
+  </div>
+  <a class="btn-primary" href="/books/new">+ Add missing book</a>
 </div>
 
 <div id="gallery-header">
@@ -33,7 +36,6 @@
       <button type="button" id="viewer-btn" onclick="viewer.start(this)" title="View the selection or search (v)" aria-label="Viewer">▶&#xFE0E;</button>
     </span>
   </form>
-  <a class="btn-sm" href="/books/new" title="Create a catalog entry without a file">+ Add missing book</a>
   <div class="gallery-header-end">
     <div id="save-search-area">{{template "partials/save_search_area.html" .}}</div>
   </div>

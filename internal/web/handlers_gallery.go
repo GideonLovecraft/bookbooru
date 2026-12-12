@@ -51,6 +51,7 @@ type galleryData struct {
 	SourceLabelCounts []gallery.SourceLabelCount
 	SavedSearches     []models.SavedSearch
 	SidebarURL        string
+	SingleImageID     int64
 	EnabledTaggers    []tagger.TaggerStatus
 	TaggersPresent    bool
 	TaggerReason      string

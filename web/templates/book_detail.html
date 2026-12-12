@@ -35,6 +35,7 @@
       <div class="book-actions">
         {{if .Image.IsGhost}}
         <a class="btn-primary" href="/books/{{.Image.ID}}/edit">Edit book</a>
+        <a class="btn-secondary" href="/books/{{.Image.ID}}/attach">Attach file</a>
         <span class="book-ghost-note">Not in library</span>
         {{else}}
         <a class="btn-primary" href="/read/{{.Image.ID}}">Open book</a>

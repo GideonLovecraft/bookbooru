@@ -319,7 +319,13 @@ a.book-type {
 /* Functional UI bits for the book library. */
 #logo > span { text-transform: lowercase; }
 
-.library-hero { margin: 6px 0 20px; }
+.library-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 6px 0 20px;
+}
 .library-hero h1 {
   margin: 0;
   font-size: 32px;
@@ -333,6 +339,14 @@ a.book-type {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.library-hero .btn-primary {
+  flex: 0 0 auto;
+  padding: 13px 24px;
+  font-size: 16px;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .btn-primary {

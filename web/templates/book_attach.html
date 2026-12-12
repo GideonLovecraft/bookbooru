@@ -1,0 +1,28 @@
+{{define "book_attach.html"}}
+{{template "layout_head" .}}
+<div class="detail-sidebar-back">
+  <a href="/books/{{.Image.ID}}" class="back-link">‹ {{.Book.Title}}</a>
+</div>
+{{template "layout_mid" .}}
+
+<div class="book-form-page">
+  <div class="book-topbar">
+    <a href="/books/{{.Image.ID}}" class="back-link">‹ Book</a>
+  </div>
+
+  <h1 class="book-form-title">Attach a file</h1>
+  <p class="field-hint">Attach an EPUB, PDF, FB2 or HTML file to this ghost book. Its title, tags, reviews and status stay on the same book.</p>
+
+  {{if .Error}}<div class="flash flash-err">{{.Error}}</div>{{end}}
+
+  <form method="post" enctype="multipart/form-data" action="/books/{{.Image.ID}}/attach" class="book-form">
+    <label>File<input type="file" name="file" accept=".epub,.pdf,.fb2,.html,.htm" required></label>
+    <div class="book-form-actions">
+      <button type="submit" class="btn-primary">Attach file</button>
+      <a class="btn-secondary" href="/books/{{.Image.ID}}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{{template "layout_end" .}}
+{{end}}
