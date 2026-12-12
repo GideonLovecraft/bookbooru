@@ -177,8 +177,6 @@ func (h *Handler) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/images/{id}/tags", h.auth(h.removeImageTags))
 	mux.HandleFunc("POST /api/v1/images/{id}/enrich", h.auth(h.enrichImage))
 	mux.HandleFunc("POST /api/v1/images/{id}/fetch-status", h.auth(h.fetchStatusReport))
-	mux.HandleFunc("POST /api/v1/images/autotag", h.auth(h.autotagImages))
-	mux.HandleFunc("POST /api/v1/images/{id}/autotag", h.auth(h.autotagImage))
 
 	mux.HandleFunc("GET /api/v1/images/{id}/file", h.auth(h.serveImageFile))
 	mux.HandleFunc("POST /api/v1/images/{id}/file", h.auth(h.bodyThenLock(h.replaceImageFile)))
@@ -210,14 +208,7 @@ func (h *Handler) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/galleries", h.auth(h.listGalleries))
 	mux.HandleFunc("GET /api/v1/folders", h.auth(h.listFolders))
 	mux.HandleFunc("GET /api/v1/folders/search", h.auth(h.searchFolders))
-	mux.HandleFunc("GET /api/v1/taggers", h.auth(h.listTaggers))
 	mux.HandleFunc("GET /api/v1/jobs/current", h.auth(h.currentJob))
-
-	mux.HandleFunc("GET /api/v1/images/{id}/relations", h.auth(h.relationsForImage))
-	mux.HandleFunc("POST /api/v1/relations", h.auth(h.addRelation))
-	mux.HandleFunc("DELETE /api/v1/relations", h.auth(h.removeRelation))
-
-	h.mountBooru(mux)
 
 	mux.HandleFunc("GET /api/v1/openapi.json", h.openAPIJSON)
 	mux.HandleFunc("GET /api/v1/docs", h.openAPIDocs)
