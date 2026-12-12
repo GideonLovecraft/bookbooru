@@ -146,6 +146,10 @@ window.BookReaderScroll = function () {
   var fontPercent = 100;
   var fontInc = document.getElementById("font-inc");
   var fontDec = document.getElementById("font-dec");
+  var fontFamily = document.getElementById("font-family");
+  if (fontFamily) fontFamily.addEventListener("change", function () {
+    content.style.fontFamily = fontFamily.value;
+  });
   if (fontInc) fontInc.addEventListener("click", function () {
     fontPercent = Math.min(180, fontPercent + 10);
     content.style.fontSize = Math.round(18 * fontPercent / 100) + "px";
@@ -175,7 +179,7 @@ window.BookReaderScroll = function () {
       window.scrollBy({ top: -window.innerHeight * 0.9, behavior: "smooth" });
     } else if (e.key === "Escape" || e.key === "Backspace") {
       e.preventDefault();
-      window.location.href = "/images/" + cfg.id;
+      window.location.href = "/books/" + cfg.id;
     }
   });
 };

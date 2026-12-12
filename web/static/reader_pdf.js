@@ -15,6 +15,9 @@
   var ctx = canvas.getContext("2d");
   var canvas2 = document.getElementById("pdf-canvas2");
   var ctx2 = canvas2 ? canvas2.getContext("2d") : null;
+  var page2 = document.getElementById("pdf-page2");
+  var textLayer = document.getElementById("pdf-text-layer");
+  var textLayer2 = document.getElementById("pdf-text-layer2");
   var stageEl = document.getElementById("pdf-stage");
   var pageLabel = document.getElementById("pdf-page");
   var progressLabel = document.getElementById("reader-progress");
@@ -29,6 +32,8 @@
   var renderToken = 0;
   var twoPages = false;
   var findLockUntil = 0;
+  var zoom = 1;
+  var fontFamily = document.getElementById("font-family");
 
   function initialPage() {
     if (cfg.locatorType === "page") {
@@ -63,10 +68,13 @@
   function updateChrome() {
     var shown = pageNum;
     if (twoPages && pageNum < numPages) shown = pageNum + 1;
-    if (pageLabel) pageLabel.textContent = (shown === pageNum ? String(pageNum) : pageNum + "–" + shown) + " / " + numPages;
+    var pct = Math.round((pageNum / numPages) * 100);
+    if (pageLabel) {
+      pageLabel.textContent = (shown === pageNum ? String(pageNum) : pageNum + "–" + shown) + " / " + numPages + " · " + pct + "%";
+    }
     if (pageInput) pageInput.value = String(pageNum);
     if (progressLabel && Date.now() >= findLockUntil) {
-      progressLabel.textContent = Math.round((pageNum / numPages) * 100) + "%";
+      progressLabel.textContent = pct + "%";
     }
   }
 
@@ -74,9 +82,25 @@
     render(pageNum + delta * (twoPages ? 2 : 1));
   }
 
-  function renderPage(page, target, context, width, height) {
+  function drawHighlights(page, viewport, context, query) {
+    if (!query) return;
+    page.getTextContent().then(function (content) {
+      context.save();
+      context.fillStyle = "rgba(255, 213, 79, .55)";
+      content.items.forEach(function (item) {
+        if (!item.str || item.str.toLowerCase().indexOf(query) < 0) return;
+        var tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+        var height = Math.hypot(tx[2], tx[3]);
+        var width = item.width * viewport.scale;
+        context.fillRect(tx[4], tx[5] - height, width, height * 1.15);
+      });
+      context.restore();
+    }).catch(function () {});
+  }
+
+  function renderPage(page, target, context, width, height, highlight, layer) {
     var base = page.getViewport({ scale: 1 });
-    var scale = Math.max(0.4, Math.min(3, width / base.width, height / base.height));
+    var scale = Math.max(0.4, Math.min(3, width / base.width, height / base.height)) * zoom;
     var viewport = page.getViewport({ scale: scale });
     var dpr = window.devicePixelRatio || 1;
     target.width = Math.floor(viewport.width * dpr);
@@ -85,10 +109,27 @@
     target.style.height = viewport.height + "px";
     target.hidden = false;
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return page.render({ canvasContext: context, viewport: viewport }).promise;
+    if (layer) {
+      layer.innerHTML = "";
+      layer.style.setProperty("--scale-factor", viewport.scale);
+    }
+    var paint = page.render({ canvasContext: context, viewport: viewport }).promise.then(function () {
+      drawHighlights(page, viewport, context, highlight);
+    });
+    var text = layer
+      ? page.getTextContent().then(function (content) {
+          return pdfjsLib.renderTextLayer({
+            textContentSource: content,
+            container: layer,
+            viewport: viewport,
+            textDivs: [],
+          }).promise;
+        })
+      : Promise.resolve();
+    return Promise.all([paint, text]);
   }
 
-  function render(n) {
+  function render(n, highlight) {
     if (!doc || isNaN(n)) return;
     n = Math.min(Math.max(n, 1), numPages);
     pageNum = n;
@@ -98,11 +139,22 @@
     var availableW = Math.max(240, (stageEl ? stageEl.clientWidth : window.innerWidth) - 32);
     var availableH = Math.max(240, (stageEl ? stageEl.clientHeight : window.innerHeight) - 32);
     var perPageW = Math.max(200, (availableW - (pages.length - 1) * 14) / pages.length);
-    if (pages.length < 2 && canvas2) canvas2.hidden = true;
+    var second = pages.length > 1;
+    if (canvas2) canvas2.hidden = !second;
+    if (page2) page2.hidden = !second;
+    if (textLayer2) textLayer2.innerHTML = "";
     var work = pages.map(function (pn, idx) {
       return doc.getPage(pn).then(function (page) {
         if (token !== renderToken) return;
-        return renderPage(page, idx === 0 ? canvas : canvas2, idx === 0 ? ctx : ctx2, perPageW, availableH);
+        return renderPage(
+          page,
+          idx === 0 ? canvas : canvas2,
+          idx === 0 ? ctx : ctx2,
+          perPageW,
+          availableH,
+          idx === 0 ? highlight : "",
+          idx === 0 ? textLayer : textLayer2
+        );
       });
     });
     Promise.all(work).then(function () {
@@ -127,6 +179,17 @@
   if (pageForm) pageForm.addEventListener("submit", function (e) {
     e.preventDefault();
     render(parseInt(pageInput.value, 10));
+  });
+
+  var fontDec = document.getElementById("font-dec");
+  var fontInc = document.getElementById("font-inc");
+  if (fontInc) fontInc.addEventListener("click", function () {
+    zoom = Math.min(2.5, zoom + 0.15);
+    render(pageNum);
+  });
+  if (fontDec) fontDec.addEventListener("click", function () {
+    zoom = Math.max(0.5, zoom - 0.15);
+    render(pageNum);
   });
   if (spreadBtn) spreadBtn.addEventListener("click", function () {
     twoPages = !twoPages;
@@ -158,7 +221,7 @@
         if (text.indexOf(query) >= 0) {
           findLockUntil = Date.now() + 2200;
           if (progressLabel) progressLabel.textContent = "Found";
-          render(p);
+          render(p, query);
         } else nextPage();
       }).catch(nextPage);
     }
@@ -186,7 +249,7 @@
     } else if (e.key === "End") {
       e.preventDefault(); render(numPages);
     } else if (e.key === "Escape" || e.key === "Backspace") {
-      e.preventDefault(); window.location.href = "/images/" + cfg.id;
+      e.preventDefault(); window.location.href = "/books/" + cfg.id;
     }
   });
 
@@ -231,7 +294,8 @@
       go.type = "button";
       go.className = "bookmark-go";
       var page = bookmarkPage(bookmark);
-      go.textContent = page > 0 ? "p. " + page : "Go";
+      var pct = page > 0 && numPages > 0 ? Math.round((page / numPages) * 100) : 0;
+      go.textContent = page > 0 ? "p. " + page + " / " + numPages + " · " + pct + "%" : "Go";
       go.addEventListener("click", function () {
         if (page > 0) render(page);
         if (dialog) dialog.close();
@@ -263,11 +327,18 @@
   if (list) {
     loadBookmarks();
     if (add) add.addEventListener("click", function () {
-      fetch(cfg.endpoints.bookmarks, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locator_type: "page", locator: String(pageNum), note: "" })
-      }).then(loadBookmarks);
+      function post(note) {
+        fetch(cfg.endpoints.bookmarks, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ locator_type: "page", locator: String(pageNum), note: note })
+        }).then(loadBookmarks);
+      }
+      if (!doc) { post(""); return; }
+      doc.getPage(pageNum).then(function (page) { return page.getTextContent(); }).then(function (content) {
+        var text = content.items.map(function (item) { return item.str; }).join(" ").replace(/\s+/g, " ").trim();
+        post(text.slice(0, 140));
+      }).catch(function () { post(""); });
     });
     if (open) open.addEventListener("click", function () {
       loadBookmarks();

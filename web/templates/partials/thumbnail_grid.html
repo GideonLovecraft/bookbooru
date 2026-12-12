@@ -48,7 +48,7 @@
   <div class="thumb-card{{if .BookTitle}} book-card{{end}}" data-id="{{.ID}}"
        {{if or (isVideo .FileType) (eq .FileType "gif")}}data-hover="/thumbnails/{{$.ActiveGallery}}/{{.ID}}_hover.webp"{{end}}>
     <input type="checkbox" class="thumb-checkbox" name="ids" value="{{.ID}}" aria-label="Select book {{.ID}}">
-    <a href="/images/{{.ID}}?back_q={{urlQ $.Query}}&back_sort={{$.Sort}}&back_order={{$.Order}}&back_page={{$.Page}}&back_idx={{$i}}{{if $.RandomSeed}}&back_seed={{$.RandomSeed}}{{end}}" class="thumb-link">
+    <a href="/books/{{.ID}}?back_q={{urlQ $.Query}}&back_sort={{$.Sort}}&back_order={{$.Order}}&back_page={{$.Page}}&back_idx={{$i}}{{if $.RandomSeed}}&back_seed={{$.RandomSeed}}{{end}}" class="thumb-link">
       <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{if .BookTitle}}{{.BookTitle}}{{else}}book {{.ID}}{{end}}" loading="lazy"
            class="thumb-img"
            onerror="this.parentElement.innerHTML='<div class=thumb-placeholder title=&quot;preview unavailable&quot;>?</div>'">
@@ -85,7 +85,7 @@
     </a>
     {{if .BookTitle}}
     <div class="thumb-caption">
-      <a class="book-title" href="/images/{{.ID}}">{{.BookTitle}}</a>
+      <a class="book-title" href="/books/{{.ID}}">{{.BookTitle}}</a>
       {{if .BookAuthor}}<div class="book-author">{{.BookAuthor}}</div>{{end}}
       <div class="book-meta">
         {{if .BookType}}<span class="book-type">{{bookTypeLabel .BookType}}</span>{{end}}

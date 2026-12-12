@@ -78,6 +78,7 @@ body.book-reader {
 
 .reader-toolbar button,
 .reader-toolbar input,
+.reader-toolbar select,
 .reader-toolbar .reader-inline-form button {
   height: 28px;
   padding: 0 9px;
@@ -306,6 +307,40 @@ body.book-reader {
 #pdf-canvas,
 #pdf-canvas2 {
   flex: 0 0 auto;
+}
+
+.pdf-page-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.pdf-page-wrap canvas {
+  display: block;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+}
+
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  text-align: initial;
+  user-select: text;
+}
+
+.pdf-text-layer span,
+.pdf-text-layer br {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.pdf-text-layer span::selection,
+.pdf-text-layer br::selection {
+  background: rgba(90, 160, 255, .4);
 }
 
 #pdf-canvas {

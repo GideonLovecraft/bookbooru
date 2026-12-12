@@ -231,6 +231,8 @@ A ghost book is a catalog entry with no file: `images.is_ghost = 1`, `file_type 
 ## Deferred reader features
 
 - **Dictionary lookup**: select a word in the reader and right-click for a definition from Oxford or Google — the behaviour the old Edge EPUB reader had. Needs a provider choice and, for Oxford, an API key. Deferred, noted deliberately.
+- **FB2 replacement**: the current FB2 reader is frozen. Much later, replace FB2 handling with `rupor-github/fb2cng`; do not invest further in the current FB2 path.
+- **OCR for scanned PDFs**: later. A PDF with no embedded text layer cannot be selected or searched; add an OCR pass (Tesseract or PaddleOCR) to build a searchable text layer. Deferred, not part of the current reader.
 - Attach a file to an existing ghost book.
 - Reviews are local and single-user; no federation or sharing.
 

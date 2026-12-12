@@ -56,6 +56,8 @@
   var totalPages = 0;
   var currentPage = 1;
   var findLockUntil = 0;
+  var lastFindCfi = "";
+  var lastBookmarkCfi = "";
 
   var pageLabel = document.getElementById("epub-page-label");
   var pageInput = document.getElementById("page-input");
@@ -66,11 +68,37 @@
   var scrollBtn = document.getElementById("scroll-btn");
   var fontDec = document.getElementById("font-dec");
   var fontInc = document.getElementById("font-inc");
+  var fontFamily = document.getElementById("font-family");
   var pager = document.getElementById("epub-pager");
+
+  function updatePageInfo(cfi) {
+    if (!locationsReady || !cfi) return;
+    var pct = percentOf(cfi);
+    var total = book.locations.length();
+    var loc = 0;
+    try { loc = book.locations.locationFromCfi(cfi) || 0; } catch (e) {}
+    if (total > 0) {
+      totalPages = total;
+      currentPage = Math.min(Math.max(loc + 1, 1), total);
+      if (pageLabel) {
+        pageLabel.textContent = "p. " + currentPage + " / " + totalPages + " · " + Math.round(pct * 100) + "%";
+      }
+      if (pageInput) {
+        pageInput.max = String(totalPages);
+        pageInput.value = String(currentPage);
+      }
+    }
+  }
 
   function goToPage(n) {
     if (isNaN(n) || totalPages < 1) return;
     n = Math.min(Math.max(n, 1), totalPages);
+    if (locationsReady) {
+      try {
+        var cfi = book.locations.cfiFromLocation(n - 1);
+        if (cfi) { rendition.display(cfi); return; }
+      } catch (e) {}
+    }
     var delta = n - currentPage;
     if (!delta) return;
     var remaining = Math.abs(delta);
@@ -88,6 +116,10 @@
   function findText(query) {
     query = (query || "").trim();
     if (!query) return;
+    if (lastFindCfi) {
+      try { rendition.annotations.remove(lastFindCfi, "highlight"); } catch (e) {}
+      lastFindCfi = "";
+    }
     if (progressLabel) progressLabel.textContent = "Searching…";
     var sections = [];
     book.spine.each(function (section) { sections.push(section); });
@@ -109,8 +141,13 @@
         if (matches.length) {
           findLockUntil = Date.now() + 2200;
           if (progressLabel) progressLabel.textContent = "Found";
-          rendition.display(matches[0].cfi);
-          try { section.unload(); } catch (e) {}
+          lastFindCfi = matches[0].cfi;
+          rendition.display(lastFindCfi).then(function () {
+            try {
+              rendition.annotations.highlight(lastFindCfi, {}, null, "find-highlight",
+                { fill: "#ffd54f", "fill-opacity": "0.55" });
+            } catch (e) {}
+          });
           return;
         }
         try { section.unload(); } catch (e) {}
@@ -135,6 +172,9 @@
   if (fontDec) fontDec.addEventListener("click", function () {
     fontPercent = Math.max(70, fontPercent - 10);
     rendition.themes.fontSize(fontPercent + "%");
+  });
+  if (fontFamily) fontFamily.addEventListener("change", function () {
+    rendition.themes.font(fontFamily.value);
   });
   if (spreadBtn) spreadBtn.addEventListener("click", function () {
     twoPages = !twoPages;
@@ -205,10 +245,12 @@
 
   rendition.on("relocated", function (location) {
     currentCfi = location.start.cfi;
-    if (location.start.displayed) {
+    if (locationsReady) {
+      updatePageInfo(currentCfi);
+    } else if (location.start.displayed) {
       totalPages = location.start.displayed.total;
       currentPage = location.start.displayed.page;
-      if (pageLabel) pageLabel.textContent = currentPage + " / " + totalPages;
+      if (pageLabel) pageLabel.textContent = "p. " + currentPage + " / " + totalPages;
       if (pageInput) {
         pageInput.max = String(totalPages);
         pageInput.value = String(currentPage);
@@ -227,6 +269,7 @@
   }).then(function () {
     locationsReady = true;
     if (currentCfi) {
+      updatePageInfo(currentCfi);
       showPercent(percentOf(currentCfi));
     } else if (cfg.percent > 0) {
       try {
@@ -306,9 +349,26 @@
       go.className = "bookmark-go";
       var cfi = bookmarkCfi(bookmark);
       var pct = cfi ? percentOf(cfi) : parseFloat(bookmark.locator);
-      go.textContent = !isNaN(pct) && pct >= 0 ? Math.round(pct * 100) + "%" : "Go";
+      var page = 0;
+      if (cfi && locationsReady) {
+        try { page = book.locations.locationFromCfi(cfi) + 1; } catch (e) {}
+      }
+      var label = page > 0 ? "p. " + page + " / " + book.locations.length() : "";
+      if (!isNaN(pct) && pct >= 0) label += (label ? " · " : "") + Math.round(pct * 100) + "%";
+      go.textContent = label || "Go";
       go.addEventListener("click", function () {
-        if (cfi) rendition.display(cfi);
+        if (cfi) {
+          if (lastBookmarkCfi) {
+            try { rendition.annotations.remove(lastBookmarkCfi, "highlight"); } catch (e) {}
+          }
+          lastBookmarkCfi = cfi;
+          rendition.display(cfi).then(function () {
+            try {
+              rendition.annotations.highlight(cfi, {}, null, "bookmark-highlight",
+                { fill: "#f6d365", "fill-opacity": "0.35" });
+            } catch (e) {}
+          });
+        }
         if (dialog) dialog.close();
       });
       var note = document.createElement("span");
@@ -339,10 +399,17 @@
     loadBookmarks();
     if (add) add.addEventListener("click", function () {
       if (!currentCfi) return;
+      var excerpt = "";
+      try {
+        var contents = rendition.getContents();
+        if (contents && contents.length) {
+          excerpt = (contents[0].document.body.innerText || "").replace(/\s+/g, " ").trim().slice(0, 140);
+        }
+      } catch (e) {}
       fetch(cfg.endpoints.bookmarks, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locator_type: "cfi", locator: currentCfi, note: "" })
+        body: JSON.stringify({ locator_type: "cfi", locator: currentCfi, note: excerpt })
       }).then(loadBookmarks);
     });
     if (open) open.addEventListener("click", function () {
@@ -360,7 +427,7 @@
       if (!scrolled) { e.preventDefault(); rendition.prev(); }
     } else if (e.key === "Escape" || e.key === "Backspace") {
       e.preventDefault();
-      window.location.href = "/images/" + cfg.id;
+      window.location.href = "/books/" + cfg.id;
     }
   });
 

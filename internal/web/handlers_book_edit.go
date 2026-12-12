@@ -25,6 +25,14 @@ type bookFormData struct {
 	Error   string
 }
 
+func (s *Server) legacyBookRedirect(w http.ResponseWriter, r *http.Request) {
+	dst := "/books/" + r.PathValue("id")
+	if r.URL.RawQuery != "" {
+		dst += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, dst, http.StatusMovedPermanently)
+}
+
 func (s *Server) loadBookRecord(w http.ResponseWriter, r *http.Request) (*models.Image, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
@@ -158,7 +166,7 @@ func (s *Server) bookCreatePost(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setGhostTags(id, tags)
 	s.writeGhostCover(id, bm)
-	http.Redirect(w, r, fmt.Sprintf("/images/%d", id), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/books/%d", id), http.StatusSeeOther)
 }
 
 func (s *Server) bookEditForm(w http.ResponseWriter, r *http.Request) {
@@ -227,7 +235,7 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setGhostTags(img.ID, tags)
 	s.writeGhostCover(img.ID, bm)
-	http.Redirect(w, r, fmt.Sprintf("/images/%d", img.ID), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/books/%d", img.ID), http.StatusSeeOther)
 }
 
 func (s *Server) bookReviews(id int64) []models.BookReview {
@@ -260,12 +268,12 @@ func (s *Server) bookReviewPost(w http.ResponseWriter, r *http.Request) {
 	rating = min(max(rating, 0), 5)
 	body := strings.TrimSpace(r.FormValue("body"))
 	if rating == 0 && body == "" {
-		http.Redirect(w, r, fmt.Sprintf("/images/%d#reviews", img.ID), http.StatusSeeOther)
+		http.Redirect(w, r, fmt.Sprintf("/books/%d#reviews", img.ID), http.StatusSeeOther)
 		return
 	}
 	_, _ = s.db().Write.Exec(
 		`INSERT INTO book_reviews (image_id, rating, body) VALUES (?, ?, ?)`, img.ID, rating, body)
-	http.Redirect(w, r, fmt.Sprintf("/images/%d#reviews", img.ID), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/books/%d#reviews", img.ID), http.StatusSeeOther)
 }
 
 func (s *Server) bookReviewDelete(w http.ResponseWriter, r *http.Request) {
@@ -279,5 +287,5 @@ func (s *Server) bookReviewDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = s.db().Write.Exec(`DELETE FROM book_reviews WHERE id = ? AND image_id = ?`, reviewID, img.ID)
-	http.Redirect(w, r, fmt.Sprintf("/images/%d#reviews", img.ID), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/books/%d#reviews", img.ID), http.StatusSeeOther)
 }

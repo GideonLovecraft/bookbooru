@@ -10,7 +10,7 @@
 </head>
 <body class="book-reader">
   <header class="reader-bar">
-    <a href="/images/{{.Image.ID}}" class="reader-back">‹ Book</a>
+    <a href="/books/{{.Image.ID}}" class="reader-back">‹ Book</a>
     <div class="reader-heading">
       <strong>{{.Book.Title}}</strong>
       {{if .Book.Author}}<span>{{.Book.Author}}</span>{{end}}
@@ -24,9 +24,15 @@
 
   <div class="reader-toolbar">
     {{if ne .Image.FileType "pdf"}}
-    <button id="font-dec" type="button" title="Smaller text">A−</button>
-    <button id="font-inc" type="button" title="Larger text">A+</button>
+    <select id="font-family" title="Font" aria-label="Font">
+      <option value="Georgia, 'Times New Roman', serif" selected>Georgia</option>
+      <option value="'Times New Roman', serif">Times New Roman</option>
+      <option value="'Segoe UI', sans-serif">Segoe UI</option>
+      <option value="Arial, sans-serif">Arial</option>
+    </select>
     {{end}}
+    <button id="font-dec" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom out{{else}}Smaller text{{end}}">A−</button>
+    <button id="font-inc" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom in{{else}}Larger text{{end}}">A+</button>
     {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
     <button id="spread-btn" type="button">2 pages</button>
     <form id="page-form" class="reader-inline-form" novalidate>
@@ -47,8 +53,14 @@
   {{if eq .Image.FileType "pdf"}}
   <div class="reader-main reader-main-pdf">
     <div id="pdf-stage">
-      <canvas id="pdf-canvas"></canvas>
-      <canvas id="pdf-canvas2" hidden></canvas>
+      <div class="pdf-page-wrap">
+        <canvas id="pdf-canvas"></canvas>
+        <div id="pdf-text-layer" class="pdf-text-layer"></div>
+      </div>
+      <div class="pdf-page-wrap" id="pdf-page2" hidden>
+        <canvas id="pdf-canvas2"></canvas>
+        <div id="pdf-text-layer2" class="pdf-text-layer"></div>
+      </div>
     </div>
     <div class="pdf-nav">
       <button id="pdf-prev" type="button">‹ Prev</button>

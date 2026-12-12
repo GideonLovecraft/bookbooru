@@ -7,7 +7,7 @@
 
 <div class="book-form-page">
   <div class="book-topbar">
-    <a href="{{if .Editing}}/images/{{.ImageID}}{{else}}/{{end}}" class="back-link">‹ {{if .Editing}}Book{{else}}Library{{end}}</a>
+    <a href="{{if .Editing}}/books/{{.ImageID}}{{else}}/{{end}}" class="back-link">‹ {{if .Editing}}Book{{else}}Library{{end}}</a>
   </div>
 
   <h1 class="book-form-title">{{if .Editing}}Edit book{{else}}Add a missing book{{end}}</h1>
@@ -40,7 +40,7 @@
 
     <div class="book-form-actions">
       <button type="submit" class="btn-primary">{{if .Editing}}Save changes{{else}}Create book{{end}}</button>
-      <a class="btn-secondary" href="{{if .Editing}}/images/{{.ImageID}}{{else}}/{{end}}">Cancel</a>
+      <a class="btn-secondary" href="{{if .Editing}}/books/{{.ImageID}}{{else}}/{{end}}">Cancel</a>
     </div>
   </form>
 </div>

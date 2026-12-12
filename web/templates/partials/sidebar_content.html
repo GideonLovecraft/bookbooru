@@ -1,6 +1,6 @@
 {{define "partials/sidebar_content.html"}}
   {{if .SingleImageID}}
-  <form class="sidebar-tag-add" hx-post="/images/{{.SingleImageID}}/tags" hx-swap="none"
+  <form class="sidebar-tag-add" hx-post="/books/{{.SingleImageID}}/tags" hx-swap="none"
         hx-on:htmx:after-request="location.reload()">
     <input name="tag" placeholder="Add tag" autocomplete="off" aria-label="Add tag">
     <button type="submit" title="Add tag">+</button>
