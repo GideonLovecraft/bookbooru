@@ -98,6 +98,36 @@
     }).catch(function () {});
   }
 
+  var annotations = cfg.annotations || [];
+  var annotationDialog = document.getElementById("annotations-dialog");
+  var annotationList = document.getElementById("annotation-list");
+  var annotationOpen = document.getElementById("annotations-btn");
+  var annotationClose = document.getElementById("annotations-close");
+  var annotationAdd = document.getElementById("annotate-add");
+  var pendingSelection = null;
+
+  function applyPdfAnnotations(wrap, pn) {
+    if (!wrap) return;
+    wrap.querySelectorAll(".pdf-annotation").forEach(function (el) { el.remove(); });
+    annotations.forEach(function (ann) {
+      if (ann.locator_type !== "rects") return;
+      var data;
+      try { data = JSON.parse(ann.locator); } catch (e) { return; }
+      if (!data || data.page !== pn || !data.rects) return;
+      data.rects.forEach(function (r) {
+        var mark = document.createElement("div");
+        mark.className = "pdf-annotation";
+        mark.style.left = (r.x * 100) + "%";
+        mark.style.top = (r.y * 100) + "%";
+        mark.style.width = (r.w * 100) + "%";
+        mark.style.height = (r.h * 100) + "%";
+        mark.style.background = ann.color || "#ffd54f";
+        mark.title = ann.note || ann.quote || "";
+        wrap.appendChild(mark);
+      });
+    });
+  }
+
   function renderPage(page, target, context, width, height, highlight, layer) {
     var base = page.getViewport({ scale: 1 });
     var scale = Math.max(0.4, Math.min(3, width / base.width, height / base.height)) * zoom;
@@ -108,6 +138,8 @@
     target.style.width = viewport.width + "px";
     target.style.height = viewport.height + "px";
     target.hidden = false;
+    var wrap = target.closest(".pdf-page-wrap");
+    if (wrap) wrap.dataset.page = String(page.pageNumber);
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (layer) {
       layer.innerHTML = "";
@@ -158,7 +190,10 @@
       });
     });
     Promise.all(work).then(function () {
-      if (token === renderToken) saveProgress(false);
+      if (token !== renderToken) return;
+      applyPdfAnnotations(canvas.closest(".pdf-page-wrap"), pages[0]);
+      if (pages[1]) applyPdfAnnotations(canvas2.closest(".pdf-page-wrap"), pages[1]);
+      saveProgress(false);
     }).catch(function () {});
   }
 
@@ -322,6 +357,121 @@
       .then(function (r) { return r.json(); })
       .then(renderBookmarks)
       .catch(function () {});
+  }
+
+  function capturePdfSelection() {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+    var range = sel.getRangeAt(0);
+    var node = range.commonAncestorContainer;
+    var el = node.nodeType === 3 ? node.parentElement : node;
+    var wrap = el && el.closest ? el.closest(".pdf-page-wrap") : null;
+    if (!wrap) return;
+    var pn = parseInt(wrap.dataset.page || "", 10);
+    if (!pn) return;
+    var wr = wrap.getBoundingClientRect();
+    if (!wr.width || !wr.height) return;
+    var rects = [];
+    Array.prototype.forEach.call(range.getClientRects(), function (r) {
+      if (r.width < 1 || r.height < 1) return;
+      rects.push({
+        x: Math.max(0, (r.left - wr.left) / wr.width),
+        y: Math.max(0, (r.top - wr.top) / wr.height),
+        w: Math.min(1, r.width / wr.width),
+        h: Math.min(1, r.height / wr.height)
+      });
+    });
+    if (!rects.length) return;
+    pendingSelection = {
+      locator: JSON.stringify({ page: pn, rects: rects }),
+      quote: sel.toString()
+    };
+    if (annotationAdd) annotationAdd.disabled = false;
+  }
+
+  document.addEventListener("mouseup", function () {
+    setTimeout(capturePdfSelection, 30);
+  });
+
+  function renderAnnotations() {
+    if (!annotationList) return;
+    annotationList.innerHTML = "";
+    if (!annotations.length) {
+      var empty = document.createElement("p");
+      empty.className = "reader-msg";
+      empty.textContent = "No highlights yet. Select text, then press Highlight.";
+      annotationList.appendChild(empty);
+      return;
+    }
+    annotations.forEach(function (ann) {
+      var data = null;
+      try { data = JSON.parse(ann.locator); } catch (e) {}
+      var row = document.createElement("div");
+      row.className = "bookmark-row";
+      var go = document.createElement("button");
+      go.type = "button";
+      go.className = "bookmark-go";
+      go.textContent = data && data.page ? "p. " + data.page : "Go";
+      go.addEventListener("click", function () {
+        if (data && data.page) render(data.page);
+        if (annotationDialog) annotationDialog.close();
+      });
+      var text = document.createElement("span");
+      text.className = "bookmark-note";
+      text.textContent = (ann.quote || "(highlight)") + (ann.note ? " — " + ann.note : "");
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "bookmark-del";
+      del.textContent = "×";
+      del.addEventListener("click", function () {
+        fetch(cfg.endpoints.annotations + "/" + ann.id, { method: "DELETE" }).then(loadAnnotations);
+      });
+      row.appendChild(go);
+      row.appendChild(text);
+      row.appendChild(del);
+      annotationList.appendChild(row);
+    });
+  }
+
+  function loadAnnotations() {
+    fetch(cfg.endpoints.annotations)
+      .then(function (r) { return r.json(); })
+      .then(function (rows) {
+        annotations = rows || [];
+        applyPdfAnnotations(canvas.closest(".pdf-page-wrap"), pageNum);
+        if (twoPages) applyPdfAnnotations(canvas2.closest(".pdf-page-wrap"), pageNum + 1);
+        renderAnnotations();
+      })
+      .catch(function () {});
+  }
+
+  if (annotationOpen) {
+    renderAnnotations();
+    loadAnnotations();
+    if (annotationAdd) annotationAdd.addEventListener("click", function () {
+      if (!pendingSelection) return;
+      var note = window.prompt("Note (optional)") || "";
+      fetch(cfg.endpoints.annotations, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locator_type: "rects",
+          locator: pendingSelection.locator,
+          quote: pendingSelection.quote.slice(0, 2000),
+          note: note,
+          color: "#ffd54f"
+        })
+      }).then(function (r) { return r.json(); }).then(function () {
+        pendingSelection = null;
+        annotationAdd.disabled = true;
+        loadAnnotations();
+      });
+    });
+    annotationOpen.addEventListener("click", function () {
+      loadAnnotations();
+      annotationDialog.showModal();
+    });
+    if (annotationClose) annotationClose.addEventListener("click", function () { annotationDialog.close(); });
   }
 
   if (list) {

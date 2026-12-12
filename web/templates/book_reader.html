@@ -19,6 +19,10 @@
       {{if ne .Image.FileType "pdf"}}<button id="toc-btn" type="button">Contents</button>{{end}}
       <button id="bookmarks-btn" type="button">Bookmarks</button>
       <button id="bookmark-add" type="button">+ Bookmark</button>
+      {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
+      <button id="annotations-btn" type="button">Highlights</button>
+      <button id="annotate-add" type="button" disabled>Highlight</button>
+      {{end}}
     </div>
   </header>
 
@@ -103,6 +107,11 @@
     <div id="bookmark-list" class="bookmark-list"></div>
   </dialog>
 
+  <dialog id="annotations-dialog" class="bookmarks-dialog">
+    <div class="reader-toc-head">Highlights <button id="annotations-close" type="button">×</button></div>
+    <div id="annotation-list" class="bookmark-list"></div>
+  </dialog>
+
   <script>
     window.BOOKBOORU_READER = {
       id: {{.Image.ID}},
@@ -112,9 +121,11 @@
       locator: "{{.ProgressLocator}}",
       locatorType: "{{.ProgressLocatorType}}",
       bookmarks: {{.BookmarksJSON}},
+      annotations: {{.AnnotationsJSON}},
       endpoints: {
         progress: "/read/{{.Image.ID}}/progress",
-        bookmarks: "/read/{{.Image.ID}}/bookmarks"
+        bookmarks: "/read/{{.Image.ID}}/bookmarks",
+        annotations: "/read/{{.Image.ID}}/annotations"
       }
     };
   </script>

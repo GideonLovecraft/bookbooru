@@ -234,6 +234,7 @@
     });
     applyRendition(rendition);
     rendition.on("relocated", onRelocated);
+    bindAnnotationEvents(rendition);
     scrollBtn.textContent = scrolled ? "Paginate" : "Scroll";
     if (spreadBtn) spreadBtn.disabled = scrolled;
     if (pager) pager.style.display = scrolled ? "none" : "";
@@ -454,6 +455,129 @@
     });
     if (close) close.addEventListener("click", function () { dialog.close(); });
   }
+
+  var annotations = cfg.annotations || [];
+  var annotationDialog = document.getElementById("annotations-dialog");
+  var annotationList = document.getElementById("annotation-list");
+  var annotationOpen = document.getElementById("annotations-btn");
+  var annotationClose = document.getElementById("annotations-close");
+  var annotationAdd = document.getElementById("annotate-add");
+  var pendingSelection = null;
+
+  function applyAnnotations(r) {
+    if (!r || !r.annotations) return;
+    r.__appliedAnnotations = r.__appliedAnnotations || {};
+    annotations.forEach(function (ann) {
+      if (ann.locator_type !== "cfi" || !ann.locator || ann.locator.indexOf("epubcfi(") !== 0) return;
+      if (r.__appliedAnnotations[ann.id]) return;
+      r.__appliedAnnotations[ann.id] = true;
+      try {
+        r.annotations.highlight(ann.locator, { note: ann.note || "" }, null,
+          "book-annotation-" + ann.id,
+          { fill: ann.color || "#ffd54f", "fill-opacity": "0.38" });
+      } catch (e) {}
+    });
+  }
+
+  function bindAnnotationEvents(r) {
+    try {
+      r.on("selected", function (cfiRange, contents) {
+        var quote = "";
+        try { quote = contents.window.getSelection().toString(); } catch (e) {}
+        if (!cfiRange || !quote) return;
+        pendingSelection = { cfi: cfiRange, quote: quote };
+        if (annotationAdd) annotationAdd.disabled = false;
+      });
+      r.on("rendered", function () { applyAnnotations(r); });
+    } catch (e) {}
+  }
+
+  function renderAnnotations() {
+    if (!annotationList) return;
+    annotationList.innerHTML = "";
+    if (!annotations.length) {
+      var empty = document.createElement("p");
+      empty.className = "reader-msg";
+      empty.textContent = "No highlights yet. Select text, then press Highlight.";
+      annotationList.appendChild(empty);
+      return;
+    }
+    annotations.forEach(function (ann) {
+      var row = document.createElement("div");
+      row.className = "bookmark-row";
+      var go = document.createElement("button");
+      go.type = "button";
+      go.className = "bookmark-go";
+      go.textContent = "Go";
+      go.addEventListener("click", function () {
+        if (ann.locator) rendition.display(ann.locator);
+        if (annotationDialog) annotationDialog.close();
+      });
+      var text = document.createElement("span");
+      text.className = "bookmark-note";
+      text.textContent = (ann.quote || "(highlight)") + (ann.note ? " — " + ann.note : "");
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "bookmark-del";
+      del.textContent = "×";
+      del.addEventListener("click", function () {
+        try { rendition.annotations.remove(ann.locator, "highlight"); } catch (e) {}
+        fetch(cfg.endpoints.annotations + "/" + ann.id, { method: "DELETE" })
+          .then(loadAnnotations);
+      });
+      row.appendChild(go);
+      row.appendChild(text);
+      row.appendChild(del);
+      annotationList.appendChild(row);
+    });
+  }
+
+  function loadAnnotations() {
+    fetch(cfg.endpoints.annotations)
+      .then(function (r) { return r.json(); })
+      .then(function (rows) {
+        annotations = rows || [];
+        if (rendition) {
+          rendition.__appliedAnnotations = {};
+          applyAnnotations(rendition);
+        }
+        renderAnnotations();
+      })
+      .catch(function () {});
+  }
+
+  function bindAnnotationUI() {
+    if (!annotationOpen) return;
+    renderAnnotations();
+    loadAnnotations();
+    if (annotationAdd) annotationAdd.addEventListener("click", function () {
+      if (!pendingSelection) return;
+      var note = window.prompt("Note (optional)") || "";
+      fetch(cfg.endpoints.annotations, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locator_type: "cfi",
+          locator: pendingSelection.cfi,
+          quote: pendingSelection.quote.slice(0, 2000),
+          note: note,
+          color: "#ffd54f"
+        })
+      }).then(function (r) { return r.json(); }).then(function () {
+        pendingSelection = null;
+        annotationAdd.disabled = true;
+        loadAnnotations();
+      });
+    });
+    annotationOpen.addEventListener("click", function () {
+      loadAnnotations();
+      annotationDialog.showModal();
+    });
+    if (annotationClose) annotationClose.addEventListener("click", function () { annotationDialog.close(); });
+  }
+
+  bindAnnotationEvents(rendition);
+  bindAnnotationUI();
 
   document.addEventListener("keydown", function (e) {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;

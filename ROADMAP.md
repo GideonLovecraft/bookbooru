@@ -16,17 +16,17 @@
 - Controlled book status.
 
 - Metadata search across title, author, series, year; author/series browse pages.
+- EPUB and PDF persistent highlights with notes, jump and delete.
 
 ## Next
 
-1. **Full-text search**
-   - FTS5 index over book text, rebuild job, jump to match.
+1. **FB2/HTML highlights**
+   - Same annotation API for the DOM-based readers.
 
-2. **Reader annotations**
-   - Persistent highlights/notes; not just find highlighting.
-
-3. **Book page reader-first**
+2. **Book page reader-first**
    - Reading as the primary surface; metadata/tags in a collapsible panel.
+
+3. **Full-text search** — dropped for now; too costly for the library size.
 
 ## Later
 

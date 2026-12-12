@@ -320,6 +320,14 @@ body.book-reader {
   box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
 }
 
+.pdf-annotation {
+  position: absolute;
+  z-index: 1;
+  border-radius: 2px;
+  opacity: .38;
+  pointer-events: none;
+}
+
 .pdf-text-layer {
   position: absolute;
   inset: 0;
