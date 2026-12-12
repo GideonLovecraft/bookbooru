@@ -32,3 +32,6 @@ coverage.out
 .vscode/
 .trae/
 .idea/
+
+# Windows locked-build backup
+*.exe~

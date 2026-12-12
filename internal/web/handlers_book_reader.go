@@ -92,13 +92,6 @@ func (s *Server) bookReaderHandler(w http.ResponseWriter, r *http.Request) {
 
 	var content string
 	switch img.FileType {
-	case models.FileTypeEPUB:
-		rendered, renderErr := book.RenderEPUB(img.CanonicalPath, fmt.Sprintf("/read/%d/asset/", img.ID))
-		if renderErr != nil {
-			content = `<p class="reader-msg">This EPUB could not be rendered: ` + template.HTMLEscapeString(renderErr.Error()) + `</p>`
-		} else {
-			content = rendered
-		}
 	case models.FileTypeHTML:
 		if f, openErr := os.Open(img.CanonicalPath); openErr == nil {
 			raw, _ := io.ReadAll(io.LimitReader(f, 4<<20))
@@ -118,21 +111,6 @@ func (s *Server) bookReaderHandler(w http.ResponseWriter, r *http.Request) {
 		BookmarksJSON:   template.JS(rawBookmarks),
 	}
 	s.renderTemplate(w, "book_reader.html", data)
-}
-
-func (s *Server) bookAssetHandler(w http.ResponseWriter, r *http.Request) {
-	img, ok := s.loadBookImage(w, r)
-	if !ok {
-		return
-	}
-	data, ctype, err := book.ReadAsset(img.CanonicalPath, r.PathValue("path"))
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", ctype)
-	w.Header().Set("Cache-Control", "private, max-age=3600")
-	_, _ = w.Write(data)
 }
 
 func (s *Server) bookFileHandler(w http.ResponseWriter, r *http.Request) {

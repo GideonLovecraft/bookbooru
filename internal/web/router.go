@@ -440,7 +440,6 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /images/{id}/pages", s.pagesGridHandler)
 	rt.read("GET /read/{id}", s.bookReaderHandler)
 	rt.free("GET /read/{id}/file", s.bookFileHandler)
-	rt.free("GET /read/{id}/asset/{path...}", s.bookAssetHandler)
 	rt.read("POST /read/{id}/progress", s.bookProgressPost)
 	rt.read("GET /read/{id}/bookmarks", s.bookBookmarksGet)
 	rt.read("POST /read/{id}/bookmarks", s.bookBookmarksPost)

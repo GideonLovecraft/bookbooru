@@ -33,6 +33,11 @@
     <div id="toc-list"></div>
   </aside>
 
+  {{if eq .Image.FileType "epub"}}
+  <main class="reader-main reader-main-epub">
+    <div id="viewer"></div>
+  </main>
+  {{else}}
   <main class="reader-main">
     {{if .Content}}
     <article id="book-content" class="book-content">{{.Content}}</article>
@@ -40,6 +45,7 @@
     <p class="reader-msg">This format does not have an in-browser reader yet. Use <a href="/read/{{.Image.ID}}/file">the file</a>.</p>
     {{end}}
   </main>
+  {{end}}
 
   <dialog id="bookmarks-dialog" class="bookmarks-dialog">
     <div class="reader-toc-head">Bookmarks <button id="bookmarks-close" type="button">×</button></div>
@@ -49,8 +55,10 @@
   <script>
     window.BOOKBOORU_READER = {
       id: {{.Image.ID}},
-      type: {{printf "%q" .Image.FileType}},
+      type: "{{.Image.FileType}}",
       percent: {{.ProgressPercent}},
+      file: "/read/{{.Image.ID}}/file",
+      locator: "{{.ProgressLocator}}",
       bookmarks: {{.BookmarksJSON}},
       endpoints: {
         progress: "/read/{{.Image.ID}}/progress",
@@ -58,7 +66,12 @@
       }
     };
   </script>
+  {{if eq .Image.FileType "epub"}}
+  <script src="{{static "/static/vendor/epub.min.js"}}"></script>
+  <script src="{{static "/static/reader_epub.js"}}"></script>
+  {{else}}
   <script src="{{static "/static/reader.js"}}" defer></script>
+  {{end}}
   {{end}}
 </body>
 </html>

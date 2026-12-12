@@ -15,6 +15,10 @@ Fork monbooru as **bookbooru**. Keep its spine — Go single binary, embedded as
 - No ffmpeg. Covers are decoded and resized in Go (`golang.org/x/image/draw`, already a dependency).
 - The loader/scraper is a separate optional repo, later. The library core never touches AO3.
 
+## Engineering rule
+
+Steal working implementations before writing any: npm/Go libraries, existing code from sibling projects, vendored with its license. Write only the glue. Do not reimplement a parser, renderer or viewer that a maintained library already provides. A fallback is kept only while it earns its maintenance.
+
 ## Repo layout
 
 ```

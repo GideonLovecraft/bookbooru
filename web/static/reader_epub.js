@@ -1,0 +1,225 @@
+(function () {
+  "use strict";
+
+  var cfg = window.BOOKBOORU_READER;
+  if (!cfg || cfg.type !== "epub") return;
+
+  var viewer = document.getElementById("viewer");
+  var progressLabel = document.getElementById("reader-progress");
+  if (typeof ePub === "undefined") {
+    if (viewer) viewer.textContent = "epub.js failed to load.";
+    return;
+  }
+
+  var book = ePub(cfg.file);
+  var rendition = book.renderTo(viewer, {
+    width: "100%",
+    height: "100%",
+    flow: "paginated",
+    spread: "auto"
+  });
+
+  rendition.themes.default({
+    body: {
+      background: "#12141a",
+      color: "#e5e7eb",
+      "font-family": "Georgia, 'Times New Roman', serif",
+      "line-height": "1.7",
+      padding: "0 6%"
+    },
+    a: { color: "#93c5fd" },
+    img: { "max-width": "100%", height: "auto" },
+    "::selection": { background: "#3b82f6" }
+  });
+
+  var currentCfi = cfg.locator || "";
+  var initialCfi = currentCfi.indexOf("epubcfi(") === 0 ? currentCfi : "";
+  if (!initialCfi) currentCfi = "";
+  var locationsReady = false;
+  var lastSave = 0;
+
+  function percentOf(cfi) {
+    if (!locationsReady || !cfi) return 0;
+    try {
+      var value = book.locations.percentageFromCfi(cfi);
+      return isNaN(value) ? 0 : value;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function showPercent(value) {
+    if (progressLabel) progressLabel.textContent = Math.round(value * 100) + "%";
+  }
+
+  function saveProgress(cfi, keepalive) {
+    if (!cfi) return;
+    var body = JSON.stringify({
+      locator_type: "cfi",
+      locator: cfi,
+      percent: percentOf(cfi)
+    });
+    if (keepalive && navigator.sendBeacon) {
+      navigator.sendBeacon(cfg.endpoints.progress, new Blob([body], { type: "application/json" }));
+      return;
+    }
+    fetch(cfg.endpoints.progress, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: body
+    }).catch(function () {});
+  }
+
+  rendition.on("relocated", function (location) {
+    currentCfi = location.start.cfi;
+    var value = percentOf(currentCfi);
+    showPercent(value);
+    if (Date.now() - lastSave > 1500) {
+      lastSave = Date.now();
+      saveProgress(currentCfi, false);
+    }
+  });
+
+  book.ready.then(function () {
+    return book.locations.generate(1600);
+  }).then(function () {
+    locationsReady = true;
+    if (currentCfi) {
+      showPercent(percentOf(currentCfi));
+    } else if (cfg.percent > 0) {
+      try {
+        var cfi = book.locations.cfiFromPercentage(Math.min(1, Math.max(0, cfg.percent)));
+        if (cfi) rendition.display(cfi);
+      } catch (e) {}
+    }
+  }).catch(function () {});
+
+  if (initialCfi) {
+    rendition.display(initialCfi).catch(function () { rendition.display(); });
+  } else {
+    rendition.display();
+  }
+
+  function flattenToc(items, depth, out) {
+    (items || []).forEach(function (item) {
+      out.push({ href: item.href, label: item.label || "", depth: depth });
+      flattenToc(item.subitems, depth + 1, out);
+    });
+  }
+
+  var tocPanel = document.getElementById("toc-panel");
+  var tocList = document.getElementById("toc-list");
+  book.loaded.navigation.then(function (nav) {
+    var entries = [];
+    flattenToc(nav.toc, 0, entries);
+    entries.forEach(function (entry) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "toc-entry toc-h" + Math.min(entry.depth + 1, 3);
+      button.textContent = entry.label;
+      button.addEventListener("click", function () {
+        rendition.display(entry.href);
+        if (tocPanel) tocPanel.hidden = true;
+      });
+      tocList.appendChild(button);
+    });
+    var tocBtn = document.getElementById("toc-btn");
+    var tocClose = document.getElementById("toc-close");
+    if (tocBtn) tocBtn.addEventListener("click", function () { tocPanel.hidden = !tocPanel.hidden; });
+    if (tocClose) tocClose.addEventListener("click", function () { tocPanel.hidden = true; });
+  }).catch(function () {});
+
+  var dialog = document.getElementById("bookmarks-dialog");
+  var list = document.getElementById("bookmark-list");
+  var add = document.getElementById("bookmark-add");
+  var open = document.getElementById("bookmarks-btn");
+  var close = document.getElementById("bookmarks-close");
+
+  function bookmarkCfi(bookmark) {
+    if (bookmark.locator && bookmark.locator.indexOf("epubcfi(") === 0) return bookmark.locator;
+    var pct = parseFloat(bookmark.locator);
+    if (!isNaN(pct) && locationsReady) {
+      try {
+        return book.locations.cfiFromPercentage(Math.min(1, Math.max(0, pct)));
+      } catch (e) {}
+    }
+    return "";
+  }
+
+  function renderBookmarks(bookmarks) {
+    if (!list) return;
+    list.innerHTML = "";
+    if (!bookmarks.length) {
+      var empty = document.createElement("p");
+      empty.className = "reader-msg";
+      empty.textContent = "No bookmarks yet.";
+      list.appendChild(empty);
+      return;
+    }
+    bookmarks.forEach(function (bookmark) {
+      var row = document.createElement("div");
+      row.className = "bookmark-row";
+      var go = document.createElement("button");
+      go.type = "button";
+      go.className = "bookmark-go";
+      var cfi = bookmarkCfi(bookmark);
+      var pct = cfi ? percentOf(cfi) : parseFloat(bookmark.locator);
+      go.textContent = !isNaN(pct) && pct >= 0 ? Math.round(pct * 100) + "%" : "Go";
+      go.addEventListener("click", function () {
+        if (cfi) rendition.display(cfi);
+        if (dialog) dialog.close();
+      });
+      var note = document.createElement("span");
+      note.className = "bookmark-note";
+      note.textContent = bookmark.note || bookmark.created_at || "";
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "bookmark-del";
+      del.textContent = "×";
+      del.addEventListener("click", function () {
+        fetch(cfg.endpoints.bookmarks + "/" + bookmark.id, { method: "DELETE" }).then(loadBookmarks);
+      });
+      row.appendChild(go);
+      row.appendChild(note);
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+  }
+
+  function loadBookmarks() {
+    fetch(cfg.endpoints.bookmarks)
+      .then(function (r) { return r.json(); })
+      .then(renderBookmarks)
+      .catch(function () {});
+  }
+
+  if (list) {
+    loadBookmarks();
+    if (add) add.addEventListener("click", function () {
+      if (!currentCfi) return;
+      fetch(cfg.endpoints.bookmarks, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locator_type: "cfi", locator: currentCfi, note: "" })
+      }).then(loadBookmarks);
+    });
+    if (open) open.addEventListener("click", function () {
+      loadBookmarks();
+      dialog.showModal();
+    });
+    if (close) close.addEventListener("click", function () { dialog.close(); });
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") {
+      rendition.next();
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      rendition.prev();
+    }
+  });
+
+  window.addEventListener("beforeunload", function () {
+    saveProgress(currentCfi, true);
+  });
+})();
