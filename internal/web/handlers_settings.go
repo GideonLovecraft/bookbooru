@@ -462,6 +462,11 @@ func (s *Server) settingsGeneralPost(w http.ResponseWriter, r *http.Request) {
 		if fit := r.FormValue("thumbnail_fit"); fit == "square" || fit == "natural" {
 			c.UI.ThumbnailFit = fit
 		}
+		languages := config.NormalizeBookLanguages([]string{r.FormValue("book_languages")})
+		if len(languages) == 0 {
+			languages = config.DefaultBookLanguages()
+		}
+		c.UI.BookLanguages = languages
 		autoMeta = c.Gallery.AutoMetaTags
 		return nil
 	}); err != nil {

@@ -365,8 +365,30 @@ const (
 var AllScopes = []string{ScopeRead, ScopeWrite, ScopeDelete}
 
 type UIConfig struct {
-	PageSize     int    `toml:"page_size"`
-	ThumbnailFit string `toml:"thumbnail_fit"`
+	PageSize      int      `toml:"page_size"`
+	ThumbnailFit  string   `toml:"thumbnail_fit"`
+	BookLanguages []string `toml:"book_languages"`
+}
+
+var defaultBookLanguages = []string{"en", "ru"}
+
+func DefaultBookLanguages() []string { return slices.Clone(defaultBookLanguages) }
+
+// NormalizeBookLanguages trims, lowercases and deduplicates language codes.
+func NormalizeBookLanguages(in []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(in))
+	for _, raw := range in {
+		for _, part := range strings.Split(raw, ",") {
+			code := strings.ToLower(strings.TrimSpace(part))
+			if code == "" || seen[code] {
+				continue
+			}
+			seen[code] = true
+			out = append(out, code)
+		}
+	}
+	return out
 }
 
 // DesktopConfig holds only the tray switch: start-at-login and the menu
@@ -548,8 +570,9 @@ func Default() *Config {
 			SessionLifetimeDays: defaultSessionLifetimeDays,
 		},
 		UI: UIConfig{
-			PageSize:     defaultPageSize,
-			ThumbnailFit: defaultThumbnailFit,
+			PageSize:      defaultPageSize,
+			ThumbnailFit:  defaultThumbnailFit,
+			BookLanguages: slices.Clone(defaultBookLanguages),
 		},
 		Log: LogConfig{
 			Level: "warn",
@@ -1021,6 +1044,10 @@ func validate(cfg *Config) error {
 	}
 	if cfg.UI.ThumbnailFit != "square" {
 		cfg.UI.ThumbnailFit = defaultThumbnailFit
+	}
+	cfg.UI.BookLanguages = NormalizeBookLanguages(cfg.UI.BookLanguages)
+	if len(cfg.UI.BookLanguages) == 0 {
+		cfg.UI.BookLanguages = slices.Clone(defaultBookLanguages)
 	}
 	// Zero would reach net/http as MaxAge 0, which means a session cookie.
 	if cfg.Auth.SessionLifetimeDays <= 0 {

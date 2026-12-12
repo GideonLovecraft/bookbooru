@@ -53,9 +53,12 @@ func templateFuncs() template.FuncMap {
 			}
 			return m
 		},
-		"catDefault":      tags.DefaultCategoryColor,
-		"isVideo":         gallery.IsVideoType,
-		"bookStatusLabel": book.StatusLabel,
+		"catDefault":        tags.DefaultCategoryColor,
+		"isVideo":           gallery.IsVideoType,
+		"bookStatusLabel":   book.StatusLabel,
+		"bookRatingLabel":   book.RatingLabel,
+		"bookLanguageLabel": bookLanguageLabel,
+		"join":              strings.Join,
 		"bookTypeLabel": func(s string) string {
 			switch s {
 			case "short_story":

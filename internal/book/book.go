@@ -224,6 +224,38 @@ func NormalizeStatus(s string) string {
 	}
 }
 
+func NormalizeRating(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "", "none", "unrated", "not rated", "unknown":
+		return ""
+	case "general", "g":
+		return "general"
+	case "teen", "teen and up", "t":
+		return "teen"
+	case "mature", "m":
+		return "mature"
+	case "explicit", "e":
+		return "explicit"
+	default:
+		return strings.ToLower(strings.TrimSpace(s))
+	}
+}
+
+func RatingLabel(s string) string {
+	switch NormalizeRating(s) {
+	case "general":
+		return "General"
+	case "teen":
+		return "Teen"
+	case "mature":
+		return "Mature"
+	case "explicit":
+		return "Explicit"
+	default:
+		return "Not rated"
+	}
+}
+
 func StatusLabel(s string) string {
 	switch NormalizeStatus(s) {
 	case "complete":

@@ -39,8 +39,20 @@
       </label>
       <label>Series<input name="series" value="{{.Book.Series}}"></label>
       <label>Series index<input name="series_index" value="{{.Book.SeriesIndex}}"></label>
-      <label>Language<input name="language" value="{{.Book.Language}}"></label>
-      <label>Rating<input name="rating" value="{{.Book.Rating}}" placeholder="General / Mature / Explicit"></label>
+      <label>Language
+        <select name="language">
+          {{range .Languages}}<option value="{{.Code}}" {{if eq $.Book.Language .Code}}selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <label>Rating
+        <select name="rating">
+          <option value="" {{if eq .Book.Rating ""}}selected{{end}}>Not rated</option>
+          <option value="general" {{if eq .Book.Rating "general"}}selected{{end}}>General</option>
+          <option value="teen" {{if eq .Book.Rating "teen"}}selected{{end}}>Teen</option>
+          <option value="mature" {{if eq .Book.Rating "mature"}}selected{{end}}>Mature</option>
+          <option value="explicit" {{if eq .Book.Rating "explicit"}}selected{{end}}>Explicit</option>
+        </select>
+      </label>
     </div>
 
     <label>Summary<textarea name="summary" rows="5">{{.Book.Summary}}</textarea></label>

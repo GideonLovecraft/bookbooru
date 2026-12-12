@@ -21,11 +21,78 @@ import (
 
 type bookFormData struct {
 	baseData
-	Editing bool
-	ImageID int64
-	Book    models.BookMetadata
-	Tags    string
-	Error   string
+	Editing   bool
+	ImageID   int64
+	Book      models.BookMetadata
+	Languages []bookLanguage
+	Tags      string
+	Error     string
+}
+
+type bookLanguage struct {
+	Code  string
+	Label string
+}
+
+func bookLanguageLabel(code string) string {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "en":
+		return "English"
+	case "ru":
+		return "Russian"
+	case "la":
+		return "Latin"
+	case "el":
+		return "Greek"
+	case "de":
+		return "German"
+	case "fr":
+		return "French"
+	case "es":
+		return "Spanish"
+	case "it":
+		return "Italian"
+	case "uk":
+		return "Ukrainian"
+	case "pl":
+		return "Polish"
+	case "pt":
+		return "Portuguese"
+	case "zh":
+		return "Chinese"
+	case "ja":
+		return "Japanese"
+	case "ar":
+		return "Arabic"
+	case "he":
+		return "Hebrew"
+	case "tr":
+		return "Turkish"
+	default:
+		return code
+	}
+}
+
+func (s *Server) bookLanguageChoices(current string) []bookLanguage {
+	codes := s.cfgSnapshot().UI.BookLanguages
+	if len(codes) == 0 {
+		codes = []string{"en", "ru"}
+	}
+	out := []bookLanguage{{Code: "", Label: "Unknown"}}
+	seen := map[string]bool{"": true}
+	for _, code := range codes {
+		code = strings.ToLower(strings.TrimSpace(code))
+		if code == "" || seen[code] {
+			continue
+		}
+		seen[code] = true
+		out = append(out, bookLanguage{Code: code, Label: bookLanguageLabel(code)})
+	}
+	current = strings.ToLower(strings.TrimSpace(current))
+	if current != "" && !seen[current] {
+		out = append(out, bookLanguage{Code: current, Label: bookLanguageLabel(current)})
+	}
+	return out
 }
 
 func (s *Server) legacyBookRedirect(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +119,8 @@ func (s *Server) loadBookRecord(w http.ResponseWriter, r *http.Request) (*models
 
 func (s *Server) bookNewForm(w http.ResponseWriter, r *http.Request) {
 	s.renderTemplate(w, "book_form.html", bookFormData{
-		baseData: s.base(r, "gallery", "Add book - "+s.booruName()),
+		baseData:  s.base(r, "gallery", "Add book - "+s.booruName()),
+		Languages: s.bookLanguageChoices(""),
 	})
 }
 
@@ -63,9 +131,9 @@ func parseBookForm(r *http.Request) (models.BookMetadata, string) {
 		BookType:    book.NormalizeType(r.FormValue("book_type")),
 		Series:      strings.TrimSpace(r.FormValue("series")),
 		SeriesIndex: strings.TrimSpace(r.FormValue("series_index")),
-		Language:    strings.TrimSpace(r.FormValue("language")),
+		Language:    strings.ToLower(strings.TrimSpace(r.FormValue("language"))),
 		Summary:     strings.TrimSpace(r.FormValue("summary")),
-		Rating:      strings.TrimSpace(r.FormValue("rating")),
+		Rating:      book.NormalizeRating(r.FormValue("rating")),
 		Status:      book.NormalizeStatus(r.FormValue("status")),
 	}
 	return bm, strings.TrimSpace(r.FormValue("tags"))
@@ -208,20 +276,22 @@ func (s *Server) bookCreatePost(w http.ResponseWriter, r *http.Request) {
 	bm, tags := parseBookForm(r)
 	if bm.Title == "" {
 		s.renderTemplate(w, "book_form.html", bookFormData{
-			baseData: s.base(r, "gallery", "Add book - "+s.booruName()),
-			Book:     bm,
-			Tags:     tags,
-			Error:    "A title is required.",
+			baseData:  s.base(r, "gallery", "Add book - "+s.booruName()),
+			Book:      bm,
+			Languages: s.bookLanguageChoices(bm.Language),
+			Tags:      tags,
+			Error:     "A title is required.",
 		})
 		return
 	}
 	id, err := s.insertGhost(bm)
 	if err != nil {
 		s.renderTemplate(w, "book_form.html", bookFormData{
-			baseData: s.base(r, "gallery", "Add book - "+s.booruName()),
-			Book:     bm,
-			Tags:     tags,
-			Error:    "Could not create the book: " + err.Error(),
+			baseData:  s.base(r, "gallery", "Add book - "+s.booruName()),
+			Book:      bm,
+			Languages: s.bookLanguageChoices(bm.Language),
+			Tags:      tags,
+			Error:     "Could not create the book: " + err.Error(),
 		})
 		return
 	}
@@ -247,11 +317,12 @@ func (s *Server) bookEditForm(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.renderTemplate(w, "book_form.html", bookFormData{
-		baseData: s.base(r, "gallery", "Edit "+bm.Title+" - "+s.booruName()),
-		Editing:  true,
-		ImageID:  img.ID,
-		Book:     *bm,
-		Tags:     strings.Join(tags, ", "),
+		baseData:  s.base(r, "gallery", "Edit "+bm.Title+" - "+s.booruName()),
+		Editing:   true,
+		ImageID:   img.ID,
+		Book:      *bm,
+		Languages: s.bookLanguageChoices(bm.Language),
+		Tags:      strings.Join(tags, ", "),
 	})
 }
 
@@ -266,23 +337,25 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 	bm, tags := parseBookForm(r)
 	if bm.Title == "" {
 		s.renderTemplate(w, "book_form.html", bookFormData{
-			baseData: s.base(r, "gallery", "Edit book - "+s.booruName()),
-			Editing:  true,
-			ImageID:  img.ID,
-			Book:     bm,
-			Tags:     tags,
-			Error:    "A title is required.",
+			baseData:  s.base(r, "gallery", "Edit book - "+s.booruName()),
+			Editing:   true,
+			ImageID:   img.ID,
+			Book:      bm,
+			Languages: s.bookLanguageChoices(bm.Language),
+			Tags:      tags,
+			Error:     "A title is required.",
 		})
 		return
 	}
 	if err := s.updateGhost(img.ID, bm); err != nil {
 		s.renderTemplate(w, "book_form.html", bookFormData{
-			baseData: s.base(r, "gallery", "Edit book - "+s.booruName()),
-			Editing:  true,
-			ImageID:  img.ID,
-			Book:     bm,
-			Tags:     tags,
-			Error:    "Could not save: " + err.Error(),
+			baseData:  s.base(r, "gallery", "Edit book - "+s.booruName()),
+			Editing:   true,
+			ImageID:   img.ID,
+			Book:      bm,
+			Languages: s.bookLanguageChoices(bm.Language),
+			Tags:      tags,
+			Error:     "Could not save: " + err.Error(),
 		})
 		return
 	}

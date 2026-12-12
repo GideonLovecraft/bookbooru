@@ -58,6 +58,11 @@
         {{template "partials/range_field.html" dict "Name" "max_file_size_mb" "Label" "Max file size (MB)" "Min" 1 "Max" 5120 "Step" 1 "Value" $cfg.Gallery.MaxFileSizeMB "Ticks" (list 512 1024 2048 3072 4096 5120) "Hint" $sizeHint "Pinned" ($cfg.EnvPinned "gallery.max_file_size_mb")}}
         {{template "partials/range_field.html" dict "Name" "page_size" "Label" "Default page size" "Min" 1 "Max" 100 "Step" 1 "Value" $cfg.UI.PageSize "Ticks" (list 20 40 60 80 100)}}
         <div class="field">
+          <label>Book languages</label>
+          <input type="text" name="book_languages" value="{{join $cfg.UI.BookLanguages ", "}}" placeholder="en, ru, la, el">
+          <span class="field-hint">Comma-separated language codes. English and Russian are the defaults; add <code>la</code> for Latin, <code>el</code> for Greek, or other codes.</span>
+        </div>
+        <div class="field">
           <div class="field-title">
             <label>Ignored files and folders</label>
             <button type="button" class="btn-link-accent" id="ignore-edit" onclick="openIgnoreDialog()">[edit]</button>
