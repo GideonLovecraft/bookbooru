@@ -90,8 +90,29 @@ func Bootstrap(db *DB) error {
 	b.exec("move copyright tags to series", `UPDATE OR IGNORE tags
 		SET category_id = (SELECT id FROM tag_categories WHERE name = 'series')
 		WHERE category_id = (SELECT id FROM tag_categories WHERE name = 'copyright')`)
+	b.exec("move language tags", `UPDATE OR IGNORE tags
+		SET name = CASE
+		      WHEN substr(name,1,9) = 'language:' THEN substr(name,10)
+		      WHEN substr(name,1,9) = 'language_' THEN substr(name,10)
+		      ELSE name END,
+		    category_id = (SELECT id FROM tag_categories WHERE name = 'language')
+		WHERE (substr(name,1,9) IN ('language:','language_'))
+		  AND category_id != (SELECT id FROM tag_categories WHERE name = 'language')`)
+	b.exec("move booktype tags", `UPDATE OR IGNORE tags
+		SET name = substr(name,10),
+		    category_id = (SELECT id FROM tag_categories WHERE name = 'booktype')
+		WHERE substr(name,1,9) = 'booktype_'
+		  AND category_id != (SELECT id FROM tag_categories WHERE name = 'booktype')`)
+	b.exec("move status tags", `UPDATE OR IGNORE tags
+		SET name = substr(name,8),
+		    category_id = (SELECT id FROM tag_categories WHERE name = 'status')
+		WHERE substr(name,1,7) = 'status_'
+		  AND category_id != (SELECT id FROM tag_categories WHERE name = 'status')`)
+	// The old image meta tags (highres, greyscale, …) are not book tags.
+	b.exec("drop image meta tags", `DELETE FROM tags
+		WHERE category_id = (SELECT id FROM tag_categories WHERE name = 'meta')`)
 	b.exec("drop image-only tag categories", `DELETE FROM tag_categories
-		WHERE name IN ('person','artist','copyright')
+		WHERE name IN ('person','artist','copyright','meta','medium','species')
 		  AND NOT EXISTS (SELECT 1 FROM tags WHERE category_id = tag_categories.id)`)
 	// An alias belongs to its canonical's category. Older alias forms could
 	// leave one in general; move it unless the target category already holds

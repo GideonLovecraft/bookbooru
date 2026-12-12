@@ -12,12 +12,12 @@ INSERT OR IGNORE INTO tag_categories (name, color, is_builtin) VALUES
     ('general',   '#3d90e3', 1),
     ('character', '#00aa00', 1),
     ('author',    '#b85c9e', 1),
-    ('meta',      '#ffaa00', 1),
     ('rating',    '#996666', 1),
-    ('medium',    '#7d4fbf', 1),
     ('year',      '#4a8fa8', 1),
-    ('species',   '#ed5d1f', 1),
-    ('series',    '#5c9e6a', 1);
+    ('series',    '#5c9e6a', 1),
+    ('language',  '#6a9ec9', 1),
+    ('status',    '#9e7b5c', 1),
+    ('booktype',  '#8a8a3d', 1);
 
 -- A library may hold these as custom categories from before they were built in.
 UPDATE tag_categories SET is_builtin = 1 WHERE name IN ('medium', 'person', 'year', 'species');

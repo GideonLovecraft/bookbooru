@@ -228,9 +228,9 @@ func (db *DB) Close() error {
 }
 
 const DefaultCategoryOrder = `CASE name
-	WHEN 'rating' THEN 0 WHEN 'year' THEN 1 WHEN 'meta' THEN 2 WHEN 'medium' THEN 3
-	WHEN 'author' THEN 4 WHEN 'series' THEN 5 WHEN 'character' THEN 7
-	WHEN 'species' THEN 8 WHEN 'general' THEN 10 ELSE 9 END, name`
+	WHEN 'rating' THEN 0 WHEN 'year' THEN 1 WHEN 'status' THEN 2 WHEN 'language' THEN 3
+	WHEN 'booktype' THEN 4 WHEN 'author' THEN 5 WHEN 'series' THEN 6 WHEN 'character' THEN 7
+	WHEN 'general' THEN 10 ELSE 9 END, name`
 
 const ResetCategoryPositions = `UPDATE tag_categories SET position = r.pos
 	FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY ` + DefaultCategoryOrder + `) - 1 AS pos FROM tag_categories) r

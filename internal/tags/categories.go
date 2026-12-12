@@ -129,12 +129,12 @@ var builtinCategoryColors = map[string]string{
 	"general":   "#3d90e3",
 	"character": "#00aa00",
 	"author":    "#b85c9e",
-	"meta":      "#ffaa00",
 	"rating":    "#996666",
-	"medium":    "#7d4fbf",
 	"year":      "#4a8fa8",
-	"species":   "#ed5d1f",
 	"series":    "#5c9e6a",
+	"language":  "#6a9ec9",
+	"status":    "#9e7b5c",
+	"booktype":  "#8a8a3d",
 }
 
 func DefaultCategoryColor(name string) string { return builtinCategoryColors[name] }

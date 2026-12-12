@@ -38,16 +38,16 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 	add(bm.Author, "author")
 	add(bm.Series, "series")
 	if bm.BookType != "" {
-		add("booktype_"+bm.BookType, "meta")
+		add(bm.BookType, "booktype")
 	}
 	if bm.Status != "" {
-		add("status_"+bm.Status, "meta")
+		add(bm.Status, "status")
 	}
 	if bm.Rating != "" {
 		add(bm.Rating, "rating")
 	}
 	if bm.Language != "" {
-		add("language_"+bm.Language, "meta")
+		add(bm.Language, "language")
 	}
 	year := strings.TrimSpace(bm.Year)
 	if year == "" {

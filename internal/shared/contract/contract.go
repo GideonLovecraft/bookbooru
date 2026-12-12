@@ -247,6 +247,6 @@ var RatingLevels = []string{RatingGeneral, RatingSensitive, RatingQuestionable, 
 func RatingRank(level string) int { return slices.Index(RatingLevels, level) }
 
 var BuiltinCategories = []string{
-	"general", "character", "author", "meta",
-	"rating", "medium", "year", "species", "series",
+	"general", "character", "author", "rating",
+	"year", "series", "language", "status", "booktype",
 }
