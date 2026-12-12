@@ -143,12 +143,39 @@ window.BookReaderScroll = function () {
     if (close) close.addEventListener("click", function () { bookmarksDialog.close(); });
   }
 
+  var fontPercent = 100;
+  var fontInc = document.getElementById("font-inc");
+  var fontDec = document.getElementById("font-dec");
+  if (fontInc) fontInc.addEventListener("click", function () {
+    fontPercent = Math.min(180, fontPercent + 10);
+    content.style.fontSize = Math.round(18 * fontPercent / 100) + "px";
+  });
+  if (fontDec) fontDec.addEventListener("click", function () {
+    fontPercent = Math.max(70, fontPercent - 10);
+    content.style.fontSize = Math.round(18 * fontPercent / 100) + "px";
+  });
+
+  var findForm = document.getElementById("find-form");
+  var findInput = document.getElementById("find-input");
+  if (findForm) findForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var query = (findInput.value || "").trim();
+    if (!query) return;
+    if (!window.find(query, false, false, true, false, false, false) && progressLabel) {
+      progressLabel.textContent = "Not found";
+      setTimeout(function () { progressLabel.textContent = Math.round(percent() * 100) + "%"; }, 1400);
+    }
+  });
+
   document.addEventListener("keydown", function (e) {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (e.key === "ArrowRight" || e.key === "PageDown") {
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === "ArrowDown") {
       window.scrollBy({ top: window.innerHeight * 0.9, behavior: "smooth" });
-    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp" || e.key === "ArrowUp") {
       window.scrollBy({ top: -window.innerHeight * 0.9, behavior: "smooth" });
+    } else if (e.key === "Escape" || e.key === "Backspace") {
+      e.preventDefault();
+      window.location.href = "/images/" + cfg.id;
     }
   });
 };

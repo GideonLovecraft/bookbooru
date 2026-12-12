@@ -152,6 +152,44 @@ a.book-type {
 
 .book-topbar { margin-bottom: 18px; }
 
+.detail-sidebar-back {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-path {
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--fg-dim);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-tag-add {
+  display: flex;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-tag-add input {
+  min-width: 0;
+  flex: 1;
+  height: 26px;
+  font-size: 12px;
+}
+.sidebar-tag-add button { height: 26px; padding: 0 9px; }
+
+.book-facts {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 4px 12px;
+  margin-top: 20px;
+  font-size: 12px;
+}
+.book-facts dt { color: var(--fg-dim); }
+.book-facts dd { margin: 0; overflow-wrap: anywhere; }
+
 .book-hero {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);

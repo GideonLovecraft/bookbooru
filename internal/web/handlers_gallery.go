@@ -519,6 +519,10 @@ func (s *Server) gallerySidebar(w http.ResponseWriter, r *http.Request) {
 
 	ids := parseIDList(q["ids"])
 	sb := s.sidebarLoad(r, queryStr, ids, ceiling)
+	var singleID int64
+	if len(ids) == 1 {
+		singleID = ids[0]
+	}
 
 	s.renderTemplate(w, "partials/sidebar_content.html", map[string]any{
 		"Query":             queryStr,
@@ -527,6 +531,7 @@ func (s *Server) gallerySidebar(w http.ResponseWriter, r *http.Request) {
 		"SourceLabelCounts": sb.SourceLabels,
 		"SavedSearches":     sb.Saved,
 		"ActiveTagTerms":    computeActiveTagTerms(queryStr),
+		"SingleImageID":     singleID,
 	})
 }
 

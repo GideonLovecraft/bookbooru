@@ -523,6 +523,7 @@ type bookPageData struct {
 	Collections []models.Collection
 	Reviews     []models.BookReview
 	Filename    string
+	SidebarURL  string
 }
 
 // renderBookPage is the reader-first book surface: cover, identity and
@@ -547,6 +548,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		Collections: collections,
 		Reviews:     s.bookReviews(img.ID),
 		Filename:    filename,
+		SidebarURL:  buildSidebarURL("", []int64{img.ID}),
 	})
 }
 

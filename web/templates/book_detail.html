@@ -1,8 +1,10 @@
 {{define "book_detail.html"}}
 {{template "layout_head" .}}
-<div id="sidebar-inner" class="detail-sidebar-inner">
+<div class="detail-sidebar-back">
   <a href="/" class="back-link">‹ Library</a>
+  <div class="sidebar-path" title="{{.Image.CanonicalPath}}">{{if .Image.FolderPath}}/{{.Image.FolderPath}}{{else}}/{{end}}</div>
 </div>
+{{template "partials/tag_sidebar.html" .}}
 {{template "layout_mid" .}}
 
 <div id="book-page">
@@ -48,6 +50,17 @@
           </button>
         </form>
       </div>
+
+      <dl class="book-facts">
+        <dt>Folder</dt><dd>{{if .Image.FolderPath}}{{.Image.FolderPath}}{{else}}/{{end}}</dd>
+        {{if .Book.Language}}<dt>Language</dt><dd>{{.Book.Language}}</dd>{{end}}
+        {{if .Book.Category}}<dt>Category</dt><dd>{{.Book.Category}}</dd>{{end}}
+        {{if .Book.Warnings}}<dt>Warnings</dt><dd>{{.Book.Warnings}}</dd>{{end}}
+        {{if .Book.Published}}<dt>Published</dt><dd>{{.Book.Published}}</dd>{{end}}
+        {{if .Book.Updated}}<dt>Updated</dt><dd>{{.Book.Updated}}</dd>{{end}}
+        {{if .Book.Source}}<dt>Source</dt><dd><a href="{{.Book.Source}}" rel="noopener noreferrer">{{.Book.Source}}</a></dd>{{end}}
+        {{if .Filename}}<dt>File</dt><dd>{{.Filename}}</dd>{{end}}
+      </dl>
     </div>
   </div>
 
@@ -55,15 +68,6 @@
   <section class="book-section">
     <h2>Summary</h2>
     <p class="book-summary">{{.Book.Summary}}</p>
-  </section>
-  {{end}}
-
-  {{if .Tags}}
-  <section class="book-section">
-    <h2>Tags</h2>
-    <div class="book-tags">
-      {{range .Tags}}<a class="book-tag" href="/tags/{{.TagID}}" style="--tag-color:{{.Color}}">{{tagDisplay .TagName}}</a>{{end}}
-    </div>
   </section>
   {{end}}
 
@@ -108,18 +112,6 @@
     </form>
   </section>
 
-  <details class="book-section book-details">
-    <summary>Details</summary>
-    <dl>
-      {{if .Book.Language}}<dt>Language</dt><dd>{{.Book.Language}}</dd>{{end}}
-      {{if .Book.Category}}<dt>Category</dt><dd>{{.Book.Category}}</dd>{{end}}
-      {{if .Book.Warnings}}<dt>Warnings</dt><dd>{{.Book.Warnings}}</dd>{{end}}
-      {{if .Book.Published}}<dt>Published</dt><dd>{{.Book.Published}}</dd>{{end}}
-      {{if .Book.Updated}}<dt>Updated</dt><dd>{{.Book.Updated}}</dd>{{end}}
-      {{if .Book.Source}}<dt>Source</dt><dd><a href="{{.Book.Source}}" rel="noopener noreferrer">{{.Book.Source}}</a></dd>{{end}}
-      {{if .Filename}}<dt>File</dt><dd>{{.Filename}}</dd>{{end}}
-    </dl>
-  </details>
 </div>
 
 {{template "layout_end" .}}

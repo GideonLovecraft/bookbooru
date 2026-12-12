@@ -19,13 +19,37 @@
       {{if ne .Image.FileType "pdf"}}<button id="toc-btn" type="button">Contents</button>{{end}}
       <button id="bookmarks-btn" type="button">Bookmarks</button>
       <button id="bookmark-add" type="button">+ Bookmark</button>
-      <span id="reader-progress" class="reader-progress">{{.ProgressLabel}}</span>
     </div>
   </header>
 
+  <div class="reader-toolbar">
+    {{if ne .Image.FileType "pdf"}}
+    <button id="font-dec" type="button" title="Smaller text">A−</button>
+    <button id="font-inc" type="button" title="Larger text">A+</button>
+    {{end}}
+    {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
+    <button id="spread-btn" type="button">2 pages</button>
+    <form id="page-form" class="reader-inline-form" novalidate>
+      <input id="page-input" type="number" min="1" value="1" aria-label="Page number">
+      <button type="submit">Go</button>
+    </form>
+    {{end}}
+    {{if eq .Image.FileType "epub"}}
+    <button id="scroll-btn" type="button">Scroll</button>
+    {{end}}
+    <form id="find-form" class="reader-inline-form">
+      <input id="find-input" type="search" placeholder="Find in book" aria-label="Find in book">
+      <button type="submit">Find</button>
+    </form>
+    <span id="reader-progress" class="reader-progress">{{.ProgressLabel}}</span>
+  </div>
+
   {{if eq .Image.FileType "pdf"}}
   <div class="reader-main reader-main-pdf">
-    <div id="pdf-stage"><canvas id="pdf-canvas"></canvas></div>
+    <div id="pdf-stage">
+      <canvas id="pdf-canvas"></canvas>
+      <canvas id="pdf-canvas2" hidden></canvas>
+    </div>
     <div class="pdf-nav">
       <button id="pdf-prev" type="button">‹ Prev</button>
       <span id="pdf-page"></span>

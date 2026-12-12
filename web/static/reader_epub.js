@@ -23,7 +23,7 @@
     width: "100%",
     height: "100%",
     flow: "paginated",
-    spread: "auto"
+    spread: "none"
   });
   rendition.on("rendered", function (section) {
     console.log("rendered", section && section.idref);
@@ -50,6 +50,120 @@
   if (!initialCfi) currentCfi = "";
   var locationsReady = false;
   var lastSave = 0;
+  var scrolled = false;
+  var twoPages = false;
+  var fontPercent = 100;
+  var totalPages = 0;
+  var currentPage = 1;
+  var findLockUntil = 0;
+
+  var pageLabel = document.getElementById("epub-page-label");
+  var pageInput = document.getElementById("page-input");
+  var pageForm = document.getElementById("page-form");
+  var findForm = document.getElementById("find-form");
+  var findInput = document.getElementById("find-input");
+  var spreadBtn = document.getElementById("spread-btn");
+  var scrollBtn = document.getElementById("scroll-btn");
+  var fontDec = document.getElementById("font-dec");
+  var fontInc = document.getElementById("font-inc");
+  var pager = document.getElementById("epub-pager");
+
+  function goToPage(n) {
+    if (isNaN(n) || totalPages < 1) return;
+    n = Math.min(Math.max(n, 1), totalPages);
+    var delta = n - currentPage;
+    if (!delta) return;
+    var remaining = Math.abs(delta);
+    function step() {
+      if (remaining <= 0) return;
+      remaining--;
+      var page = delta > 0 ? rendition.next() : rendition.prev();
+      Promise.resolve(page).then(function () {
+        setTimeout(step, 30);
+      }).catch(function () { setTimeout(step, 30); });
+    }
+    step();
+  }
+
+  function findText(query) {
+    query = (query || "").trim();
+    if (!query) return;
+    if (progressLabel) progressLabel.textContent = "Searching…";
+    var sections = [];
+    book.spine.each(function (section) { sections.push(section); });
+    var index = 0;
+    function next() {
+      if (index >= sections.length) {
+        if (progressLabel) {
+          findLockUntil = Date.now() + 2200;
+          progressLabel.textContent = "Not found";
+          setTimeout(function () { showPercent(percentOf(currentCfi)); }, 2200);
+        }
+        return;
+      }
+      var section = sections[index++];
+      if (section.linear === false) { next(); return; }
+      Promise.resolve(section.load(book.load.bind(book))).then(function () {
+        var matches = [];
+        try { matches = section.find(query); } catch (e) {}
+        if (matches.length) {
+          findLockUntil = Date.now() + 2200;
+          if (progressLabel) progressLabel.textContent = "Found";
+          rendition.display(matches[0].cfi);
+          try { section.unload(); } catch (e) {}
+          return;
+        }
+        try { section.unload(); } catch (e) {}
+        next();
+      }).catch(function () { next(); });
+    }
+    next();
+  }
+
+  if (pageForm) pageForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    goToPage(parseInt(pageInput.value, 10));
+  });
+  if (findForm) findForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    findText(findInput.value);
+  });
+  if (fontInc) fontInc.addEventListener("click", function () {
+    fontPercent = Math.min(180, fontPercent + 10);
+    rendition.themes.fontSize(fontPercent + "%");
+  });
+  if (fontDec) fontDec.addEventListener("click", function () {
+    fontPercent = Math.max(70, fontPercent - 10);
+    rendition.themes.fontSize(fontPercent + "%");
+  });
+  if (spreadBtn) spreadBtn.addEventListener("click", function () {
+    twoPages = !twoPages;
+    rendition.spread(twoPages ? "always" : "none", 600);
+    spreadBtn.textContent = twoPages ? "1 page" : "2 pages";
+  });
+  if (scrollBtn) scrollBtn.addEventListener("click", function () {
+    scrolled = !scrolled;
+    rendition.flow(scrolled ? "scrolled-doc" : "paginated");
+    scrollBtn.textContent = scrolled ? "Paginate" : "Scroll";
+    if (spreadBtn) spreadBtn.disabled = scrolled;
+    if (pager) pager.style.display = scrolled ? "none" : "";
+  });
+
+  rendition.hooks.content.register(function (contents) {
+    contents.document.addEventListener("wheel", function (e) {
+      if (scrolled) return;
+      e.preventDefault();
+      if (e.deltaY > 0) rendition.next(); else rendition.prev();
+    }, { passive: false });
+    contents.document.addEventListener("keydown", function (e) {
+      if (scrolled) return;
+      if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
+        e.preventDefault(); rendition.next();
+      } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+        e.preventDefault(); rendition.prev();
+      }
+    });
+  });
 
   function percentOf(cfi) {
     if (!locationsReady || !cfi) return 0;
@@ -62,6 +176,7 @@
   }
 
   function showPercent(value) {
+    if (Date.now() < findLockUntil) return;
     if (progressLabel) progressLabel.textContent = Math.round(value * 100) + "%";
   }
 
@@ -83,7 +198,6 @@
     }).catch(function () {});
   }
 
-  var pageLabel = document.getElementById("epub-page-label");
   var prevBtn = document.getElementById("epub-prev");
   var nextBtn = document.getElementById("epub-next");
   if (prevBtn) prevBtn.addEventListener("click", function () { rendition.prev(); });
@@ -91,8 +205,14 @@
 
   rendition.on("relocated", function (location) {
     currentCfi = location.start.cfi;
-    if (pageLabel && location.start.displayed) {
-      pageLabel.textContent = location.start.displayed.page + " / " + location.start.displayed.total;
+    if (location.start.displayed) {
+      totalPages = location.start.displayed.total;
+      currentPage = location.start.displayed.page;
+      if (pageLabel) pageLabel.textContent = currentPage + " / " + totalPages;
+      if (pageInput) {
+        pageInput.max = String(totalPages);
+        pageInput.value = String(currentPage);
+      }
     }
     var value = percentOf(currentCfi);
     showPercent(value);
@@ -234,10 +354,13 @@
 
   document.addEventListener("keydown", function (e) {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (e.key === "ArrowRight" || e.key === "PageDown") {
-      rendition.next();
-    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
-      rendition.prev();
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === "ArrowDown" || e.key === " ") {
+      if (!scrolled) { e.preventDefault(); rendition.next(); }
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp" || e.key === "ArrowUp") {
+      if (!scrolled) { e.preventDefault(); rendition.prev(); }
+    } else if (e.key === "Escape" || e.key === "Backspace") {
+      e.preventDefault();
+      window.location.href = "/images/" + cfg.id;
     }
   });
 

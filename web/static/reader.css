@@ -63,12 +63,44 @@ body.book-reader {
   padding: 42px 24px 90px;
 }
 
+.reader-toolbar {
+  position: sticky;
+  top: 55px;
+  z-index: 19;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--border, #2a2e38);
+  background: #12151c;
+}
+
+.reader-toolbar button,
+.reader-toolbar input,
+.reader-toolbar .reader-inline-form button {
+  height: 28px;
+  padding: 0 9px;
+}
+
+.reader-inline-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.reader-inline-form input[type="number"] { width: 66px; }
+.reader-inline-form input[type="search"] { width: 150px; }
+
+.reader-toolbar .reader-progress { margin-left: auto; }
+
 .reader-main-epub {
   position: relative;
   max-width: none;
   width: 100%;
   align-self: stretch;
-  height: calc(100vh - 56px);
+  height: calc(100vh - 99px);
   padding: 0;
 }
 
@@ -100,7 +132,7 @@ body.book-reader {
 
 #viewer {
   width: 100%;
-  max-width: 900px;
+  max-width: 1200px;
   height: 100%;
   margin: 0 auto;
 }
@@ -254,7 +286,7 @@ body.book-reader {
   max-width: none;
   width: 100%;
   align-self: stretch;
-  height: calc(100vh - 56px);
+  height: calc(100vh - 99px);
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -266,8 +298,14 @@ body.book-reader {
   display: flex;
   align-items: flex-start;
   justify-content: center;
+  gap: 14px;
   padding: 16px;
   background: #15171d;
+}
+
+#pdf-canvas,
+#pdf-canvas2 {
+  flex: 0 0 auto;
 }
 
 #pdf-canvas {
