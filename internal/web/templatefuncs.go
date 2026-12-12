@@ -58,7 +58,13 @@ func templateFuncs() template.FuncMap {
 		"bookStatusLabel":   book.StatusLabel,
 		"bookRatingLabel":   book.RatingLabel,
 		"bookLanguageLabel": bookLanguageLabel,
-		"join":              strings.Join,
+		"authorURL": func(name string) string {
+			return "/authors/" + url.PathEscape(strings.TrimSpace(name))
+		},
+		"seriesURL": func(name string) string {
+			return "/series/" + url.PathEscape(strings.TrimSpace(name))
+		},
+		"join": strings.Join,
 		"bookTypeLabel": func(s string) string {
 			switch s {
 			case "short_story":

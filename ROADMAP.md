@@ -15,6 +15,8 @@
 - Continuous EPUB scroll across the whole book.
 - Controlled book status.
 
+- Metadata search across title, author, series, year; author/series browse pages.
+
 ## Next
 
 1. **Full-text search**
@@ -23,8 +25,8 @@
 2. **Reader annotations**
    - Persistent highlights/notes; not just find highlighting.
 
-3. **Author and series pages**
-   - Dedicated browse pages; sort by title/author/series.
+3. **Book page reader-first**
+   - Reading as the primary surface; metadata/tags in a collapsible panel.
 
 ## Later
 

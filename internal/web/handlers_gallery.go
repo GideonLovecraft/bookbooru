@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -87,13 +88,19 @@ type inboxCluster struct {
 	Whole      bool // every row of the batch is on this page
 }
 
+var yearFilterRe = regexp.MustCompile(`(^|\s)year:`)
+
+func rewriteYearFilter(q string) string {
+	return yearFilterRe.ReplaceAllString(q, "${1}bookyear:")
+}
+
 func (s *Server) galleryHandler(w http.ResponseWriter, r *http.Request) {
 	// The grid swap pushes this URL, so a Back that misses the bfcache
 	// would otherwise be served the cached fragment as the page.
 	w.Header().Add("Vary", "HX-Target")
 	q := r.URL.Query()
 	queryStr := q.Get("q")
-	expr := search.WithBookFallback(search.Parse(queryStr))
+	expr := search.WithBookFallback(search.Parse(rewriteYearFilter(queryStr)))
 	sortStr := q.Get("sort")
 	orderStr := q.Get("order")
 	if sortStr == "" && search.HasSimilarTerm(expr) {

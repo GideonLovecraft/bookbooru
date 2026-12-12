@@ -1,0 +1,26 @@
+{{define "taxonomy.html"}}
+{{template "layout_head" .}}
+{{template "layout_mid" .}}
+
+<div class="library-hero">
+  <div>
+    <h1>{{.Heading}}</h1>
+    <p>{{len .Entries}} {{.Kind}}</p>
+  </div>
+</div>
+
+{{if .Entries}}
+<div class="taxonomy-list">
+  {{range .Entries}}
+  <a class="taxonomy-row" href="{{.URL}}">
+    <span class="taxonomy-name">{{.Name}}</span>
+    <span class="taxonomy-count">{{.Count}}</span>
+  </a>
+  {{end}}
+</div>
+{{else}}
+<p class="field-hint">No {{.Kind}} yet. Edit a book’s metadata or generate tags.</p>
+{{end}}
+
+{{template "layout_end" .}}
+{{end}}

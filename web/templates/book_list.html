@@ -1,0 +1,37 @@
+{{define "book_list.html"}}
+{{template "layout_head" .}}
+{{template "layout_mid" .}}
+
+<div class="library-hero">
+  <div>
+    <h1>{{.Heading}}</h1>
+    <p>{{.Kind}} · {{.Count}} {{if eq .Count 1}}book{{else}}books{{end}}</p>
+  </div>
+  <a class="btn-secondary" href="/{{.Kind}}">All {{.Kind}}</a>
+</div>
+
+{{if .Books}}
+<div class="thumb-grid fit-natural">
+  {{range .Books}}
+  <div class="thumb-card book-card" data-id="{{.ID}}">
+    <a href="/books/{{.ID}}" class="thumb-link">
+      <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{if .BookTitle}}{{.BookTitle}}{{else}}book {{.ID}}{{end}}" loading="lazy" class="thumb-img">
+    </a>
+    <div class="thumb-caption">
+      <a class="book-title" href="/books/{{.ID}}">{{if .BookTitle}}{{.BookTitle}}{{else}}Book {{.ID}}{{end}}</a>
+      {{if .BookAuthor}}<div class="book-author">{{.BookAuthor}}</div>{{end}}
+      <div class="book-meta">
+        {{if .BookType}}<span class="book-type">{{bookTypeLabel .BookType}}</span>{{end}}
+        {{if .BookYear}}<span class="book-year">{{.BookYear}}</span>{{end}}
+        {{if .BookSeries}}<span class="book-series">{{.BookSeries}}{{if .BookSeriesIndex}} #{{.BookSeriesIndex}}{{end}}</span>{{end}}
+      </div>
+    </div>
+  </div>
+  {{end}}
+</div>
+{{else}}
+<p class="field-hint">No books here.</p>
+{{end}}
+
+{{template "layout_end" .}}
+{{end}}

@@ -6,7 +6,7 @@
 <div class="library-hero">
   <div>
     <h1>{{if .InboxNavActive}}Inbox{{else}}Library{{end}}</h1>
-    <p>{{.VisibleCount}} {{if eq .VisibleCount 1}}book{{else}}books{{end}}{{if .Query}} matching “{{.Query}}”{{end}}</p>
+    <p>{{if .Query}}{{.Result.Total}}{{else}}{{.VisibleCount}}{{end}} {{if eq (or .Result.Total .VisibleCount) 1}}book{{else}}books{{end}}{{if .Query}} matching “{{.Query}}”{{end}}</p>
   </div>
   <a class="btn-primary" href="/books/new">+ Add missing book</a>
 </div>

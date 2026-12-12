@@ -24,8 +24,8 @@
         {{if .Image.IsGhost}}<span class="book-ghost">Ghost</span>{{end}}
       </div>
       <h1 class="book-title">{{if .Book.Title}}{{.Book.Title}}{{else}}{{.Filename}}{{end}}</h1>
-      {{if .Book.Author}}<p class="book-author">by {{.Book.Author}}</p>{{end}}
-      {{if .Book.Series}}<p class="book-series">{{.Book.Series}}{{if .Book.SeriesIndex}} #{{.Book.SeriesIndex}}{{end}}</p>{{end}}
+      {{if .Book.Author}}<p class="book-author">by <a href="{{authorURL .Book.Author}}">{{.Book.Author}}</a></p>{{end}}
+      {{if .Book.Series}}<p class="book-series"><a href="{{seriesURL .Book.Series}}">{{.Book.Series}}</a>{{if .Book.SeriesIndex}} #{{.Book.SeriesIndex}}{{end}}</p>{{end}}
       <div class="book-stats">
         {{if .Book.Words}}<span>{{wordCount .Book.Words}}</span>{{end}}
         {{if .Book.Chapters}}<span>{{.Book.Chapters}} chapters</span>{{end}}
