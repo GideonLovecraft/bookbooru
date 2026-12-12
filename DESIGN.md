@@ -147,6 +147,13 @@ Route `/read/{id}` (web handler) with vendored `epub.min.js` / `pdf.min.js` + a 
 - **Smart shelves**: `saved_searches` + `pinned` flag; live count, sidebar pin, "save current search".
 - **System shelves**: Favorites (`is_favorited`), Inbox (`is_inbox`), Reading/Read/Dropped (`read_state`), Continue reading (`book_progress`), Recently added (`ingested_at`).
 
+## UI requirements (books)
+
+- Never show SHA-256, MD5 or pHash in the normal UI. Today they live in `web/templates/detail.html` (~lines 795–821); remove them with the detail rewrite. Digests and phash are internals/diagnostics only.
+- Grid card: cover, **title/name** (`book_metadata.title`, filename only as fallback), **author**, **series + index**, word count, status/rating, a few tags.
+- Detail: cover, title, author, series, summary, tags grouped by category, words/chapters/kudos, source link, read/bookmark actions.
+- Tag display uses spaces; the stored key stays normalized for search. The current booru-underscore rendering is not acceptable for book tags.
+
 ## Search
 
 Reuse the existing parser (`AND`/`OR`/`NOT`, quotes, wildcards, `key:value`). Add filters joined to `book_metadata`:
