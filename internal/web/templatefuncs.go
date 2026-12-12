@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"bookbooru/internal/book"
 	"bookbooru/internal/config"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/models"
@@ -52,8 +53,9 @@ func templateFuncs() template.FuncMap {
 			}
 			return m
 		},
-		"catDefault": tags.DefaultCategoryColor,
-		"isVideo":    gallery.IsVideoType,
+		"catDefault":      tags.DefaultCategoryColor,
+		"isVideo":         gallery.IsVideoType,
+		"bookStatusLabel": book.StatusLabel,
 		"bookTypeLabel": func(s string) string {
 			switch s {
 			case "short_story":

@@ -16,6 +16,7 @@ import (
 
 // insertBookMeta upserts the bibliographic side table for one book file.
 func insertBookMeta(tx *sql.Tx, m *models.BookMetadata) error {
+	m.Status = book.NormalizeStatus(m.Status)
 	_, err := tx.Exec(
 		`INSERT OR REPLACE INTO book_metadata (
 			image_id, title, author, book_type, series, series_index, language, summary,
@@ -50,6 +51,7 @@ func LoadBookMeta(q db.Querier, imageID int64) (*models.BookMetadata, error) {
 	if len(rows) == 0 {
 		return nil, sql.ErrNoRows
 	}
+	rows[0].Status = book.NormalizeStatus(rows[0].Status)
 	return &rows[0], nil
 }
 
@@ -81,7 +83,7 @@ func bookMetaFromResult(path string, res book.Result) *models.BookMetadata {
 		Rating:      m.Rating,
 		Warnings:    m.Warnings,
 		Category:    m.Category,
-		Status:      m.Status,
+		Status:      book.NormalizeStatus(m.Status),
 		Words:       int64(m.Words),
 		Chapters:    m.Chapters,
 		Kudos:       int64(m.Kudos),

@@ -66,7 +66,7 @@ func parseBookForm(r *http.Request) (models.BookMetadata, string) {
 		Language:    strings.TrimSpace(r.FormValue("language")),
 		Summary:     strings.TrimSpace(r.FormValue("summary")),
 		Rating:      strings.TrimSpace(r.FormValue("rating")),
-		Status:      strings.TrimSpace(r.FormValue("status")),
+		Status:      book.NormalizeStatus(r.FormValue("status")),
 	}
 	return bm, strings.TrimSpace(r.FormValue("tags"))
 }

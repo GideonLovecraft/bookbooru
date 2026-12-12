@@ -28,7 +28,15 @@
           <option value="compilation" {{if eq .Book.BookType "compilation"}}selected{{end}}>Compilation</option>
         </select>
       </label>
-      <label>Status<input name="status" value="{{.Book.Status}}" placeholder="complete / in progress"></label>
+      <label>Status
+        <select name="status">
+          <option value="" {{if eq .Book.Status ""}}selected{{end}}>Unknown</option>
+          <option value="in_progress" {{if eq .Book.Status "in_progress"}}selected{{end}}>In progress</option>
+          <option value="complete" {{if eq .Book.Status "complete"}}selected{{end}}>Complete</option>
+          <option value="hiatus" {{if eq .Book.Status "hiatus"}}selected{{end}}>On hold</option>
+          <option value="abandoned" {{if eq .Book.Status "abandoned"}}selected{{end}}>Abandoned</option>
+        </select>
+      </label>
       <label>Series<input name="series" value="{{.Book.Series}}"></label>
       <label>Series index<input name="series_index" value="{{.Book.SeriesIndex}}"></label>
       <label>Language<input name="language" value="{{.Book.Language}}"></label>

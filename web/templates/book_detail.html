@@ -19,7 +19,7 @@
     <div class="book-head">
       <div class="book-kicker">
         {{if .Book.BookType}}<a class="book-type" href="/?q=booktype:{{.Book.BookType}}">{{bookTypeLabel .Book.BookType}}</a>{{end}}
-        {{if .Book.Status}}<span>{{.Book.Status}}</span>{{end}}
+        {{if .Book.Status}}<span>{{bookStatusLabel .Book.Status}}</span>{{end}}
         {{if .Book.Rating}}<span>{{.Book.Rating}}</span>{{end}}
         {{if .Image.IsGhost}}<span class="book-ghost">Ghost</span>{{end}}
       </div>

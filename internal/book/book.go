@@ -207,6 +207,38 @@ const (
 
 // NormalizeType folds free-text sidecar values into the fixed vocabulary.
 // An unknown value is empty (unknown), never a new type.
+func NormalizeStatus(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "":
+		return ""
+	case "complete", "completed", "finished":
+		return "complete"
+	case "in_progress", "in progress", "ongoing", "wip":
+		return "in_progress"
+	case "hiatus", "on_hold", "on hold", "paused":
+		return "hiatus"
+	case "abandoned", "dropped", "discontinued":
+		return "abandoned"
+	default:
+		return strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), " ", "_")
+	}
+}
+
+func StatusLabel(s string) string {
+	switch NormalizeStatus(s) {
+	case "complete":
+		return "Complete"
+	case "in_progress":
+		return "In progress"
+	case "hiatus":
+		return "On hold"
+	case "abandoned":
+		return "Abandoned"
+	default:
+		return s
+	}
+}
+
 func NormalizeType(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	s = strings.ReplaceAll(s, "-", " ")
