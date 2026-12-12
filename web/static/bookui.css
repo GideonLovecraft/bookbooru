@@ -544,6 +544,8 @@ a { color: var(--link); }
 #toc-list .toc-h2 { padding-left: 20px; }
 #toc-list .toc-h3 { padding-left: 36px; color: #7f8aa1; }
 .reader-main, #viewer { background: #0f1218; }
+#viewer { width: 100%; height: 100%; }
+#viewer foliate-view { display: block; width: 100%; height: 100%; }
 .reader-main-pdf { background: #0d1015; }
 .reader-msg, .bookmark-list { color: var(--fg); }
 .bookmarks-dialog {

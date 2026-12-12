@@ -1,609 +1,430 @@
-(function () {
-  "use strict";
+/* EPUB reader built on the foliate-view engine (same engine BookLore uses).
+   Glue only: server persistence and Bookbooru's existing toolbar IDs. */
+const cfg = window.BOOKBOORU_READER;
+if (!cfg || cfg.type !== "epub") throw new Error("not an EPUB reader");
 
-  var cfg = window.BOOKBOORU_READER;
-  if (!cfg || cfg.type !== "epub") return;
+const viewer = document.getElementById("viewer");
+const pageLabel = document.getElementById("epub-page-label");
+const pageInput = document.getElementById("page-input");
+const pageForm = document.getElementById("page-form");
+const findForm = document.getElementById("find-form");
+const findInput = document.getElementById("find-input");
+const spreadBtn = document.getElementById("spread-btn");
+const scrollBtn = document.getElementById("scroll-btn");
+const fontDec = document.getElementById("font-dec");
+const fontInc = document.getElementById("font-inc");
+const fontFamily = document.getElementById("font-family");
+const pager = document.getElementById("epub-pager");
+const progressLabel = document.getElementById("reader-progress");
+const progressFill = document.getElementById("reader-progress-fill");
+const prevBtn = document.getElementById("epub-prev");
+const nextBtn = document.getElementById("epub-next");
+const tocPanel = document.getElementById("toc-panel");
+const tocList = document.getElementById("toc-list");
+const tocBtn = document.getElementById("toc-btn");
+const tocClose = document.getElementById("toc-close");
+const bookmarkDialog = document.getElementById("bookmarks-dialog");
+const bookmarkList = document.getElementById("bookmark-list");
+const bookmarkAdd = document.getElementById("bookmark-add");
+const bookmarksBtn = document.getElementById("bookmarks-btn");
+const bookmarksClose = document.getElementById("bookmarks-close");
+const annotationDialog = document.getElementById("annotations-dialog");
+const annotationList = document.getElementById("annotation-list");
+const annotationsBtn = document.getElementById("annotations-btn");
+const annotationsClose = document.getElementById("annotations-close");
+const annotationAdd = document.getElementById("annotate-add");
 
-  var viewer = document.getElementById("viewer");
-  var progressLabel = document.getElementById("reader-progress");
-  if (typeof ePub === "undefined") {
-    if (viewer) viewer.textContent = "epub.js failed to load.";
-    return;
-  }
+let view = null;
+let currentCfi = "";
+let currentIndex = 0;
+let totalLocations = 0;
+let currentLocation = 1;
+let lastFraction = 0;
+let twoPages = false;
+let scrolled = false;
+let fontPercent = 100;
+let lastSave = 0;
+let pendingSelection = null;
+let annotations = cfg.annotations || [];
+const annotationColors = new Map(annotations.map((a) => [a.locator, a.color || "#ffd54f"]));
 
-  var book = ePub(cfg.file);
-  window.__book = book;
-  book.opened.then(function () {
-    console.log("book opened");
-  }).catch(function (err) {
-    console.error("book open failed", err);
-    if (viewer) viewer.textContent = "This EPUB could not be opened.";
-  });
-  var rendition = book.renderTo(viewer, {
-    width: "100%",
-    height: "100%",
-    flow: "paginated",
-    spread: "none"
-  });
-  rendition.on("rendered", function (section) {
-    console.log("rendered", section && section.idref);
-  });
-  rendition.on("displayError", function (err) {
-    console.error("display error", err);
-  });
+await customElements.whenDefined("foliate-view");
 
-  var currentCfi = cfg.locator || "";
-  var initialCfi = currentCfi.indexOf("epubcfi(") === 0 ? currentCfi : "";
-  if (!initialCfi) currentCfi = "";
-  var locationsReady = false;
-  var lastSave = 0;
-  var scrolled = false;
-  var twoPages = false;
-  var fontPercent = 100;
-  var totalPages = 0;
-  var currentPage = 1;
-  var findLockUntil = 0;
-  var lastFindCfi = "";
-  var lastBookmarkCfi = "";
-
-  var pageLabel = document.getElementById("epub-page-label");
-  var pageInput = document.getElementById("page-input");
-  var pageForm = document.getElementById("page-form");
-  var findForm = document.getElementById("find-form");
-  var findInput = document.getElementById("find-input");
-  var spreadBtn = document.getElementById("spread-btn");
-  var scrollBtn = document.getElementById("scroll-btn");
-  var fontDec = document.getElementById("font-dec");
-  var fontInc = document.getElementById("font-inc");
-  var fontFamily = document.getElementById("font-family");
-  var pager = document.getElementById("epub-pager");
-
-  function applyRendition(r) {
-    r.themes.default({
-      html: {
-        background: "#0f1218 !important",
-        color: "#e6e9f0 !important"
-      },
-      body: {
-        background: "#0f1218 !important",
-        color: "#e6e9f0 !important",
-        "font-family": "Georgia, 'Times New Roman', serif",
-        "line-height": "1.7",
-        padding: "0 6%"
-      },
-      "p, div, li, span, blockquote, td, th": { color: "inherit !important" },
-      "h1, h2, h3, h4, h5, h6": { color: "#f4f6fa !important" },
-      a: { color: "#9db1ff !important" },
-      img: { "max-width": "100%", height: "auto" },
-      "::selection": { background: "rgba(109,140,255,.38)" }
-    });
-    try {
-      r.themes.override("color", "#e6e9f0");
-      r.themes.override("background", "#0f1218");
-    } catch (e) {}
-    r.themes.fontSize(fontPercent + "%");
-    if (fontFamily) r.themes.font(fontFamily.value);
-    r.hooks.content.register(function (contents) {
-      contents.document.addEventListener("wheel", function (e) {
-        if (scrolled) {
-          var scroller = viewer.querySelector(".epub-container");
-          if (scroller) {
-            e.preventDefault();
-            scroller.scrollTop += e.deltaY;
-          }
-          return;
-        }
-        e.preventDefault();
-        if (e.deltaY > 0) r.next(); else r.prev();
-      }, { passive: false });
-      contents.document.addEventListener("keydown", function (e) {
-        if (scrolled) {
-          var scroller = viewer.querySelector(".epub-container");
-          if (scroller) {
-            if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
-              e.preventDefault();
-              scroller.scrollTop += window.innerHeight * 0.85;
-            } else if (e.key === "ArrowUp" || e.key === "PageUp") {
-              e.preventDefault();
-              scroller.scrollTop -= window.innerHeight * 0.85;
-            }
-          }
-          return;
-        }
-        if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
-          e.preventDefault(); r.next();
-        } else if (e.key === "ArrowUp" || e.key === "PageUp") {
-          e.preventDefault(); r.prev();
-        }
-      });
-    });
-  }
-
-  applyRendition(rendition);
-
-  function updatePageInfo(cfi) {
-    if (!locationsReady || !cfi) return;
-    var pct = percentOf(cfi);
-    var total = book.locations.length();
-    var loc = 0;
-    try { loc = book.locations.locationFromCfi(cfi) || 0; } catch (e) {}
-    if (total > 0) {
-      totalPages = total;
-      currentPage = Math.min(Math.max(loc + 1, 1), total);
-      if (pageLabel) {
-        pageLabel.textContent = "p. " + currentPage + " / " + totalPages + " · " + Math.round(pct * 100) + "%";
-      }
-      if (pageInput) {
-        pageInput.max = String(totalPages);
-        pageInput.value = String(currentPage);
-      }
+function applyStyles() {
+  if (!view || !view.renderer) return;
+  const renderer = view.renderer;
+  const family = fontFamily ? fontFamily.value : "Georgia, 'Times New Roman', serif";
+  const css = `
+    html, body {
+      background: #0f1218 !important;
+      color: #e6e9f0 !important;
+      font-family: ${family} !important;
+      font-size: ${fontPercent}% !important;
+      line-height: 1.65 !important;
+      padding: 0 4% !important;
     }
+    p, div, li, span, blockquote, td, th { color: inherit !important; }
+    h1, h2, h3, h4, h5, h6 { color: #f4f6fa !important; }
+    a { color: #9db1ff !important; }
+    img { max-width: 100% !important; height: auto !important; }
+    ::selection { background: rgba(109, 140, 255, .38); }
+  `;
+  try { renderer.setStyles(css); } catch (e) {}
+  renderer.setAttribute("max-column-count", twoPages ? "2" : "1");
+  renderer.setAttribute("max-inline-size", "760px");
+  renderer.setAttribute("max-block-size", "1600px");
+  renderer.setAttribute("gap", "5%");
+  renderer.setAttribute("flow", scrolled ? "scrolled" : "paginated");
+}
+
+function updateChrome(detail) {
+  const loc = detail.location || {};
+  totalLocations = loc.total || 0;
+  currentLocation = Math.max(1, loc.next || (loc.current || 0) + 1);
+  const pct = Math.max(0, Math.min(1, detail.fraction || 0));
+  lastFraction = pct;
+  if (pageLabel) {
+    pageLabel.textContent = totalLocations
+      ? `p. ${currentLocation} / ${totalLocations} · ${Math.round(pct * 100)}%`
+      : `${Math.round(pct * 100)}%`;
   }
-
-  function goToPage(n) {
-    if (isNaN(n) || totalPages < 1) return;
-    n = Math.min(Math.max(n, 1), totalPages);
-    if (locationsReady) {
-      try {
-        var cfi = book.locations.cfiFromLocation(n - 1);
-        if (cfi) { rendition.display(cfi); return; }
-      } catch (e) {}
-    }
-    var delta = n - currentPage;
-    if (!delta) return;
-    var remaining = Math.abs(delta);
-    function step() {
-      if (remaining <= 0) return;
-      remaining--;
-      var page = delta > 0 ? rendition.next() : rendition.prev();
-      Promise.resolve(page).then(function () {
-        setTimeout(step, 30);
-      }).catch(function () { setTimeout(step, 30); });
-    }
-    step();
+  if (pageInput && totalLocations) {
+    pageInput.max = String(totalLocations);
+    pageInput.value = String(currentLocation);
   }
+  if (progressLabel) progressLabel.textContent = Math.round(pct * 100) + "%";
+  if (progressFill) progressFill.style.width = pct * 100 + "%";
+}
 
-  function findText(query) {
-    query = (query || "").trim();
-    if (!query) return;
-    if (lastFindCfi) {
-      try { rendition.annotations.remove(lastFindCfi, "highlight"); } catch (e) {}
-      lastFindCfi = "";
+function saveProgress() {
+  if (!currentCfi || Date.now() - lastSave < 1500) return;
+  lastSave = Date.now();
+  fetch(cfg.endpoints.progress, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locator_type: "cfi", locator: currentCfi, percent: lastFraction })
+  }).catch(() => {});
+}
+
+function drawHighlight(detail) {
+  const { draw, annotation } = detail || {};
+  if (!draw || !annotation) return;
+  const color = annotationColors.get(annotation.value) || "#ffd54f";
+  draw((rects) => {
+    const ns = "http://www.w3.org/2000/svg";
+    const g = document.createElementNS(ns, "g");
+    g.setAttribute("fill", color);
+    g.style.opacity = ".38";
+    for (const r of Array.from(rects)) {
+      const el = document.createElementNS(ns, "rect");
+      el.setAttribute("x", String(r.left));
+      el.setAttribute("y", String(r.top));
+      el.setAttribute("width", String(r.width));
+      el.setAttribute("height", String(r.height));
+      g.append(el);
     }
-    if (progressLabel) progressLabel.textContent = "Searching…";
-    var sections = [];
-    book.spine.each(function (section) { sections.push(section); });
-    var index = 0;
-    function next() {
-      if (index >= sections.length) {
-        if (progressLabel) {
-          findLockUntil = Date.now() + 2200;
-          progressLabel.textContent = "Not found";
-          setTimeout(function () { showPercent(percentOf(currentCfi)); }, 2200);
-        }
-        return;
-      }
-      var section = sections[index++];
-      if (section.linear === false) { next(); return; }
-      Promise.resolve(section.load(book.load.bind(book))).then(function () {
-        var matches = [];
-        try { matches = section.find(query); } catch (e) {}
-        if (matches.length) {
-          findLockUntil = Date.now() + 2200;
-          if (progressLabel) progressLabel.textContent = "Found";
-          lastFindCfi = matches[0].cfi;
-          rendition.display(lastFindCfi).then(function () {
-            try {
-              rendition.annotations.highlight(lastFindCfi, {}, null, "find-highlight",
-                { fill: "#ffd54f", "fill-opacity": "0.55" });
-            } catch (e) {}
-          });
-          return;
-        }
-        try { section.unload(); } catch (e) {}
-        next();
-      }).catch(function () { next(); });
-    }
-    next();
+    return g;
+  }, { color });
+}
+
+function addSavedAnnotations() {
+  if (!view) return;
+  for (const a of annotations) {
+    if (a.locator_type !== "cfi" || !a.locator) continue;
+    annotationColors.set(a.locator, a.color || "#ffd54f");
+    try { view.addAnnotation({ value: a.locator }); } catch (e) {}
   }
+}
 
-  if (pageForm) pageForm.addEventListener("submit", function (e) {
-    e.preventDefault();
-    goToPage(parseInt(pageInput.value, 10));
-  });
-  if (findForm) findForm.addEventListener("submit", function (e) {
-    e.preventDefault();
-    findText(findInput.value);
-  });
-  if (fontInc) fontInc.addEventListener("click", function () {
-    fontPercent = Math.min(180, fontPercent + 10);
-    rendition.themes.fontSize(fontPercent + "%");
-  });
-  if (fontDec) fontDec.addEventListener("click", function () {
-    fontPercent = Math.max(70, fontPercent - 10);
-    rendition.themes.fontSize(fontPercent + "%");
-  });
-  if (fontFamily) fontFamily.addEventListener("change", function () {
-    rendition.themes.font(fontFamily.value);
-  });
-  if (spreadBtn) spreadBtn.addEventListener("click", function () {
-    twoPages = !twoPages;
-    rendition.spread(twoPages ? "always" : "none", 600);
-    spreadBtn.textContent = twoPages ? "1 page" : "2 pages";
-  });
-  if (scrollBtn) scrollBtn.addEventListener("click", function () {
-    scrolled = !scrolled;
-    try { rendition.destroy(); } catch (e) {}
-    if (viewer) viewer.innerHTML = "";
-    rendition = book.renderTo(viewer, {
-      width: "100%",
-      height: "100%",
-      manager: scrolled ? "continuous" : "default",
-      flow: scrolled ? "scrolled" : "paginated",
-      spread: "none"
-    });
-    applyRendition(rendition);
-    rendition.on("relocated", onRelocated);
-    bindAnnotationEvents(rendition);
-    scrollBtn.textContent = scrolled ? "Paginate" : "Scroll";
-    if (spreadBtn) spreadBtn.disabled = scrolled;
-    if (pager) pager.style.display = scrolled ? "none" : "";
-    rendition.display(currentCfi || undefined);
-  });
-
-  function percentOf(cfi) {
-    if (!locationsReady || !cfi) return 0;
-    try {
-      var value = book.locations.percentageFromCfi(cfi);
-      return isNaN(value) ? 0 : value;
-    } catch (e) {
-      return 0;
-    }
-  }
-
-  function showPercent(value) {
-    var fill = document.getElementById("reader-progress-fill");
-    if (fill) fill.style.width = (Math.max(0, Math.min(1, value)) * 100) + "%";
-    if (Date.now() < findLockUntil) return;
-    if (progressLabel) progressLabel.textContent = Math.round(value * 100) + "%";
-  }
-
-  function saveProgress(cfi, keepalive) {
-    if (!cfi) return;
-    var body = JSON.stringify({
-      locator_type: "cfi",
-      locator: cfi,
-      percent: percentOf(cfi)
-    });
-    if (keepalive && navigator.sendBeacon) {
-      navigator.sendBeacon(cfg.endpoints.progress, new Blob([body], { type: "application/json" }));
-      return;
-    }
-    fetch(cfg.endpoints.progress, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: body
-    }).catch(function () {});
-  }
-
-  var prevBtn = document.getElementById("epub-prev");
-  var nextBtn = document.getElementById("epub-next");
-  if (prevBtn) prevBtn.addEventListener("click", function () { rendition.prev(); });
-  if (nextBtn) nextBtn.addEventListener("click", function () { rendition.next(); });
-
-  function onRelocated(location) {
-    currentCfi = location.start.cfi;
-    if (locationsReady) {
-      updatePageInfo(currentCfi);
-    } else if (location.start.displayed) {
-      totalPages = location.start.displayed.total;
-      currentPage = location.start.displayed.page;
-      if (pageLabel) pageLabel.textContent = "p. " + currentPage + " / " + totalPages;
-      if (pageInput) {
-        pageInput.max = String(totalPages);
-        pageInput.value = String(currentPage);
-      }
-    }
-    var value = percentOf(currentCfi);
-    showPercent(value);
-    if (Date.now() - lastSave > 1500) {
-      lastSave = Date.now();
-      saveProgress(currentCfi, false);
-    }
-  }
-  rendition.on("relocated", onRelocated);
-
-  book.ready.then(function () {
-    return book.locations.generate(1600);
-  }).then(function () {
-    locationsReady = true;
-    if (currentCfi) {
-      updatePageInfo(currentCfi);
-      showPercent(percentOf(currentCfi));
-    } else if (cfg.percent > 0) {
-      try {
-        var cfi = book.locations.cfiFromPercentage(Math.min(1, Math.max(0, cfg.percent)));
-        if (cfi) rendition.display(cfi);
-      } catch (e) {}
-    }
-  }).catch(function () {});
-
-  if (initialCfi) {
-    rendition.display(initialCfi).catch(function () { rendition.display(); });
-  } else {
-    rendition.display();
-  }
-
-  function flattenToc(items, depth, out) {
-    (items || []).forEach(function (item) {
-      out.push({ href: item.href, label: item.label || "", depth: depth });
-      flattenToc(item.subitems, depth + 1, out);
+function bindSelection() {
+  const contents = view.renderer && view.renderer.getContents();
+  if (!contents) return;
+  for (const { index, doc } of contents) {
+    if (!doc || doc.__bbSelectionBound) continue;
+    doc.__bbSelectionBound = true;
+    doc.addEventListener("mouseup", () => {
+      setTimeout(() => {
+        const sel = doc.defaultView.getSelection();
+        if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+        const range = sel.getRangeAt(0);
+        const quote = sel.toString().trim();
+        if (!quote) return;
+        let cfi = "";
+        try { cfi = view.getCFI(index, range); } catch (e) {}
+        if (!cfi) return;
+        pendingSelection = { cfi, quote };
+        if (annotationAdd) annotationAdd.disabled = false;
+      }, 30);
     });
   }
+}
 
-  var tocPanel = document.getElementById("toc-panel");
-  var tocList = document.getElementById("toc-list");
-  book.loaded.navigation.then(function (nav) {
-    var entries = [];
-    flattenToc(nav.toc, 0, entries);
-    entries.forEach(function (entry) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.className = "toc-entry toc-h" + Math.min(entry.depth + 1, 3);
-      button.textContent = entry.label;
-      button.addEventListener("click", function () {
-        rendition.display(entry.href);
+function renderToc() {
+  if (!tocList || !view.book) return;
+  tocList.innerHTML = "";
+  const walk = (items, depth) => {
+    for (const item of items || []) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "toc-entry" + (depth === 1 ? " toc-h2" : depth >= 2 ? " toc-h3" : "");
+      b.textContent = item.label || item.href || "";
+      b.addEventListener("click", () => {
+        view.goTo(item.href);
         if (tocPanel) tocPanel.hidden = true;
       });
-      tocList.appendChild(button);
-    });
-    var tocBtn = document.getElementById("toc-btn");
-    var tocClose = document.getElementById("toc-close");
-    if (tocBtn) tocBtn.addEventListener("click", function () { tocPanel.hidden = !tocPanel.hidden; });
-    if (tocClose) tocClose.addEventListener("click", function () { tocPanel.hidden = true; });
-  }).catch(function () {});
-
-  var dialog = document.getElementById("bookmarks-dialog");
-  var list = document.getElementById("bookmark-list");
-  var add = document.getElementById("bookmark-add");
-  var open = document.getElementById("bookmarks-btn");
-  var close = document.getElementById("bookmarks-close");
-
-  function bookmarkCfi(bookmark) {
-    if (bookmark.locator && bookmark.locator.indexOf("epubcfi(") === 0) return bookmark.locator;
-    var pct = parseFloat(bookmark.locator);
-    if (!isNaN(pct) && locationsReady) {
-      try {
-        return book.locations.cfiFromPercentage(Math.min(1, Math.max(0, pct)));
-      } catch (e) {}
+      tocList.append(b);
+      if (item.subitems) walk(item.subitems, depth + 1);
     }
-    return "";
-  }
+  };
+  walk(view.book.toc || [], 0);
+}
 
-  function renderBookmarks(bookmarks) {
-    if (!list) return;
-    list.innerHTML = "";
-    if (!bookmarks.length) {
-      var empty = document.createElement("p");
-      empty.className = "reader-msg";
-      empty.textContent = "No bookmarks yet.";
-      list.appendChild(empty);
-      return;
+function renderAnnotations() {
+  if (!annotationList) return;
+  annotationList.innerHTML = "";
+  if (!annotations.length) {
+    const p = document.createElement("p");
+    p.className = "reader-msg";
+    p.textContent = "No highlights yet. Select text, then press Highlight.";
+    annotationList.append(p);
+    return;
+  }
+  for (const a of annotations) {
+    const row = document.createElement("div");
+    row.className = "bookmark-row";
+    const go = document.createElement("button");
+    go.type = "button";
+    go.className = "bookmark-go";
+    go.textContent = "Go";
+    go.addEventListener("click", () => {
+      view.goTo(a.locator);
+      if (annotationDialog) annotationDialog.close();
+    });
+    const text = document.createElement("span");
+    text.className = "bookmark-note";
+    text.textContent = (a.quote || "(highlight)") + (a.note ? " — " + a.note : "");
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "bookmark-del";
+    del.textContent = "×";
+    del.addEventListener("click", () => {
+      try { view.deleteAnnotation({ value: a.locator }); } catch (e) {}
+      fetch(cfg.endpoints.annotations + "/" + a.id, { method: "DELETE" })
+        .then(loadAnnotations);
+    });
+    row.append(go, text, del);
+    annotationList.append(row);
+  }
+}
+
+function loadAnnotations() {
+  fetch(cfg.endpoints.annotations)
+    .then((r) => r.json())
+    .then((rows) => {
+      annotations = rows || [];
+      annotationColors.clear();
+      annotations.forEach((a) => annotationColors.set(a.locator, a.color || "#ffd54f"));
+      addSavedAnnotations();
+      renderAnnotations();
+    })
+    .catch(() => {});
+}
+
+function bookmarkCfi(b) {
+  return b.locator && b.locator.startsWith("epubcfi(") ? b.locator : "";
+}
+
+function renderBookmarks(rows) {
+  if (!bookmarkList) return;
+  bookmarkList.innerHTML = "";
+  if (!rows.length) {
+    const p = document.createElement("p");
+    p.className = "reader-msg";
+    p.textContent = "No bookmarks yet.";
+    bookmarkList.append(p);
+    return;
+  }
+  for (const b of rows) {
+    const row = document.createElement("div");
+    row.className = "bookmark-row";
+    const go = document.createElement("button");
+    go.type = "button";
+    go.className = "bookmark-go";
+    go.textContent = "Go";
+    go.addEventListener("click", () => {
+      const cfi = bookmarkCfi(b);
+      if (cfi) view.goTo(cfi);
+      if (bookmarkDialog) bookmarkDialog.close();
+    });
+    const note = document.createElement("span");
+    note.className = "bookmark-note";
+    note.textContent = b.note || b.created_at || "";
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "bookmark-del";
+    del.textContent = "×";
+    del.addEventListener("click", () => {
+      fetch(cfg.endpoints.bookmarks + "/" + b.id, { method: "DELETE" }).then(loadBookmarks);
+    });
+    row.append(go, note, del);
+    bookmarkList.append(row);
+  }
+}
+
+function loadBookmarks() {
+  fetch(cfg.endpoints.bookmarks).then((r) => r.json()).then(renderBookmarks).catch(() => {});
+}
+
+viewer.innerHTML = "";
+view = document.createElement("foliate-view");
+view.style.cssText = "display:block;width:100%;height:100%";
+viewer.append(view);
+
+view.addEventListener("load", (e) => {
+  bindSelection();
+  if (e.detail && typeof e.detail.index === "number") currentIndex = e.detail.index;
+  addSavedAnnotations();
+});
+view.addEventListener("relocate", (e) => {
+  const d = e.detail || {};
+  currentCfi = d.cfi || currentCfi;
+  currentIndex = d.section ? d.section.current : currentIndex;
+  updateChrome(d);
+  saveProgress();
+});
+view.addEventListener("draw-annotation", (e) => drawHighlight(e.detail));
+view.addEventListener("error", (e) => {
+  console.error("foliate error", e.detail);
+  if (viewer) viewer.textContent = "This EPUB could not be opened.";
+});
+
+try {
+  const response = await fetch(cfg.file);
+  if (!response.ok) throw new Error("EPUB " + response.status);
+  const blob = await response.blob();
+  const file = new File([blob], "book.epub", { type: "application/epub+zip" });
+  await view.open(file);
+  try {
+    await view.init({ lastLocation: cfg.locator || undefined });
+  } catch (e) {
+    // A stale CFI from an older reader must not leave a blank page.
+    await view.init({});
+  }
+  if (!(cfg.locator || "").startsWith("epubcfi(") && cfg.percent > 0) {
+    await view.goToFraction(cfg.percent);
+  }
+  applyStyles();
+  renderToc();
+  addSavedAnnotations();
+  loadBookmarks();
+  loadAnnotations();
+} catch (err) {
+  console.error("EPUB open failed", err);
+  viewer.textContent = "This EPUB could not be opened.";
+}
+
+if (prevBtn) prevBtn.addEventListener("click", () => view.prev());
+if (nextBtn) nextBtn.addEventListener("click", () => view.next());
+if (pageForm) pageForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const n = parseInt(pageInput.value, 10);
+  if (totalLocations > 0 && !isNaN(n)) {
+    view.goToFraction(Math.max(0, Math.min(1, (n - 1) / totalLocations)));
+  }
+});
+if (fontInc) fontInc.addEventListener("click", () => {
+  fontPercent = Math.min(180, fontPercent + 10);
+  applyStyles();
+});
+if (fontDec) fontDec.addEventListener("click", () => {
+  fontPercent = Math.max(70, fontPercent - 10);
+  applyStyles();
+});
+if (fontFamily) fontFamily.addEventListener("change", applyStyles);
+if (spreadBtn) spreadBtn.addEventListener("click", () => {
+  twoPages = !twoPages;
+  spreadBtn.textContent = twoPages ? "1 page" : "2 pages";
+  applyStyles();
+});
+if (scrollBtn) scrollBtn.addEventListener("click", () => {
+  scrolled = !scrolled;
+  scrollBtn.textContent = scrolled ? "Paginate" : "Scroll";
+  if (spreadBtn) spreadBtn.disabled = scrolled;
+  if (pager) pager.style.display = scrolled ? "none" : "";
+  applyStyles();
+});
+if (findForm) findForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = (findInput.value || "").trim();
+  if (!q) return;
+  progressLabel.textContent = "Searching…";
+  try {
+    let found = null;
+    for await (const r of view.search({ query: q })) {
+      if (r && r.cfi) { found = r; break; }
     }
-    bookmarks.forEach(function (bookmark) {
-      var row = document.createElement("div");
-      row.className = "bookmark-row";
-      var go = document.createElement("button");
-      go.type = "button";
-      go.className = "bookmark-go";
-      var cfi = bookmarkCfi(bookmark);
-      var pct = cfi ? percentOf(cfi) : parseFloat(bookmark.locator);
-      var page = 0;
-      if (cfi && locationsReady) {
-        try { page = book.locations.locationFromCfi(cfi) + 1; } catch (e) {}
-      }
-      var label = page > 0 ? "p. " + page + " / " + book.locations.length() : "";
-      if (!isNaN(pct) && pct >= 0) label += (label ? " · " : "") + Math.round(pct * 100) + "%";
-      go.textContent = label || "Go";
-      go.addEventListener("click", function () {
-        if (cfi) {
-          if (lastBookmarkCfi) {
-            try { rendition.annotations.remove(lastBookmarkCfi, "highlight"); } catch (e) {}
-          }
-          lastBookmarkCfi = cfi;
-          rendition.display(cfi).then(function () {
-            try {
-              rendition.annotations.highlight(cfi, {}, null, "bookmark-highlight",
-                { fill: "#f6d365", "fill-opacity": "0.35" });
-            } catch (e) {}
-          });
-        }
-        if (dialog) dialog.close();
-      });
-      var note = document.createElement("span");
-      note.className = "bookmark-note";
-      note.textContent = bookmark.note || bookmark.created_at || "";
-      var del = document.createElement("button");
-      del.type = "button";
-      del.className = "bookmark-del";
-      del.textContent = "×";
-      del.addEventListener("click", function () {
-        fetch(cfg.endpoints.bookmarks + "/" + bookmark.id, { method: "DELETE" }).then(loadBookmarks);
-      });
-      row.appendChild(go);
-      row.appendChild(note);
-      row.appendChild(del);
-      list.appendChild(row);
-    });
-  }
-
-  function loadBookmarks() {
-    fetch(cfg.endpoints.bookmarks)
-      .then(function (r) { return r.json(); })
-      .then(renderBookmarks)
-      .catch(function () {});
-  }
-
-  if (list) {
-    loadBookmarks();
-    if (add) add.addEventListener("click", function () {
-      if (!currentCfi) return;
-      var excerpt = "";
-      try {
-        var contents = rendition.getContents();
-        if (contents && contents.length) {
-          excerpt = (contents[0].document.body.innerText || "").replace(/\s+/g, " ").trim().slice(0, 140);
-        }
-      } catch (e) {}
-      fetch(cfg.endpoints.bookmarks, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locator_type: "cfi", locator: currentCfi, note: excerpt })
-      }).then(loadBookmarks);
-    });
-    if (open) open.addEventListener("click", function () {
-      loadBookmarks();
-      dialog.showModal();
-    });
-    if (close) close.addEventListener("click", function () { dialog.close(); });
-  }
-
-  var annotations = cfg.annotations || [];
-  var annotationDialog = document.getElementById("annotations-dialog");
-  var annotationList = document.getElementById("annotation-list");
-  var annotationOpen = document.getElementById("annotations-btn");
-  var annotationClose = document.getElementById("annotations-close");
-  var annotationAdd = document.getElementById("annotate-add");
-  var pendingSelection = null;
-
-  function applyAnnotations(r) {
-    if (!r || !r.annotations) return;
-    r.__appliedAnnotations = r.__appliedAnnotations || {};
-    annotations.forEach(function (ann) {
-      if (ann.locator_type !== "cfi" || !ann.locator || ann.locator.indexOf("epubcfi(") !== 0) return;
-      if (r.__appliedAnnotations[ann.id]) return;
-      r.__appliedAnnotations[ann.id] = true;
-      try {
-        r.annotations.highlight(ann.locator, { note: ann.note || "" }, null,
-          "book-annotation-" + ann.id,
-          { fill: ann.color || "#ffd54f", "fill-opacity": "0.38" });
-      } catch (e) {}
-    });
-  }
-
-  function bindAnnotationEvents(r) {
-    try {
-      r.on("selected", function (cfiRange, contents) {
-        var quote = "";
-        try { quote = contents.window.getSelection().toString(); } catch (e) {}
-        if (!cfiRange || !quote) return;
-        pendingSelection = { cfi: cfiRange, quote: quote };
-        if (annotationAdd) annotationAdd.disabled = false;
-      });
-      r.on("rendered", function () { applyAnnotations(r); });
-    } catch (e) {}
-  }
-
-  function renderAnnotations() {
-    if (!annotationList) return;
-    annotationList.innerHTML = "";
-    if (!annotations.length) {
-      var empty = document.createElement("p");
-      empty.className = "reader-msg";
-      empty.textContent = "No highlights yet. Select text, then press Highlight.";
-      annotationList.appendChild(empty);
-      return;
+    if (found) {
+      await view.goTo(found.cfi);
+      progressLabel.textContent = "Found";
+    } else {
+      progressLabel.textContent = "Not found";
     }
-    annotations.forEach(function (ann) {
-      var row = document.createElement("div");
-      row.className = "bookmark-row";
-      var go = document.createElement("button");
-      go.type = "button";
-      go.className = "bookmark-go";
-      go.textContent = "Go";
-      go.addEventListener("click", function () {
-        if (ann.locator) rendition.display(ann.locator);
-        if (annotationDialog) annotationDialog.close();
-      });
-      var text = document.createElement("span");
-      text.className = "bookmark-note";
-      text.textContent = (ann.quote || "(highlight)") + (ann.note ? " — " + ann.note : "");
-      var del = document.createElement("button");
-      del.type = "button";
-      del.className = "bookmark-del";
-      del.textContent = "×";
-      del.addEventListener("click", function () {
-        try { rendition.annotations.remove(ann.locator, "highlight"); } catch (e) {}
-        fetch(cfg.endpoints.annotations + "/" + ann.id, { method: "DELETE" })
-          .then(loadAnnotations);
-      });
-      row.appendChild(go);
-      row.appendChild(text);
-      row.appendChild(del);
-      annotationList.appendChild(row);
-    });
+  } catch (err) {
+    progressLabel.textContent = "Not found";
   }
-
-  function loadAnnotations() {
-    fetch(cfg.endpoints.annotations)
-      .then(function (r) { return r.json(); })
-      .then(function (rows) {
-        annotations = rows || [];
-        if (rendition) {
-          rendition.__appliedAnnotations = {};
-          applyAnnotations(rendition);
-        }
-        renderAnnotations();
-      })
-      .catch(function () {});
-  }
-
-  function bindAnnotationUI() {
-    if (!annotationOpen) return;
-    renderAnnotations();
+});
+if (tocBtn) tocBtn.addEventListener("click", () => {
+  renderToc();
+  tocPanel.hidden = false;
+});
+if (tocClose) tocClose.addEventListener("click", () => { tocPanel.hidden = true; });
+if (bookmarksBtn) bookmarksBtn.addEventListener("click", () => {
+  loadBookmarks();
+  bookmarkDialog.showModal();
+});
+if (bookmarksClose) bookmarksClose.addEventListener("click", () => bookmarkDialog.close());
+if (bookmarkAdd) bookmarkAdd.addEventListener("click", () => {
+  if (!currentCfi) return;
+  fetch(cfg.endpoints.bookmarks, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locator_type: "cfi", locator: currentCfi, note: "" })
+  }).then(loadBookmarks);
+});
+if (annotationsBtn) annotationsBtn.addEventListener("click", () => {
+  loadAnnotations();
+  annotationDialog.showModal();
+});
+if (annotationsClose) annotationsClose.addEventListener("click", () => annotationDialog.close());
+if (annotationAdd) annotationAdd.addEventListener("click", () => {
+  if (!pendingSelection) return;
+  const note = window.prompt("Note (optional)") || "";
+  fetch(cfg.endpoints.annotations, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      locator_type: "cfi",
+      locator: pendingSelection.cfi,
+      quote: pendingSelection.quote.slice(0, 2000),
+      note,
+      color: "#ffd54f"
+    })
+  }).then((r) => r.json()).then(() => {
+    pendingSelection = null;
+    if (annotationAdd) annotationAdd.disabled = true;
     loadAnnotations();
-    if (annotationAdd) annotationAdd.addEventListener("click", function () {
-      if (!pendingSelection) return;
-      var note = window.prompt("Note (optional)") || "";
-      fetch(cfg.endpoints.annotations, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          locator_type: "cfi",
-          locator: pendingSelection.cfi,
-          quote: pendingSelection.quote.slice(0, 2000),
-          note: note,
-          color: "#ffd54f"
-        })
-      }).then(function (r) { return r.json(); }).then(function () {
-        pendingSelection = null;
-        annotationAdd.disabled = true;
-        loadAnnotations();
-      });
-    });
-    annotationOpen.addEventListener("click", function () {
-      loadAnnotations();
-      annotationDialog.showModal();
-    });
-    if (annotationClose) annotationClose.addEventListener("click", function () { annotationDialog.close(); });
+  });
+});
+
+document.addEventListener("keydown", (e) => {
+  const tag = e.target && e.target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === "ArrowDown" || e.key === " ") {
+    e.preventDefault(); view.next();
+  } else if (e.key === "ArrowLeft" || e.key === "PageUp" || e.key === "ArrowUp") {
+    e.preventDefault(); view.prev();
+  } else if (e.key === "Escape" || e.key === "Backspace") {
+    e.preventDefault();
+    window.location.href = "/books/" + cfg.id;
   }
-
-  bindAnnotationEvents(rendition);
-  bindAnnotationUI();
-
-  document.addEventListener("keydown", function (e) {
-    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === "ArrowDown" || e.key === " ") {
-      if (!scrolled) { e.preventDefault(); rendition.next(); }
-    } else if (e.key === "ArrowLeft" || e.key === "PageUp" || e.key === "ArrowUp") {
-      if (!scrolled) { e.preventDefault(); rendition.prev(); }
-    } else if (e.key === "Escape" || e.key === "Backspace") {
-      e.preventDefault();
-      window.location.href = "/books/" + cfg.id;
-    }
-  });
-
-  window.addEventListener("beforeunload", function () {
-    saveProgress(currentCfi, true);
-  });
-})();
+});

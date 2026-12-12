@@ -144,9 +144,8 @@
   <script src="{{static "/static/vendor/pdf.min.js"}}"></script>
   <script src="{{static "/static/reader_pdf.js"}}"></script>
   {{else if eq .Image.FileType "epub"}}
-  <script src="{{static "/static/vendor/jszip.min.js"}}"></script>
-  <script src="{{static "/static/vendor/epub.min.js"}}"></script>
-  <script src="{{static "/static/reader_epub.js"}}"></script>
+  <script type="module" src="{{static "/static/vendor/foliate/view.js"}}"></script>
+  <script type="module" src="{{static "/static/reader_epub.js"}}"></script>
   {{else}}
   <script src="{{static "/static/reader.js"}}" defer></script>
   {{if eq .Image.FileType "fb2"}}
