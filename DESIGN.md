@@ -156,6 +156,9 @@ Route `/read/{id}` (web handler) with vendored `epub.min.js` / `pdf.min.js` + a 
 - User-facing terminology: **Gallery/Galleries → Library/Libraries** and **Image/Images → Book/Books**. Internal table/route names may keep `image`/`gallery` in v1; the UI never shows them.
 - **Book types**: `short_story`, `light_novel`, `compilation`, `novel`, plus unknown. Sidecar field `type`; shown as a badge and available as a filter.
 - **Genres stay tags** (category `genre`), not a separate column — a genre field would fragment tags and search.
+- **Do not reuse monbooru's image-detail layout** (picture centered, metadata side panes). That is image-first and wrong for books.
+- **The book page is where you open the book.** The reader is the main surface; metadata, tags, source and bookmarks live in a collapsible side panel or a Details tab, never as permanent panes around the content.
+- Library grid = browse; book page = read. The card's primary action is Read/Continue, not "view image". Tag facets and shelves stay on the library page.
 
 ## Search
 
