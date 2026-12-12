@@ -50,6 +50,11 @@
   text-transform: uppercase;
 }
 
+a.book-type {
+  color: var(--accent);
+  text-decoration: none;
+}
+
 .thumb-caption .book-series {
   color: var(--link);
 }

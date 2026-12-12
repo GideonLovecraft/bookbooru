@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"bookbooru/internal/book"
 	"bookbooru/internal/counts"
 	"bookbooru/internal/db"
 	"bookbooru/internal/lookup"
@@ -862,6 +863,7 @@ var filterBuilders = map[string]func(*whereBuilder, FilterExpr) string{
 	"date":       func(b *whereBuilder, e FilterExpr) string { return b.buildDateFilter(e.Val) },
 	"missing":    (*whereBuilder).buildMissingFilter,
 	"type":       (*whereBuilder).buildTypeFilter,
+	"booktype":   (*whereBuilder).buildBookTypeFilter,
 	"collection": (*whereBuilder).buildCollectionFilter,
 	// NULL page_count (not a manga) reads as 0, so pages:>=1 excludes images.
 	"pages":    comp("COALESCE(i.page_count, 0) %s ?", parseIntValue),
@@ -1195,6 +1197,24 @@ func (b *whereBuilder) buildTypeFilter(e FilterExpr) string {
 		}
 	}
 	return fileTypeInClause(seen, fileTypeBuckets)
+}
+
+func (b *whereBuilder) buildBookTypeFilter(e FilterExpr) string {
+	val := strings.ToLower(strings.TrimSpace(e.Val))
+	switch val {
+	case "":
+		return "1=1"
+	case "any":
+		return "EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND bm.book_type <> '')"
+	case "none", "unknown":
+		return "NOT EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND bm.book_type <> '')"
+	}
+	kind := book.NormalizeType(val)
+	if kind == "" {
+		return "1=0"
+	}
+	b.args = append(b.args, kind)
+	return "EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND bm.book_type = ?)"
 }
 
 func (b *whereBuilder) buildCollectionFilter(e FilterExpr) string {
