@@ -32,19 +32,6 @@
     console.error("display error", err);
   });
 
-  rendition.themes.default({
-    body: {
-      background: "#12141a",
-      color: "#e5e7eb",
-      "font-family": "Georgia, 'Times New Roman', serif",
-      "line-height": "1.7",
-      padding: "0 6%"
-    },
-    a: { color: "#93c5fd" },
-    img: { "max-width": "100%", height: "auto" },
-    "::selection": { background: "#3b82f6" }
-  });
-
   var currentCfi = cfg.locator || "";
   var initialCfi = currentCfi.indexOf("epubcfi(") === 0 ? currentCfi : "";
   if (!initialCfi) currentCfi = "";
@@ -70,6 +57,59 @@
   var fontInc = document.getElementById("font-inc");
   var fontFamily = document.getElementById("font-family");
   var pager = document.getElementById("epub-pager");
+
+  function applyRendition(r) {
+    r.themes.default({
+      body: {
+        background: "#12141a",
+        color: "#e5e7eb",
+        "font-family": "Georgia, 'Times New Roman', serif",
+        "line-height": "1.7",
+        padding: "0 6%"
+      },
+      a: { color: "#93c5fd" },
+      img: { "max-width": "100%", height: "auto" },
+      "::selection": { background: "#3b82f6" }
+    });
+    r.themes.fontSize(fontPercent + "%");
+    if (fontFamily) r.themes.font(fontFamily.value);
+    r.hooks.content.register(function (contents) {
+      contents.document.addEventListener("wheel", function (e) {
+        if (scrolled) {
+          var scroller = viewer.querySelector(".epub-container");
+          if (scroller) {
+            e.preventDefault();
+            scroller.scrollTop += e.deltaY;
+          }
+          return;
+        }
+        e.preventDefault();
+        if (e.deltaY > 0) r.next(); else r.prev();
+      }, { passive: false });
+      contents.document.addEventListener("keydown", function (e) {
+        if (scrolled) {
+          var scroller = viewer.querySelector(".epub-container");
+          if (scroller) {
+            if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
+              e.preventDefault();
+              scroller.scrollTop += window.innerHeight * 0.85;
+            } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+              e.preventDefault();
+              scroller.scrollTop -= window.innerHeight * 0.85;
+            }
+          }
+          return;
+        }
+        if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
+          e.preventDefault(); r.next();
+        } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+          e.preventDefault(); r.prev();
+        }
+      });
+    });
+  }
+
+  applyRendition(rendition);
 
   function updatePageInfo(cfi) {
     if (!locationsReady || !cfi) return;
@@ -183,26 +223,21 @@
   });
   if (scrollBtn) scrollBtn.addEventListener("click", function () {
     scrolled = !scrolled;
-    rendition.flow(scrolled ? "scrolled-doc" : "paginated");
+    try { rendition.destroy(); } catch (e) {}
+    if (viewer) viewer.innerHTML = "";
+    rendition = book.renderTo(viewer, {
+      width: "100%",
+      height: "100%",
+      manager: scrolled ? "continuous" : "default",
+      flow: scrolled ? "scrolled" : "paginated",
+      spread: "none"
+    });
+    applyRendition(rendition);
+    rendition.on("relocated", onRelocated);
     scrollBtn.textContent = scrolled ? "Paginate" : "Scroll";
     if (spreadBtn) spreadBtn.disabled = scrolled;
     if (pager) pager.style.display = scrolled ? "none" : "";
-  });
-
-  rendition.hooks.content.register(function (contents) {
-    contents.document.addEventListener("wheel", function (e) {
-      if (scrolled) return;
-      e.preventDefault();
-      if (e.deltaY > 0) rendition.next(); else rendition.prev();
-    }, { passive: false });
-    contents.document.addEventListener("keydown", function (e) {
-      if (scrolled) return;
-      if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
-        e.preventDefault(); rendition.next();
-      } else if (e.key === "ArrowUp" || e.key === "PageUp") {
-        e.preventDefault(); rendition.prev();
-      }
-    });
+    rendition.display(currentCfi || undefined);
   });
 
   function percentOf(cfi) {
@@ -243,7 +278,7 @@
   if (prevBtn) prevBtn.addEventListener("click", function () { rendition.prev(); });
   if (nextBtn) nextBtn.addEventListener("click", function () { rendition.next(); });
 
-  rendition.on("relocated", function (location) {
+  function onRelocated(location) {
     currentCfi = location.start.cfi;
     if (locationsReady) {
       updatePageInfo(currentCfi);
@@ -262,7 +297,8 @@
       lastSave = Date.now();
       saveProgress(currentCfi, false);
     }
-  });
+  }
+  rendition.on("relocated", onRelocated);
 
   book.ready.then(function () {
     return book.locations.generate(1600);
