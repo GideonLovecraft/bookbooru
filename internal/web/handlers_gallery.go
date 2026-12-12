@@ -279,6 +279,8 @@ func (s *Server) galleryHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	s.decorateBookRows(s.active(), result.Results)
+
 	// Only the uncollapsed HTMX fragment renders the sidebar inline; a full
 	// page lazy-loads it so first paint doesn't wait on the sidebar reads.
 	ids := make([]int64, 0, len(result.Results))
@@ -293,7 +295,7 @@ func (s *Server) galleryHandler(w http.ResponseWriter, r *http.Request) {
 
 	enabledTaggers, taggersPresent, taggerReason := tagger.GalleryTaggers(s.cfgSnapshot(), s.activeGallery())
 	data := galleryData{
-		baseData:          s.base(r, "gallery", "Images - "+s.booruName()),
+		baseData:          s.base(r, "gallery", "Books - "+s.booruName()),
 		Query:             queryStr,
 		SearchWarning:     searchWarning(queryStr, expr),
 		Sort:              sortStr,
@@ -845,6 +847,58 @@ func computeInboxClusters(images []models.Image, queryStr string, moreAbove, mor
 		}
 	}
 	return markers
+}
+
+// decorateBookRows attaches book_metadata to the page's rows in one query.
+func (s *Server) decorateBookRows(cx *library.Gallery, rows []models.Image) {
+	if cx == nil || len(rows) == 0 {
+		return
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, r := range rows {
+		if models.MediaKind(r.FileType) == "book" {
+			ids = append(ids, r.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	ph, args := db.InPlaceholders(ids)
+	result, err := cx.DB.Read.Query(
+		`SELECT image_id, title, author, book_type, series, series_index, words, status, rating
+		 FROM book_metadata WHERE image_id IN (`+ph+`)`, args...)
+	if err != nil {
+		return
+	}
+	defer func() { _ = result.Close() }()
+	type bookMeta struct {
+		title, author, bookType, series, seriesIndex, status, rating string
+		words                                                        int64
+	}
+	meta := make(map[int64]bookMeta, len(ids))
+	for result.Next() {
+		var id int64
+		var m bookMeta
+		if err := result.Scan(&id, &m.title, &m.author, &m.bookType, &m.series,
+			&m.seriesIndex, &m.words, &m.status, &m.rating); err != nil {
+			return
+		}
+		meta[id] = m
+	}
+	for i := range rows {
+		m, ok := meta[rows[i].ID]
+		if !ok {
+			continue
+		}
+		rows[i].BookTitle = m.title
+		rows[i].BookAuthor = m.author
+		rows[i].BookType = m.bookType
+		rows[i].BookSeries = m.series
+		rows[i].BookSeriesIndex = m.seriesIndex
+		rows[i].BookWords = m.words
+		rows[i].BookStatus = m.status
+		rows[i].BookRating = m.rating
+	}
 }
 
 func sameBatch(a, b *int64) bool { return a != nil && b != nil && *a == *b }

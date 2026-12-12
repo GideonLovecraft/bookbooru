@@ -36,12 +36,12 @@ func (s *Server) pluginRelay(w http.ResponseWriter, r *http.Request) {
 	}
 	name := plan.plugin.Name
 	answer, err := plugins.CallRelay(r.Context(), name, plan.base+plan.button.Path, plan.plugin.PeerToken, plugins.RelayRequest{
-		Payload:  plugins.PayloadVersion,
+		Payload:   plugins.PayloadVersion,
 		Bookbooru: Version,
-		Gallery:  plan.gallery,
-		Slot:     plan.button.Slot,
-		Button:   plan.button.Label,
-		ImageIDs: plan.ids,
+		Gallery:   plan.gallery,
+		Slot:      plan.button.Slot,
+		Button:    plan.button.Label,
+		ImageIDs:  plan.ids,
 	})
 	switch {
 	case err != nil && r.Context().Err() != nil:

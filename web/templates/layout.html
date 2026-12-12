@@ -15,7 +15,7 @@
       <span>{{wordmark .BooruName}}</span>
     </a>
     <nav id="nav">
-      <a href="/" class="nav-images{{if and (eq .ActiveNav "gallery") (not .InboxNavActive)}} active{{end}}">Images</a>
+      <a href="/" class="nav-images{{if and (eq .ActiveNav "gallery") (not .InboxNavActive)}} active{{end}}">Books</a>
       <a id="inbox-nav" href="/?q=inbox:true" class="nav-inbox{{if .InboxNavActive}} active{{end}}">Inbox<span id="inbox-nav-count">{{if gt .InboxCount 0}} ({{.InboxCount}}){{end}}</span></a>
       <a href="/categories" class="nav-categories{{if eq .ActiveNav "categories"}} active{{end}}">Categories</a>
       <a href="/tags" class="nav-tags{{if eq .ActiveNav "tags"}} active{{end}}">Tags</a>
@@ -38,7 +38,7 @@
             hx-on:sync-started="document.getElementById('job-status').setAttribute('hx-trigger','every 2s');htmx.process('#job-status')"
             hx-on:htmx:response-error="event.preventDefault();document.getElementById('sync-flash').innerHTML=event.detail.xhr.responseText;refreshJobStatus();setTimeout(function(){var el=document.getElementById('sync-flash');if(el)el.innerHTML='';},5000)"
             style="display:inline">
-        <button type="submit" class="topbar-action" title="Look for files added, moved or deleted in the gallery folder (Y)">[⟳ sync]</button>
+        <button type="submit" class="topbar-action" title="Look for files added, moved or deleted in the library folder (Y)">[⟳ sync]</button>
       </form>
       {{end}}
       {{if .AuthEnabled}}
@@ -48,7 +48,7 @@
   </div>
   {{if .Degraded}}
   <div id="degraded-banner" class="degraded-banner">
-    ⚠ Gallery path is unreadable - sync and watch are disabled. Check your configuration.
+    ⚠ Library path is unreadable - sync and watch are disabled. Check your configuration.
   </div>
   {{end}}
   {{template "webui/page_notice"}}
@@ -116,27 +116,27 @@
           <li data-when="#search-input, #sidebar-inner input[name=&#34;q&#34;]"><kbd>s</kbd><kbd>/</kbd><span>Focus search</span></li>
           <li><kbd>b</kbd><span>Show / hide sidebar</span></li>
           <li><kbd>Esc</kbd><span>Close dialog &middot; back</span></li>
-          <li><kbd>g</kbd><kbd>g</kbd><span>Gallery</span></li>
+          <li><kbd>g</kbd><kbd>g</kbd><span>Library</span></li>
           <li><kbd>g</kbd><kbd>i</kbd><span>Inbox</span></li>
           <li><kbd>g</kbd><kbd>c</kbd><kbd>a</kbd><span>Categories</span></li>
           <li><kbd>g</kbd><kbd>c</kbd><kbd>o</kbd><span>Collections</span></li>
           <li><kbd>g</kbd><kbd>t</kbd><span>Tags</span></li>
           <li><kbd>g</kbd><kbd>r</kbd><span>Relations</span></li>
           <li><kbd>g</kbd><kbd>s</kbd><span>Settings</span></li>
-          <li data-when="form[hx-post=&#34;/internal/sync&#34;]"><kbd>Y</kbd><span>Sync gallery</span></li>
+          <li data-when="form[hx-post=&#34;/internal/sync&#34;]"><kbd>Y</kbd><span>Sync library</span></li>
           <li><kbd>,</kbd><kbd>.</kbd><span>Rating ceiling switch</span></li>
-          <li data-when="#gallery-switch-dialog"><kbd>\</kbd><span>Switch gallery</span></li>
+          <li data-when="#gallery-switch-dialog"><kbd>\</kbd><span>Switch library</span></li>
           <li data-when=".pagination"><kbd>[</kbd><kbd>]</kbd><span>Previous / next page</span></li>
           <li data-when=".pagination"><kbd>G</kbd><span>Last page</span></li>
           <li data-when=".pagination"><kbd>p</kbd><span>Page-jump dialog</span></li>
         </ul>
       </section>
       <section data-surface="gallery">
-        <h4>Gallery</h4>
+        <h4>Library</h4>
         <ul>
           <li><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&larr;</kbd><kbd>&rarr;</kbd><span>Move grid cursor</span></li>
           <li><kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd><span>Move grid cursor</span></li>
-          <li><kbd>Enter</kbd><kbd>o</kbd><span>Open focused image</span></li>
+          <li><kbd>Enter</kbd><kbd>o</kbd><span>Open focused book</span></li>
           <li><kbd>Space</kbd><span>Toggle selection</span></li>
           <li><kbd>Drag</kbd><span>Rubber-band select</span></li>
           <li><kbd>Alt</kbd>+<kbd>Drag</kbd><span>Rubber-band remove</span></li>

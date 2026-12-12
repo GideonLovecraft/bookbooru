@@ -156,15 +156,15 @@ func linkifyTrailEntry(entry string) string {
 
 // Keyed on monloader's stable queue error codes.
 var fetchFailureMessages = map[string]string{
-	contract.CodeUnsupportedURL:      "monloader can't fetch this source URL.",
-	contract.CodeNetworkUnreachable:  "monloader couldn't reach the source.",
-	contract.CodeAuthRequired:        "The source needs a login monloader doesn't have.",
-	contract.CodeBlocked:             "The source blocked monloader's fetch.",
-	contract.CodeRateLimited:         "The source is rate-limiting; try again later.",
-	contract.CodeDownloadFailed:      "The source fetch failed on monloader.",
+	contract.CodeUnsupportedURL:       "monloader can't fetch this source URL.",
+	contract.CodeNetworkUnreachable:   "monloader couldn't reach the source.",
+	contract.CodeAuthRequired:         "The source needs a login monloader doesn't have.",
+	contract.CodeBlocked:              "The source blocked monloader's fetch.",
+	contract.CodeRateLimited:          "The source is rate-limiting; try again later.",
+	contract.CodeDownloadFailed:       "The source fetch failed on monloader.",
 	contract.CodeBookbooruUnreachable: "monloader fetched the source but couldn't apply the tags.",
 	contract.CodeBookbooruRejected:    "monloader fetched the source but couldn't apply the tags.",
-	contract.CodeMappingFailed:       "monloader couldn't read the source's metadata.",
+	contract.CodeMappingFailed:        "monloader couldn't read the source's metadata.",
 }
 
 func fetchFailureMessage(state, msg string) string {

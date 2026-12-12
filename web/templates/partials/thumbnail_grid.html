@@ -15,7 +15,7 @@
         data-max-bytes="{{.UploadMaxBytes}}">
     <div id="inbox-upload-drop" class="upload-drop-zone">
       <div class="upload-drop-prompt">
-        <span class="upload-drop-hint">New images stay in the inbox until you archive them.<br>Drop images here to upload them, or</span>
+        <span class="upload-drop-hint">New books stay in the inbox until you archive them.<br>Drop books here to upload them, or</span>
         <button type="button" id="inbox-upload-pick-btn" class="btn-sm">Choose files</button>
       </div>
       <input type="file" name="files" id="inbox-upload-file-input" multiple accept="{{.AcceptFileTypes}}" hidden>
@@ -45,11 +45,11 @@
     <button type="button" class="btn-sm thumb-cluster-select" data-cluster-select>Select these</button>
   </div>
   {{end}}{{end}}
-  <div class="thumb-card" data-id="{{.ID}}"
+  <div class="thumb-card{{if .BookTitle}} book-card{{end}}" data-id="{{.ID}}"
        {{if or (isVideo .FileType) (eq .FileType "gif")}}data-hover="/thumbnails/{{$.ActiveGallery}}/{{.ID}}_hover.webp"{{end}}>
-    <input type="checkbox" class="thumb-checkbox" name="ids" value="{{.ID}}" aria-label="Select image {{.ID}}">
+    <input type="checkbox" class="thumb-checkbox" name="ids" value="{{.ID}}" aria-label="Select book {{.ID}}">
     <a href="/images/{{.ID}}?back_q={{urlQ $.Query}}&back_sort={{$.Sort}}&back_order={{$.Order}}&back_page={{$.Page}}&back_idx={{$i}}{{if $.RandomSeed}}&back_seed={{$.RandomSeed}}{{end}}" class="thumb-link">
-      <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="image {{.ID}}" loading="lazy"
+      <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{if .BookTitle}}{{.BookTitle}}{{else}}book {{.ID}}{{end}}" loading="lazy"
            class="thumb-img"
            onerror="this.parentElement.innerHTML='<div class=thumb-placeholder title=&quot;preview unavailable&quot;>?</div>'">
       {{if and .IsInbox (not $.InboxUploadActive)}}
@@ -80,6 +80,17 @@
         </span>
       {{end}}
     </a>
+    {{if .BookTitle}}
+    <div class="thumb-caption">
+      <a class="book-title" href="/images/{{.ID}}">{{.BookTitle}}</a>
+      {{if .BookAuthor}}<div class="book-author">{{.BookAuthor}}</div>{{end}}
+      <div class="book-meta">
+        {{if .BookType}}<span class="book-type">{{bookTypeLabel .BookType}}</span>{{end}}
+        {{if .BookSeries}}<span class="book-series">{{.BookSeries}}{{if .BookSeriesIndex}} #{{.BookSeriesIndex}}{{end}}</span>{{end}}
+        {{if .BookWords}}<span class="book-words">{{wordCount .BookWords}}</span>{{end}}
+      </div>
+    </div>
+    {{end}}
   </div>
   {{else}}
   <div class="no-results mascot-empty">
@@ -87,16 +98,16 @@
     {{else if or (not $.Query) (eq $.Query "inbox:true")}}{{with $.Mascot.sleep}}<img src="{{.}}" alt="" class="mascot">{{end}}
     {{else}}{{with $.Mascot.lost}}<img src="{{.}}" alt="" class="mascot">{{end}}{{end}}
     <div>
-    {{if $.Degraded}}No images found. (≖_≖ )
+    {{if $.Degraded}}No books found. (≖_≖ )
     <p class="field-hint">The gallery folder can't be read, so nothing can be listed. Check its path in the configuration.</p>
     {{else if eq $.Query "inbox:true"}}Inbox zero. (－ω－) zzZ
-    <p class="field-hint">New images land here. Press <kbd>Y</kbd> to sync now.</p>
-    {{else if $.Query}}No images found. (￣～￣;)
+    <p class="field-hint">New books land here. Press <kbd>Y</kbd> to sync now.</p>
+    {{else if $.Query}}No books found. (￣～￣;)
     <p class="field-hint">Try fewer tags{{if ne $.ActiveRating "explicit"}}, or raise the rating ceiling in the footer{{end}}.</p>
-    {{else}}No images found.
+    {{else}}No books found.
     <p class="field-hint empty-gallery-hint">
-      <button type="button" class="btn-link-accent" onclick="document.getElementById('sync-form').requestSubmit()">[sync gallery]</button>
-      scans the gallery folder for existing files.<br>
+      <button type="button" class="btn-link-accent" onclick="document.getElementById('sync-form').requestSubmit()">[sync library]</button>
+      scans the library folder for existing files.<br>
       Drop files on the <a href="/?q=inbox:true">Inbox</a> page to upload.
     </p>
     {{end}}

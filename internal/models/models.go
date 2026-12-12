@@ -137,6 +137,16 @@ type Image struct {
 	Phash          *int64 // nil until backfilled, or when no thumbnail decodes
 	IngestedAt     time.Time
 	UploadBatch    *int64 // shared by the files of one web-UI upload; nil otherwise
+
+	// View-only book fields, filled from book_metadata for listings.
+	BookTitle       string
+	BookAuthor      string
+	BookType        string
+	BookSeries      string
+	BookSeriesIndex string
+	BookWords       int64
+	BookStatus      string
+	BookRating      string
 }
 
 type Collection struct {

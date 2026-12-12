@@ -54,6 +54,29 @@ func templateFuncs() template.FuncMap {
 		},
 		"catDefault": tags.DefaultCategoryColor,
 		"isVideo":    gallery.IsVideoType,
+		"bookTypeLabel": func(s string) string {
+			switch s {
+			case "short_story":
+				return "Short story"
+			case "light_novel":
+				return "Light novel"
+			case "compilation":
+				return "Compilation"
+			case "novel":
+				return "Novel"
+			default:
+				return s
+			}
+		},
+		"wordCount": func(n int64) string {
+			if n <= 0 {
+				return ""
+			}
+			if n >= 1000 {
+				return fmt.Sprintf("%.1fk words", float64(n)/1000)
+			}
+			return fmt.Sprintf("%d words", n)
+		},
 		// template.URL, or html/template would re-escape each % and
 		// double-encode the link.
 		"urlQ": func(s string) template.URL {
