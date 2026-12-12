@@ -36,7 +36,7 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 	// The category supplies the prefix in the tag UI (person:…, year:…),
 	// so the name itself must not repeat it.
 	add(bm.Author, "person")
-	add(bm.Series, "general")
+	add(bm.Series, "series")
 	if bm.BookType != "" {
 		add("booktype_"+bm.BookType, "meta")
 	}

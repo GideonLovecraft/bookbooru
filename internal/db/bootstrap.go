@@ -82,6 +82,11 @@ func Bootstrap(db *DB) error {
 		    category_id = (SELECT id FROM tag_categories WHERE name = 'person')
 		WHERE name LIKE 'author:%'
 		  AND category_id = (SELECT id FROM tag_categories WHERE name = 'general')`)
+	b.exec("move generated series tags to series", `UPDATE OR IGNORE tags
+		SET name = substr(name, length('series:') + 1),
+		    category_id = (SELECT id FROM tag_categories WHERE name = 'series')
+		WHERE name LIKE 'series:%'
+		  AND category_id != (SELECT id FROM tag_categories WHERE name = 'series')`)
 	// An alias belongs to its canonical's category. Older alias forms could
 	// leave one in general; move it unless the target category already holds
 	// the same name.
