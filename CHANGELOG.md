@@ -1,5 +1,7 @@
 # Changelog
 
+> Fork note: this project has no Docker support. Entries below are upstream history and are kept for attribution.
+
 ## [v1.25.1] - 2026-12-08
 ### Added
 - The Import and Add gallery dialogs can use a file from the import folder (`import` in the data folder), with no upload.

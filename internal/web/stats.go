@@ -97,7 +97,7 @@ func (s *Server) gatherStats() statsData {
 		addProbe(g.Name, g.GalleryPath)
 		addProbe(g.Name, g.ThumbnailsPath)
 	}
-	// Docker bind mounts and overlay layers report distinct fsids for one
+	// Bind mounts and overlay layers report distinct fsids for one
 	// filesystem, so rows with identical sizes merge too.
 	type sizeKey struct{ Total, Free, Used int64 }
 	bySize := map[sizeKey]int{}

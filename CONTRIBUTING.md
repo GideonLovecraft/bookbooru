@@ -72,7 +72,7 @@ config:
 flowchart TD
     want{{"You want to..."}}
     want -->|"report a bug"| bug["`**Give the details**
-    version, binary or Docker, steps to reproduce, what you expected, log lines or screenshots`"]
+    version, binary, steps to reproduce, what you expected, log lines or screenshots`"]
     want -->|"suggest a feature"| idea["`**Start from the problem**
     describe the problem or workflow first, then the solution you have in mind`"]
     bug & idea --> issue["`**Open an issue in the repo it is about**
