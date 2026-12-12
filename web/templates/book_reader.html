@@ -23,6 +23,7 @@
       {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
       <button id="annotations-btn" type="button">Highlights</button>
       <button id="annotate-add" type="button" disabled>Highlight</button>
+      <button id="display-btn" type="button">Display</button>
       {{end}}
     </div>
   </header>
@@ -122,6 +123,21 @@
     <div class="reader-toc-head">Highlights <button id="annotations-close" type="button">×</button></div>
     <div id="annotation-list" class="bookmark-list"></div>
   </dialog>
+
+  <dialog id="display-dialog" class="bookmarks-dialog">
+    <div class="reader-toc-head">Display <button id="display-close" type="button">×</button></div>
+    <p class="field-hint">Reading theme for this book.</p>
+    <div id="theme-grid" class="theme-grid"></div>
+  </dialog>
+
+  <div id="selection-popup" class="selection-popup" hidden>
+    <button type="button" class="selection-color" data-color="#ffd54f" title="Yellow highlight"></button>
+    <button type="button" class="selection-color" data-color="#7ed6a2" title="Green highlight"></button>
+    <button type="button" class="selection-color" data-color="#8ab4ff" title="Blue highlight"></button>
+    <button type="button" class="selection-color" data-color="#f2a1c8" title="Pink highlight"></button>
+    <span class="selection-sep"></span>
+    <button type="button" id="selection-note" class="selection-note">Note</button>
+  </div>
 
   <script>
     window.BOOKBOORU_READER = {

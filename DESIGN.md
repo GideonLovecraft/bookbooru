@@ -26,7 +26,7 @@ Steal working implementations before writing any: npm/Go libraries, existing cod
 ## Reference projects
 
 - **monbooru** — the base: tags, tag engine, database, gallery, search, reader chrome. Copy/adapt this code.
-- **BookLore** and **HomeBranch** — UI/functionality references only: how the library and book pages should look, and what tools the reader needs (metadata, shelves, progress, highlights, linked formats, OPDS). Do not treat them as code bases.
+- **BookLore** and **HomeBranch** — UI/functionality references. BookLore's **foliate-view** reader engine is vendored directly in `web/static/vendor/foliate/`; the repository is also used for reader layout, themes and annotation architecture. HomeBranch is a UI/feature reference for library, shelves, progress and annotations.
 - Other projects are not UI/design references. Their **implementations** can still be used at the technical level when they solve a real function (parser, OCR, conversion, OPDS, metadata API), under the engineering rule: compatible license, vendored with attribution, glue only.
 
 ## Repo layout

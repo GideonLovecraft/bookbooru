@@ -33,6 +33,12 @@ const annotationList = document.getElementById("annotation-list");
 const annotationsBtn = document.getElementById("annotations-btn");
 const annotationsClose = document.getElementById("annotations-close");
 const annotationAdd = document.getElementById("annotate-add");
+const displayBtn = document.getElementById("display-btn");
+const displayDialog = document.getElementById("display-dialog");
+const displayClose = document.getElementById("display-close");
+const themeGrid = document.getElementById("theme-grid");
+const selectionPopup = document.getElementById("selection-popup");
+const selectionNote = document.getElementById("selection-note");
 
 let view = null;
 let currentCfi = "";
@@ -48,24 +54,40 @@ let pendingSelection = null;
 let annotations = cfg.annotations || [];
 const annotationColors = new Map(annotations.map((a) => [a.locator, a.color || "#ffd54f"]));
 
+const THEMES = [
+  { name: "night", label: "Night", bg: "#0f1218", fg: "#e6e9f0", link: "#9db1ff" },
+  { name: "default", label: "Default", bg: "#ffffff", fg: "#000000", link: "#0066cc" },
+  { name: "gray", label: "Gray", bg: "#e0e0e0", fg: "#222222", link: "#4488cc" },
+  { name: "sepia", label: "Sepia", bg: "#f1e8d0", fg: "#5b4636", link: "#008b8b" },
+  { name: "meadow", label: "Meadow", bg: "#d7dbbd", fg: "#232c16", link: "#177b4d" },
+  { name: "rosewood", label: "Rosewood", bg: "#f0d1d5", fg: "#4e1609", link: "#de3838" },
+  { name: "azure", label: "Azure", bg: "#cedef5", fg: "#262d48", link: "#2d53e5" },
+  { name: "dawn", label: "Dawn", bg: "#fdf6e3", fg: "#586e75", link: "#268bd2" },
+  { name: "aurora", label: "Aurora", bg: "#2e3440", fg: "#d8dee9", link: "#88c0d0" },
+  { name: "amoled", label: "AMOLED", bg: "#000000", fg: "#ffffff", link: "#77bbee" },
+];
+let selectedTheme = localStorage.getItem("bb-reader-theme") || "night";
+function theme() { return THEMES.find((t) => t.name === selectedTheme) || THEMES[0]; }
+
 await customElements.whenDefined("foliate-view");
 
 function applyStyles() {
   if (!view || !view.renderer) return;
   const renderer = view.renderer;
   const family = fontFamily ? fontFamily.value : "Georgia, 'Times New Roman', serif";
+  const t = theme();
   const css = `
     html, body {
-      background: #0f1218 !important;
-      color: #e6e9f0 !important;
+      background: ${t.bg} !important;
+      color: ${t.fg} !important;
       font-family: ${family} !important;
       font-size: ${fontPercent}% !important;
       line-height: 1.65 !important;
       padding: 0 4% !important;
     }
     p, div, li, span, blockquote, td, th { color: inherit !important; }
-    h1, h2, h3, h4, h5, h6 { color: #f4f6fa !important; }
-    a { color: #9db1ff !important; }
+    h1, h2, h3, h4, h5, h6 { color: ${t.fg} !important; }
+    a { color: ${t.link} !important; }
     img { max-width: 100% !important; height: auto !important; }
     ::selection { background: rgba(109, 140, 255, .38); }
   `;
@@ -136,6 +158,47 @@ function addSavedAnnotations() {
   }
 }
 
+function showSelectionPopup(rect, doc) {
+  if (!selectionPopup) return;
+  let x = window.innerWidth / 2;
+  let y = window.innerHeight / 2;
+  try {
+    const frame = doc.defaultView.frameElement;
+    const fr = frame.getBoundingClientRect();
+    x = fr.left + rect.left + rect.width / 2;
+    y = fr.top + rect.top - 6;
+  } catch (e) {}
+  x = Math.max(150, Math.min(window.innerWidth - 150, x));
+  y = Math.max(70, y);
+  selectionPopup.style.left = x + "px";
+  selectionPopup.style.top = y + "px";
+  selectionPopup.hidden = false;
+}
+
+function hideSelectionPopup() {
+  if (selectionPopup) selectionPopup.hidden = true;
+}
+
+function saveSelection(color, note) {
+  if (!pendingSelection) return;
+  fetch(cfg.endpoints.annotations, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      locator_type: "cfi",
+      locator: pendingSelection.cfi,
+      quote: pendingSelection.quote.slice(0, 2000),
+      note: note || "",
+      color: color || "#ffd54f"
+    })
+  }).then((r) => r.json()).then(() => {
+    pendingSelection = null;
+    if (annotationAdd) annotationAdd.disabled = true;
+    hideSelectionPopup();
+    loadAnnotations();
+  });
+}
+
 function bindSelection() {
   const contents = view.renderer && view.renderer.getContents();
   if (!contents) return;
@@ -154,8 +217,27 @@ function bindSelection() {
         if (!cfi) return;
         pendingSelection = { cfi, quote };
         if (annotationAdd) annotationAdd.disabled = false;
+        showSelectionPopup(range.getBoundingClientRect(), doc);
       }, 30);
     });
+  }
+}
+
+function renderThemes() {
+  if (!themeGrid) return;
+  themeGrid.innerHTML = "";
+  for (const t of THEMES) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "theme-swatch" + (t.name === selectedTheme ? " selected" : "");
+    b.innerHTML = `<span class="theme-preview" style="background:${t.bg};color:${t.fg}">Aa The quick brown fox</span><span>${t.label}</span>`;
+    b.addEventListener("click", () => {
+      selectedTheme = t.name;
+      localStorage.setItem("bb-reader-theme", selectedTheme);
+      applyStyles();
+      renderThemes();
+    });
+    themeGrid.append(b);
   }
 }
 
@@ -396,25 +478,31 @@ if (annotationsBtn) annotationsBtn.addEventListener("click", () => {
   annotationDialog.showModal();
 });
 if (annotationsClose) annotationsClose.addEventListener("click", () => annotationDialog.close());
-if (annotationAdd) annotationAdd.addEventListener("click", () => {
-  if (!pendingSelection) return;
-  const note = window.prompt("Note (optional)") || "";
-  fetch(cfg.endpoints.annotations, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      locator_type: "cfi",
-      locator: pendingSelection.cfi,
-      quote: pendingSelection.quote.slice(0, 2000),
-      note,
-      color: "#ffd54f"
-    })
-  }).then((r) => r.json()).then(() => {
-    pendingSelection = null;
-    if (annotationAdd) annotationAdd.disabled = true;
-    loadAnnotations();
-  });
+if (annotationAdd) annotationAdd.addEventListener("click", () => saveSelection("#ffd54f", ""));
+if (displayBtn) displayBtn.addEventListener("click", () => {
+  renderThemes();
+  displayDialog.showModal();
 });
+if (displayClose) displayClose.addEventListener("click", () => displayDialog.close());
+if (selectionPopup) {
+  selectionPopup.addEventListener("click", (e) => {
+    const color = e.target.closest("[data-color]");
+    if (color) {
+      saveSelection(color.dataset.color, "");
+      return;
+    }
+    if (e.target.closest("#selection-note")) {
+      const note = window.prompt("Note (optional)") || "";
+      saveSelection("#ffd54f", note);
+    }
+  });
+  document.addEventListener("mousedown", (e) => {
+    if (!selectionPopup.hidden && !selectionPopup.contains(e.target)) hideSelectionPopup();
+  });
+}
+for (const el of document.querySelectorAll(".selection-color")) {
+  el.style.background = el.dataset.color;
+}
 
 document.addEventListener("keydown", (e) => {
   const tag = e.target && e.target.tagName;
