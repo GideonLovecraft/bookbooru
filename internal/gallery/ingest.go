@@ -139,6 +139,18 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 		}
 	}
 
+	if prevCanonical == 1 && prevID != 0 && prevSHA == hash &&
+		models.MediaKind(models.ExtFileType(path)) == "book" {
+		if err := RefreshBookMeta(h, path); err != nil {
+			return nil, ingestCreated, fmt.Errorf("refresh book metadata: %w", err)
+		}
+		img, scanErr := loadDuplicateRow(database.Read, prevID)
+		if scanErr != nil {
+			return nil, ingestCreated, fmt.Errorf("reload book %d: %w", prevID, scanErr)
+		}
+		return img, ingestEdited, nil
+	}
+
 	existingID, err := ImageIDBySHA(database.Read, hash)
 
 	if err == nil {

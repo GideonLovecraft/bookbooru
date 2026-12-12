@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -69,6 +70,43 @@ func bookMetaFromResult(path string, res book.Result) *models.BookMetadata {
 		Source:      m.Source,
 		Extra:       extra,
 	}
+}
+
+// RefreshBookMeta re-reads a book's sidecar (and embedded metadata) for an
+// existing row: the watcher calls it when a .json changes, and ingest calls
+// it when the bytes did not change but the sidecar did.
+func RefreshBookMeta(h Handle, path string) error {
+	fileType := models.ExtFileType(path)
+	if fileType == "" {
+		return fmt.Errorf("book: unknown file type for %q", path)
+	}
+	res, err := book.ReadWithSidecar(path, fileType)
+	if err != nil {
+		return err
+	}
+	meta := bookMetaFromResult(path, res)
+	var imageID int64
+	if err := h.DB.Read.QueryRow(`SELECT image_id FROM image_paths WHERE path = ?`, path).Scan(&imageID); err != nil {
+		return fmt.Errorf("book: locate %q: %w", path, err)
+	}
+	meta.ImageID = imageID
+	var metaMtime float64
+	if sc, statErr := os.Stat(book.SidecarPath(path)); statErr == nil {
+		metaMtime = float64(sc.ModTime().UnixNano()) / 1e9
+	}
+	if err := db.InWriteTx(h.DB.Write, func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM book_metadata WHERE image_id = ?`, imageID); err != nil {
+			return err
+		}
+		if err := insertBookMeta(tx, meta); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`UPDATE images SET meta_mtime = ? WHERE id = ?`, metaMtime, imageID)
+		return err
+	}); err != nil {
+		return err
+	}
+	return ApplyBookTags(h, imageID, res.Meta.Tags)
 }
 
 // ApplyBookTags replaces the book-file-derived tags, keeping manual tags.

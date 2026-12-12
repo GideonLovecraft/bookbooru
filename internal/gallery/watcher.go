@@ -15,6 +15,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
+	"bookbooru/internal/book"
 	"bookbooru/internal/db"
 	"bookbooru/internal/jobs"
 	"bookbooru/internal/models"
@@ -498,6 +499,19 @@ func (w *Watcher) ingestFile(path string) {
 	if w.jobSuppressesIngest() || w.boundary().Excludes(path) {
 		return
 	}
+	if strings.EqualFold(filepath.Ext(path), ".json") {
+		bookPath := siblingBook(path)
+		if bookPath == "" {
+			return
+		}
+		if err := RefreshBookMeta(w.handle, bookPath); err != nil {
+			logx.Warnf("watcher: book metadata %q: %v", bookPath, err)
+			return
+		}
+		w.event("re-read " + filepath.Base(bookPath))
+		w.changed()
+		return
+	}
 	if _, err := DetectFileType(path); err != nil {
 		return
 	}
@@ -560,10 +574,37 @@ func (w *Watcher) ingestFile(path string) {
 func indexedUnchanged(database *db.DB, path string, info os.FileInfo) bool {
 	var k syncKnownEntry
 	var missing int
+	var metaMtime float64
 	err := database.Read.QueryRow(
-		`SELECT i.file_size, ip.mtime_unix, ip.mtime_nsec, i.is_missing FROM image_paths ip JOIN images i ON i.id = ip.image_id WHERE ip.path = ?`, path,
-	).Scan(&k.size, &k.mtime, &k.mtimeNano, &missing)
-	return err == nil && missing == 0 && k.unchanged(info.Size(), info.ModTime().Unix(), info.ModTime().UnixNano())
+		`SELECT i.file_size, ip.mtime_unix, ip.mtime_nsec, i.is_missing, i.meta_mtime FROM image_paths ip JOIN images i ON i.id = ip.image_id WHERE ip.path = ?`, path,
+	).Scan(&k.size, &k.mtime, &k.mtimeNano, &missing, &metaMtime)
+	if err != nil || missing != 0 || !k.unchanged(info.Size(), info.ModTime().Unix(), info.ModTime().UnixNano()) {
+		return false
+	}
+	if models.MediaKind(models.ExtFileType(path)) != "book" {
+		return true
+	}
+	sc, scErr := os.Stat(book.SidecarPath(path))
+	scMtime := 0.0
+	if scErr == nil {
+		scMtime = float64(sc.ModTime().UnixNano()) / 1e9
+	}
+	if scMtime > metaMtime {
+		return false
+	}
+	// A removed sidecar must drop its claims too.
+	return scErr == nil || metaMtime == 0
+}
+
+func siblingBook(sidecar string) string {
+	stem := strings.TrimSuffix(sidecar, filepath.Ext(sidecar))
+	for _, ext := range []string{".epub", ".pdf", ".fb2", ".html", ".htm"} {
+		p := stem + ext
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p
+		}
+	}
+	return ""
 }
 
 func (w *Watcher) renameIngested(naming Naming, id int64, path string) string {
