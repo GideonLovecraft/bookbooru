@@ -68,6 +68,7 @@ func templateFuncs() template.FuncMap {
 				return s
 			}
 		},
+		"tagDisplay": func(s string) string { return strings.ReplaceAll(s, "_", " ") },
 		"wordCount": func(n int64) string {
 			if n <= 0 {
 				return ""

@@ -30,6 +30,29 @@ func insertBookMeta(tx *sql.Tx, m *models.BookMetadata) error {
 	return err
 }
 
+// LoadBookMeta reads one book's side table. sql.ErrNoRows means the row is
+// not a book (or the side table has not been written yet).
+func LoadBookMeta(q db.Querier, imageID int64) (*models.BookMetadata, error) {
+	rows, err := db.QueryAll(q, db.ScanRow(func(m *models.BookMetadata) []any {
+		return []any{
+			&m.ImageID, &m.Title, &m.Author, &m.BookType, &m.Series, &m.SeriesIndex,
+			&m.Language, &m.Summary, &m.Rating, &m.Warnings, &m.Category, &m.Status,
+			&m.Words, &m.Chapters, &m.Kudos, &m.Hits, &m.Bookmarks, &m.Comments,
+			&m.Published, &m.Updated, &m.Source, &m.Extra,
+		}
+	}), `SELECT image_id, title, author, book_type, series, series_index, language,
+		summary, rating, warnings, category, status, words, chapters, kudos, hits,
+		bookmarks, comments, published, updated, source, extra
+		FROM book_metadata WHERE image_id = ?`, imageID)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, sql.ErrNoRows
+	}
+	return &rows[0], nil
+}
+
 // bookMetaFromResult fills the DB row, falling back to the [id] Title -
 // Author filename when the format carries no title.
 func bookMetaFromResult(path string, res book.Result) *models.BookMetadata {

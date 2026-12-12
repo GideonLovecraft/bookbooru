@@ -336,6 +336,10 @@ func (s *Server) detailHandler(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	wg.Wait()
+	if models.MediaKind(img.FileType) == "book" {
+		s.renderBookPage(w, r, img, imageTags, collections)
+		return
+	}
 	<-rankReady
 	if rankPage != "" {
 		backPage = rankPage
@@ -509,6 +513,36 @@ func (s *Server) detailHandler(w http.ResponseWriter, r *http.Request) {
 		PluginSlot:        s.pluginSlot(r, config.SlotDetailActions, id, img.FileType),
 	}
 	s.renderTemplate(w, "detail.html", data)
+}
+
+type bookPageData struct {
+	baseData
+	Image       models.Image
+	Book        models.BookMetadata
+	Tags        []models.ImageTag
+	Collections []models.Collection
+	Filename    string
+}
+
+// renderBookPage is the reader-first book surface: cover, identity and
+// actions, with the image-detail machinery left out entirely.
+func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.Image, imageTags []models.ImageTag, collections []models.Collection) {
+	book, err := gallery.LoadBookMeta(s.db().Read, img.ID)
+	if err != nil {
+		book = &models.BookMetadata{
+			ImageID: img.ID,
+			Title:   strings.TrimSuffix(filepath.Base(img.CanonicalPath), filepath.Ext(img.CanonicalPath)),
+		}
+	}
+	filename := filepath.Base(img.CanonicalPath)
+	s.renderTemplate(w, "book_detail.html", bookPageData{
+		baseData:    s.base(r, "gallery", book.Title+" - "+s.booruName()),
+		Image:       *img,
+		Book:        *book,
+		Tags:        imageTags,
+		Collections: collections,
+		Filename:    filename,
+	})
 }
 
 func (s *Server) relatedImagesHandler(w http.ResponseWriter, r *http.Request) {
