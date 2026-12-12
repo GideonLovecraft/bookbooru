@@ -115,6 +115,28 @@ body {
   font-size: 11px;
 }
 .sidebar-path { font-family: var(--font-mono); color: var(--fg-dim); font-size: 11px; }
+
+/* The tag-details link is an icon, not a stray "?" in the tag list. */
+.tag-wiki {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  margin: 0;
+  overflow: hidden;
+  opacity: 0;
+  color: #66718a;
+  transition: width .12s ease, opacity .12s ease, color .12s ease;
+}
+.tag-entry:hover .tag-wiki, .tag-entry:focus-within .tag-wiki {
+  width: 14px;
+  margin-right: 4px;
+  opacity: 1;
+}
+.tag-wiki:hover { color: var(--link); }
+@media (pointer: coarse) {
+  .tag-wiki { width: 16px; margin-right: 4px; opacity: .65; overflow: visible; }
+}
 #sidebar input[type="text"], #sidebar input:not([type]) {
   height: 32px;
   background: var(--bg-input);
