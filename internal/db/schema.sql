@@ -427,3 +427,66 @@ CREATE INDEX IF NOT EXISTS idx_potential_pairs_b        ON potential_relation_pa
 CREATE INDEX IF NOT EXISTS idx_image_lookups_due        ON image_lookups(backend, next_due_at);
 -- Keeps the reconcile sweep proportional to in-flight rows, not the table.
 CREATE INDEX IF NOT EXISTS idx_image_lookups_inflight   ON image_lookups(queued_at) WHERE queued_at IS NOT NULL;
+
+-- Book side table: one row per book file, keyed by images.id. The images row
+-- keeps file facts (path, hash, size, type); this keeps bibliographic facts.
+CREATE TABLE IF NOT EXISTS book_metadata (
+    image_id     INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    title        TEXT NOT NULL DEFAULT '',
+    author       TEXT NOT NULL DEFAULT '',
+    series       TEXT NOT NULL DEFAULT '',
+    series_index TEXT NOT NULL DEFAULT '',
+    language     TEXT NOT NULL DEFAULT '',
+    summary      TEXT NOT NULL DEFAULT '',
+    rating       TEXT NOT NULL DEFAULT '',
+    warnings     TEXT NOT NULL DEFAULT '',
+    category     TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL DEFAULT '',
+    words        INTEGER NOT NULL DEFAULT 0,
+    chapters     TEXT NOT NULL DEFAULT '',
+    kudos        INTEGER NOT NULL DEFAULT 0,
+    hits         INTEGER NOT NULL DEFAULT 0,
+    bookmarks    INTEGER NOT NULL DEFAULT 0,
+    comments     INTEGER NOT NULL DEFAULT 0,
+    published    TEXT NOT NULL DEFAULT '',
+    updated      TEXT NOT NULL DEFAULT '',
+    source       TEXT NOT NULL DEFAULT '',
+    extra        TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS book_progress (
+    image_id     INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    locator_type TEXT NOT NULL,
+    locator      TEXT NOT NULL,
+    percent      REAL NOT NULL DEFAULT 0,
+    updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS book_bookmarks (
+    id           INTEGER PRIMARY KEY,
+    image_id     INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    locator_type TEXT NOT NULL,
+    locator      TEXT NOT NULL,
+    note         TEXT NOT NULL DEFAULT '',
+    created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS collections (
+    id             INTEGER PRIMARY KEY,
+    name           TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    description    TEXT NOT NULL DEFAULT '',
+    cover_image_id INTEGER REFERENCES images(id) ON DELETE SET NULL,
+    position       INTEGER NOT NULL DEFAULT 0,
+    created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS collection_items (
+    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    image_id      INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    position      INTEGER,
+    PRIMARY KEY (collection_id, image_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_book_metadata_title   ON book_metadata(title);
+CREATE INDEX IF NOT EXISTS idx_book_bookmarks_image  ON book_bookmarks(image_id);
+CREATE INDEX IF NOT EXISTS idx_collection_items_image ON collection_items(image_id);

@@ -20,7 +20,11 @@ const (
 	FileTypeMP4  = "mp4"
 	FileTypeWEBM = "webm"
 	// FileTypeCBZ also covers .zip archives.
-	FileTypeCBZ = "cbz"
+	FileTypeCBZ  = "cbz"
+	FileTypeEPUB = "epub"
+	FileTypePDF  = "pdf"
+	FileTypeFB2  = "fb2"
+	FileTypeHTML = "html"
 
 	SourceTypeA1111   = "a1111"
 	SourceTypeComfyUI = "comfyui"
@@ -42,7 +46,7 @@ const (
 )
 
 // MediaKinds lists every bucket MediaKind returns.
-var MediaKinds = []string{"image", "archive", "animated"}
+var MediaKinds = []string{"image", "archive", "animated", "book"}
 
 // FileType is one format ingest stores. Exts[0] is the extension a file
 // bookbooru names itself takes; Accept are file-picker tokens beside MIME.
@@ -72,6 +76,11 @@ var FileTypes = []FileType{
 	{Name: FileTypeWEBM, Exts: []string{".webm"}, MIME: "video/webm", Kind: "animated", Video: true},
 	// Served as what the stdlib sniffer already answers for a PK archive.
 	{Name: FileTypeCBZ, Exts: []string{".cbz", ".zip"}, MIME: "application/zip", Kind: "archive", Accept: []string{"application/vnd.comicbook+zip", "application/x-cbz"}},
+	// Books.
+	{Name: FileTypeEPUB, Exts: []string{".epub"}, MIME: "application/epub+zip", Kind: "book", Accept: []string{"application/epub+zip"}},
+	{Name: FileTypePDF, Exts: []string{".pdf"}, MIME: "application/pdf", Kind: "book", Accept: []string{"application/pdf"}},
+	{Name: FileTypeFB2, Exts: []string{".fb2"}, MIME: "application/x-fictionbook+xml", Kind: "book", Accept: []string{".fb2", "application/x-fictionbook+xml"}},
+	{Name: FileTypeHTML, Exts: []string{".html", ".htm"}, MIME: "text/html", Kind: "book", Accept: []string{"text/html"}},
 }
 
 func LookupFileType(name string) (FileType, bool) {
@@ -198,6 +207,31 @@ type MangaMetadata struct {
 	CommunityRating *float64
 	XMLPageCount    *int
 	RawXML          string // verbatim, truncated at 64 KiB
+}
+
+// BookMetadata is the 1:1 book side table; the images row keeps file facts.
+type BookMetadata struct {
+	ImageID     int64
+	Title       string
+	Author      string
+	Series      string
+	SeriesIndex string
+	Language    string
+	Summary     string
+	Rating      string
+	Warnings    string
+	Category    string
+	Status      string
+	Words       int64
+	Chapters    string
+	Kudos       int64
+	Hits        int64
+	Bookmarks   int64
+	Comments    int64
+	Published   string
+	Updated     string
+	Source      string
+	Extra       string
 }
 
 type ImagePath struct {
