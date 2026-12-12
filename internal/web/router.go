@@ -26,29 +26,29 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/api"
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/globaltags"
-	"github.com/monbooru/monbooru/internal/jobs"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/metadata"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/monloader"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/plugins"
-	"github.com/monbooru/monbooru/internal/registry"
-	"github.com/monbooru/monbooru/internal/schedule"
-	"github.com/monbooru/monbooru/internal/search"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/session"
-	"github.com/monbooru/monbooru/internal/shared/webui"
-	"github.com/monbooru/monbooru/internal/tagger"
-	"github.com/monbooru/monbooru/internal/tags"
-	webFS "github.com/monbooru/monbooru/web"
+	"bookbooru/internal/api"
+	"bookbooru/internal/config"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/globaltags"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/library"
+	"bookbooru/internal/metadata"
+	"bookbooru/internal/models"
+	"bookbooru/internal/monloader"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/plugins"
+	"bookbooru/internal/registry"
+	"bookbooru/internal/schedule"
+	"bookbooru/internal/search"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/session"
+	"bookbooru/internal/shared/webui"
+	"bookbooru/internal/tagger"
+	"bookbooru/internal/tags"
+	webFS "bookbooru/web"
 )
 
 func groupOrdered[T, G any](items []T, skip func(T) bool, key func(T) string, newGroup func(T) *G, add func(*G, T)) []G {
@@ -166,7 +166,7 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		done:         make(chan struct{}),
 		desktop:      dk.Active,
 		folderOpener: desktop.OpenFolder,
-		desktopApp:   "monbooru",
+		desktopApp:   "bookbooru",
 		logDir:       dk.LogDir,
 		quit:         make(chan struct{}),
 	}
@@ -396,7 +396,7 @@ func (s *Server) registerRoutes(rt *routes) {
 		api.SetCORS(w, r, s.cfgSnapshot())
 		// A second launch reads "app" to tell this instance from another
 		// program on the port.
-		contract.WriteJSON(w, http.StatusOK, contract.Health{App: contract.AppMonbooru, Status: "ok", Version: Version,
+		contract.WriteJSON(w, http.StatusOK, contract.Health{App: contract.AppBookbooru, Status: "ok", Version: Version,
 			API: peer.APIVersion, MinPeerAPI: peer.MinPeerAPI})
 	})
 
@@ -759,10 +759,10 @@ func loggingMiddleware(next http.Handler) http.Handler {
 var Version = "dev"
 
 // RepoURL is set at build time via -ldflags.
-var RepoURL = "https://github.com/monbooru/monbooru"
+var RepoURL = "https://bookbooru"
 
 // DocURL is set at build time via -ldflags.
-var DocURL = "https://monbooru.github.io/mondocs/index.html"
+var DocURL = "https://github.com/GideonLovecraft/bookbooru"
 
 // Variant names the provider build, set via -ldflags; empty on the CPU build.
 var Variant = ""
@@ -839,7 +839,7 @@ type baseData struct {
 }
 
 // main.js writes it; the name and the "collapsed" value must match.
-const sidebarCookieName = "monbooru_sidebar"
+const sidebarCookieName = "bookbooru_sidebar"
 
 func sidebarCollapsed(r *http.Request) bool {
 	return session.FromCookie(r, sidebarCookieName) == "collapsed"
@@ -848,7 +848,7 @@ func sidebarCollapsed(r *http.Request) bool {
 // main.js writes it: each key encoded once and comma-joined behind a
 // leading comma. A value with no comma of its own was encoded twice and
 // reads once more.
-const folderCookieName = "monbooru_folders"
+const folderCookieName = "bookbooru_folders"
 
 func folderCookieKeys(r *http.Request) map[string]bool {
 	raw := session.FromCookie(r, folderCookieName)
@@ -988,7 +988,7 @@ func (s *Server) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 func (s *Server) booruName() string {
 	s.cfgMu.RLock()
 	defer s.cfgMu.RUnlock()
-	return cmp.Or(s.cfg.Server.BooruName, "Monbooru")
+	return cmp.Or(s.cfg.Server.BooruName, "Bookbooru")
 }
 
 func (s *Server) modelPath() string {
@@ -1021,7 +1021,7 @@ func (s *Server) sessionLifetimeDays() int {
 	return s.cfg.Auth.SessionLifetimeDays
 }
 
-const thumbSizeCookieName = "monbooru_thumb_size"
+const thumbSizeCookieName = "bookbooru_thumb_size"
 
 func thumbSize(r *http.Request) string {
 	switch v := session.FromCookie(r, thumbSizeCookieName); v {
@@ -1031,7 +1031,7 @@ func thumbSize(r *http.Request) string {
 	return "m"
 }
 
-const pageSizeCookieName = "monbooru_page_size"
+const pageSizeCookieName = "bookbooru_page_size"
 
 var PageSizeOptions = []int{20, 40, 60, 100, 250, 500}
 

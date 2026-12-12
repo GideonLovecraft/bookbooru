@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/monbooru/monbooru/internal/api"
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/apitoken"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/session"
+	"bookbooru/internal/api"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/apitoken"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/session"
 )
 
 // The name the endpoint's token shows in API Tokens.
@@ -68,8 +68,8 @@ func (s *Server) booruEndpoints(r *http.Request) booruEndpointsView {
 	}
 	switch {
 	case desktop.IsLoopbackAddr(c.Server.BindAddress):
-		v.Unreachable = "monbooru only answers this computer, so a phone cannot reach these addresses. " +
-			"Set server.bind_address to 0.0.0.0 with its port (MONBOORU_SERVER_BIND_ADDRESS) and restart."
+		v.Unreachable = "bookbooru only answers this computer, so a phone cannot reach these addresses. " +
+			"Set server.bind_address to 0.0.0.0 with its port (BOOKBOORU_SERVER_BIND_ADDRESS) and restart."
 	case desktop.IsLoopbackAddr(r.Host):
 		v.Unreachable = "These addresses use localhost, which a phone cannot reach. " +
 			"Open Settings from this computer's network address to get ones that work."

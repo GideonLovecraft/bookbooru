@@ -11,10 +11,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/apitoken"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/pairing"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/apitoken"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/pairing"
 )
 
 type Req struct {
@@ -29,14 +29,14 @@ type Req struct {
 	PrivateSource bool
 }
 
-// An open button's page runs on monbooru's origin with the operator's
+// An open button's page runs on bookbooru's origin with the operator's
 // session, so without write it grants more than the scopes say.
 func (r Req) OpenOutranksScopes() bool {
 	return !slices.Contains(r.Scopes, config.ScopeWrite) &&
 		slices.ContainsFunc(r.Buttons, func(b config.PluginButton) bool { return b.Mode == config.ModeOpen })
 }
 
-// Address is where monbooru will call the peer once paired.
+// Address is where bookbooru will call the peer once paired.
 func (r Req) Address() string { return CallbackURL(r.URL, r.Source) }
 
 type Store = pairing.Store[Req, *Req]

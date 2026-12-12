@@ -6,8 +6,8 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/worker"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/worker"
 )
 
 // The name becomes a TOML key and a folder under the model path, which the

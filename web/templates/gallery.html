@@ -618,7 +618,7 @@ function openBatchAutotagDialog(scope) {
 // The ticks last chosen, by worker name; a worker never ticked or left
 // out gets the default.
 function autotagWorkerTicks() {
-  try { return JSON.parse(localStorage.getItem('monbooru_autotag_workers')) || {}; } catch (e) { return {}; }
+  try { return JSON.parse(localStorage.getItem('bookbooru_autotag_workers')) || {}; } catch (e) { return {}; }
 }
 
 // The local worker, left out at first, is ticked while a tagger the job
@@ -716,7 +716,7 @@ function confirmBatchAutotag() {
     Array.prototype.forEach.call(boxes, function(b) {
       if (!b.disabled && b.dataset.auto !== '1') kept[b.value] = b.checked;
     });
-    try { localStorage.setItem('monbooru_autotag_workers', JSON.stringify(kept)); } catch (e) {}
+    try { localStorage.setItem('bookbooru_autotag_workers', JSON.stringify(kept)); } catch (e) {}
   }
   confirmBatchSimple('batch-autotag', '/internal/autotag', params, 'Auto-tag failed.');
 }

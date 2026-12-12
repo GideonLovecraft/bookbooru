@@ -9,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/searchkw"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/db"
+	"bookbooru/internal/searchkw"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
 )
 
 var (

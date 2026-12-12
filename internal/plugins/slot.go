@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/config"
+	"bookbooru/internal/config"
 )
 
 type SlotButton struct {
@@ -47,7 +47,7 @@ func (p *Peers) Slot(c *config.Config, slot string, imageID int64, fileType, gal
 			}
 			v := SlotButton{Label: b.Label, Mode: b.Mode, Index: i}
 			if b.Mode == config.ModeOpen {
-				// Through monbooru's mount, not the paired address: that
+				// Through bookbooru's mount, not the paired address: that
 				// one is reachable from the server, not the browser.
 				v.Href = SubstituteVars(mount(pc.Name)+b.Path, imageID, gallery, back)
 			}

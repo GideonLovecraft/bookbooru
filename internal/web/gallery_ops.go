@@ -11,10 +11,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/galleryio"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/config"
+	"bookbooru/internal/galleryio"
+	"bookbooru/internal/library"
+	"bookbooru/internal/shared/logx"
 )
 
 func (s *Server) switchGallery(name string) error { return s.set.Switch(name) }

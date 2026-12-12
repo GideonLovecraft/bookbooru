@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/contract"
 )
 
 func (s *Service) AddTagToImage(imageID, tagID int64, isAuto bool, confidence *float64) error {
@@ -121,7 +121,7 @@ func addTagToImageTxReportingDup(tx *sql.Tx, imageID, tagID int64, isAuto bool, 
 	if added == 0 && promoted == 0 && taggerName == "" {
 		if err := tx.QueryRow(
 			`SELECT COALESCE(MIN(source) = ?1 AND MAX(source) = ?1, 0) FROM image_tag_sources WHERE image_id = ?2 AND tag_id = ?3`,
-			models.TagSourceMonbooru, imageID, tagID,
+			models.TagSourceBookbooru, imageID, tagID,
 		).Scan(&reclaimed); err != nil {
 			return false, false, err
 		}
@@ -352,7 +352,7 @@ func (s *Service) CopyTagTx(tx *sql.Tx, to, from, tagID int64, claimants []int64
 	).Scan(&isAuto, &confidence, &source, &stale); err != nil {
 		return false, err
 	}
-	if source.String == models.TagSourceMonbooru {
+	if source.String == models.TagSourceBookbooru {
 		isAuto, confidence, source.String, stale = false, nil, "", false
 	}
 	added, _, _, err := addOneTagTx(tx, to, tagID, isAuto, confidence, source.String, s.ratingCatID)
@@ -369,7 +369,7 @@ func (s *Service) CopyTagTx(tx *sql.Tx, to, from, tagID int64, claimants []int64
 		`INSERT OR IGNORE INTO image_tag_sources (image_id, tag_id, source)
 		 SELECT ?, tag_id, source FROM image_tag_sources
 		 WHERE tag_id = ? AND source != ? AND image_id IN (`+placeholders+`)`,
-		append([]any{to, tagID, models.TagSourceMonbooru}, args...)...,
+		append([]any{to, tagID, models.TagSourceBookbooru}, args...)...,
 	)
 	return err == nil, err
 }

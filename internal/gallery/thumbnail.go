@@ -23,10 +23,10 @@ import (
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/metadata"
-	"github.com/monbooru/monbooru/internal/shared/fsx"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/db"
+	"bookbooru/internal/metadata"
+	"bookbooru/internal/shared/fsx"
+	"bookbooru/internal/shared/logx"
 )
 
 const thumbMaxDim = 300

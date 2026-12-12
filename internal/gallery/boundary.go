@@ -31,7 +31,7 @@ type Fence struct {
 
 // Boundary is everything under a gallery's root but its fences and
 // ignored names. A folder belongs to the gallery with the closest root
-// above it; monbooru's own folders belong to none.
+// above it; bookbooru's own folders belong to none.
 type Boundary struct {
 	root     string
 	rootReal string
@@ -272,13 +272,13 @@ func (e Exclusion) Error() string {
 func (e Exclusion) OwnerName() string {
 	switch e.Kind {
 	case FenceData:
-		return "monbooru's data folder"
+		return "bookbooru's data folder"
 	case FenceModels:
-		return "monbooru's model folder"
+		return "bookbooru's model folder"
 	case FenceThemes:
-		return "monbooru's theme folder"
+		return "bookbooru's theme folder"
 	case FencePlugins:
-		return "monbooru's plugin folder"
+		return "bookbooru's plugin folder"
 	}
 	return "gallery " + e.Owner
 }

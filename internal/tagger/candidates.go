@@ -3,7 +3,7 @@ package tagger
 import (
 	"fmt"
 
-	"github.com/monbooru/monbooru/internal/shared/worker"
+	"bookbooru/internal/shared/worker"
 )
 
 type plannedTagger struct {

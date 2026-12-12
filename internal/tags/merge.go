@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
 )
 
 var (

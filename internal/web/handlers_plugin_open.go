@@ -9,8 +9,8 @@ const pluginMountPrefix = "/plugins/"
 
 func pluginMountBase(name string) string { return pluginMountPrefix + name }
 
-// Pages sit one prefix deep: X-Monbooru-Plugin-Base lets them build their
-// own links, since a root-relative one would land on monbooru's routes.
+// Pages sit one prefix deep: X-Bookbooru-Plugin-Base lets them build their
+// own links, since a root-relative one would land on bookbooru's routes.
 func (s *Server) pluginMount(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	p, ok := s.plugin(name)

@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/counts"
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/counts"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
+	"bookbooru/internal/tags"
 )
 
 type Query struct {

@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/api"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/webui"
+	"bookbooru/internal/api"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/webui"
 )
 
 // The folder fields list the active gallery's folders as its sidebar does,

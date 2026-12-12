@@ -6,9 +6,9 @@ import (
 	"net/url"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/markup"
-	"github.com/monbooru/monbooru/internal/shared/webui"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/markup"
+	"bookbooru/internal/shared/webui"
 )
 
 // One batched read per kind, not one per reference: a page of labelled

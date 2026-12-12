@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/shared/logx"
 )
 
 // respellRelativeRows makes absolute the paths stored while the root was

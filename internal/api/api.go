@@ -1,4 +1,4 @@
-// Package api implements the /api/v1/ REST handlers for monbooru.
+// Package api implements the /api/v1/ REST handlers for bookbooru.
 package api
 
 import (
@@ -11,11 +11,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/jobs"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/config"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/library"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
 )
 
 // ResolverFunc resolves an empty name to the active gallery.
@@ -123,7 +123,7 @@ func (h *Handler) uploadDestination() (folder, name string) {
 }
 
 func (h *Handler) resolveGallery(w http.ResponseWriter, r *http.Request) (*library.Gallery, bool) {
-	name := cmp.Or(strings.TrimSpace(r.URL.Query().Get("gallery")), strings.TrimSpace(r.Header.Get("X-Monbooru-Gallery")))
+	name := cmp.Or(strings.TrimSpace(r.URL.Query().Get("gallery")), strings.TrimSpace(r.Header.Get("X-Bookbooru-Gallery")))
 	g, ok := h.resolver(name)
 	if !ok {
 		if name == "" {
@@ -230,7 +230,7 @@ func (h *Handler) Mount(mux *http.ServeMux) {
 			return
 		}
 		contract.WriteJSON(w, http.StatusOK, map[string]any{
-			"api":     "monbooru",
+			"api":     "bookbooru",
 			"version": h.version,
 			"docs":    "/api/v1/docs",
 			"openapi": "/api/v1/openapi.json",
@@ -275,7 +275,7 @@ func CORSOK(w http.ResponseWriter, r *http.Request, cfg *config.Config) bool {
 }
 
 // The arrival address counts alongside base_url: a base_url left at
-// "localhost" would otherwise refuse the page monbooru itself just served.
+// "localhost" would otherwise refuse the page bookbooru itself just served.
 func corsAllowed(cfg *config.Config, r *http.Request, origin string) bool {
 	if self := requestOrigin(cfg, r); self != "" && origin == self {
 		return true
@@ -322,7 +322,7 @@ func (h *Handler) preflight(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Header.Get("Origin") != "" {
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Monbooru-Gallery")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Bookbooru-Gallery")
 		w.Header().Set("Access-Control-Max-Age", "600")
 	}
 	w.WriteHeader(http.StatusNoContent)

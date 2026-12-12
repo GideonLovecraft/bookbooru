@@ -16,14 +16,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/jobs"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/worker"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/config"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/worker"
+	"bookbooru/internal/tags"
 )
 
 // IsAvailable is whether a worker that holds an enabled tagger can take a

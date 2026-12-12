@@ -11,13 +11,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/fsx"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/library"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/fsx"
+	"bookbooru/internal/shared/logx"
 )
 
 func (s *Server) generateMangaCollection(w http.ResponseWriter, r *http.Request) {

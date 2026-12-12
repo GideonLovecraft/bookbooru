@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/db"
+	"bookbooru/internal/shared/contract"
 )
 
 type Row struct {

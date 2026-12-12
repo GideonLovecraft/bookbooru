@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
 )
 
 // A tag on more images than this adds noise, and pulling in its carriers

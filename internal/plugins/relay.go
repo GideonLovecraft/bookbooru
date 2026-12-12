@@ -8,9 +8,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/config"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/shared/logx"
 )
 
 const (
@@ -24,7 +24,7 @@ const (
 
 type RelayRequest struct {
 	Payload  int     `json:"payload"`
-	Monbooru string  `json:"monbooru"`
+	Bookbooru string  `json:"bookbooru"`
 	Gallery  string  `json:"gallery"`
 	Slot     string  `json:"slot"`
 	Button   string  `json:"button"`

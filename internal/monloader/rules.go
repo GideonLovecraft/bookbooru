@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/shared/contract"
 )
 
 // ErrNoRules is a monloader that serves no rules call: one released before

@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/worker"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/worker"
 )
 
 const dispatchSchemaVersion = 1

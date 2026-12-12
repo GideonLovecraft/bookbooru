@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/shared/contract"
 )
 
 func (h *Handler) listGalleries(w http.ResponseWriter, r *http.Request) {

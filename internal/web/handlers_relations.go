@@ -15,14 +15,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/relations"
-	"github.com/monbooru/monbooru/internal/search"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/session"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/library"
+	"bookbooru/internal/models"
+	"bookbooru/internal/relations"
+	"bookbooru/internal/search"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/session"
 )
 
 type relatedTile struct {

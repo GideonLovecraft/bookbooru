@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/db"
+	"bookbooru/internal/shared/logx"
 )
 
 // Indexed is what a row recorded of the bytes at one of its paths; a zero

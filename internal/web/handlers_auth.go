@@ -6,9 +6,9 @@ import (
 	"math"
 	"net/http"
 
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/session"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/session"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -32,7 +32,7 @@ func loginNext(p string) string {
 
 func (s *Server) loginPageData(extra map[string]any) map[string]any {
 	data := s.standalonePageData("Login - "+s.booruName(), extra)
-	data["App"], data["Manifest"] = "monbooru", "/manifest.json"
+	data["App"], data["Manifest"] = "bookbooru", "/manifest.json"
 	return data
 }
 

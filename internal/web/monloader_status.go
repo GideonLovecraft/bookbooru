@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/monloader"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/shared/webui"
+	"bookbooru/internal/monloader"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/shared/webui"
 )
 
 func (s *Server) monloaderStatusHandler(w http.ResponseWriter, r *http.Request) {

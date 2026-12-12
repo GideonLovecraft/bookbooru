@@ -8,7 +8,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/models"
 )
 
 var errNotPNG = errors.New("not a PNG file")
@@ -154,7 +154,7 @@ type generated struct {
 }
 
 // pngTextParsers reads each generator's text chunk, in order. A generator
-// monbooru does not read yet is one row and its parser; Source is its ai:
+// bookbooru does not read yet is one row and its parser; Source is its ai:
 // filter value.
 var pngTextParsers = []struct {
 	Key    string

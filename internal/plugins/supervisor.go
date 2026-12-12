@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
 )
 
 type Launch struct {
@@ -24,7 +24,7 @@ type Launch struct {
 	Command string
 	Args    []string
 	Dir     string
-	// Env joins MONBOORU_URL in the process's environment.
+	// Env joins BOOKBOORU_URL in the process's environment.
 	Env []string
 	// Label names the process in the log; "" is "plugin <name>".
 	Label string
@@ -84,7 +84,7 @@ func (s *Supervisor) Start(p Launch) {
 	}
 	s.mu.Unlock()
 
-	env := append([]string{"MONBOORU_URL=" + s.CallbackURL()}, p.Env...)
+	env := append([]string{"BOOKBOORU_URL=" + s.CallbackURL()}, p.Env...)
 
 	m.mu.Lock()
 	m.label = p.Label

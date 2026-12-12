@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/jobs"
-	"github.com/monbooru/monbooru/internal/lookup"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/lookup"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
 )
 
 // LinkConfig is what the link reads of the live config, on every call.
@@ -114,7 +114,7 @@ func (l *Link) Probe(ctx context.Context) Status {
 	if !up {
 		return Status{Conn: peer.ConnDown}
 	}
-	st := Status{Conn: peer.ConnOK, Version: h.Version, APIMismatch: h.APIMismatch(contract.AppMonbooru, peer.APIVersion, peer.MinPeerAPI)}
+	st := Status{Conn: peer.ConnOK, Version: h.Version, APIMismatch: h.APIMismatch(contract.AppBookbooru, peer.APIVersion, peer.MinPeerAPI)}
 	tok := l.cfg().Token
 	if tok != "" {
 		if qresp, qerr := l.client.Do(ctx, http.MethodGet, "/api/v1/queue?limit=1", nil); qerr == nil {

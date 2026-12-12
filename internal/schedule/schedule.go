@@ -15,16 +15,16 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/jobs"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/relations"
-	"github.com/monbooru/monbooru/internal/shared/fsx"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/config"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/library"
+	"bookbooru/internal/models"
+	"bookbooru/internal/relations"
+	"bookbooru/internal/shared/fsx"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/tagger"
 )
 
 // Long enough that a cold start does not compete with the operator's

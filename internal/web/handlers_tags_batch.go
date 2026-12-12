@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/tags"
 )
 
 // Capped at three: the job summary is one line and the only place they show.

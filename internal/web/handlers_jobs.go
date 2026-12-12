@@ -3,7 +3,7 @@ package web
 import (
 	"net/http"
 
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/models"
 )
 
 func (s *Server) jobDismissPost(w http.ResponseWriter, r *http.Request) {

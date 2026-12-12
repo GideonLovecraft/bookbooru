@@ -5,12 +5,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/search"
-	"github.com/monbooru/monbooru/internal/shared/session"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/library"
+	"bookbooru/internal/search"
+	"bookbooru/internal/shared/session"
+	"bookbooru/internal/tags"
 )
 
 // Image ids are per gallery, so a write from a page rendered for another
@@ -19,14 +19,14 @@ func pageGalleryStale(w http.ResponseWriter, r *http.Request, active string) boo
 	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && !isHTMXRequest(r) || strings.HasPrefix(r.URL.Path, "/api/") {
 		return false
 	}
-	page := r.Header.Get("X-Monbooru-Gallery")
+	page := r.Header.Get("X-Bookbooru-Gallery")
 	if page == "" && !session.IsMultipart(r) {
 		page = r.FormValue("_gallery")
 	}
 	if page == "" || page == active {
 		return false
 	}
-	w.Header().Set("X-Monbooru-Gallery", active)
+	w.Header().Set("X-Bookbooru-Gallery", active)
 	http.Error(w, fmt.Sprintf("This page shows gallery %s, but %s is now active. Reload the page.", page, active), http.StatusConflict)
 	return true
 }

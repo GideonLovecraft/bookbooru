@@ -3,11 +3,11 @@ package library
 import (
 	"sync"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/search"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/search"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
 )
 
 // Ceiling is shared by one request's goroutines; mu guards the lazy cache.

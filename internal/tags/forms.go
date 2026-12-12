@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/contract"
 )
 
 // A form is a tag as the tag language spells it: category:name, or the
@@ -246,7 +246,7 @@ func StorageForms(imageTags []models.ImageTag, ledger map[int64][]TagSource) (st
 
 func derivedOnly(t models.ImageTag, ledger []TagSource) bool {
 	if len(ledger) == 0 {
-		return t.TaggerName == models.TagSourceMonbooru
+		return t.TaggerName == models.TagSourceBookbooru
 	}
-	return !slices.ContainsFunc(ledger, func(src TagSource) bool { return src.Source != models.TagSourceMonbooru })
+	return !slices.ContainsFunc(ledger, func(src TagSource) bool { return src.Source != models.TagSourceBookbooru })
 }

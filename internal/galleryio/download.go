@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/shared/logx"
 )
 
 type DownloadEntry struct {

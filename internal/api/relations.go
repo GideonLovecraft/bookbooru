@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/monbooru/monbooru/internal/relations"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/relations"
+	"bookbooru/internal/shared/contract"
 )
 
 type relationsResponse struct {

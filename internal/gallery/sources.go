@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
 )
 
 const MaxAnnotationBodyLen = 4000

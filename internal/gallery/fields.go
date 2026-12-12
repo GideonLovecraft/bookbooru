@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/lookup"
-	"github.com/monbooru/monbooru/internal/metadata"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/db"
+	"bookbooru/internal/lookup"
+	"bookbooru/internal/metadata"
+	"bookbooru/internal/models"
 )
 
 type ImageFlag string

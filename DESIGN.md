@@ -1,0 +1,210 @@
+# bookbooru — monbooru fork plan
+
+Status: **plan for approval. No fork edits yet.**
+Upstream: `monbooru/monbooru` (Go, AGPL-3.0), kept as the `upstream` git remote. Our project is **bookbooru**.
+
+## Decision
+
+Fork monbooru as **bookbooru**. Keep its spine — Go single binary, embedded assets, htmx UI, one SQLite file per library, file watcher, SHA-256 identity, tag engine, search language, collections, inbox. Replace the media pipeline with books: EPUB, FB2, PDF, HTML. Add reader, progress, bookmarks, shelves. Drop images, video, AI taggers and every network service.
+
+## Hard constraints
+
+- One Go binary with embedded web assets. No Docker, no MariaDB/Postgres, no Redis, no Node build, no external service.
+- One SQLite file per library. Books stay ordinary files in ordinary folders.
+- Readers are static JS embedded in the binary: epub.js (BSD-3) and pdf.js (Apache-2.0). No separate frontend build.
+- No ffmpeg. Covers are decoded and resized in Go (`golang.org/x/image/draw`, already a dependency).
+- The loader/scraper is a separate optional repo, later. The library core never touches AO3.
+
+## Repo layout
+
+```
+D:\bookbooru\
+  bookbooru\     # our fork; git remote "upstream" -> monbooru/monbooru
+  library\       # book files (not in git)
+  DESIGN.md
+```
+
+The module is `bookbooru`, the command is `cmd/bookbooru`, the binary is `bookbooru.exe`, the config is `bookbooru.toml`, and the Go/template identifiers are rebranded. Rename the module to the GitHub path when the repo is published. The internal `images` table keeps its name in v1; the UI says "book".
+
+## Keep / drop / add
+
+| Keep | Drop | Add |
+|---|---|---|
+| Go binary + embedded assets | ffmpeg, video probing, hover previews | EPUB/FB2/PDF/HTML file types |
+| htmx server-rendered UI | EXIF / SD / ComfyUI metadata | `book_metadata` side table |
+| SQLite per library | ONNX tagger + monworker + tagger pool | readers (epub.js, pdf.js, FB2→HTML, HTML) |
+| watcher, SHA-256, `image_paths` | monloader link, reverse lookup | progress, bookmarks, read state |
+| tags: categories, aliases, implications, provenance | Hydrus/PTR global tags | shelf metadata + smart shelves |
+| search parser, saved searches | booru-compatible API + clients | FTS5 (phase 5) |
+| inbox, batch ops, REST API | image relations/duplicates/annotations | OPDS (later, optional) |
+| collections membership, themes | image-specific plugin hooks | cover extraction + fallback covers |
+| CBZ/manga reader (hidden bonus) | gallery import/export compat | |
+
+## Data model
+
+Reuse, don't rewrite, the tag tables: `tags`, `tag_categories`, `tag_implications`, `tag_notes`, `image_tags`. Provenance already fits: `image_tags.is_auto` + `tagger_name` carries `embedded`, `sidecar`, `manual`, `auto`; `is_implied` stays for implications.
+
+`images` remains "one book file" (one row per file, SHA-256 identity; `image_paths` holds moves/aliases). Keep the name internally in v1; the UI says "book". Add:
+
+```sql
+ALTER TABLE images ADD COLUMN read_state TEXT NOT NULL DEFAULT 'unread'; -- unread|reading|read|dropped
+ALTER TABLE images ADD COLUMN meta_mtime REAL NOT NULL DEFAULT 0;          -- max(file mtime, sidecar mtime)
+
+CREATE TABLE book_metadata (
+  image_id     INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+  title        TEXT NOT NULL DEFAULT '',
+  author       TEXT NOT NULL DEFAULT '',
+  series       TEXT NOT NULL DEFAULT '',
+  series_index TEXT NOT NULL DEFAULT '',
+  language     TEXT NOT NULL DEFAULT '',
+  words        INTEGER NOT NULL DEFAULT 0,
+  chapters     TEXT NOT NULL DEFAULT '',
+  status       TEXT NOT NULL DEFAULT '',   -- complete|incomplete|unknown
+  rating       TEXT NOT NULL DEFAULT '',   -- AO3 G/T/M/E or general
+  summary      TEXT NOT NULL DEFAULT '',
+  publisher    TEXT NOT NULL DEFAULT '',
+  isbn         TEXT NOT NULL DEFAULT '',
+  source       TEXT NOT NULL DEFAULT '',   -- AO3/FFN/other URL
+  published    TEXT NOT NULL DEFAULT '',
+  updated      TEXT NOT NULL DEFAULT '',
+  extra        TEXT NOT NULL DEFAULT ''    -- raw JSON, format-specific leftovers
+);
+
+CREATE TABLE book_progress (
+  image_id     INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+  locator_type TEXT NOT NULL,              -- cfi|page|scroll|chapter
+  locator      TEXT NOT NULL,
+  percent      REAL NOT NULL DEFAULT 0,
+  updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE TABLE book_bookmarks (
+  id           INTEGER PRIMARY KEY,
+  image_id     INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+  locator_type TEXT NOT NULL,
+  locator      TEXT NOT NULL,
+  note         TEXT NOT NULL DEFAULT '',
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE TABLE collections (
+  id             INTEGER PRIMARY KEY,
+  name           TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  description    TEXT NOT NULL DEFAULT '',
+  cover_image_id INTEGER REFERENCES images(id) ON DELETE SET NULL,
+  position       INTEGER NOT NULL DEFAULT 0,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE TABLE collection_items (
+  collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+  image_id      INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+  position      INTEGER,
+  PRIMARY KEY (collection_id, image_id)
+);
+
+ALTER TABLE saved_searches ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+```
+
+Migrate `image_collections` rows into `collections` + `collection_items` during bootstrap, then point queries at the new tables. Keep the old table until the migration is proven.
+
+Tag categories to add as built-ins: `fandom`, `relationship`, `character`, `genre`, `warning`, `trope`. Keep `general`, `meta`, `rating`. Content rating stays a rating tag so the existing SFW-ceiling logic keeps working; AO3's G/T/M/E is stored in `book_metadata.rating`.
+
+## Ingest
+
+Existing pipeline (`hash.go` → `ingest.go` → `deriveFileFacts` → `thumbnail.go`) is the hook:
+
+1. Add `models.FileTypes` entries: `epub` (`application/epub+zip`), `pdf` (`application/pdf`), `fb2` (`application/x-fictionbook+xml`), `html` (`text/html`). Add `MagicFileType`/`DetectFileType` signatures: EPUB `PK` + `mimetype`, PDF `%PDF`, FB2 XML root `<FictionBook`, HTML by extension + `<html`/`<!doctype`.
+2. `deriveFileFacts` for book types calls `internal/book`:
+   - EPUB: OPF `dc:title`, `dc:creator`, `dc:subject` → tags, `dc:description`, `dc:language`, `dc:date`, `dc:identifier` → source, cover from `properties="cover-image"` or `<meta name="cover">`.
+   - FB2: `<description><title-info>` title, authors, genres, annotation, language, date; cover from `<coverpage>` + `<binary>`.
+   - PDF: filename + sidecar; page count via the trailer/`/Count` (best effort); no cover render in Go.
+   - HTML: `<title>`, `<meta name="author|description">`, `<h1>` fallback; sanitize on read.
+3. Sidecar `<file>.json` next to the book: precedence **manual > sidecar > embedded > filename**. Tags union; scalars override. `meta_mtime` = max(file, sidecar). The watcher also reacts to `.json` changes by re-ingesting the sibling book.
+4. Covers (`thumbnail.go` `generate`): EPUB/FB2 extract, decode, resize to 300px JPEG at `data/.../<id>.jpg`; PDF/HTML/no-cover get a generated **SVG** cover (title/author, deterministic color) served by a new route; PDF can later receive a real cover from the browser.
+5. New books with no parsed title/author go to the inbox; parsed books land in the library. Inbox stays for triage.
+
+## Reader
+
+Route `/read/{id}` (web handler) with vendored `epub.min.js` / `pdf.min.js` + a small `reader.js`.
+
+| Format | Renderer | Locator | Bookmarks |
+|---|---|---|---|
+| EPUB | epub.js, paginated | CFI | CFI + note |
+| PDF | pdf.js | page number | page + note |
+| FB2 | server → sanitized HTML | scroll anchor/percent | anchor + note |
+| HTML | sanitized, sandboxed iframe | scroll anchor/percent | anchor + note |
+| CBZ | existing manga reader | page | page |
+
+- Progress written on `relocated`/scroll (throttled) to `book_progress`; read state flips to `reading` on open and `read` at ≥98%.
+- Reader chrome: TOC, prev/next, font size/theme (EPUB/HTML), bookmark button, bookmark list, close.
+- PDF cover bootstrap: when a PDF is first opened, pdf.js renders page 1 to a canvas and POSTs a JPEG to `/api/v1/books/{id}/cover`; the grid then uses it.
+- Sanitization for FB2/HTML: allowlist tags/attrs, strip scripts/styles/event handlers; serve with a sandbox CSP.
+
+## Shelves
+
+- **Collections**: manual, ordered, description, cover, bulk add from search results, drag order. New tables above.
+- **Smart shelves**: `saved_searches` + `pinned` flag; live count, sidebar pin, "save current search".
+- **System shelves**: Favorites (`is_favorited`), Inbox (`is_inbox`), Reading/Read/Dropped (`read_state`), Continue reading (`book_progress`), Recently added (`ingested_at`).
+
+## Search
+
+Reuse the existing parser (`AND`/`OR`/`NOT`, quotes, wildcards, `key:value`). Add filters joined to `book_metadata`:
+
+`words:>50000`, `status:complete`, `language:en`, `format:epub`, `rating:explicit`, `series:"..."`, `source:ao3`, `read:reading`, `favorite:true`, `tag:name`.
+
+Add `searchkw` entries and `wherebuilder` clauses. Tag filters, aliases and implications are unchanged. FTS5 over title/author/summary/tags in phase 5; body text only for EPUB/FB2/HTML, not PDF.
+
+## File map
+
+**Keep / extend**
+- `cmd/monbooru/main.go`, `internal/config`, `internal/db`, `internal/models`, `internal/library`, `internal/jobs`, `internal/schedule`, `internal/search`, `internal/tags`, `internal/shared/*`
+- `internal/gallery/{hash,walk,boundary,watcher,sync,ingest,fields,thumbnail,collections}.go`
+- `internal/web/{router,handlers_tags*,handlers_saved_search,handlers_batch,handlers_import,handlers_settings}.go`
+
+**Delete**
+- `internal/tagger`, `internal/monloader`, `internal/lookup`, `internal/globaltags`, `internal/peer`, `internal/plugins`, `internal/galleryio`
+- `internal/metadata` (EXIF/SD/ComfyUI; keep `comicinfo.go` only if CBZ stays)
+- `internal/gallery/{video,phash,relations*,orphans,replace}.go`, `internal/api/booru.go`
+- web handlers: `handlers_autotag`, `handlers_relations*`, `handlers_duplicates_walker`, `handlers_ptr_*`, `handlers_slideshow`, `handlers_workers`, `handlers_settings_tagger`, `booru_endpoints`
+- templates/partials for booru endpoints, relations, duplicates, PTR, taggers, slideshow, autotag
+
+**Rewrite**
+- `internal/web/{handlers_gallery,handlers_detail,handlers_collections,handlers_image_actions}.go`
+- `web/templates/{gallery,detail,collections,layout}.html` + `partials/{sidebar_*,tag_list,search_input,sort_select,pagination}.html`
+- `internal/api/{api,images,images_dto,media,collections}.go` (book names/fields; keep `/api/v1/images` as alias)
+- `internal/gallery/ingest.go` + `thumbnail.go` book branches
+
+**Add**
+- `internal/book/{epub,fb2,pdf,html,cover,sidecar,locator,sanitize}.go` + tests + fixtures
+- `internal/web/{handlers_reader,handlers_bookmarks,handlers_shelves}.go`
+- `web/templates/reader.html`, `partials/bookmarks.html`, `partials/shelf_*.html`
+- `web/static/vendor/{epub.min.js,pdf.min.js,pdf.worker.min.js}` + `web/static/reader.{js,css}`
+
+## Phases (stop after each for review)
+
+0. **Baseline**: build/run upstream with workspace Go caches. Confirm the UI works on a dummy image library. (Build cache must live in `D:\bookbooru\.gocache`; default cache is sandbox-denied.)
+1. **Fork + strip**: create `bookbooru`, delete the drop list, fix compile, remove dead routes/templates, rename user-facing "image" → "book". Deliverable: binary runs, empty library, tags/search/shelf shell alive.
+2. **Schema + ingest**: add tables/migrations, file types, metadata/cover/sidecar, tests for all four formats. Deliverable: drop books → correct title/author/tags/cover/status.
+3. **Library UI**: cover grid, detail, tag sidebar, filters, search fields, inbox, collections, smart shelves. Deliverable: usable library.
+4. **Reader**: EPUB/PDF/FB2/HTML, progress, bookmarks, read state, continue-reading. Deliverable: read in browser.
+5. **Polish**: FTS5, OPDS (optional), performance, docs, screenshots. Loader starts as a separate repo afterwards.
+
+## Effort
+
+Phase 1 ~1 session; phase 2 ~1–2; phase 3 ~2; phase 4 ~1–2; phase 5 ~1. The web package (60+ handlers, ~120 templates) is the bulk; the tag engine and watcher are free.
+
+## Risks
+
+- Stripping a 309-file Go tree breaks compile in many places; fix package-by-package.
+- Templates assume media everywhere; the library UI is a real rewrite, not a find/replace.
+- Reader JS must be vendored (offline, no CDN) and licensed correctly.
+- FB2/HTML need sanitization; treat book files as untrusted input.
+- PDF covers need the browser bootstrap, or an optional `pdftoppm`.
+- Sidecar changes need watcher support; otherwise edited metadata won't refresh.
+- Upstream divergence: this is a one-way fork; keep AGPL and attribution.
+- `go build` must use workspace caches; the default `%LOCALAPPDATA%\go-build` is sandbox-denied.
+
+## Not in v1
+
+Docker, multi-user/auth, OPDS (later), AI tagging/summaries, loader/scraper, Kobo/KOReader sync, mobile apps.

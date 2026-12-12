@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/api"
-	"github.com/monbooru/monbooru/internal/config"
+	"bookbooru/internal/api"
+	"bookbooru/internal/config"
 )
 
 type pluginButtonView struct {

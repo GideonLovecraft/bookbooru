@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/monbooru/monbooru/internal/db"
+	"bookbooru/internal/db"
 )
 
 // StripSpec picks the rows a strip removes: Name narrows auto to one

@@ -9,11 +9,11 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/library"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
 )
 
 func (h *Handler) serveImageFile(w http.ResponseWriter, r *http.Request) {

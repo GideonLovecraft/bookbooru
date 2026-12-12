@@ -35,7 +35,7 @@ var sameOrigin http.CrossOriginProtection
 
 func isPluginMount(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, pluginMountPrefix) }
 
-// A mounted plugin's forms carry no monbooru token, and with login off no
+// A mounted plugin's forms carry no bookbooru token, and with login off no
 // session gates the mount either, so the CSRF check lets it by and only its
 // origin is held.
 func pluginMountOrigin(next http.Handler) http.Handler {

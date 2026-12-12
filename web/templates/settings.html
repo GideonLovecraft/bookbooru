@@ -337,13 +337,13 @@
           onsubmit="setTimeout(function(){document.getElementById('gallery-export-dialog').close()}, 100)">
       <p class="dlg-title">Export gallery <strong id="gallery-export-src"></strong>{{template "webui/dialog_x"}}</p>
       <div class="field">
-        <label><input type="radio" name="format" value="db" checked> Database (.db): SQLite snapshot, monbooru format</label>
+        <label><input type="radio" name="format" value="db" checked> Database (.db): SQLite snapshot, bookbooru format</label>
       </div>
       <div class="field">
-        <label><input type="radio" name="format" value="json"> JSON (.json): human-readable dump, monbooru format</label>
+        <label><input type="radio" name="format" value="json"> JSON (.json): human-readable dump, bookbooru format</label>
       </div>
       <div class="field">
-        <label><input type="radio" name="format" value="light"> Light (.json): images<->tags only, no monbooru-specific data, missing images left out</label>
+        <label><input type="radio" name="format" value="light"> Light (.json): images<->tags only, no bookbooru-specific data, missing images left out</label>
       </div>
       <div class="field">
         <label><input type="checkbox" name="with_images" value="true" id="gallery-export-with-images"> Include image files (bundled in a .zip)</label>
@@ -528,8 +528,8 @@
     if (e.detail.successful) return;
     var status = e.detail.xhr ? e.detail.xhr.status : 0;
     setFlashText(document.getElementById(flashId), 'err',
-      status === 413 ? 'Refused as too large by a proxy in front of monbooru: raise its upload limit, or open monbooru at its own address.'
-        : status === 502 || status === 504 ? 'A proxy in front of monbooru stopped waiting (HTTP ' + status + '). The import may still be running.'
+      status === 413 ? 'Refused as too large by a proxy in front of bookbooru: raise its upload limit, or open bookbooru at its own address.'
+        : status === 502 || status === 504 ? 'A proxy in front of bookbooru stopped waiting (HTTP ' + status + '). The import may still be running.'
         : status ? 'The import failed (HTTP ' + status + ').'
         : 'The connection was lost. If the upload was not finished, nothing was imported.');
   }
@@ -542,7 +542,7 @@
   function reloadKeepingImport() {
     var at = document.activeElement;
     if (document.querySelector('dialog[open]') || (at && at.matches('input, select, textarea'))) return;
-    writeStash('monbooru_import_flash', {h: document.getElementById('flash-galleries').innerHTML});
+    writeStash('bookbooru_import_flash', {h: document.getElementById('flash-galleries').innerHTML});
     window.location.reload();
   }
   function importEnded(kind, text) {
@@ -569,7 +569,7 @@
   function reloadWithGalleryFlash(flashId, dialogId, sel) {
     var flash = document.getElementById(flashId);
     if (!flash || !flash.querySelector(sel)) return;
-    writeStash('monbooru_import_flash', {h: flash.innerHTML});
+    writeStash('bookbooru_import_flash', {h: flash.innerHTML});
     flash.innerHTML = '';
     document.getElementById(dialogId).close();
     window.location.reload();
@@ -598,7 +598,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', function() {
-    var stash = readStash('monbooru_import_flash', 30000, true);
+    var stash = readStash('bookbooru_import_flash', 30000, true);
     var outer = document.getElementById('flash-galleries');
     if (stash && stash.h && outer) outer.innerHTML = stash.h;
   });
@@ -748,7 +748,7 @@
       {{else}}
       <p class="field-hint">No tagger in the workers' models folders.</p>
       {{end}}
-      <p class="field-hint" id="tagger-registry">More taggers: see <code>TAGGERS.md</code> in the <a href="{{.PluginsRepoURL}}" target="_blank" rel="noopener">monbooru-plugins</a> registry.</p>
+      <p class="field-hint" id="tagger-registry">More taggers: see <code>TAGGERS.md</code> in the <a href="{{.PluginsRepoURL}}" target="_blank" rel="noopener">bookbooru-plugins</a> registry.</p>
     </div>
     {{end}}
     {{range $rows}}{{if and .Installed (not .Malformed)}}
@@ -1002,7 +1002,7 @@
       {{template "webui/auth_password_section" (dict "AuthEnabled" $cfg.Auth.EnablePassword "HasPassword" (ne $cfg.Auth.PasswordHash "") "Pinned" (or ($cfg.EnvPinned "auth.password_hash") ($cfg.EnvPinned "auth.enable_password")))}}
       <div class="settings-sub">
         <h4>API Tokens</h4>
-        <p class="field-hint">For scripts and apps that talk to monbooru. A token is shown once, when you create it.</p>
+        <p class="field-hint">For scripts and apps that talk to bookbooru. A token is shown once, when you create it.</p>
         {{template "webui/auth_tokens" (dict "Tokens" $cfg.Auth.Tokens "RevokeNotes" .TokenRevokeNotes)}}
         <form hx-post="/settings/auth/tokens" hx-target="#flash-auth" hx-swap="innerHTML" style="margin-top:8px"
               hx-on:token-created="this.reset()">
@@ -1062,7 +1062,7 @@
             <tbody>
               {{template "maintenance_row" dict "Title" "Compute hashes" "Desc" "Compute the hashes used to find look-alikes and known images, for images missing them" "URL" "/settings/maintenance/compute-hashes" "Verb" "Compute" "Mark" "long job" "JobKick" true "Confirm" "Compute the missing perceptual hashes and md5 digests?" "ConfirmNote" "The md5 pass reads every file in the gallery from disk. Other jobs wait until it finishes. Safe to cancel and resume." "ConfirmOK" "Compute"}}
               {{template "maintenance_row" dict "Title" "Meta tags" "Desc" "Add highres, animated, greyscale... to existing images; new images get them automatically" "URL" "/settings/maintenance/meta-tags" "Verb" "Generate" "Mark" "long job" "JobKick" true "Confirm" "Derive meta tags for every image in this gallery?" "ConfirmNote" "Reads a thumbnail per image. Other jobs wait until it finishes. Safe to cancel and resume." "ConfirmOK" "Generate"}}
-              {{template "maintenance_row" dict "Title" "Remove meta tags" "Desc" "Remove those tags again; a tag a source also added stays" "URL" "/settings/maintenance/meta-tags/remove" "Verb" "Remove" "Mark" "long job" "Danger" true "JobKick" true "Confirm" "Remove every meta tag monbooru derived?" "ConfirmDanger" "Tags you added by hand, and tags a source also vouches for, are kept." "ConfirmOK" "Remove"}}
+              {{template "maintenance_row" dict "Title" "Remove meta tags" "Desc" "Remove those tags again; a tag a source also added stays" "URL" "/settings/maintenance/meta-tags/remove" "Verb" "Remove" "Mark" "long job" "Danger" true "JobKick" true "Confirm" "Remove every meta tag bookbooru derived?" "ConfirmDanger" "Tags you added by hand, and tags a source also vouches for, are kept." "ConfirmOK" "Remove"}}
               {{template "maintenance_row" dict "Title" "Index ComfyUI workflows" "Desc" "Rebuild what comfyui: searches look through; new images are indexed automatically" "URL" "/settings/maintenance/index-workflows" "Verb" "Index" "Mark" "long job" "JobKick" true "Confirm" "Rebuild the ComfyUI workflow index?" "ConfirmNote" "Re-reads every stored workflow. Other jobs wait until it finishes. Safe to cancel and resume." "ConfirmOK" "Index"}}
               {{template "maintenance_row" dict "Title" "Re-extract metadata" "Desc" "Read prompts and generation settings from every file again" "URL" "/settings/maintenance/re-extract-metadata" "Verb" "Re-extract" "Mark" "long job" "Confirm" "Re-parse metadata for every image in this gallery?" "ConfirmNote" "Other jobs wait until it finishes." "ConfirmOK" "Re-extract"}}
             </tbody>
@@ -1089,7 +1089,7 @@
           <table class="maintenance-table">
             <tbody>
               {{template "maintenance_row" dict "Title" "Vacuum database" "Desc" "Shrink the database file after deleting many images" "URL" "/settings/maintenance/vacuum-db" "Verb" "Vacuum" "Mark" "long job" "Confirm" "Compact the SQLite database now?" "ConfirmNote" "Edits and other jobs wait until it finishes." "ConfirmOK" "Vacuum"}}
-              {{template "maintenance_row" dict "Title" "Free memory" "Desc" "Release memory monbooru holds, and the local worker's model" "URL" "/settings/maintenance/free-memory" "Verb" "Free"}}
+              {{template "maintenance_row" dict "Title" "Free memory" "Desc" "Release memory bookbooru holds, and the local worker's model" "URL" "/settings/maintenance/free-memory" "Verb" "Free"}}
             </tbody>
           </table>
           </div>

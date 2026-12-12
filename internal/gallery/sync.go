@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
 )
 
 type SyncResult struct {
@@ -129,7 +129,7 @@ func Sync(ctx context.Context, h Handle, maxFileSizeMB int, naming Naming, progr
 	}
 
 	// A first sync leaves files where they are: naming them would
-	// reorganise a tree the operator arranged before monbooru saw it.
+	// reorganise a tree the operator arranged before bookbooru saw it.
 	adopting := len(bySHA) == 0
 
 	// A canonical file goes before its copies: rewritten alike, the copy

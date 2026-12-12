@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
 )
 
 var ErrJobRunning = errors.New("a job is already running")

@@ -1,8 +1,8 @@
 package search
 
 import (
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
 )
 
 // SaveSearch refuses a taken name rather than overwriting that search.

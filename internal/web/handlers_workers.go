@@ -10,15 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/pairing"
-	"github.com/monbooru/monbooru/internal/shared/session"
-	"github.com/monbooru/monbooru/internal/shared/worker"
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/config"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/pairing"
+	"bookbooru/internal/shared/session"
+	"bookbooru/internal/shared/worker"
+	"bookbooru/internal/tagger"
 )
 
 type workerModel struct {
@@ -47,14 +47,14 @@ type workerRow struct {
 type workersData struct {
 	Rows    []workerRow
 	Pending []peer.Req
-	// LocalFound is a monworker beside monbooru or on PATH; LocalPin the
+	// LocalFound is a monworker beside bookbooru or on PATH; LocalPin the
 	// variable that sets local_worker, when one does.
 	LocalFound bool
 	LocalPin   string
 	OOB        bool
-	// MonbooruURL is base_url when a worker on another machine can use
+	// BookbooruURL is base_url when a worker on another machine can use
 	// it; LoopbackBind the bind address when it listens on loopback only.
-	MonbooruURL, LoopbackBind string
+	BookbooruURL, LoopbackBind string
 	// Swap carries the settings nav's count of requests waiting here, on
 	// every answer but the page's own render.
 	Swap bool
@@ -72,7 +72,7 @@ func (s *Server) workersView() workersData {
 	d := workersData{LocalFound: s.local.path != "", LocalPin: cfg.EnvPinned("tagger.local_worker"),
 		PrepareParallel: cfg.Tagger.PrepareParallel, CPUCount: runtime.NumCPU()}
 	if u, err := url.Parse(cfg.Server.BaseURL); err == nil && u.Host != "" && !desktop.IsLoopbackAddr(u.Host) {
-		d.MonbooruURL = cfg.Server.BaseURL
+		d.BookbooruURL = cfg.Server.BaseURL
 	}
 	if desktop.IsLoopbackAddr(cfg.Server.BindAddress) {
 		d.LoopbackBind = cfg.Server.BindAddress
@@ -236,7 +236,7 @@ func (s *Server) taggerWorkerRemovePost(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-// taggerWorkerAddPost lists a worker monbooru reaches by itself, started
+// taggerWorkerAddPost lists a worker bookbooru reaches by itself, started
 // with a token of the operator's, once it answers with that token.
 func (s *Server) taggerWorkerAddPost(w http.ResponseWriter, r *http.Request) {
 	if !parseFormOK(w, r) {
@@ -255,7 +255,7 @@ func (s *Server) taggerWorkerAddPost(w http.ResponseWriter, r *http.Request) {
 		writeInlineFlash(w, "err", "The name takes letters, digits, - and _, 32 at most.")
 		return
 	case def.Name == tagger.LocalWorker:
-		writeInlineFlash(w, "err", "local is the worker monbooru runs itself.")
+		writeInlineFlash(w, "err", "local is the worker bookbooru runs itself.")
 		return
 	case err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https":
 		writeInlineFlash(w, "err", "The address must start with http:// or https://.")

@@ -16,12 +16,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/worker"
-	"github.com/monbooru/monbooru/internal/tagger"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/worker"
+	"bookbooru/internal/tagger"
+	"bookbooru/internal/tags"
 )
 
 // Install snippets are built in Go so the template never does shell quoting.

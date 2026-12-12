@@ -5,8 +5,8 @@ package gallery
 import (
 	"sync/atomic"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/tags"
 )
 
 type Handle struct {

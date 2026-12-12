@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/tagger"
 )
 
 type galleryDBStats struct {
@@ -25,7 +25,7 @@ type mountStats struct {
 }
 
 // workerStats is one worker as the Stats block shows it; the memory is
-// the local worker's only, the one process monbooru can read.
+// the local worker's only, the one process bookbooru can read.
 type workerStats struct {
 	Name, Provider, State string
 	// Up is a worker answering, whose mode and models are worth a row.

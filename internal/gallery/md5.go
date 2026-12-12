@@ -4,8 +4,8 @@ import (
 	"context"
 	"crypto/md5"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/db"
+	"bookbooru/internal/shared/logx"
 )
 
 type MD5BackfillProgress func(processed, total int, message string)

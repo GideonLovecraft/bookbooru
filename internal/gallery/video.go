@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/metadata"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
+	"bookbooru/internal/metadata"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/desktop"
 )
 
 var (

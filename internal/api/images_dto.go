@@ -10,11 +10,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/markup"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/library"
+	"bookbooru/internal/markup"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/contract"
 )
 
 const (

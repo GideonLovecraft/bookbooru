@@ -4,8 +4,8 @@ import (
 	"net"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/desktop"
 )
 
 // A paused block answers "", so every outbound call short-circuits.

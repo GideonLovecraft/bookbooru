@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/config"
+	"bookbooru/internal/models"
 )
 
 // Honours the ladder and the budget, so it cannot be leaned on to burn a

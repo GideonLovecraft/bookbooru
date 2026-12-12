@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/tags"
 )
 
 const maxResolveNames = 500

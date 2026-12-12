@@ -1,4 +1,4 @@
-// Package contract spells the words monbooru and monloader exchange over
+// Package contract spells the words bookbooru and monloader exchange over
 // /api/v1 once, for both. Respelling one is a contract break: it moves
 // both apps' APIVersion.
 package contract
@@ -30,8 +30,8 @@ const (
 	CodeRateLimited         = "rate_limited"
 	CodeNetworkUnreachable  = "network_unreachable"
 	CodeFileTooLarge        = "file_too_large"
-	CodeMonbooruUnreachable = "monbooru_unreachable"
-	CodeMonbooruRejected    = "monbooru_rejected"
+	CodeBookbooruUnreachable = "bookbooru_unreachable"
+	CodeBookbooruRejected    = "bookbooru_rejected"
 	CodeHashMismatch        = "hash_mismatch"
 	CodeAlreadyExists       = "already_exists"
 	CodeWrongType           = "wrong_type"
@@ -66,7 +66,7 @@ const (
 	ListSite   = "site"
 )
 
-// A lookup trail names each backend it tried; monbooru splits the trail on
+// A lookup trail names each backend it tried; bookbooru splits the trail on
 // these.
 const (
 	TrailPTR      = "Public Tag Repository"
@@ -86,14 +86,14 @@ const CodeSetupRequired = "setup_required"
 const CodeFolderNotFound = "folder_not_found"
 
 const (
-	AppMonbooru  = "monbooru"
+	AppBookbooru  = "bookbooru"
 	AppMonloader = "monloader"
 	AppMonworker = "monworker"
 )
 
 // Each app's default address for its peer assumes the other's default port.
 const (
-	PortMonbooru  = "8455"
+	PortBookbooru  = "8455"
 	PortMonloader = "8456"
 	PortMonworker = "8457"
 )
@@ -174,12 +174,12 @@ const (
 	PreviewFiltered   = "filtered"
 )
 
-// What monbooru stores: a push of anything else is rejected.
+// What bookbooru stores: a push of anything else is rejected.
 var IngestExtensions = []string{".jpg", ".jpeg", ".png", ".webp", ".avif", ".jxl", ".gif", ".mp4", ".webm", ".cbz", ".zip"}
 
 const ContribSendBudget = 10 * time.Second
 
-// Field caps in runes: monbooru refuses a longer value.
+// Field caps in runes: bookbooru refuses a longer value.
 const (
 	MaxCollection  = 200
 	MaxCommentary  = 10000
@@ -193,7 +193,7 @@ const (
 	MaxURL         = 2048
 )
 
-// monbooru selects the tag-source group with [data-source="<via>"], so
+// bookbooru selects the tag-source group with [data-source="<via>"], so
 // whitespace or a quote there breaks the selector.
 func ValidateVia(via string) error {
 	if utf8.RuneCountInString(via) > MaxVia {

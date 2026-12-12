@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/jobs"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/library"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/tags"
 )
 
 // t must carry its category name and color, which GetTag fills and

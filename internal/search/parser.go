@@ -1,12 +1,12 @@
-// Package search implements the Monbooru query language parser and SQL executor.
+// Package search implements the Bookbooru query language parser and SQL executor.
 package search
 
 import (
 	"slices"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/searchkw"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/searchkw"
+	"bookbooru/internal/tags"
 )
 
 type Expr interface {

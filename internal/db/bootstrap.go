@@ -7,7 +7,7 @@ import (
 
 	_ "embed"
 
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/shared/logx"
 )
 
 // Bootstrap runs every step on every boot, so each must be idempotent.
@@ -20,7 +20,7 @@ func Bootstrap(db *DB) error {
 	marker := b.queryInt("read user_version", `PRAGMA user_version`)
 	existing := b.queryInt("probe images table", `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'images'`) > 0
 	if existing && marker < MinUpgradeUserVersion && b.err == nil {
-		return fmt.Errorf("%w: its schema marker is %d and this release opens %d or later; open it once with monbooru %s, which upgrades it, then with this release",
+		return fmt.Errorf("%w: its schema marker is %d and this release opens %d or later; open it once with bookbooru %s, which upgrades it, then with this release",
 			ErrLibraryTooOld, marker, MinUpgradeUserVersion, UpgradeVia)
 	}
 	if existing {

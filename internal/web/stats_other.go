@@ -2,7 +2,7 @@
 
 package web
 
-import "github.com/monbooru/monbooru/internal/shared/desktop"
+import "bookbooru/internal/shared/desktop"
 
 func mountUsage(path string) (mountStats, uint64, bool) {
 	total, free, err := desktop.DiskUsage(path)

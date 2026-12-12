@@ -182,7 +182,7 @@ type PairPreviewResponse struct {
 	Provisional bool   `json:"provisional"`
 }
 
-// Body is the plain-text fallback for BodyHTML, which monbooru converts.
+// Body is the plain-text fallback for BodyHTML, which bookbooru converts.
 type NoteBox struct {
 	X        int    `json:"x"`
 	Y        int    `json:"y"`
@@ -199,7 +199,7 @@ type PostFields struct {
 	URL                  string   `json:"url"`
 	Commentary           string   `json:"commentary,omitempty"`
 	CommentaryTranslated string   `json:"commentary_translated,omitempty"`
-	// The same two bodies in the source's markup, which monbooru converts
+	// The same two bodies in the source's markup, which bookbooru converts
 	// and prefers over the plain fields.
 	CommentaryDText           string    `json:"commentary_dtext,omitempty"`
 	CommentaryTranslatedDText string    `json:"commentary_translated_dtext,omitempty"`

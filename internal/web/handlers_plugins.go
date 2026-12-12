@@ -8,15 +8,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/monloader"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/plugins"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/pairing"
-	"github.com/monbooru/monbooru/internal/shared/session"
-	"github.com/monbooru/monbooru/internal/shared/webui"
+	"bookbooru/internal/config"
+	"bookbooru/internal/monloader"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/plugins"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/pairing"
+	"bookbooru/internal/shared/session"
+	"bookbooru/internal/shared/webui"
 )
 
 type pluginRowView struct {

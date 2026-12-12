@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/db"
+	"bookbooru/internal/db"
 )
 
 type TaggerHit struct {

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
+	"bookbooru/internal/db"
 )
 
 // RankCeiling's zero value hides nothing.

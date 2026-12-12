@@ -31,12 +31,12 @@ const (
 	OriginUpload = "upload"
 	// OriginExtract marks a page extracted from a cbz archive in the reader.
 	OriginExtract = "extract"
-	// OriginGenerate marks a cbz archive monbooru built from a collection.
+	// OriginGenerate marks a cbz archive bookbooru built from a collection.
 	OriginGenerate = "generate"
 
-	// TagSourceMonbooru attributes the meta tags monbooru derives from a
+	// TagSourceBookbooru attributes the meta tags bookbooru derives from a
 	// file's own properties.
-	TagSourceMonbooru = "monbooru"
+	TagSourceBookbooru = "bookbooru"
 	// MaxDerivedMetaTags bounds the tags an image nobody tagged can carry.
 	MaxDerivedMetaTags = 14
 )
@@ -45,7 +45,7 @@ const (
 var MediaKinds = []string{"image", "archive", "animated"}
 
 // FileType is one format ingest stores. Exts[0] is the extension a file
-// monbooru names itself takes; Accept are file-picker tokens beside MIME.
+// bookbooru names itself takes; Accept are file-picker tokens beside MIME.
 type FileType struct {
 	Name        string
 	Exts        []string

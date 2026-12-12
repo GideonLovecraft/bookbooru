@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/monloader"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/models"
+	"bookbooru/internal/monloader"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/tags"
 )
 
 // An empty msg is a panel's refusal: a bare 200 collapses it in place

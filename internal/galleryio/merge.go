@@ -18,15 +18,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/galleryio/compatibility"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/webui"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/galleryio/compatibility"
+	"bookbooru/internal/library"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/webui"
+	"bookbooru/internal/tags"
 )
 
 type LightManifestImage = compatibility.ManifestImage
@@ -317,7 +317,7 @@ var diskUsage = desktop.DiskUsage
 // foldsCase tells whether dir's filesystem takes two names differing only
 // in case for one file, by probing it; where it cannot, it goes by the OS.
 var foldsCase = func(dir string) bool {
-	f, err := os.CreateTemp(dir, ".monbooru-case-*")
+	f, err := os.CreateTemp(dir, ".bookbooru-case-*")
 	if err != nil {
 		return runtime.GOOS == "windows"
 	}
@@ -536,7 +536,7 @@ func MergeGallery(ctx context.Context, cx *library.Gallery, format, tmpPath stri
 	var mergeErr error
 	switch format {
 	case "db":
-		res, mergeErr = mergeDBFile(ctx, cx, tmpPath, "uploaded file is not a valid monbooru database", nil, maxFileSizeMB, progress)
+		res, mergeErr = mergeDBFile(ctx, cx, tmpPath, "uploaded file is not a valid bookbooru database", nil, maxFileSizeMB, progress)
 	case "json":
 		isLight, err := isLightManifestJSON(tmpPath)
 		if err != nil {
@@ -774,7 +774,7 @@ func mergeFromZip(ctx context.Context, cx *library.Gallery, tmpPath string, maxF
 	if format := compatibility.Detect(zr.File); format != "" {
 		return mergeFromCompatArchive(ctx, cx, zr.File, format, maxFileSizeMB, progress)
 	}
-	return MergeResult{}, fmt.Errorf("archive missing monbooru.db, monbooru.json, or tags.json")
+	return MergeResult{}, fmt.Errorf("archive missing bookbooru.db, bookbooru.json, or tags.json")
 }
 
 func applyMergeRecords(ctx context.Context, cx *library.Gallery, records []mergeRecord, source string, maxFileSizeMB int, progress func(done, total int)) (MergeResult, error) {

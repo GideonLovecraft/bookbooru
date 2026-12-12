@@ -6,9 +6,9 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/galleryio/compatibility"
-	"github.com/monbooru/monbooru/internal/library"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/galleryio/compatibility"
+	"bookbooru/internal/library"
 )
 
 func replaceFromCompatArchive(files []*zip.File, format, dbPath, thumbsPath string, b *gallery.Boundary, maxFileSizeMB int, run ReplaceRun) (int, error) {

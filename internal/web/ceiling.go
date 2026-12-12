@@ -3,13 +3,13 @@ package web
 import (
 	"net/http"
 
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/session"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/library"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/session"
+	"bookbooru/internal/tags"
 )
 
-const ratingCeilingCookieName = "monbooru_rating_ceiling"
+const ratingCeilingCookieName = "bookbooru_rating_ceiling"
 
 func resolveCeiling(r *http.Request, cx *library.Gallery) *Ceiling {
 	return library.NewCeiling(readRatingCookie(r), cx)

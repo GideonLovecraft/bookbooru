@@ -11,17 +11,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/api"
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/monloader"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/plugins"
-	"github.com/monbooru/monbooru/internal/shared/apitoken"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/pairing"
-	"github.com/monbooru/monbooru/internal/shared/session"
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/api"
+	"bookbooru/internal/config"
+	"bookbooru/internal/monloader"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/plugins"
+	"bookbooru/internal/shared/apitoken"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/pairing"
+	"bookbooru/internal/shared/session"
+	"bookbooru/internal/tagger"
 )
 
 // The pairing routes sit outside the api auth wrapper, since the operator's
@@ -58,7 +58,7 @@ func (s *Server) pairRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Contract > plugins.Contract {
-		msg := fmt.Sprintf("%s speaks plugin contract %d, this monbooru speaks %d", body.App, body.Contract, plugins.Contract)
+		msg := fmt.Sprintf("%s speaks plugin contract %d, this bookbooru speaks %d", body.App, body.Contract, plugins.Contract)
 		logx.Warnf("pairing: refused: %s", msg)
 		contract.WriteJSON(w, http.StatusConflict, contract.Error{Error: msg, Code: "contract_unsupported"})
 		return
@@ -143,7 +143,7 @@ func (s *Server) pairTeardown(w http.ResponseWriter, r *http.Request) {
 	contract.WriteJSON(w, http.StatusOK, pairing.StatusBody{Status: pairing.Removed})
 }
 
-// A worker never calls monbooru but to pair, so at start it asks whether
+// A worker never calls bookbooru but to pair, so at start it asks whether
 // its pairing still holds: a 401 tells it to offer again.
 func (s *Server) pairCheck(w http.ResponseWriter, r *http.Request) {
 	if !s.pairCORS(w, r) {
@@ -255,7 +255,7 @@ func (s *Server) pluginPairApprove(w http.ResponseWriter, r *http.Request) {
 		s.renderTemplate(w, "partials/plugin_pairing.html", s.pairViewData())
 		return
 	}
-	// A peer monbooru cannot reach would pair dead, so approval waits
+	// A peer bookbooru cannot reach would pair dead, so approval waits
 	// until the url it will call answers.
 	base := s.pairTarget(req)
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)

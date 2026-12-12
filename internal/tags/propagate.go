@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/monbooru/monbooru/internal/db"
+	"bookbooru/internal/db"
 )
 
 // Propagation reports a walk over the images carrying a parent; Walked

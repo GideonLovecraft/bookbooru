@@ -9,10 +9,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/monbooru/monbooru/internal/metadata"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/fsx"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/metadata"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/fsx"
+	"bookbooru/internal/shared/logx"
 )
 
 type CBZMember struct {

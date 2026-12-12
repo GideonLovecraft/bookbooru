@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/tags"
 )
 
 // How this catalog holds a spelling the PTR named.

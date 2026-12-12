@@ -5,12 +5,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
 )
 
-// The launch line stays off PluginConfig and out of monbooru.toml, so a
+// The launch line stays off PluginConfig and out of bookbooru.toml, so a
 // web-writable exec line cannot exist.
 type Effective struct {
 	config.PluginConfig

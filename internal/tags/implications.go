@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
 )
 
 // MaxImplicationDepth sits well past real booru graphs, which stay under

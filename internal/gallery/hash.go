@@ -18,7 +18,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/models"
 )
 
 func resolveSubdir(galleryPath, folder string) (string, error) {
@@ -63,7 +63,7 @@ func climbsOut(rel string) bool {
 }
 
 // NamedInside checks the name, not the resolved path: bytes behind a
-// symlinked folder belong to the gallery. It trusts that only monbooru
+// symlinked folder belong to the gallery. It trusts that only bookbooru
 // writes the stored paths it gates.
 func NamedInside(root, target string) bool {
 	rootAbs, err := filepath.Abs(root)
@@ -283,7 +283,7 @@ func IsFFmpegStill(fileType string) bool {
 	return ft.FFmpegStill
 }
 
-// Only for files monbooru names itself; an operator's file keeps its name.
+// Only for files bookbooru names itself; an operator's file keeps its name.
 func extForFileType(fileType string) string {
 	ft, ok := models.LookupFileType(fileType)
 	if !ok {

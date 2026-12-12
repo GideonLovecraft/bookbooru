@@ -5,10 +5,10 @@ import (
 	"image"
 	"os"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/metadata"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/worker"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/metadata"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/worker"
 	"golang.org/x/image/draw"
 )
 

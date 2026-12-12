@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/shared/contract"
 )
 
 type FetchEntry struct {

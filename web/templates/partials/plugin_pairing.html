@@ -32,13 +32,13 @@
           {{with .Worker}}
           <form hx-post="/settings/workers/{{.}}/remove" hx-target="#tagger-workers" hx-swap="outerHTML"
                 hx-confirm="Remove the worker {{.}}?" data-confirm-ok="Remove"
-                data-confirm-danger="{{.}} must pair again before monbooru can tag with it." style="display:inline">
+                data-confirm-danger="{{.}} must pair again before bookbooru can tag with it." style="display:inline">
             <button type="submit" class="btn-sm btn-danger">Revoke</button>
           </form>
           {{else}}
           <form hx-post="/settings/plugins/{{.App}}/remove" hx-target="#plugin-rows" hx-swap="outerHTML"
                 hx-confirm="Revoke the {{.App}} pairing?" data-confirm-ok="Revoke"
-                data-confirm-danger="{{.App}} must pair again before it can call monbooru." style="display:inline">
+                data-confirm-danger="{{.App}} must pair again before it can call bookbooru." style="display:inline">
             <button type="submit" class="btn-sm btn-danger">Revoke</button>
           </form>
           {{end}}

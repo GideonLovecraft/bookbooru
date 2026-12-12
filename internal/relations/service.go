@@ -9,9 +9,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
+	"bookbooru/internal/tags"
 )
 
 var (
@@ -760,8 +760,8 @@ func clearBetweenTx(tx *sql.Tx, a, b int64) error {
 func copyableTagRule(originalColOrPlaceholder string) string {
 	return `it.is_implied = 0
 	  AND (? = 0 OR t.category_id != ?)
-	  AND (NOT EXISTS (SELECT 1 FROM image_tag_sources s WHERE s.image_id = it.image_id AND s.tag_id = it.tag_id AND s.source = '` + models.TagSourceMonbooru + `')
-	       OR EXISTS (SELECT 1 FROM image_tag_sources s WHERE s.image_id = it.image_id AND s.tag_id = it.tag_id AND s.source != '` + models.TagSourceMonbooru + `'))
+	  AND (NOT EXISTS (SELECT 1 FROM image_tag_sources s WHERE s.image_id = it.image_id AND s.tag_id = it.tag_id AND s.source = '` + models.TagSourceBookbooru + `')
+	       OR EXISTS (SELECT 1 FROM image_tag_sources s WHERE s.image_id = it.image_id AND s.tag_id = it.tag_id AND s.source != '` + models.TagSourceBookbooru + `'))
 	  AND NOT EXISTS (SELECT 1 FROM image_tags o WHERE o.image_id = ` + originalColOrPlaceholder + ` AND o.tag_id = it.tag_id)`
 }
 
@@ -804,7 +804,7 @@ func (s *Service) CopyTagsFromDuplicatesToOriginal(groupID int64) (int, error) {
 		rows, err := db.QueryAll(tx, db.ScanRow(func(r *row) []any {
 			return []any{&r.tagID, &r.imageID}
 		}), `SELECT it.tag_id, it.image_id`+tagsToCopyFrom+` AND g.id = ?
-			 ORDER BY it.tag_id, it.tagger_name IS '`+models.TagSourceMonbooru+`', it.is_auto, it.confidence DESC, it.image_id`,
+			 ORDER BY it.tag_id, it.tagger_name IS '`+models.TagSourceBookbooru+`', it.is_auto, it.confidence DESC, it.image_id`,
 			rc, rc, groupID)
 		if err != nil || len(rows) == 0 {
 			return err

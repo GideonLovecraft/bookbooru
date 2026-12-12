@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/monloader"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/monloader"
+	"bookbooru/internal/shared/contract"
 )
 
 const (
@@ -162,8 +162,8 @@ var fetchFailureMessages = map[string]string{
 	contract.CodeBlocked:             "The source blocked monloader's fetch.",
 	contract.CodeRateLimited:         "The source is rate-limiting; try again later.",
 	contract.CodeDownloadFailed:      "The source fetch failed on monloader.",
-	contract.CodeMonbooruUnreachable: "monloader fetched the source but couldn't apply the tags.",
-	contract.CodeMonbooruRejected:    "monloader fetched the source but couldn't apply the tags.",
+	contract.CodeBookbooruUnreachable: "monloader fetched the source but couldn't apply the tags.",
+	contract.CodeBookbooruRejected:    "monloader fetched the source but couldn't apply the tags.",
 	contract.CodeMappingFailed:       "monloader couldn't read the source's metadata.",
 }
 

@@ -11,11 +11,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/session"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/session"
+	"bookbooru/internal/tags"
 )
 
 // Deeper chains render at this level: the column is too narrow for more.
@@ -53,14 +53,14 @@ const (
 	tagModeSource   = "source"
 )
 
-const tagModeCookieName = "monbooru_tag_mode"
+const tagModeCookieName = "bookbooru_tag_mode"
 
 const (
 	impliedNested = "nested"
 	impliedOwn    = "own"
 )
 
-const impliedModeCookieName = "monbooru_implied_mode"
+const impliedModeCookieName = "bookbooru_implied_mode"
 
 type tagSidebar struct {
 	ImageID    int64

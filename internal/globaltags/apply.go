@@ -7,7 +7,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/tags"
 )
 
 type Counts struct {

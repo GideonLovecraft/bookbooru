@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/searchkw"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/searchkw"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/tags"
 )
 
 // fastTagTotal answers exactly or with an upper bound, never under: an

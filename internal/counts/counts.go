@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
 )
 
 type Tallies struct {
@@ -63,7 +63,7 @@ func (c *Tallies) UntaggedVisibleCount() (int, bool) {
 		`SELECT COUNT(*) FROM images i
 		 WHERE is_missing = 0 AND `+UntaggedBound+`
 		   AND NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.image_id = i.id
-		                    AND it.tagger_name IS NOT '`+models.TagSourceMonbooru+`')`)
+		                    AND it.tagger_name IS NOT '`+models.TagSourceBookbooru+`')`)
 }
 
 func (c *Tallies) UntaggedVisibleCountReady() (int, bool) {

@@ -4,11 +4,11 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/monbooru/monbooru/internal/api"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
+	"bookbooru/internal/api"
+	"bookbooru/internal/shared/desktop"
 )
 
-const sessionCookie = "monbooru_session"
+const sessionCookie = "bookbooru_session"
 
 func isOpenPath(path string) bool {
 	return isPublicPath(path) || isStaticPath(path) || api.IsBooruPath(path)
@@ -20,7 +20,7 @@ func (s *Server) hostMiddleware(next http.Handler) http.Handler {
 		bind, base := s.cfg.Server.BindAddress, s.cfg.Server.BaseURL
 		s.cfgMu.RUnlock()
 		if desktop.ForeignHost(r, bind, base) {
-			http.Error(w, "monbooru does not answer to this host name: set server.base_url to it (MONBOORU_SERVER_BASE_URL)", http.StatusMisdirectedRequest)
+			http.Error(w, "bookbooru does not answer to this host name: set server.base_url to it (BOOKBOORU_SERVER_BASE_URL)", http.StatusMisdirectedRequest)
 			return
 		}
 		next.ServeHTTP(w, r)

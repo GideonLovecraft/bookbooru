@@ -11,13 +11,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/monloader"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/pairing"
-	"github.com/monbooru/monbooru/internal/shared/session"
-	"github.com/monbooru/monbooru/internal/shared/webui"
+	"bookbooru/internal/monloader"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/pairing"
+	"bookbooru/internal/shared/session"
+	"bookbooru/internal/shared/webui"
 )
 
 const pairWindowLength = 10 * time.Minute
@@ -165,7 +165,7 @@ func (s *Server) windowApproves(req peer.Req) bool {
 	return req.PrivateSource && !req.Repair && !s.win.closesAt().IsZero()
 }
 
-// The peer must answer at the address monbooru will call.
+// The peer must answer at the address bookbooru will call.
 func (s *Server) reaches(ctx context.Context, req peer.Req) bool {
 	base := s.pairTarget(req)
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)

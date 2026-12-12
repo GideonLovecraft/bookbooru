@@ -10,11 +10,11 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/shared/logx"
 )
 
 // Contract moves on any change a plugin built against the old one would
-// trip over: MONBOORU_URL, the stdin-close stop, the pair offer and its
+// trip over: BOOKBOORU_URL, the stdin-close stop, the pair offer and its
 // buttons, the /health and /api/v1/pair/remove calls back, the bearer
 // tokens, or the relay call and the mount.
 const Contract = 1
@@ -95,7 +95,7 @@ func inspect(folder, name string, skip func(name string) (string, bool)) (Launch
 		return Launch{}, err.Error(), true
 	}
 	if m.Contract > Contract {
-		return Launch{}, fmt.Sprintf("it needs plugin contract %d, this monbooru speaks %d", m.Contract, Contract), true
+		return Launch{}, fmt.Sprintf("it needs plugin contract %d, this bookbooru speaks %d", m.Contract, Contract), true
 	}
 	if skip != nil {
 		if reason, refused := skip(name); refused {

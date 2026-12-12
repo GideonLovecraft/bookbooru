@@ -13,17 +13,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/search"
-	"github.com/monbooru/monbooru/internal/searchkw"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/webui"
-	"github.com/monbooru/monbooru/internal/tagger"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/config"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/library"
+	"bookbooru/internal/models"
+	"bookbooru/internal/search"
+	"bookbooru/internal/searchkw"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/webui"
+	"bookbooru/internal/tagger"
+	"bookbooru/internal/tags"
 )
 
 // The count behind "N hidden" gets no longer than this.

@@ -863,7 +863,7 @@ function postTagBatch(prefix, url, params, failMsg, catchMsg, onOK) {
 }
 
 function readCleanChars() {
-  try { return localStorage.getItem('monbooru_clean_chars') || ".,'"; } catch (e) { return ".,'"; }
+  try { return localStorage.getItem('bookbooru_clean_chars') || ".,'"; } catch (e) { return ".,'"; }
 }
 
 function cleanPreviewVals() {
@@ -874,7 +874,7 @@ function cleanPreviewVals() {
 
 function confirmBatchClean() {
   var chars = document.getElementById('batch-clean-chars').value;
-  try { localStorage.setItem('monbooru_clean_chars', chars); } catch (e) {}
+  try { localStorage.setItem('bookbooru_clean_chars', chars); } catch (e) {}
   var params = tagScopeParams();
   params.set('chars', chars);
   postTagBatch('batch-clean', '/tags/batch-clean', params, 'Name cleanup failed.', 'Name cleanup request failed.');
@@ -965,11 +965,11 @@ function confirmBatchImply() {
 
 // Seconds precision, the shape created_at is stored in.
 function markPTRReviewStart() {
-  writeStash('monbooru_ptr_review_from', {from: new Date().toISOString().replace(/\.\d+Z$/, 'Z')});
+  writeStash('bookbooru_ptr_review_from', {from: new Date().toISOString().replace(/\.\d+Z$/, 'Z')});
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-  var stash = readStash('monbooru_ptr_review_from', Infinity, true);
+  var stash = readStash('bookbooru_ptr_review_from', Infinity, true);
   if (!stash) return;
   var el = document.getElementById('tag-ptr-review');
   if (!el) return;

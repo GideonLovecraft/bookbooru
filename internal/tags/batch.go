@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/monbooru/monbooru/internal/db"
+	"bookbooru/internal/db"
 )
 
 // BatchResult sums a batch over its chunks: Touched counts the images a

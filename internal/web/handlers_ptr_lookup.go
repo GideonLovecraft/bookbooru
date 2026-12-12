@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/monloader"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/models"
+	"bookbooru/internal/monloader"
+	"bookbooru/internal/shared/contract"
 )
 
 func (s *Server) ptrLookupSearchPost(w http.ResponseWriter, r *http.Request) {

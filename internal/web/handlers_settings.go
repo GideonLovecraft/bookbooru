@@ -14,18 +14,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/api"
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/schedule"
-	"github.com/monbooru/monbooru/internal/shared/apitoken"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/session"
-	"github.com/monbooru/monbooru/internal/shared/webui"
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/api"
+	"bookbooru/internal/config"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/models"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/schedule"
+	"bookbooru/internal/shared/apitoken"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/session"
+	"bookbooru/internal/shared/webui"
+	"bookbooru/internal/tagger"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -148,7 +148,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 // The registry sits beside this repository on whichever forge serves it.
 func pluginsRepoURL(repo string) string {
 	repo = strings.TrimRight(repo, "/")
-	return repo[:strings.LastIndex(repo, "/")+1] + "monbooru-plugins"
+	return repo[:strings.LastIndex(repo, "/")+1] + "bookbooru-plugins"
 }
 
 func (s *Server) settingsSchedulePost(w http.ResponseWriter, r *http.Request) {

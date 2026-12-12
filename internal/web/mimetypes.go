@@ -3,7 +3,7 @@ package web
 import (
 	"mime"
 
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/models"
 )
 
 // On Windows the registry's MIME types override Go's built-ins.

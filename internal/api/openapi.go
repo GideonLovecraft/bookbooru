@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/models"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/shared/contract"
 )
 
 func buildSpec(baseURL string) map[string]any {
@@ -39,8 +39,8 @@ func buildSpec(baseURL string) map[string]any {
 	spec := map[string]any{
 		"openapi": "3.0.3",
 		"info": map[string]any{
-			"title":       "Monbooru API",
-			"description": "REST API for monbooru image library. Any operation can answer 500 internal_error on a server-side failure, and every authenticated one 503 api_disabled while no API token exists. On a desktop install whose first-run setup is not finished, every /api/v1 path answers 409 setup_required.",
+			"title":       "Bookbooru API",
+			"description": "REST API for bookbooru image library. Any operation can answer 500 internal_error on a server-side failure, and every authenticated one 503 api_disabled while no API token exists. On a desktop install whose first-run setup is not finished, every /api/v1 path answers 409 setup_required.",
 			"version":     strconv.Itoa(peer.APIVersion),
 		},
 		"servers": []map[string]any{
@@ -132,15 +132,15 @@ func buildSpec(baseURL string) map[string]any {
 				"PaginatedImages": paginatedSchema("#/components/schemas/Image"),
 				"APIInfo": objectSchema(nil, map[string]any{
 					"api":     map[string]any{"type": "string"},
-					"version": map[string]any{"type": "string", "description": "monbooru version"},
+					"version": map[string]any{"type": "string", "description": "bookbooru version"},
 					"docs":    map[string]any{"type": "string"},
 					"openapi": map[string]any{"type": "string"},
 				}),
 				"Health": objectSchema(nil, map[string]any{
-					"app":          map[string]any{"type": "string", "description": "Always monbooru, so a second launch can tell its own instance from another program on the port"},
+					"app":          map[string]any{"type": "string", "description": "Always bookbooru, so a second launch can tell its own instance from another program on the port"},
 					"status":       map[string]any{"type": "string"},
-					"version":      map[string]any{"type": "string", "description": "monbooru version"},
-					"api":          map[string]any{"type": "integer", "description": "The API version this monbooru speaks"},
+					"version":      map[string]any{"type": "string", "description": "bookbooru version"},
+					"api":          map[string]any{"type": "integer", "description": "The API version this bookbooru speaks"},
 					"min_peer_api": map[string]any{"type": "integer", "description": "The oldest monloader API version it works with"},
 				}),
 				"PairAccepted": objectSchema(nil, map[string]any{
@@ -272,7 +272,7 @@ func buildSpec(baseURL string) map[string]any {
 							"y":         map[string]any{"type": "integer"},
 							"w":         map[string]any{"type": "integer"},
 							"h":         map[string]any{"type": "integer"},
-							"body":      map[string]any{"type": "string", "description": "The stored body, in monbooru's annotation markup."},
+							"body":      map[string]any{"type": "string", "description": "The stored body, in bookbooru's annotation markup."},
 							"body_text": map[string]any{"type": "string", "description": "The body flattened to plain text. Present only when the body carries markup."},
 						}),
 					},
@@ -355,10 +355,10 @@ func buildSpec(baseURL string) map[string]any {
 									"parent_url":                  map[string]any{"type": "string", "description": "Optional canonical URL of the post this post declares as its parent. Must start with http:// or https://. Recorded on the same origin as 'source'; when the parent's post lands in the gallery too, the pair is linked as a derivative relation."},
 									"commentary":                  map[string]any{"type": "string", "description": "Optional artist commentary for the pushed source (<=10000 chars)."},
 									"commentary_translated":       map[string]any{"type": "string", "description": "Optional translation of that commentary (<=10000 chars)."},
-									"commentary_dtext":            map[string]any{"type": "string", "description": "The source's own DText for that commentary, converted to monbooru's markup on the way in and preferred over the plain rendering beside it. Same idea as a note's body_html."},
+									"commentary_dtext":            map[string]any{"type": "string", "description": "The source's own DText for that commentary, converted to bookbooru's markup on the way in and preferred over the plain rendering beside it. Same idea as a note's body_html."},
 									"commentary_translated_dtext": map[string]any{"type": "string", "description": "The same for the translation."},
 									"original":                    map[string]any{"type": "string", "description": "Optional upstream artist source the post declared (<=2048 chars, newline-joined when several). Recorded on the same origin as 'source'."},
-									"notes":                       map[string]any{"type": "string", "description": "Optional JSON-encoded array of positional note boxes ({x, y, w, h, body}; a box may carry body_html instead, the source's own HTML, cut to its first 16000 characters and converted to monbooru's markup on the way in; a body keeps its first 4000 characters) for the pushed source."},
+									"notes":                       map[string]any{"type": "string", "description": "Optional JSON-encoded array of positional note boxes ({x, y, w, h, body}; a box may carry body_html instead, the source's own HTML, cut to its first 16000 characters and converted to bookbooru's markup on the way in; a body keeps its first 4000 characters) for the pushed source."},
 									"collection":                  map[string]any{"type": "string", "description": "Optional collection label (images.series). Written on the new row; on a duplicate-SHA push added as a membership that never displaces the existing home."},
 									"collection_order":            map[string]any{"type": "string", "description": "Optional 1-based position within the collection. Requires a non-empty collection in the same request."},
 								}),
@@ -385,10 +385,10 @@ func buildSpec(baseURL string) map[string]any {
 									"parent_url":                  map[string]any{"type": "string", "description": "Optional canonical URL of the post this post declares as its parent. Must start with http:// or https://. Recorded on the same origin as 'source'; when the parent's post lands in the gallery too, the pair is linked as a derivative relation."},
 									"commentary":                  map[string]any{"type": "string", "description": "Optional artist commentary for the pushed source (<=10000 chars)."},
 									"commentary_translated":       map[string]any{"type": "string", "description": "Optional translation of that commentary (<=10000 chars)."},
-									"commentary_dtext":            map[string]any{"type": "string", "description": "The source's own DText for that commentary, converted to monbooru's markup on the way in and preferred over the plain rendering beside it. Same idea as a note's body_html."},
+									"commentary_dtext":            map[string]any{"type": "string", "description": "The source's own DText for that commentary, converted to bookbooru's markup on the way in and preferred over the plain rendering beside it. Same idea as a note's body_html."},
 									"commentary_translated_dtext": map[string]any{"type": "string", "description": "The same for the translation."},
 									"original":                    map[string]any{"type": "string", "description": "Optional upstream artist source the post declared (<=2048 chars, newline-joined when several). Recorded on the same origin as 'source'."},
-									"notes":                       map[string]any{"type": "array", "items": map[string]any{"type": "object"}, "description": "Optional positional note boxes ({x, y, w, h, body}; a box may carry body_html instead, the source's own HTML, cut to its first 16000 characters and converted to monbooru's markup on the way in; a body keeps its first 4000 characters) for the pushed source."},
+									"notes":                       map[string]any{"type": "array", "items": map[string]any{"type": "object"}, "description": "Optional positional note boxes ({x, y, w, h, body}; a box may carry body_html instead, the source's own HTML, cut to its first 16000 characters and converted to bookbooru's markup on the way in; a body keeps its first 4000 characters) for the pushed source."},
 									"collection":                  map[string]any{"type": "string", "description": "Optional collection label (images.series). Written on the new row; on a duplicate-SHA push added as a membership that never displaces the existing home."},
 									"collection_order":            map[string]any{"type": "integer", "description": "Optional 1-based position within the collection. Requires a non-empty collection in the same request."},
 								}),
@@ -489,10 +489,10 @@ func buildSpec(baseURL string) map[string]any {
 						"similarity":                  map[string]any{"type": "number", "description": "Similarity-service score when the post was found by image similarity rather than an exact hash: a percentage as the service reports it (0-100), not range-checked. Recorded on the origin row over the stored score; a matched origin's refetches skip the md5 verify. 0, negative or absent keeps the stored score."},
 						"commentary":                  map[string]any{"type": "string"},
 						"commentary_translated":       map[string]any{"type": "string", "description": "Translation of the commentary. A non-empty value overwrites the stored one."},
-						"commentary_dtext":            map[string]any{"type": "string", "description": "The source's own DText for that commentary, converted to monbooru's markup on the way in and preferred over the plain rendering beside it. Same idea as a note's body_html."},
+						"commentary_dtext":            map[string]any{"type": "string", "description": "The source's own DText for that commentary, converted to bookbooru's markup on the way in and preferred over the plain rendering beside it. Same idea as a note's body_html."},
 						"commentary_translated_dtext": map[string]any{"type": "string", "description": "The same for the translation."},
 						"original":                    map[string]any{"type": "string", "description": "Upstream artist source the post declared (<=2048 chars, newline-joined when several). A non-empty value overwrites the stored one."},
-						"notes":                       map[string]any{"type": "array", "items": map[string]any{"type": "object"}, "description": "Positional note boxes ({x, y, w, h, body}; a box may carry body_html instead, the source's own HTML, cut to its first 16000 characters and converted to monbooru's markup on the way in; a body keeps its first 4000 characters); a non-empty array replaces the set this origin contributed."},
+						"notes":                       map[string]any{"type": "array", "items": map[string]any{"type": "object"}, "description": "Positional note boxes ({x, y, w, h, body}; a box may carry body_html instead, the source's own HTML, cut to its first 16000 characters and converted to bookbooru's markup on the way in; a body keeps its first 4000 characters); a non-empty array replaces the set this origin contributed."},
 					})),
 					"responses": map[string]any{
 						"200": resp("Metadata applied", "#/components/schemas/EnrichResponse"),
@@ -630,7 +630,7 @@ func buildSpec(baseURL string) map[string]any {
 									"parent_url":                  map[string]any{"type": "string"},
 									"commentary":                  map[string]any{"type": "string"},
 									"commentary_translated":       map[string]any{"type": "string"},
-									"commentary_dtext":            map[string]any{"type": "string", "description": "The source's own DText for that commentary, converted to monbooru's markup on the way in and preferred over the plain rendering beside it. Same idea as a note's body_html."},
+									"commentary_dtext":            map[string]any{"type": "string", "description": "The source's own DText for that commentary, converted to bookbooru's markup on the way in and preferred over the plain rendering beside it. Same idea as a note's body_html."},
 									"commentary_translated_dtext": map[string]any{"type": "string", "description": "The same for the translation."},
 									"original":                    map[string]any{"type": "string"},
 									"notes":                       map[string]any{"type": "string", "description": "JSON array of positional note boxes"},
@@ -954,10 +954,10 @@ func buildSpec(baseURL string) map[string]any {
 				"post": withoutAuth(opBody("Offer a pairing", "pairRequest",
 					nil,
 					jsonBodySchema(true, objectSchema([]string{"app"}, map[string]any{
-						"app":              map[string]any{"type": "string", "description": "The client's name, shown to the operator: [A-Za-z0-9_-]{1,32}; monbooru, api and default are reserved. A plugin's name; monloader pairs as monloader"},
-						"url":              map[string]any{"type": "string", "description": "Where monbooru reaches the client"},
+						"app":              map[string]any{"type": "string", "description": "The client's name, shown to the operator: [A-Za-z0-9_-]{1,32}; bookbooru, api and default are reserved. A plugin's name; monloader pairs as monloader"},
+						"url":              map[string]any{"type": "string", "description": "Where bookbooru reaches the client"},
 						"requested_scopes": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Scopes asked for; none asks for read and write"},
-						"peer_token":       map[string]any{"type": "string", "description": "The client's own token for monbooru's calls back"},
+						"peer_token":       map[string]any{"type": "string", "description": "The client's own token for bookbooru's calls back"},
 						"version":          map[string]any{"type": "string", "description": "The client's version, shown on its pairing card"},
 						"buttons":          map[string]any{"type": "array", "items": map[string]any{"type": "object"}, "description": "A plugin's buttons"},
 						"contract":         map[string]any{"type": "integer", "description": "The plugin contract the client speaks"},
@@ -966,7 +966,7 @@ func buildSpec(baseURL string) map[string]any {
 						"200": resp("Filed for the operator to approve in Settings", "#/components/schemas/PairAccepted"),
 						"400": resp("No JSON body or app, or an invalid offer (invalid_request)", "#/components/schemas/Error"),
 						"403": resp("CORS: origin not allowed (forbidden)", "#/components/schemas/Error"),
-						"409": resp("A plugin contract newer than this monbooru's (contract_unsupported)", "#/components/schemas/Error"),
+						"409": resp("A plugin contract newer than this bookbooru's (contract_unsupported)", "#/components/schemas/Error"),
 						"429": resp("Too many pending pairing requests (too_many_requests)", "#/components/schemas/Error"),
 					})),
 			},
@@ -994,7 +994,7 @@ func buildSpec(baseURL string) map[string]any {
 				"post": opBody("Check the pairing still holds", "pairCheck",
 					nil,
 					jsonBodySchema(false, objectSchema(nil, map[string]any{
-						"url": map[string]any{"type": "string", "description": "Where monbooru reaches the client now, as in the offer; monbooru follows it on the host the check came from"},
+						"url": map[string]any{"type": "string", "description": "Where bookbooru reaches the client now, as in the offer; bookbooru follows it on the host the check came from"},
 					})),
 					map[string]any{
 						"200": map[string]any{"description": "Still paired: {\"status\": \"approved\"}", "content": map[string]any{"application/json": map[string]any{"schema": objectSchema(nil, map[string]any{"status": map[string]any{"type": "string", "enum": []string{"approved"}}})}}},
@@ -1217,7 +1217,7 @@ func queryParam(name, desc string) map[string]any {
 }
 
 func galleryParam() map[string]any {
-	return queryParam("gallery", "Target gallery name; omit for the active gallery (also accepted as X-Monbooru-Gallery header)")
+	return queryParam("gallery", "Target gallery name; omit for the active gallery (also accepted as X-Bookbooru-Gallery header)")
 }
 
 func (h *Handler) openAPIJSON(w http.ResponseWriter, r *http.Request) {
@@ -1434,7 +1434,7 @@ func anchorize(s string) string {
 }
 
 var docsTemplate = template.Must(template.New("api-docs").Parse(`<!DOCTYPE html>
-<html lang="en" data-app="monbooru">
+<html lang="en" data-app="bookbooru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1483,8 +1483,8 @@ var docsTemplate = template.Must(template.New("api-docs").Parse(`<!DOCTYPE html>
  <p style="color:#ffaa00;border:1px solid #ffaa00;padding:4px 8px;">API is disabled - generate a token in Settings -&gt; Authentication to enable it. All endpoints currently return <code>503 api_disabled</code>.</p>
  {{end}}
  <p>Every endpoint except <code>/docs</code> and <code>/openapi.json</code> requires <code>Authorization: Bearer &lt;token&gt;</code>. Create a named token in Settings -&gt; Authentication; while none exists every authenticated endpoint returns <code>503 api_disabled</code>. Tokens are scoped (read/write/delete); a request whose token lacks the scope gets <code>403 insufficient_scope</code>.</p>
- <p>Endpoints take an optional <code>?gallery=&lt;name&gt;</code> (or <code>X-Monbooru-Gallery</code> header) to target a specific gallery; omit both for the active one.</p>
- <p>From a browser, the address you reached this page on can call the API. {{if .CORSOrigins}}So can: {{range $i, $o := .CORSOrigins}}{{if $i}}, {{end}}<code>{{$o}}</code>{{end}}.{{else}}Add others to <code>server.cors_origins</code> in <code>monbooru.toml</code>.{{end}}</p>
+ <p>Endpoints take an optional <code>?gallery=&lt;name&gt;</code> (or <code>X-Bookbooru-Gallery</code> header) to target a specific gallery; omit both for the active one.</p>
+ <p>From a browser, the address you reached this page on can call the API. {{if .CORSOrigins}}So can: {{range $i, $o := .CORSOrigins}}{{if $i}}, {{end}}<code>{{$o}}</code>{{end}}.{{else}}Add others to <code>server.cors_origins</code> in <code>bookbooru.toml</code>.{{end}}</p>
  <p class="muted">Raw spec: <a href="/api/v1/openapi.json">openapi.json</a></p>
 
  <h2>Endpoints</h2>

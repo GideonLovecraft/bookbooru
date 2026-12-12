@@ -3,7 +3,7 @@ package web
 import (
 	"path/filepath"
 
-	"github.com/monbooru/monbooru/internal/plugins"
+	"bookbooru/internal/plugins"
 )
 
 func (s *Server) pluginsDir() string { return s.configSubdir("plugins") }

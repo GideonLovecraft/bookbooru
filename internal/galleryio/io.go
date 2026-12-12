@@ -19,11 +19,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/galleryio/compatibility"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/galleryio/compatibility"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/tags"
 )
 
 // SafeArchiveDest rejects an absolute entry or one that escapes root. It uses
@@ -671,9 +671,9 @@ var tableByKey = func() map[string]tableIO {
 func ExportGalleryArchive(cx gallery.Handle, format string, w io.Writer) error {
 	switch format {
 	case "db":
-		return writeArchive(w, cx.Boundary(), "monbooru.db", func(inner io.Writer) error { return ExportGalleryDB(cx, inner) })
+		return writeArchive(w, cx.Boundary(), "bookbooru.db", func(inner io.Writer) error { return ExportGalleryDB(cx, inner) })
 	case "json":
-		return writeArchive(w, cx.Boundary(), "monbooru.json", func(inner io.Writer) error { return ExportGalleryJSON(cx, inner, nil) })
+		return writeArchive(w, cx.Boundary(), "bookbooru.json", func(inner io.Writer) error { return ExportGalleryJSON(cx, inner, nil) })
 	}
 	return fmt.Errorf("unknown archive format %q", format)
 }
@@ -826,7 +826,7 @@ func isLightManifestJSON(path string) (bool, error) {
 func replaceDBFromFile(srcPath, dbPath, thumbsPath string, b *gallery.Boundary, run ReplaceRun) error {
 	run.tick(0, 0, stepDatabase)
 	if err := validateSQLiteFile(srcPath); err != nil {
-		return fmt.Errorf("uploaded file is not a valid monbooru database: %w", err)
+		return fmt.Errorf("uploaded file is not a valid bookbooru database: %w", err)
 	}
 	return loadThenInstall(srcPath, dbPath, thumbsPath, "", run.quiesce, func(database *db.DB) error {
 		// Bootstrap first: a sanitiser may read a column an older snapshot lacks.
@@ -1058,9 +1058,9 @@ func replaceDBFromJSON(srcPath, dbPath, thumbsPath string, b *gallery.Boundary, 
 func classifyArchive(files []*zip.File) (innerDB, innerJSON, innerLight *zip.File, gallery []translatedFile) {
 	for _, f := range files {
 		switch {
-		case f.Name == "monbooru.db":
+		case f.Name == "bookbooru.db":
 			innerDB = f
-		case f.Name == "monbooru.json":
+		case f.Name == "bookbooru.json":
 			innerJSON = f
 		case f.Name == "tags.json":
 			innerLight = f
@@ -1084,7 +1084,7 @@ func replaceFromArchive(srcPath, dbPath, thumbsPath string, b *gallery.Boundary,
 		if format := compatibility.Detect(zr.File); format != "" {
 			return replaceFromCompatArchive(zr.File, format, dbPath, thumbsPath, b, maxFileSizeMB, run)
 		}
-		return 0, fmt.Errorf("archive missing monbooru.db, monbooru.json, or tags.json")
+		return 0, fmt.Errorf("archive missing bookbooru.db, bookbooru.json, or tags.json")
 	}
 	if innerDB == nil && innerJSON == nil {
 		return replaceFromLightArchive(innerLight, galleryFiles, dbPath, thumbsPath, b, maxFileSizeMB, run)

@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/config"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/tags"
 )
 
 // Galleries shadows the layout's list with the config rows the picker renders.

@@ -6,7 +6,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/db"
+	"bookbooru/internal/db"
 )
 
 const SimilarMaxTagUsage = relatedMaxTagUsage

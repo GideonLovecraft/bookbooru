@@ -9,9 +9,9 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/monbooru/monbooru/internal/shared/fsx"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/worker"
+	"bookbooru/internal/shared/fsx"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/worker"
 )
 
 func MergedDispatchRules(dataPath, taggerName string) []worker.Mapping {

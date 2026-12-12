@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/session"
-	"github.com/monbooru/monbooru/internal/shared/webui"
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/session"
+	"bookbooru/internal/shared/webui"
+	"bookbooru/internal/tagger"
 )
 
 // The bind address is no condition: Restart must survive the wizard's network
@@ -190,7 +190,7 @@ func (s *Server) desktopJobWarning() string {
 func (s *Server) desktopPower(r *http.Request) webui.DesktopPower {
 	warning := s.desktopJobWarning()
 	return webui.DesktopPower{
-		Name:           "monbooru",
+		Name:           "bookbooru",
 		PollURL:        "/internal/desktop-power",
 		RestartWarning: warning,
 		QuitWarning:    warning,
@@ -222,7 +222,7 @@ func (s *Server) settingsRestart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) stopAfterRender(w http.ResponseWriter, r *http.Request, page map[string]any, verb string, then func()) {
 	heading, _ := page["Heading"].(string)
-	page["App"] = "monbooru"
+	page["App"] = "bookbooru"
 	s.renderTemplate(w, "webui/message_page", s.standalonePageData(heading, page))
 	if f, ok := w.(http.Flusher); ok {
 		f.Flush()

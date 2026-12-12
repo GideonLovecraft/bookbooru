@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/shared/contract"
 )
 
 type jobResponse struct {

@@ -5,9 +5,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/galleryio"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/galleryio"
+	"bookbooru/internal/shared/logx"
 )
 
 func (s *Server) importDir() string {

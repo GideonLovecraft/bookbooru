@@ -1,9 +1,9 @@
 package search
 
 import (
-	"github.com/monbooru/monbooru/internal/counts"
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/relations"
+	"bookbooru/internal/counts"
+	"bookbooru/internal/db"
+	"bookbooru/internal/relations"
 )
 
 type Source struct {

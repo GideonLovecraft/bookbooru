@@ -11,9 +11,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/monbooru/monbooru/internal/globaltags"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/globaltags"
+	"bookbooru/internal/models"
+	"bookbooru/internal/tags"
 )
 
 type globalTagState struct {

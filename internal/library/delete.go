@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/relations"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/relations"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/tags"
 )
 
 type DeleteOptions struct {

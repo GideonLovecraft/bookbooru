@@ -11,9 +11,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/metadata"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/fsx"
+	"bookbooru/internal/metadata"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/fsx"
 )
 
 type MangaPage struct {

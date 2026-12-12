@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/monbooru/monbooru/internal/shared/worker"
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/shared/worker"
+	"bookbooru/internal/tagger"
 )
 
 // Worker is a fake monworker holding one tagger per name, each taking

@@ -2,7 +2,7 @@
 // predicate, in Go and in SQL.
 package upgrade
 
-import "github.com/monbooru/monbooru/internal/models"
+import "bookbooru/internal/models"
 
 // Eligible presumes that a similarity match with no hash claim differs
 // from the local file.

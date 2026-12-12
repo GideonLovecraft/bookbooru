@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/shared/logx"
 )
 
 // A transport failure marks the peer down; a browser that went away
@@ -21,7 +21,7 @@ func (p *Peers) MountProxy(r *http.Request, name string, target *url.URL, base, 
 			// The secret the peer minted at pairing is what tells it the
 			// call is ours.
 			pr.Out.Header.Set("Authorization", "Bearer "+token)
-			pr.Out.Header.Set("X-Monbooru-Plugin-Base", mount)
+			pr.Out.Header.Set("X-Bookbooru-Plugin-Base", mount)
 			// Its rights are its token's, not the operator's session.
 			pr.Out.Header.Del("Cookie")
 		},

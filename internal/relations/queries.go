@@ -5,7 +5,7 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/monbooru/monbooru/internal/db"
+	"bookbooru/internal/db"
 )
 
 type ImageRelations struct {

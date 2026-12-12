@@ -10,7 +10,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/tags"
 )
 
 func init() {

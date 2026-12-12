@@ -16,17 +16,17 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/search"
-	"github.com/monbooru/monbooru/internal/searchkw"
-	"github.com/monbooru/monbooru/internal/shared/apitoken"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/config"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/library"
+	"bookbooru/internal/models"
+	"bookbooru/internal/search"
+	"bookbooru/internal/searchkw"
+	"bookbooru/internal/shared/apitoken"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/tags"
 )
 
 // The booru layer answers like a read-only Danbooru server, so booru client
@@ -51,7 +51,7 @@ const (
 // the token; the prefix keeps the key from being the hash itself, and the
 // gallery's name keeps one address from opening another gallery.
 func BooruKey(tokenHash, gallery string) string {
-	sum := sha256.Sum256([]byte("monbooru-booru\x00" + tokenHash + "\x00" + gallery))
+	sum := sha256.Sum256([]byte("bookbooru-booru\x00" + tokenHash + "\x00" + gallery))
 	return hex.EncodeToString(sum[:16])
 }
 
@@ -395,7 +395,7 @@ func (h *Handler) booruCount(w http.ResponseWriter, r *http.Request, g *library.
 	contract.WriteJSON(w, http.StatusOK, map[string]any{"counts": map[string]int{"posts": n}})
 }
 
-// Danbooru's category numbers. monbooru's other categories read as general,
+// Danbooru's category numbers. bookbooru's other categories read as general,
 // and rating tags go to the rating field instead of the tag strings.
 var booruCategories = map[string]int{"general": 0, "artist": 1, "copyright": 3, "character": 4, "meta": 5}
 
@@ -508,7 +508,7 @@ type booruVariant struct {
 	FileExt string `json:"file_ext"`
 }
 
-// Danbooru's sizes, each served by the nearest monbooru has: the thumbnail
+// Danbooru's sizes, each served by the nearest bookbooru has: the thumbnail
 // for the small ones; for 720x720 the mid rendition, or the sample or the
 // file of an image that has none, but a video's thumbnail, as Danbooru's is
 // a still.
@@ -613,7 +613,7 @@ func booruPostOf(base string, img models.Image, imageTags []imageTagJSON, noted 
 	rating := -1
 	for _, t := range imageTags {
 		if t.Category == "rating" {
-			// The highest rating wins, as monbooru's own rating: filter reads it.
+			// The highest rating wins, as bookbooru's own rating: filter reads it.
 			rating = max(rating, contract.RatingRank(t.Name))
 		}
 	}
@@ -624,7 +624,7 @@ func booruPostOf(base string, img models.Image, imageTags []imageTagJSON, noted 
 		byCategory[c] = append(byCategory[c], t.Name)
 		all = append(all, t.Name)
 	}
-	// monbooru's ratings are Danbooru's spelled out, so the first letter is
+	// bookbooru's ratings are Danbooru's spelled out, so the first letter is
 	// Danbooru's.
 	if rating >= 0 {
 		p.Rating = contract.RatingLevels[rating][:1]
@@ -914,7 +914,7 @@ type booruQuery struct {
 	limit, random int
 }
 
-// A Danbooru metatag monbooru spells differently. read takes one value of
+// A Danbooru metatag bookbooru spells differently. read takes one value of
 // a comma list, which becomes any of them; nil passes the value whole.
 type booruRewrite struct {
 	key  string
@@ -930,7 +930,7 @@ var booruRewrites = map[string]booruRewrite{
 	"ratio":    {"ratio", booruRatio},
 	"age":      {"date", func(v string) string { return booruAgeAt(v, time.Now()) }},
 	// A user's favorites on Danbooru; a gallery keeps one set, whoever is
-	// named. monbooru keeps no time a post was favorited, so ordfav lists
+	// named. bookbooru keeps no time a post was favorited, so ordfav lists
 	// them newest first.
 	"fav":    {"fav", booruFavorite},
 	"ordfav": {"fav", booruFavorite},
@@ -941,7 +941,7 @@ func booruFavorite(string) string { return "true" }
 // booruNone is an id no post has, for a metatag that finds nothing here.
 const booruNone = "0"
 
-// What monbooru itself reads in a key: term, so nothing Danbooru adds
+// What bookbooru itself reads in a key: term, so nothing Danbooru adds
 // needs listing here.
 type booruVocabulary struct {
 	// A filter or a category, which Danbooru reads alike.
@@ -979,9 +979,9 @@ func booruVocabularyOf(g *library.Gallery) booruVocabulary {
 	}
 }
 
-// translateBooruQuery rewrites a Danbooru search into monbooru's: the ~
+// translateBooruQuery rewrites a Danbooru search into bookbooru's: the ~
 // terms form one OR group, order: becomes the sort, the rewrites take
-// monbooru's spelling, and a key: that monbooru reads neither as a filter,
+// bookbooru's spelling, and a key: that bookbooru reads neither as a filter,
 // a category nor a tag is a metatag it has nothing for, so it is dropped
 // rather than left to match nothing.
 func translateBooruQuery(raw string, vocab booruVocabulary) booruQuery {
@@ -1009,7 +1009,7 @@ func translateBooruQuery(raw string, vocab booruVocabulary) booruQuery {
 func (q *booruQuery) term(tok string, vocab booruVocabulary) string {
 	body, neg := strings.CutPrefix(tok, "-")
 	// A wildcard alone means any post on Danbooru, and one app tests a site
-	// with tags=*; monbooru's parser reads it as a tag matching nothing.
+	// with tags=*; bookbooru's parser reads it as a tag matching nothing.
 	if body != "" && strings.Trim(body, "*") == "" {
 		return ""
 	}
@@ -1135,7 +1135,7 @@ func booruID(v string) string {
 	return v
 }
 
-// monbooru deletes a post outright and has no moderation queue, so every
+// bookbooru deletes a post outright and has no moderation queue, so every
 // post is active and any other status finds none, as an unknown one does
 // on Danbooru. A list naming one that every post has is every post, and
 // its negation none.
@@ -1258,7 +1258,7 @@ func booruDurationUnit(abbr string) int {
 	return found
 }
 
-// Danbooru names a file type by its extension. One monbooru does not know
+// Danbooru names a file type by its extension. One bookbooru does not know
 // is kept, so the filter matches nothing as Danbooru's would.
 func booruFileType(v string) string {
 	if ft := models.ExtFileType("." + strings.ToLower(v)); ft != "" {
@@ -1267,7 +1267,7 @@ func booruFileType(v string) string {
 	return v
 }
 
-// Danbooru writes a ratio as 16:9, monbooru as the number; the operators
+// Danbooru writes a ratio as 16:9, bookbooru as the number; the operators
 // and ranges around it read alike, so each end is read as the search reads
 // a comparison.
 func booruRatio(v string) string {

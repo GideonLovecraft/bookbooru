@@ -10,10 +10,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/searchkw"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
+	"bookbooru/internal/searchkw"
+	"bookbooru/internal/tags"
 )
 
 const postingChunk = 128

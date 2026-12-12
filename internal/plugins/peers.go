@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/config"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/shared/logx"
 )
 
 type Probe struct {

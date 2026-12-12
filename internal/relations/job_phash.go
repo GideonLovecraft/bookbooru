@@ -3,8 +3,8 @@ package relations
 import (
 	"context"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
 )
 
 type PhashBackfillProgress func(processed, total int, message string)

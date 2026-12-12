@@ -11,15 +11,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/search"
-	"github.com/monbooru/monbooru/internal/shared/webui"
-	"github.com/monbooru/monbooru/internal/tagger"
-	"github.com/monbooru/monbooru/internal/tags"
-	"github.com/monbooru/monbooru/internal/upgrade"
+	"bookbooru/internal/config"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/models"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/search"
+	"bookbooru/internal/shared/webui"
+	"bookbooru/internal/tagger"
+	"bookbooru/internal/tags"
+	"bookbooru/internal/upgrade"
 )
 
 type originTagGroup struct {

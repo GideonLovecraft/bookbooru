@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/monloader"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/plugins"
+	"bookbooru/internal/config"
+	"bookbooru/internal/monloader"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/plugins"
 )
 
 func (s *Server) plugins() []config.PluginConfig {

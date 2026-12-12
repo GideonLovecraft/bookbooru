@@ -1,4 +1,4 @@
-// Command monbooru serves the galleries, in the server, desktop or
+// Command bookbooru serves the galleries, in the server, desktop or
 // portable profile.
 package main
 
@@ -15,11 +15,11 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/jobs"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	internalweb "github.com/monbooru/monbooru/internal/web"
+	"bookbooru/internal/config"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
+	internalweb "bookbooru/internal/web"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -32,7 +32,7 @@ func main() {
 		return
 	}
 
-	configPath := flag.String("config", "./monbooru.toml", "path to monbooru.toml config file")
+	configPath := flag.String("config", "./bookbooru.toml", "path to bookbooru.toml config file")
 	hashPassword := flag.String("hash-password", "", "print bcrypt hash of the given password and exit")
 	desktopMode := flag.Bool("desktop", defaultDesktop == "true", "desktop profile: OS-native paths, a log file, a browser at startup")
 	noBrowser := flag.Bool("no-browser", false, "with -desktop, do not open a browser at startup")
@@ -141,7 +141,7 @@ func main() {
 	srv, err := internalweb.NewServer(cfg, *configPath, jobManager, profile)
 	if err != nil {
 		if freshConfig && inContainer() {
-			logx.Warnf("monbooru wrote %s with default settings meant for the docker image.", *configPath)
+			logx.Warnf("bookbooru wrote %s with default settings meant for the docker image.", *configPath)
 			logx.Warnf("edit gallery_path (your images), paths.data_path (db + thumbnails) and paths.model_path (optional auto-taggers), then run it again. docs: %s", internalweb.DocURL)
 		}
 		fatalf("creating web server: %v", err)
@@ -171,7 +171,7 @@ func main() {
 
 	srvErr := make(chan error, 1)
 	go func() {
-		logx.Infof("monbooru listening on %s", cfg.Server.BindAddress)
+		logx.Infof("bookbooru listening on %s", cfg.Server.BindAddress)
 		if err := httpSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
 			srvErr <- err
 		}

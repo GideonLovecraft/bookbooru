@@ -1,4 +1,4 @@
-// Package config loads, validates and atomically saves monbooru.toml. It
+// Package config loads, validates and atomically saves bookbooru.toml. It
 // takes no lock: callers guard a shared Config themselves.
 package config
 
@@ -16,12 +16,12 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/apitoken"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/fsx"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/pairing"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/apitoken"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/fsx"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/pairing"
 )
 
 type Config struct {
@@ -109,7 +109,7 @@ type MonloaderConfig struct {
 	Paused   bool   `toml:"paused,omitempty"`
 }
 
-// PluginConfig never names a program: a plugin monbooru launches is a
+// PluginConfig never names a program: a plugin bookbooru launches is a
 // folder under <configdir>/plugins/ carrying its own manifest.
 type PluginConfig struct {
 	Name      string `toml:"name"`
@@ -161,7 +161,7 @@ var PluginVars = []string{PluginVarImageID, PluginVarGallery, PluginVarBackURL}
 
 var pluginVarRe = regexp.MustCompile(`\{[^}]*\}`)
 
-var reservedPluginNames = []string{"monbooru", "api", "default"}
+var reservedPluginNames = []string{"bookbooru", "api", "default"}
 
 func ValidatePluginName(name string) error {
 	if !pairing.ValidApp(name) {
@@ -262,11 +262,11 @@ type TaggerConfig struct {
 	// Read only to migrate old configs, and never written back.
 	UseCUDA           bool   `toml:"use_cuda,omitempty"`
 	ExecutionProvider string `toml:"execution_provider"`
-	// LocalWorker runs the monworker found beside monbooru or on PATH.
+	// LocalWorker runs the monworker found beside bookbooru or on PATH.
 	LocalWorker bool `toml:"local_worker"`
 	Parallel    int  `toml:"parallel"`
 	// CPUThreads bounds the threads the local worker's models use, and
-	// the frames monbooru prepares at once; 0 is every core.
+	// the frames bookbooru prepares at once; 0 is every core.
 	CPUThreads int `toml:"cpu_threads"`
 	// PrepareParallel is how many images a job prepares at once; 0 leaves
 	// it to the slots of the workers that take the job.
@@ -448,7 +448,7 @@ func (sc *ScheduleConfig) SetAutotagOptions(o ScheduleAutotag) {
 	sc.Autotag = &o
 }
 
-// LocalWorkerName is the pairing label of the worker monbooru runs itself.
+// LocalWorkerName is the pairing label of the worker bookbooru runs itself.
 const LocalWorkerName = "local"
 
 // DropWorkerRefs takes a removed worker out of the schedule's list.
@@ -525,8 +525,8 @@ func Default() *Config {
 			GalleryPath: "/gallery",
 		}},
 		Server: ServerConfig{
-			BindAddress: "127.0.0.1:" + contract.PortMonbooru,
-			BaseURL:     "http://localhost:" + contract.PortMonbooru,
+			BindAddress: "127.0.0.1:" + contract.PortBookbooru,
+			BaseURL:     "http://localhost:" + contract.PortBookbooru,
 		},
 		Paths: PathsConfig{
 			DataPath:  "/data",
@@ -710,7 +710,7 @@ func migrateLocalWorker(cfg *Config, path string) bool {
 // Read before the environment is applied, so it takes the variable itself.
 func holdsModel(cfg *Config) bool {
 	dir := cfg.Paths.ModelPath
-	if v := os.Getenv("MONBOORU_PATHS_MODEL_PATH"); v != "" {
+	if v := os.Getenv("BOOKBOORU_PATHS_MODEL_PATH"); v != "" {
 		dir = v
 	}
 	if dir == "" {
@@ -834,7 +834,7 @@ func dropFrom(names []string, name string) []string {
 
 func (cfg *Config) DerivePaths(name string) (dbPath, thumbnailsPath string) {
 	dir := filepath.Join(cfg.Paths.DataPath, name)
-	return filepath.Join(dir, "monbooru.db"), filepath.Join(dir, "thumbnails")
+	return filepath.Join(dir, "bookbooru.db"), filepath.Join(dir, "thumbnails")
 }
 
 var folderNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -861,7 +861,7 @@ func fillDerivedPaths(cfg *Config) {
 }
 
 func envOverride[T any](cfg *Config, key string, field func(*Config) *T, parse func(string) (T, error)) {
-	variable := "MONBOORU_" + strings.ToUpper(strings.ReplaceAll(key, ".", "_"))
+	variable := "BOOKBOORU_" + strings.ToUpper(strings.ReplaceAll(key, ".", "_"))
 	raw := os.Getenv(variable)
 	if raw == "" {
 		return
@@ -906,13 +906,13 @@ func applyEnvOverrides(cfg *Config) {
 	envOverride(cfg, "gallery.auto_meta_tags", func(c *Config) *bool { return &c.Gallery.AutoMetaTags }, strconv.ParseBool)
 	provider := func(c *Config) *string { return &c.Tagger.ExecutionProvider }
 	envOverride(cfg, "tagger.execution_provider", provider, parseProvider)
-	// Deployments that still export the old MONBOORU_TAGGER_USE_CUDA keep
+	// Deployments that still export the old BOOKBOORU_TAGGER_USE_CUDA keep
 	// the GPU.
-	if raw := os.Getenv("MONBOORU_TAGGER_USE_CUDA"); raw != "" && os.Getenv("MONBOORU_TAGGER_EXECUTION_PROVIDER") == "" {
+	if raw := os.Getenv("BOOKBOORU_TAGGER_USE_CUDA"); raw != "" && os.Getenv("BOOKBOORU_TAGGER_EXECUTION_PROVIDER") == "" {
 		if useCUDA, err := strconv.ParseBool(raw); err != nil {
-			logx.Warnf("config: ignoring MONBOORU_TAGGER_USE_CUDA=%q: %v", raw, err)
+			logx.Warnf("config: ignoring BOOKBOORU_TAGGER_USE_CUDA=%q: %v", raw, err)
 		} else if useCUDA {
-			pinEnv(cfg, "tagger.execution_provider", "MONBOORU_TAGGER_USE_CUDA", provider, "cuda")
+			pinEnv(cfg, "tagger.execution_provider", "BOOKBOORU_TAGGER_USE_CUDA", provider, "cuda")
 		}
 	}
 	envOverride(cfg, "tagger.local_worker", func(c *Config) *bool { return &c.Tagger.LocalWorker }, strconv.ParseBool)
@@ -953,11 +953,11 @@ func validate(cfg *Config) error {
 		// current-password check.
 		if h == "" {
 			return fmt.Errorf("auth.enable_password is true but auth.password_hash is empty - " +
-				"run `monbooru -hash-password 'your-password'` and paste the result into monbooru.toml")
+				"run `bookbooru -hash-password 'your-password'` and paste the result into bookbooru.toml")
 		}
 		if !strings.HasPrefix(h, "$2a$") && !strings.HasPrefix(h, "$2b$") && !strings.HasPrefix(h, "$2y$") {
 			return fmt.Errorf("auth.password_hash does not look like a bcrypt hash - " +
-				"run `monbooru -hash-password 'your-password'` and paste the result into monbooru.toml")
+				"run `bookbooru -hash-password 'your-password'` and paste the result into bookbooru.toml")
 		}
 	}
 	if len(cfg.Galleries) == 0 {

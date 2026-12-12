@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/tagger"
 )
 
 func pathInt64(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {

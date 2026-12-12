@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/metadata"
+	"bookbooru/internal/db"
+	"bookbooru/internal/metadata"
 )
 
 // writeComfyTerms must run in every transaction that writes a

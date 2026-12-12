@@ -1,12 +1,12 @@
 package monloader
 
 import (
-	"github.com/monbooru/monbooru/internal/lookup"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/lookup"
+	"bookbooru/internal/shared/contract"
 )
 
 // Fetch states a detail page's fetch status passes through: pending and
-// ok are monbooru's own, the rest arrive from monloader's fetch-status
+// ok are bookbooru's own, the rest arrive from monloader's fetch-status
 // report, a failure as one of its queue error codes.
 const (
 	StatePending       = "pending"

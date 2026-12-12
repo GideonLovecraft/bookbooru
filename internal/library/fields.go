@@ -3,9 +3,9 @@ package library
 import (
 	"context"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/relations"
+	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/relations"
 )
 
 // These fields feed a filter or a cached count, so each write drops the

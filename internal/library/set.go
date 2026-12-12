@@ -11,10 +11,10 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/jobs"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/config"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/shared/logx"
 )
 
 // A read request holds the read lock for its whole handler and loads the
@@ -167,7 +167,7 @@ func (s *Set) draw(layout Layout, ignore []string) map[string]*gallery.Boundary 
 		{Path: layout.PluginsDir, Kind: gallery.FencePlugins},
 	}
 	// A gallery mounted under data_path is not fenced off by it, but what
-	// monbooru writes there still has to stay out of that gallery.
+	// bookbooru writes there still has to stay out of that gallery.
 	for _, g := range layout.Galleries {
 		own = append(own,
 			gallery.Fence{Path: g.DBPath, Kind: gallery.FenceData},
@@ -318,7 +318,7 @@ func (s *Set) addMember(name, galleryPath string) (*Gallery, error) {
 	return cx, nil
 }
 
-// Remove deletes only what monbooru wrote for the gallery, plus its folder
+// Remove deletes only what bookbooru wrote for the gallery, plus its folder
 // when removeFolder is set; kept lists what that folder still held.
 func (s *Set) Remove(name string, removeFolder bool) (kept []string, err error) {
 	r, err := s.jobs.Reserve()
@@ -375,7 +375,7 @@ func (s *Set) removeMember(name string, removeFolder bool) (*Gallery, *gallery.B
 	return cx, bound, nil
 }
 
-// removeOwnData deletes only what monbooru wrote: a gallery folder can sit
+// removeOwnData deletes only what bookbooru wrote: a gallery folder can sit
 // in the data directory.
 func removeOwnData(dbPath, thumbnailsPath string) {
 	for _, p := range []string{dbPath, dbPath + "-wal", dbPath + "-shm", thumbnailsPath, gallery.MangaCacheDir(thumbnailsPath)} {

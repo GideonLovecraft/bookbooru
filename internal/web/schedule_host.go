@@ -1,8 +1,8 @@
 package web
 
 import (
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/gallery"
+	"bookbooru/internal/config"
+	"bookbooru/internal/gallery"
 )
 
 type schedHost struct{ s *Server }

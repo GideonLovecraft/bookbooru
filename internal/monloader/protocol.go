@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/lookup"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/lookup"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
 )
 
 // monloaderRoutes is every monloader route this package calls, as
@@ -65,7 +65,7 @@ var ErrNoSearch = errors.New("monloader does not serve the spelling search")
 
 var ErrSearchUnbounded = errors.New("a substring search needs a category")
 
-// monbooru only enqueues, keeping its single-egress model: every fetch
+// bookbooru only enqueues, keeping its single-egress model: every fetch
 // runs on monloader.
 func (l *Link) enqueue(ctx context.Context, path string, payload any, onConflict error) (int64, error) {
 	resp, err := l.client.Post(ctx, path, payload)

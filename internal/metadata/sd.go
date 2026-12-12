@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/models"
 )
 
 // An infinite value would make every JSON export of the row fail.

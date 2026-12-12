@@ -1,6 +1,6 @@
 # Built binary
-/monbooru
-/monbooru.exe
+/bookbooru
+/bookbooru.exe
 
 /dist/
 /stage/
@@ -10,7 +10,7 @@
 /packaging/windows/payload/
 
 # Local config
-/monbooru.toml
+/bookbooru.toml
 
 # Runtime data
 thumbnails/

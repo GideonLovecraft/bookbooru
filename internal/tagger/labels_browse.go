@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/monbooru/monbooru/internal/shared/worker"
+	"bookbooru/internal/shared/worker"
 )
 
 // Rule is "" for the model's own routing, "default" for an embedded rule

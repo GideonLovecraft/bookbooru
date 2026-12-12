@@ -4,13 +4,13 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/logx"
 )
 
-// The images bake MONBOORU_CONTAINER and nothing else sets it.
+// The images bake BOOKBOORU_CONTAINER and nothing else sets it.
 func inContainer() bool {
-	return os.Getenv("MONBOORU_CONTAINER") != ""
+	return os.Getenv("BOOKBOORU_CONTAINER") != ""
 }
 
 // Absolute, so a service unit's working directory cannot move the paths later.

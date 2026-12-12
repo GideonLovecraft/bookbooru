@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/monbooru/monbooru/internal/gallery"
+	"bookbooru/internal/gallery"
 )
 
 type collectionResponse struct {

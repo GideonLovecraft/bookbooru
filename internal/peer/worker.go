@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/contract"
 )
 
 // A worker pairs as app monworker with its name as the label; its token

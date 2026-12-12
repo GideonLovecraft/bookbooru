@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/monbooru/monbooru/internal/db"
+	"bookbooru/internal/db"
 )
 
 // PruneQueue drops the rows the current settings would not nominate,

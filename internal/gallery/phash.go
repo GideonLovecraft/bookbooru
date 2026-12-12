@@ -10,8 +10,8 @@ import (
 	"os"
 	"sort"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
 )
 
 // The standard pHash settings: a 32x32 greyscale input and an 8x8 DCT block.

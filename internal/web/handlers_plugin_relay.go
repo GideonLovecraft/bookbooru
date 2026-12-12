@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/plugins"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/config"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/plugins"
+	"bookbooru/internal/shared/logx"
 )
 
 // A 204 with a flash, not an error status: the click swaps nothing, and
@@ -37,7 +37,7 @@ func (s *Server) pluginRelay(w http.ResponseWriter, r *http.Request) {
 	name := plan.plugin.Name
 	answer, err := plugins.CallRelay(r.Context(), name, plan.base+plan.button.Path, plan.plugin.PeerToken, plugins.RelayRequest{
 		Payload:  plugins.PayloadVersion,
-		Monbooru: Version,
+		Bookbooru: Version,
 		Gallery:  plan.gallery,
 		Slot:     plan.button.Slot,
 		Button:   plan.button.Label,

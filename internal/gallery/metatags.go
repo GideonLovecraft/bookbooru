@@ -16,10 +16,10 @@ import (
 	"slices"
 	"sync/atomic"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/metadata"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/metadata"
+	"bookbooru/internal/models"
+	"bookbooru/internal/tags"
 )
 
 // MetaTagsEnabled gates only the automatic derivation; the Maintenance
@@ -128,13 +128,13 @@ func BackfillMetaTags(ctx context.Context, h Handle, progress func(processed, to
 
 func RemoveMetaTags(ctx context.Context, h Handle, progress func(processed, total int, message string)) (processed, removed int, err error) {
 	ids, err := db.QueryIDs(h.DB.Read,
-		`SELECT DISTINCT image_id FROM image_tag_sources WHERE source = ? ORDER BY image_id`, models.TagSourceMonbooru)
+		`SELECT DISTINCT image_id FROM image_tag_sources WHERE source = ? ORDER BY image_id`, models.TagSourceBookbooru)
 	if err != nil {
 		return 0, 0, err
 	}
 	dropped := 0
 	processed, _, err = BackfillWalk(ctx, ids, progress, "removing meta tags", "Meta tags…", func(id int64) error {
-		_, n, err := h.TagSvc.DropSourceFromImageTags(id, models.TagSourceMonbooru, nil)
+		_, n, err := h.TagSvc.DropSourceFromImageTags(id, models.TagSourceBookbooru, nil)
 		dropped += n
 		return err
 	})
@@ -187,7 +187,7 @@ func applyMetaTags(database *db.DB, tagSvc *tags.Service, metaCatID int64, thumb
 	}
 	var added []int64
 	if len(add) > 0 {
-		ids, err := tagSvc.GetOrCreateTagsFrom(add, metaCatID, models.TagSourceMonbooru)
+		ids, err := tagSvc.GetOrCreateTagsFrom(add, metaCatID, models.TagSourceBookbooru)
 		if err != nil {
 			return false, err
 		}
@@ -200,12 +200,12 @@ func applyMetaTags(database *db.DB, tagSvc *tags.Service, metaCatID int64, thumb
 	if len(added) > 0 {
 		// Reconcile off: a derived tag is re-asserted or withdrawn, never
 		// left stale like a source's dropped tag.
-		if _, err := tagSvc.SyncSourceTags(imageID, added, models.TagSourceMonbooru, false); err != nil {
+		if _, err := tagSvc.SyncSourceTags(imageID, added, models.TagSourceBookbooru, false); err != nil {
 			return false, err
 		}
 	}
 	if len(drop) > 0 {
-		if _, _, err := tagSvc.DropSourceFromImageTags(imageID, models.TagSourceMonbooru, drop); err != nil {
+		if _, _, err := tagSvc.DropSourceFromImageTags(imageID, models.TagSourceBookbooru, drop); err != nil {
 			return false, err
 		}
 	}
@@ -216,7 +216,7 @@ func applyMetaTags(database *db.DB, tagSvc *tags.Service, metaCatID int64, thumb
 // is the whole claim.
 func heldMetaTags(database *db.DB, imageID int64) (map[int64]bool, error) {
 	ids, err := db.QueryIDs(database.Read,
-		`SELECT tag_id FROM image_tag_sources WHERE image_id = ? AND source = ?`, imageID, models.TagSourceMonbooru)
+		`SELECT tag_id FROM image_tag_sources WHERE image_id = ? AND source = ?`, imageID, models.TagSourceBookbooru)
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +227,7 @@ func heldMetaTags(database *db.DB, imageID int64) (map[int64]bool, error) {
 	return out, nil
 }
 
-// SilentVideos is the ids among ids that monbooru tagged video and not
+// SilentVideos is the ids among ids that bookbooru tagged video and not
 // sound. A file it never tagged, or tagged with no ffprobe to probe the
 // sound, is left out: its sound is unknown.
 func SilentVideos(database *db.DB, ids []int64) ([]int64, error) {
@@ -252,7 +252,7 @@ func SilentVideos(database *db.DB, ids []int64) ([]int64, error) {
 		got, err := db.QueryIDs(database.Read,
 			`SELECT s.image_id FROM image_tag_sources s WHERE s.source = ? AND s.tag_id = ? AND s.image_id IN (`+in+`)
 			 AND NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.tag_id = ? AND it.image_id = s.image_id)`,
-			append([]any{models.TagSourceMonbooru, video}, append(args, resolved["sound"])...)...)
+			append([]any{models.TagSourceBookbooru, video}, append(args, resolved["sound"])...)...)
 		out = append(out, got...)
 		return err
 	})

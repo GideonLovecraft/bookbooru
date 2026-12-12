@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/session"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/session"
 )
 
 type setupData struct {
@@ -55,7 +55,7 @@ func (s *Server) setupMiddleware(next http.Handler) http.Handler {
 		// An API client would take the wizard's HTML 200 for an answer,
 		// so it gets a JSON refusal.
 		if strings.HasPrefix(r.URL.Path, "/api/") {
-			contract.WriteError(w, http.StatusConflict, contract.CodeSetupRequired, "monbooru has not been set up yet")
+			contract.WriteError(w, http.StatusConflict, contract.CodeSetupRequired, "bookbooru has not been set up yet")
 			return
 		}
 		http.Redirect(w, r, "/setup", http.StatusSeeOther)
@@ -101,7 +101,7 @@ func (s *Server) renderSetup(w http.ResponseWriter, r *http.Request, d setupData
 	s.cfgMu.RUnlock()
 	_, port, err := net.SplitHostPort(bind)
 	if err != nil {
-		port = contract.PortMonbooru
+		port = contract.PortBookbooru
 	}
 	d.BooruName = s.booruName()
 	d.Title = d.BooruName + " setup"

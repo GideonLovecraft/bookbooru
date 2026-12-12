@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/tags"
 )
 
 type tagResponse struct {

@@ -10,13 +10,13 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/desktop"
 )
 
 func runHealthcheck(argv []string) {
 	fs := flag.NewFlagSet("healthcheck", flag.ExitOnError)
-	configPath := fs.String("config", "", "optional monbooru.toml to read server.bind_address from")
+	configPath := fs.String("config", "", "optional bookbooru.toml to read server.bind_address from")
 	timeout := fs.Duration("timeout", 3*time.Second, "probe timeout")
 	_ = fs.Parse(argv)
 
@@ -36,7 +36,7 @@ func runHealthcheck(argv []string) {
 
 // Not config.LoadWithDefaults, which writes a default config where none exists.
 func resolveHealthAddr(configPath string) string {
-	addr := os.Getenv("MONBOORU_SERVER_BIND_ADDRESS")
+	addr := os.Getenv("BOOKBOORU_SERVER_BIND_ADDRESS")
 	if addr == "" && configPath != "" {
 		var mc struct {
 			Server struct {
@@ -47,5 +47,5 @@ func resolveHealthAddr(configPath string) string {
 			addr = mc.Server.BindAddress
 		}
 	}
-	return desktop.LoopbackAddr(cmp.Or(addr, "127.0.0.1:"+contract.PortMonbooru))
+	return desktop.LoopbackAddr(cmp.Or(addr, "127.0.0.1:"+contract.PortBookbooru))
 }

@@ -1,4 +1,4 @@
-module github.com/monbooru/monbooru
+module bookbooru
 
 go 1.27.4
 

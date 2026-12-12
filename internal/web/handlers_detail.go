@@ -17,15 +17,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/markup"
-	meta "github.com/monbooru/monbooru/internal/metadata"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/search"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/webui"
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/config"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/markup"
+	meta "bookbooru/internal/metadata"
+	"bookbooru/internal/models"
+	"bookbooru/internal/search"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/webui"
+	"bookbooru/internal/tagger"
 )
 
 // The render waits on Back's page; past this it keeps the page in the URL.

@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/library"
-	"github.com/monbooru/monbooru/internal/relations"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/db"
+	"bookbooru/internal/library"
+	"bookbooru/internal/relations"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/tags"
 )
 
 var validOrderModes = map[string]bool{

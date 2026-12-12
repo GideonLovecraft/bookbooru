@@ -10,7 +10,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/models"
 )
 
 func Extract(path, fileType string) (*models.SDMetadata, *models.ComfyUIMetadata) {

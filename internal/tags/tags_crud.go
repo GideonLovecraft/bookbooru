@@ -12,9 +12,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/shared/contract"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
+	"bookbooru/internal/shared/contract"
 )
 
 // A name made only of these is content-free; emoticons like ">_<" pass on

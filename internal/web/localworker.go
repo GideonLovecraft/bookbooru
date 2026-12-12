@@ -11,22 +11,22 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/plugins"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/config"
+	"bookbooru/internal/plugins"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/tagger"
 )
 
 // The supervisor's key for the local worker: the colon keeps it apart
 // from every plugin's name.
 const localWorkerName = "local:monworker"
 
-// localWorker is the monworker monbooru runs itself: no pairing, a
+// localWorker is the monworker bookbooru runs itself: no pairing, a
 // loopback port and a secret minted for this run, and the settings of
 // [tagger] handed over in its environment.
 type localWorker struct {
-	// path is the binary, "" when none is beside monbooru or on PATH.
+	// path is the binary, "" when none is beside bookbooru or on PATH.
 	path  string
 	token string
 	addr  string
@@ -53,8 +53,8 @@ func findLocalWorker() string {
 }
 
 func newLocalWorker() *localWorker {
-	if os.Getenv("MONBOORU_TAGGER_BACKEND") != "" {
-		logx.Warnf("MONBOORU_TAGGER_BACKEND is no longer read: the tagger runs on a monworker")
+	if os.Getenv("BOOKBOORU_TAGGER_BACKEND") != "" {
+		logx.Warnf("BOOKBOORU_TAGGER_BACKEND is no longer read: the tagger runs on a monworker")
 	}
 	w := &localWorker{path: findLocalWorker(), token: rand.Text()}
 	if l, err := net.Listen("tcp", "127.0.0.1:0"); err == nil {
@@ -85,13 +85,13 @@ func (w *localWorker) envFor(cfg *config.Config) []string {
 		"MONWORKER_EXIT_ON_STDIN_EOF=1",
 	}
 	level := cfg.Log.Level
-	if v := os.Getenv("MONBOORU_TAGGER_WORKER_LOG"); v != "" {
+	if v := os.Getenv("BOOKBOORU_TAGGER_WORKER_LOG"); v != "" {
 		level = v
 	}
 	if level != "" {
 		env = append(env, "MONWORKER_LOG="+level)
 	}
-	if v := os.Getenv("MONBOORU_TAGGER_DIRECTML_DEVICE_ID"); v != "" {
+	if v := os.Getenv("BOOKBOORU_TAGGER_DIRECTML_DEVICE_ID"); v != "" {
 		env = append(env, "MONWORKER_DIRECTML_DEVICE_ID="+v)
 	}
 	return env
@@ -109,7 +109,7 @@ func (w *localWorker) apply(sup *plugins.Supervisor, cfg *config.Config) bool {
 		}
 		if cfg.Tagger.LocalWorker && w.path == "" && !w.saidMissing {
 			w.saidMissing = true
-			logx.Infof("local worker: no monworker beside monbooru or on PATH")
+			logx.Infof("local worker: no monworker beside bookbooru or on PATH")
 		}
 		return false
 	}

@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/tagger"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/tagger"
 )
 
 type taggerResponse struct {

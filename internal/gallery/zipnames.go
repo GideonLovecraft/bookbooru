@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/shared/fsx"
+	"bookbooru/internal/shared/fsx"
 )
 
 // ZipNamer compares names ignoring case: the zip is usually unpacked on a

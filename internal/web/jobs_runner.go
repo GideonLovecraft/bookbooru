@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/monbooru/monbooru/internal/gallery"
-	"github.com/monbooru/monbooru/internal/jobs"
-	"github.com/monbooru/monbooru/internal/shared/logx"
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/shared/logx"
 )
 
 // others are galleries the job writes besides the active one.

@@ -12,16 +12,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/counts"
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/lookup"
-	"github.com/monbooru/monbooru/internal/metadata"
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/relations"
-	"github.com/monbooru/monbooru/internal/searchkw"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/tags"
-	"github.com/monbooru/monbooru/internal/upgrade"
+	"bookbooru/internal/counts"
+	"bookbooru/internal/db"
+	"bookbooru/internal/lookup"
+	"bookbooru/internal/metadata"
+	"bookbooru/internal/models"
+	"bookbooru/internal/relations"
+	"bookbooru/internal/searchkw"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/tags"
+	"bookbooru/internal/upgrade"
 )
 
 func andDefaultVisible(where string, hasMissingFilter bool) string {
@@ -1296,8 +1296,8 @@ func (b *whereBuilder) buildSeedFilter(e FilterExpr) string {
 	return "(i.id IN (SELECT image_id FROM sd_metadata WHERE seed = ?) OR i.id IN (SELECT image_id FROM comfyui_metadata WHERE seed = ?))"
 }
 
-// The booleans leave out monbooru's derived meta tags, which nobody
-// tagged; tagged:monbooru still finds them through the ledger.
+// The booleans leave out bookbooru's derived meta tags, which nobody
+// tagged; tagged:bookbooru still finds them through the ledger.
 // The bound only pays while few images fall under it: past that, it would
 // fetch the row of every image a covering walk tests.
 func (b *whereBuilder) buildTaggedFilter(e FilterExpr) string {
@@ -1312,7 +1312,7 @@ func (b *whereBuilder) buildTaggedFilter(e FilterExpr) string {
 }
 
 // IS NOT, not !=: a UI add leaves tagger_name NULL, and NULL != 'x' is NULL.
-const notDerivedMeta = `it.tagger_name IS NOT '` + models.TagSourceMonbooru + `'`
+const notDerivedMeta = `it.tagger_name IS NOT '` + models.TagSourceBookbooru + `'`
 
 func (b *whereBuilder) buildAutotaggedFilter(e FilterExpr) string {
 	v, ok := searchkw.ParseBool(e.Val)

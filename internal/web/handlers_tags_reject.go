@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/tags"
 )
 
 func (s *Server) rejectTagsPost(w http.ResponseWriter, r *http.Request) {

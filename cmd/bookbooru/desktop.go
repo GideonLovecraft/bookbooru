@@ -9,13 +9,13 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/desktop"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	internalweb "github.com/monbooru/monbooru/internal/web"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/desktop"
+	"bookbooru/internal/shared/logx"
+	internalweb "bookbooru/internal/web"
 )
 
-const appName = "monbooru"
+const appName = "bookbooru"
 
 // Stamped "true" at link time (-X) by the desktop artifacts.
 var defaultDesktop string

@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/db"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/db"
+	"bookbooru/internal/models"
 )
 
 // images.series and series_order mirror one "home" membership so the

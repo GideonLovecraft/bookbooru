@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/monbooru/monbooru/internal/search"
-	"github.com/monbooru/monbooru/internal/shared/session"
+	"bookbooru/internal/search"
+	"bookbooru/internal/shared/session"
 )
 
 type backContext struct {

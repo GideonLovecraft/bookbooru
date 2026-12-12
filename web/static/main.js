@@ -566,11 +566,11 @@ function zoomer(stage, opts) {
 }
 
 function barHidden() {
-  try { return localStorage.getItem('monbooru_bar_hidden') === '1'; } catch (e) { return false; }
+  try { return localStorage.getItem('bookbooru_bar_hidden') === '1'; } catch (e) { return false; }
 }
 function toggleBar(host) {
   var hidden = host.classList.toggle('bar-hidden');
-  try { localStorage.setItem('monbooru_bar_hidden', hidden ? '1' : '0'); } catch (e) {}
+  try { localStorage.setItem('bookbooru_bar_hidden', hidden ? '1' : '0'); } catch (e) {}
 }
 
 var viewer = (function () {
@@ -611,7 +611,7 @@ var viewer = (function () {
   }
   function setVolume(level) {
     volume = Math.max(1, Math.min(5, level));
-    try { localStorage.setItem('monbooru_viewer_volume', String(volume)); } catch (e) {}
+    try { localStorage.setItem('bookbooru_viewer_volume', String(volume)); } catch (e) {}
     var v = currentVideo();
     if (v) v.volume = volume / 5;
     var meter = document.getElementById('viewer-volume');
@@ -990,13 +990,13 @@ var viewer = (function () {
       b = e.target.closest('#viewer-menu button');
       if (!b) return;
       if (b.dataset.duration) {
-        try { localStorage.setItem('monbooru_slideshow_duration', b.dataset.duration); } catch (err) {}
+        try { localStorage.setItem('bookbooru_slideshow_duration', b.dataset.duration); } catch (err) {}
         setDuration(parseInt(b.dataset.duration, 10));
         restartTimer();
       } else if (b.dataset.loop) {
         if ((b.dataset.loop === '1') !== looping) toggleLoop();
       } else if (b.dataset.opacity) {
-        try { localStorage.setItem('monbooru_viewer_opacity', b.dataset.opacity); } catch (err) {}
+        try { localStorage.setItem('bookbooru_viewer_opacity', b.dataset.opacity); } catch (err) {}
         setOpacity(b.dataset.opacity);
       } else if (b.dataset.fullscreen) {
         if ((b.dataset.fullscreen === '1') !== !!document.fullscreenElement) toggleFullscreen();
@@ -1101,9 +1101,9 @@ var viewer = (function () {
     playing = false;
     muted = true;
     looping = false;
-    setDuration(readPref('monbooru_slideshow_duration', 5, durations));
-    setOpacity(readPref('monbooru_viewer_opacity', 95, opacities));
-    setVolume(readPref('monbooru_viewer_volume', 5, [1, 2, 3, 4, 5]));
+    setDuration(readPref('bookbooru_slideshow_duration', 5, durations));
+    setOpacity(readPref('bookbooru_viewer_opacity', 95, opacities));
+    setVolume(readPref('bookbooru_viewer_volume', 5, [1, 2, 3, 4, 5]));
     document.querySelectorAll('#viewer-fullscreen button').forEach(function (b) { b.disabled = !document.fullscreenEnabled; });
     updateControls();
     document.querySelectorAll('.detail-video').forEach(function (v) { v.pause(); });
@@ -1779,7 +1779,7 @@ function sidebarFilterQ(url) {
 }
 
 document.body.addEventListener('htmx:configRequest', function(e) {
-  if (activeGallery()) e.detail.headers['X-Monbooru-Gallery'] = activeGallery();
+  if (activeGallery()) e.detail.headers['X-Bookbooru-Gallery'] = activeGallery();
 });
 
 document.body.addEventListener('htmx:configRequest', function(e) {
@@ -1827,7 +1827,7 @@ document.body.addEventListener('htmx:historyRestore', function() {
 document.body.addEventListener('htmx:beforeSwap', function(e) {
   const xhr = e.detail.xhr;
   if (!xhr || xhr.status !== 409) return;
-  if (xhr.getResponseHeader('X-Monbooru-Gallery')) {
+  if (xhr.getResponseHeader('X-Bookbooru-Gallery')) {
     showPageNotice(xhr.responseText);
     return;
   }
@@ -2001,7 +2001,7 @@ document.addEventListener('click', function(e) {
       showLoginNotice();
       return null;
     }
-    if (res.status === 409 && res.headers.get('X-Monbooru-Gallery')) {
+    if (res.status === 409 && res.headers.get('X-Bookbooru-Gallery')) {
       res.text().then(showPageNotice);
       return null;
     }
@@ -2354,7 +2354,7 @@ function activeGallery() {
 
 function pageHeaders() {
   var headers = {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': getCSRFToken()};
-  if (activeGallery()) headers['X-Monbooru-Gallery'] = activeGallery();
+  if (activeGallery()) headers['X-Bookbooru-Gallery'] = activeGallery();
   return headers;
 }
 
@@ -2365,11 +2365,11 @@ function selectionKey() {
 }
 
 function writeSelection() {
-  writeStash('monbooru_selection', {ids: pickedIDs, all: selectAllMatching, url: selectionKey()});
+  writeStash('bookbooru_selection', {ids: pickedIDs, all: selectAllMatching, url: selectionKey()});
 }
 
 function readSelection() {
-  var stash = readStash('monbooru_selection', selectionStashMs);
+  var stash = readStash('bookbooru_selection', selectionStashMs);
   if (!stash || !stash.ids || stash.url !== selectionKey()) {
     pickedIDs = [];
     selectAllMatching = false;
@@ -2413,7 +2413,7 @@ function pruneSelection() {
 // For the /tags rows only; the gallery persists its own selection on
 // every change.
 function stashSelection(ids) {
-  writeStash('monbooru_tag_selection', {ids: ids, url: tagSelectionKey()});
+  writeStash('bookbooru_tag_selection', {ids: ids, url: tagSelectionKey()});
 }
 
 function tagSelectionKey() {
@@ -2421,14 +2421,14 @@ function tagSelectionKey() {
 }
 
 function takeTagStash() {
-  var stash = readStash('monbooru_tag_selection', selectionStashMs, true);
+  var stash = readStash('bookbooru_tag_selection', selectionStashMs, true);
   if (!stash || !stash.ids || stash.url !== tagSelectionKey()) return [];
   return stash.ids;
 }
 
 document.addEventListener('DOMContentLoaded', function() {
   readSelection();
-  var mode = readStash('monbooru_select_mode', 30000, true);
+  var mode = readStash('bookbooru_select_mode', 30000, true);
   if (mode && mode.url === selectionKey()) selectMode = true;
   syncSelectionBoxes();
   // Every box is set: across a reload a browser restores form state by
@@ -2628,7 +2628,7 @@ document.addEventListener('click', function(e) {
 function setPageSize(size) {
   postForm('/internal/view-prefs', {page_size: size}, {
     onOK: function() {
-      if (selectMode) writeStash('monbooru_select_mode', {url: selectionKey()});
+      if (selectMode) writeStash('bookbooru_select_mode', {url: selectionKey()});
       var u = new URL(location.href);
       u.searchParams.set('page', '1');
       ['at', 'after', 'before'].forEach(function(k) { u.searchParams.delete(k); });
@@ -2653,7 +2653,7 @@ function setSidebarCollapsed(collapsed) {
   var layout = document.getElementById('main-layout');
   if (!layout) return;
   layout.classList.toggle('sidebar-collapsed', collapsed);
-  document.cookie = 'monbooru_sidebar=' + (collapsed ? 'collapsed' : '') +
+  document.cookie = 'bookbooru_sidebar=' + (collapsed ? 'collapsed' : '') +
     '; path=/; max-age=' + (collapsed ? 31536000 : 0);
   // A collapsed layout renders its lazy panels without a load trigger;
   // this event fetches them.
@@ -2668,7 +2668,7 @@ function revealSidebarFor(el) {
 // leading one; a value written encoded twice has no comma of its own and
 // is read once more.
 function getFolderCookie() {
-  var m = document.cookie.match(/monbooru_folders=([^;]*)/);
+  var m = document.cookie.match(/bookbooru_folders=([^;]*)/);
   if (!m) return new Set();
   var raw = m[1];
   try {
@@ -2678,7 +2678,7 @@ function getFolderCookie() {
 }
 
 function setFolderCookie(set) {
-  document.cookie = 'monbooru_folders=,' + Array.from(set).map(encodeURIComponent).join(',') + '; path=/; max-age=31536000';
+  document.cookie = 'bookbooru_folders=,' + Array.from(set).map(encodeURIComponent).join(',') + '; path=/; max-age=31536000';
 }
 
 function setToggle(btn, open) {
@@ -2793,7 +2793,7 @@ function markInboxGrowth() {
   var count = document.getElementById('inbox-nav-count');
   if (!nav || !count) return;
   var n = parseInt((count.textContent.match(/\d+/) || ['0'])[0], 10);
-  var key = 'monbooru_inbox_seen:' + (document.body.dataset.gallery || '');
+  var key = 'bookbooru_inbox_seen:' + (document.body.dataset.gallery || '');
   try {
     var seen = parseInt(localStorage.getItem(key) || '0', 10);
     if (nav.classList.contains('active') || n < seen) {
@@ -3201,7 +3201,7 @@ function pluginPageNavigated(e) {
   try {
     path = e.target.contentWindow.location.pathname;
   } catch (err) {
-    return; // the plugin sent the browser off monbooru's origin entirely
+    return; // the plugin sent the browser off bookbooru's origin entirely
   }
   if (path.indexOf('/plugins/') === 0) return;
   closePluginPage();
@@ -3335,7 +3335,7 @@ function postForm(url, params, opts) {
       if (opts.onDone) opts.onDone();
       return;
     }
-    if (res.status === 403 || (res.status === 409 && res.headers.get('X-Monbooru-Gallery'))) {
+    if (res.status === 403 || (res.status === 409 && res.headers.get('X-Bookbooru-Gallery'))) {
       res.text().then(showPageNotice);
       if (opts.onDone) opts.onDone();
       return;

@@ -15,14 +15,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/models"
-	"github.com/monbooru/monbooru/internal/monloader"
-	"github.com/monbooru/monbooru/internal/peer"
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/webui"
-	"github.com/monbooru/monbooru/internal/tagger"
-	"github.com/monbooru/monbooru/internal/tags"
+	"bookbooru/internal/models"
+	"bookbooru/internal/monloader"
+	"bookbooru/internal/peer"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/webui"
+	"bookbooru/internal/tagger"
+	"bookbooru/internal/tags"
 )
 
 // A part is a run of text in one colour: a class of the page's tokens,
@@ -48,7 +48,7 @@ type pathBox struct {
 
 // A lane's kind decides its columns: site runs the three monloader steps,
 // tagger the tagger's mappings and categories, span one box on the
-// monbooru side, any the quiet spellings, implies a line straight to the
+// bookbooru side, any the quiet spellings, implies a line straight to the
 // gallery's step 6, note a line of text.
 type pathLane struct {
 	Kind      string
@@ -263,7 +263,7 @@ func (s *Server) tagRulesPanel(w http.ResponseWriter, r *http.Request) {
 	s.set.RLock()
 	defer s.set.RUnlock()
 	if s.active() != cx {
-		w.Header().Set("X-Monbooru-Gallery", s.activeGallery())
+		w.Header().Set("X-Bookbooru-Gallery", s.activeGallery())
 		http.Error(w, "The active gallery changed; reload the page.", http.StatusConflict)
 		return
 	}
@@ -738,7 +738,7 @@ func offTaggerLane(t tagger.TaggerStatus) pathLane {
 
 // The drawing's columns: the source, monloader's three steps, the tagger's
 // two at the widths of steps 1 and 3, the bus, the gallery's steps over the
-// image. Without monloader its three columns go and the monbooru side moves
+// image. Without monloader its three columns go and the bookbooru side moves
 // left. Width past the narrowest goes to the step-1 boxes and the gallery.
 const (
 	tpPitch, tpBH  = 36, 26
@@ -1006,7 +1006,7 @@ func tagPathSVG(tag *models.Tag, p tagPath, avail float64) template.HTML {
 		b.text(c.x3+tp3W, 20, "Settings → Sites, Rules", "dim", 10, "end", false)
 	}
 	b.f(`<line x1="%g" y1="6" x2="%g" y2="6" class="tp-slink" stroke-width="2"/>`, c.tx, c.gx+c.gw)
-	b.text(c.tx, 20, "set in monbooru", "link", 11, "start", true)
+	b.text(c.tx, 20, "set in bookbooru", "link", 11, "start", true)
 	where := "this page"
 	if p.hasTaggerLane() {
 		where = "Settings → Auto-Tagger · this page"

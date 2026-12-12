@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/jobs"
-	"github.com/monbooru/monbooru/internal/models"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/models"
 )
 
 // Settle ends an autotag job; finished reports a run that went to the end,

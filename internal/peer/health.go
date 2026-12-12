@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/shared/contract"
-	"github.com/monbooru/monbooru/internal/shared/webui"
+	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/webui"
 )
 
 // The connection a probe leaves a peer in; "" is a cold cache.

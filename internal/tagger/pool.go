@@ -16,13 +16,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/shared/fsx"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/worker"
+	"bookbooru/internal/config"
+	"bookbooru/internal/shared/fsx"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/worker"
 )
 
-// LocalWorker names the worker monbooru runs itself.
+// LocalWorker names the worker bookbooru runs itself.
 const LocalWorker = config.LocalWorkerName
 
 type WorkerDef struct {
@@ -72,7 +72,7 @@ type poolWorker struct {
 
 func (w *poolWorker) slots() int { return max(1, w.cache.Info.Slots) }
 
-// Pool is every worker monbooru knows, the local one first; a call goes to
+// Pool is every worker bookbooru knows, the local one first; a call goes to
 // one that holds its models and never waits for one that is down.
 type Pool struct {
 	mu      sync.Mutex
@@ -656,7 +656,7 @@ func (p *Pool) Probe(ctx context.Context, def WorkerDef) (worker.Info, error) {
 }
 
 // Answers is whether the paired worker named name answers with the token
-// monbooru holds, and the address it was called at.
+// bookbooru holds, and the address it was called at.
 func (p *Pool) Answers(ctx context.Context, name string) (string, bool) {
 	p.mu.Lock()
 	i := slices.IndexFunc(p.workers, func(w *poolWorker) bool { return w.def.Name == name && !w.def.Local })

@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/monbooru/monbooru/internal/api"
-	"github.com/monbooru/monbooru/internal/config"
-	"github.com/monbooru/monbooru/internal/registry"
-	"github.com/monbooru/monbooru/internal/shared/logx"
-	"github.com/monbooru/monbooru/internal/shared/webui"
-	webFS "github.com/monbooru/monbooru/web"
+	"bookbooru/internal/api"
+	"bookbooru/internal/config"
+	"bookbooru/internal/registry"
+	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/shared/webui"
+	webFS "bookbooru/web"
 )
 
 const builtinLightDir = registry.LightThemeDir
