@@ -11,10 +11,10 @@
 </head>
 <body class="book-reader">
   <header class="reader-bar">
-    <a href="/books/{{.Image.ID}}" class="reader-back">‹ Book</a>
+    <a href="/books/{{.Image.ID}}" class="reader-back" title="Back to book" aria-label="Back to book">‹</a>
     <div class="reader-heading">
       <strong>{{.Book.Title}}</strong>
-      {{if .Book.Author}}<span>{{.Book.Author}}</span>{{end}}
+      <span>{{if .Book.Author}}{{.Book.Author}}{{end}}{{if .Book.Series}} · {{.Book.Series}}{{if .Book.SeriesIndex}} #{{.Book.SeriesIndex}}{{end}}{{end}}</span>
     </div>
     <div class="reader-actions">
       {{if ne .Image.FileType "pdf"}}<button id="toc-btn" type="button">Contents</button>{{end}}
@@ -27,31 +27,41 @@
     </div>
   </header>
 
+  <div class="reader-progress-track" aria-hidden="true"><div id="reader-progress-fill"></div></div>
+
   <div class="reader-toolbar">
     {{if ne .Image.FileType "pdf"}}
-    <select id="font-family" title="Font" aria-label="Font">
-      <option value="Georgia, 'Times New Roman', serif" selected>Georgia</option>
-      <option value="'Times New Roman', serif">Times New Roman</option>
-      <option value="'Segoe UI', sans-serif">Segoe UI</option>
-      <option value="Arial, sans-serif">Arial</option>
-    </select>
+    <div class="reader-tool-group">
+      <select id="font-family" title="Font" aria-label="Font">
+        <option value="Georgia, 'Times New Roman', serif" selected>Georgia</option>
+        <option value="'Times New Roman', serif">Times New Roman</option>
+        <option value="'Segoe UI', sans-serif">Segoe UI</option>
+        <option value="Arial, sans-serif">Arial</option>
+      </select>
+    </div>
     {{end}}
-    <button id="font-dec" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom out{{else}}Smaller text{{end}}">A−</button>
-    <button id="font-inc" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom in{{else}}Larger text{{end}}">A+</button>
+    <div class="reader-tool-group">
+      <button id="font-dec" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom out{{else}}Smaller text{{end}}">A−</button>
+      <button id="font-inc" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom in{{else}}Larger text{{end}}">A+</button>
+    </div>
     {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
-    <button id="spread-btn" type="button">2 pages</button>
-    <form id="page-form" class="reader-inline-form" novalidate>
-      <input id="page-input" type="number" min="1" value="1" aria-label="Page number">
-      <button type="submit">Go</button>
-    </form>
+    <div class="reader-tool-group">
+      <button id="spread-btn" type="button">2 pages</button>
+      {{if eq .Image.FileType "epub"}}<button id="scroll-btn" type="button">Scroll</button>{{end}}
+    </div>
+    <div class="reader-tool-group">
+      <form id="page-form" class="reader-inline-form" novalidate>
+        <input id="page-input" type="number" min="1" value="1" aria-label="Page number">
+        <button type="submit">Go</button>
+      </form>
+    </div>
     {{end}}
-    {{if eq .Image.FileType "epub"}}
-    <button id="scroll-btn" type="button">Scroll</button>
-    {{end}}
-    <form id="find-form" class="reader-inline-form">
-      <input id="find-input" type="search" placeholder="Find in book" aria-label="Find in book">
-      <button type="submit">Find</button>
-    </form>
+    <div class="reader-tool-group reader-find-group">
+      <form id="find-form" class="reader-inline-form">
+        <input id="find-input" type="search" placeholder="Find in book" aria-label="Find in book">
+        <button type="submit">Find</button>
+      </form>
+    </div>
     <span id="reader-progress" class="reader-progress">{{.ProgressLabel}}</span>
   </div>
 

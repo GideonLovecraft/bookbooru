@@ -262,6 +262,8 @@
   }
 
   function showPercent(value) {
+    var fill = document.getElementById("reader-progress-fill");
+    if (fill) fill.style.width = (Math.max(0, Math.min(1, value)) * 100) + "%";
     if (Date.now() < findLockUntil) return;
     if (progressLabel) progressLabel.textContent = Math.round(value * 100) + "%";
   }

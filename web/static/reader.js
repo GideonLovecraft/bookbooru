@@ -35,6 +35,8 @@ window.BookReaderScroll = function () {
   function updateProgress() {
     var value = percent();
     if (progressLabel) progressLabel.textContent = Math.round(value * 100) + "%";
+    var fill = document.getElementById("reader-progress-fill");
+    if (fill) fill.style.width = (Math.max(0, Math.min(1, value)) * 100) + "%";
     if (Date.now() - lastSave > 1500) {
       lastSave = Date.now();
       saveProgress(false);

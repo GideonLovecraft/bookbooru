@@ -76,6 +76,8 @@
     if (progressLabel && Date.now() >= findLockUntil) {
       progressLabel.textContent = pct + "%";
     }
+    var fill = document.getElementById("reader-progress-fill");
+    if (fill) fill.style.width = pct + "%";
   }
 
   function step(delta) {
