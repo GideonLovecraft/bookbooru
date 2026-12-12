@@ -219,4 +219,6 @@ Docker, multi-user/auth, OPDS (later), AI tagging/summaries, loader/scraper, Kob
 
 ## Deferred cleanup
 
-`internal/tagger`, `internal/monloader`, `internal/lookup`, `internal/peer`, `internal/plugins`, `internal/globaltags`, `internal/galleryio`, `internal/relations` are unreachable (routes/API removed) but still compiled. Delete them during the Phase 3 UI rewrite, when their gallery/detail/settings blocks are replaced, to avoid editing the image pages twice.
+Delete during the Phase 3 UI rewrite (their gallery/detail/settings blocks get replaced): `internal/tagger`, `internal/galleryio`, `internal/relations`, and the image/video pipeline.
+
+Keep for now, dormant: `internal/plugins`, `internal/monloader`, `internal/globaltags`, plus their dependencies `internal/peer` and `internal/lookup`. Their routes/API stay off; re-evaluate after the book core works. Do not delete them yet.
