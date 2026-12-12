@@ -416,7 +416,12 @@ a { color: var(--link); }
   background: rgba(12, 15, 21, .94);
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(12px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-100%);
+  transition: opacity .2s ease, transform .2s ease;
 }
+.reader-header.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
 .reader-header-left, .reader-header-right { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .reader-chapter {
   flex: 1 1 auto;
@@ -496,7 +501,12 @@ a { color: var(--link); }
   background: rgba(12, 15, 21, .95);
   border-top: 1px solid var(--border);
   backdrop-filter: blur(12px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(100%);
+  transition: opacity .2s ease, transform .2s ease;
 }
+.reader-navbar.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
 .reader-percent {
   flex: 0 0 auto;
   height: 28px;
@@ -520,8 +530,8 @@ a { color: var(--link); }
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.reader-main { padding-top: 40px; padding-bottom: 50px; }
-.reader-main-pdf { padding-top: 40px; padding-bottom: 50px; }
+.reader-main { padding: 0; }
+.reader-main-pdf { padding: 0; }
 .reader-display-controls {
   display: flex;
   flex-wrap: wrap;
