@@ -26,19 +26,29 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 		cat  string
 	}
 	var list []desired
-	add := func(prefix, value, category string) {
-		value = strings.TrimSpace(value)
-		if value == "" {
+	add := func(name, category string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
 			return
 		}
-		list = append(list, desired{name: prefix + ":" + strings.ReplaceAll(value, " ", "_"), cat: category})
+		list = append(list, desired{name: strings.ReplaceAll(name, " ", "_"), cat: category})
 	}
-	add("author", bm.Author, "person")
-	add("series", bm.Series, "general")
-	add("booktype", bm.BookType, "general")
-	add("status", bm.Status, "general")
-	add("rating", bm.Rating, "general")
-	add("language", bm.Language, "general")
+	// The category supplies the prefix in the tag UI (person:…, year:…),
+	// so the name itself must not repeat it.
+	add(bm.Author, "person")
+	add(bm.Series, "general")
+	if bm.BookType != "" {
+		add("booktype_"+bm.BookType, "meta")
+	}
+	if bm.Status != "" {
+		add("status_"+bm.Status, "meta")
+	}
+	if bm.Rating != "" {
+		add(bm.Rating, "rating")
+	}
+	if bm.Language != "" {
+		add("language_"+bm.Language, "meta")
+	}
 	year := strings.TrimSpace(bm.Year)
 	if year == "" {
 		if m := yearRe.FindStringSubmatch(bm.Published); m != nil {
@@ -46,7 +56,7 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if year != "" {
-		list = append(list, desired{name: "year:" + year, cat: "year"})
+		list = append(list, desired{name: year, cat: "year"})
 	}
 
 	seen := map[string]bool{}

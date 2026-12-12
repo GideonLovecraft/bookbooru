@@ -793,7 +793,58 @@ func (b *whereBuilder) buildTagExpr(e TagExpr) string {
 	b.args = append(b.args, arg)
 	// COALESCE maps an alias name onto its canonical, which is what
 	// image_tags rows carry.
-	return b.imageTagsPredicate(`it.tag_id IN (SELECT COALESCE(canonical_tag_id, id) FROM tags WHERE `+pred+`)`, false)
+	tagPred := b.imageTagsPredicate(`it.tag_id IN (SELECT COALESCE(canonical_tag_id, id) FROM tags WHERE `+pred+`)`, false)
+	// A bare search term also looks at book metadata, so "Henry Ford"
+	// finds the author even before author tags exist.
+	term := strings.ReplaceAll(e.Tag, "_", " ")
+	pattern := "%" + db.EscapeLike(term) + "%"
+	switch e.Wildcard {
+	case "prefix":
+		pattern = db.EscapeLike(term) + "%"
+	case "suffix":
+		pattern = "%" + db.EscapeLike(term)
+	}
+	for range 4 {
+		b.args = append(b.args, pattern)
+	}
+	metaPred := `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND (` +
+		`LOWER(bm.title) LIKE ? ESCAPE '\' OR LOWER(bm.author) LIKE ? ESCAPE '\' OR ` +
+		`LOWER(bm.series) LIKE ? ESCAPE '\' OR bm.year LIKE ? ESCAPE '\'))`
+	return "(" + tagPred + " OR " + metaPred + ")"
+}
+
+func (b *whereBuilder) buildBookFilter(e FilterExpr) string {
+	val := strings.TrimSpace(e.Val)
+	if val == "" {
+		return "1=0"
+	}
+	pattern := "%" + db.EscapeLike(strings.ToLower(val)) + "%"
+	for range 5 {
+		b.args = append(b.args, pattern)
+	}
+	return `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND (` +
+		`LOWER(bm.title) LIKE ? ESCAPE '\' OR LOWER(bm.author) LIKE ? ESCAPE '\' OR ` +
+		`LOWER(bm.series) LIKE ? ESCAPE '\' OR bm.year LIKE ? ESCAPE '\' OR LOWER(bm.language) LIKE ? ESCAPE '\'))`
+}
+
+func bookFieldFilter(field string) func(*whereBuilder, FilterExpr) string {
+	return func(b *whereBuilder, e FilterExpr) string {
+		val := strings.TrimSpace(e.Val)
+		if val == "" {
+			return "1=0"
+		}
+		b.args = append(b.args, "%"+db.EscapeLike(strings.ToLower(val))+"%")
+		return `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND LOWER(bm.` + field + `) LIKE ? ESCAPE '\')`
+	}
+}
+
+func bookYearFilter(b *whereBuilder, e FilterExpr) string {
+	val := strings.TrimSpace(e.Val)
+	if val == "" {
+		return "1=0"
+	}
+	b.args = append(b.args, val)
+	return `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND bm.year = ?)`
 }
 
 // template must end in `%s ?`: the %s takes the operator, or
@@ -864,6 +915,13 @@ var filterBuilders = map[string]func(*whereBuilder, FilterExpr) string{
 	"missing":    (*whereBuilder).buildMissingFilter,
 	"type":       (*whereBuilder).buildTypeFilter,
 	"booktype":   (*whereBuilder).buildBookTypeFilter,
+	"book":       (*whereBuilder).buildBookFilter,
+	"booktitle":  bookFieldFilter("title"),
+	"title":      bookFieldFilter("title"),
+	"bookauthor": bookFieldFilter("author"),
+	"bookseries": bookFieldFilter("series"),
+	"bookyear":   bookYearFilter,
+	"year":       bookYearFilter,
 	"collection": (*whereBuilder).buildCollectionFilter,
 	// NULL page_count (not a manga) reads as 0, so pages:>=1 excludes images.
 	"pages":    comp("COALESCE(i.page_count, 0) %s ?", parseIntValue),

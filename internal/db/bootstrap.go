@@ -67,6 +67,21 @@ func Bootstrap(db *DB) error {
 	b.ensureColumn("book_metadata", "year", `ALTER TABLE book_metadata ADD COLUMN year TEXT NOT NULL DEFAULT ''`)
 	b.exec("backfill book years", `UPDATE book_metadata SET year = substr(published, 1, 4)
 		WHERE year = '' AND length(published) >= 4 AND substr(published, 1, 4) GLOB '[12][0-9][0-9][0-9]'`)
+	// The first tag generator put "author:…" inside person, producing
+	// person:author:…. Strip the redundant prefix on the next start.
+	b.exec("clean generated author tags", `UPDATE OR IGNORE tags
+		SET name = substr(name, length('author:') + 1)
+		WHERE name LIKE 'author:%'
+		  AND category_id = (SELECT id FROM tag_categories WHERE name = 'person')`)
+	b.exec("clean generated year tags", `UPDATE OR IGNORE tags
+		SET name = substr(name, length('year:') + 1)
+		WHERE name LIKE 'year:%'
+		  AND category_id = (SELECT id FROM tag_categories WHERE name = 'year')`)
+	b.exec("move generated author tags to person", `UPDATE OR IGNORE tags
+		SET name = substr(name, length('author:') + 1),
+		    category_id = (SELECT id FROM tag_categories WHERE name = 'person')
+		WHERE name LIKE 'author:%'
+		  AND category_id = (SELECT id FROM tag_categories WHERE name = 'general')`)
 	// An alias belongs to its canonical's category. Older alias forms could
 	// leave one in general; move it unless the target category already holds
 	// the same name.

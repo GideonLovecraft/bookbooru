@@ -93,7 +93,7 @@ func (s *Server) galleryHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Add("Vary", "HX-Target")
 	q := r.URL.Query()
 	queryStr := q.Get("q")
-	expr := search.Parse(queryStr)
+	expr := search.WithBookFallback(search.Parse(queryStr))
 	sortStr := q.Get("sort")
 	orderStr := q.Get("order")
 	if sortStr == "" && search.HasSimilarTerm(expr) {
