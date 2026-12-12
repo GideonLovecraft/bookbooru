@@ -53,6 +53,13 @@ const (
 )
 
 func ingestPath(h Handle, path, origin string) (*models.Image, ingestOutcome, error) {
+	fileType, err := DetectFileType(path)
+	if err != nil {
+		return nil, ingestCreated, fmt.Errorf("ingest %q: %w", path, err)
+	}
+	if models.MediaKind(fileType) != "book" {
+		return nil, ingestCreated, fmt.Errorf("ingest %q: only book formats are accepted", path)
+	}
 	hash, sum, err := hashFileDigests(path)
 	if err != nil {
 		return nil, ingestCreated, fmt.Errorf("hashing file: %w", err)
@@ -225,6 +232,9 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 		logx.Warnf("ingest: skip %q: contents are not a supported media type", path)
 		return nil, ingestCreated, fmt.Errorf("ingest %q: %w", path, err)
 	}
+	if models.MediaKind(fileType) != "book" {
+		return nil, ingestCreated, fmt.Errorf("ingest %q: only book formats are accepted", path)
+	}
 
 	fi, err := os.Stat(path)
 	if err != nil {
@@ -376,6 +386,9 @@ func ingestInPlaceEdit(h Handle, path, hash, sum string, id int64) (*models.Imag
 	if err != nil {
 		logx.Warnf("ingest: skip %q: contents are not a supported media type", path)
 		return nil, ingestCreated, fmt.Errorf("ingest %q: %w", path, err)
+	}
+	if models.MediaKind(fileType) != "book" {
+		return nil, ingestCreated, fmt.Errorf("ingest %q: only book formats are accepted", path)
 	}
 	fi, err := os.Stat(path)
 	if err != nil {

@@ -19,6 +19,8 @@ Fork monbooru as **bookbooru**. Keep its spine — Go single binary, embedded as
 
 Steal working implementations before writing any: npm/Go libraries, existing code from sibling projects, vendored with its license. Write only the glue. Do not reimplement a parser, renderer or viewer that a maintained library already provides. A fallback is kept only while it earns its maintenance.
 
+**Book-only library:** ingest accepts EPUB, PDF, FB2 and HTML only; image/video/archive files are skipped. `POST /internal/cleanup/nonbooks` removes existing non-book DB rows from the active library without touching their files.
+
 **Hard rule for this fork:** reuse the existing monbooru components before adding anything. The tag sidebar, tag add flow, reader bar/pager, jump dialog, keyboard handling and tag engine already exist — wire the book surfaces into them instead of building a parallel version. If a feature exists for images, adapt that code path first.
 
 ## Repo layout

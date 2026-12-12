@@ -424,6 +424,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.free("POST /logout", s.logoutPost)
 
 	rt.free("POST /upload", s.uploadPost)
+	rt.write("POST /internal/cleanup/nonbooks", s.removeNonBookRows)
 
 	rt.read("GET /{$}", s.galleryHandler)
 	rt.read("GET /", s.notFoundHandler)
