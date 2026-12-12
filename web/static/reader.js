@@ -1,9 +1,9 @@
-(function () {
+window.BookReaderScroll = function () {
   "use strict";
 
   var cfg = window.BOOKBOORU_READER;
   var content = document.getElementById("book-content");
-  if (!cfg || !content) return;
+  if (!cfg || !content || !content.childElementCount) return;
 
   var progressLabel = document.getElementById("reader-progress");
   var tocPanel = document.getElementById("toc-panel");
@@ -151,4 +151,12 @@
       window.scrollBy({ top: -window.innerHeight * 0.9, behavior: "smooth" });
     }
   });
-})();
+};
+
+if (window.BOOKBOORU_READER && window.BOOKBOORU_READER.type !== "fb2") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", window.BookReaderScroll, { once: true });
+  } else {
+    window.BookReaderScroll();
+  }
+}
