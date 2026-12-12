@@ -184,7 +184,7 @@ Add `searchkw` entries and `wherebuilder` clauses. Tag filters, aliases and impl
 ## Phases (stop after each for review)
 
 0. **Baseline**: build/run upstream with workspace Go caches. Confirm the UI works on a dummy image library. (Build cache must live in `D:\bookbooru\.gocache`; default cache is sandbox-denied.)
-1. **Fork + strip**: create `bookbooru`, delete the drop list, fix compile, remove dead routes/templates, rename user-facing "image" → "book". Deliverable: binary runs, empty library, tags/search/shelf shell alive.
+1. **Fork + strip (1a done)**: create `bookbooru`, remove the unreachable routes/API surface, rename user-facing "image" → "book". Package deletion is deferred to Phase 3 (see Deferred cleanup). Deliverable: binary runs, empty library, tags/search/shelf shell alive.
 2. **Schema + ingest**: add tables/migrations, file types, metadata/cover/sidecar, tests for all four formats. Deliverable: drop books → correct title/author/tags/cover/status.
 3. **Library UI**: cover grid, detail, tag sidebar, filters, search fields, inbox, collections, smart shelves. Deliverable: usable library.
 4. **Reader**: EPUB/PDF/FB2/HTML, progress, bookmarks, read state, continue-reading. Deliverable: read in browser.
@@ -208,3 +208,15 @@ Phase 1 ~1 session; phase 2 ~1–2; phase 3 ~2; phase 4 ~1–2; phase 5 ~1. The 
 ## Not in v1
 
 Docker, multi-user/auth, OPDS (later), AI tagging/summaries, loader/scraper, Kobo/KOReader sync, mobile apps.
+
+## Loader integration (later)
+
+- The core REST API stays: `POST /api/v1/images` (file + metadata), `POST /api/v1/images/{id}/tags`, tags/categories/collections/search, galleries, jobs. Only the booru-compatible, autotag/tagger and relations endpoints were removed.
+- Primary contract: the separate loader writes `[id] Title - Author.epub` + `[id] Title - Author.json` into the library; the watcher ingests both; the sidecar supplies AO3 stats, tags (with categories), source and status.
+- Sidecar fields: id, source, title, author, tags [{name, category}], rating, warnings, category, language, words, chapters, status, kudos, hits, bookmarks, comments, summary, published, updated.
+- API push is the secondary path for importers that cannot write files.
+- Bulk JSON export/import is a later option; per-book sidecars are the v1 contract.
+
+## Deferred cleanup
+
+`internal/tagger`, `internal/monloader`, `internal/lookup`, `internal/peer`, `internal/plugins`, `internal/globaltags`, `internal/galleryio`, `internal/relations` are unreachable (routes/API removed) but still compiled. Delete them during the Phase 3 UI rewrite, when their gallery/detail/settings blocks are replaced, to avoid editing the image pages twice.
