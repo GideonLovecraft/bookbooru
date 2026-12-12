@@ -11,12 +11,10 @@ CREATE TABLE IF NOT EXISTS tag_categories (
 INSERT OR IGNORE INTO tag_categories (name, color, is_builtin) VALUES
     ('general',   '#3d90e3', 1),
     ('character', '#00aa00', 1),
-    ('artist',    '#cc0000', 1),
-    ('copyright', '#aa00aa', 1),
+    ('author',    '#b85c9e', 1),
     ('meta',      '#ffaa00', 1),
     ('rating',    '#996666', 1),
     ('medium',    '#7d4fbf', 1),
-    ('person',    '#b85c9e', 1),
     ('year',      '#4a8fa8', 1),
     ('species',   '#ed5d1f', 1),
     ('series',    '#5c9e6a', 1);

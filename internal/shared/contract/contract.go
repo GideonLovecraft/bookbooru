@@ -23,25 +23,25 @@ const (
 )
 
 const (
-	CodeDownloadFailed      = "download_failed"
-	CodeUnsupportedURL      = "unsupported_url"
-	CodeAuthRequired        = "auth_required"
-	CodeBlocked             = "blocked"
-	CodeRateLimited         = "rate_limited"
-	CodeNetworkUnreachable  = "network_unreachable"
-	CodeFileTooLarge        = "file_too_large"
+	CodeDownloadFailed       = "download_failed"
+	CodeUnsupportedURL       = "unsupported_url"
+	CodeAuthRequired         = "auth_required"
+	CodeBlocked              = "blocked"
+	CodeRateLimited          = "rate_limited"
+	CodeNetworkUnreachable   = "network_unreachable"
+	CodeFileTooLarge         = "file_too_large"
 	CodeBookbooruUnreachable = "bookbooru_unreachable"
 	CodeBookbooruRejected    = "bookbooru_rejected"
-	CodeHashMismatch        = "hash_mismatch"
-	CodeAlreadyExists       = "already_exists"
-	CodeWrongType           = "wrong_type"
-	CodeMappingFailed       = "mapping_failed"
-	CodeCanceled            = "canceled"
-	CodeHashNotFound        = "hash_not_found"
-	CodePTRUnavailable      = "ptr_unavailable"
-	CodePTRAccountRequired  = "ptr_account_required"
-	CodePTRBanned           = "ptr_banned"
-	CodePTRSyncing          = "ptr_syncing"
+	CodeHashMismatch         = "hash_mismatch"
+	CodeAlreadyExists        = "already_exists"
+	CodeWrongType            = "wrong_type"
+	CodeMappingFailed        = "mapping_failed"
+	CodeCanceled             = "canceled"
+	CodeHashNotFound         = "hash_not_found"
+	CodePTRUnavailable       = "ptr_unavailable"
+	CodePTRAccountRequired   = "ptr_account_required"
+	CodePTRBanned            = "ptr_banned"
+	CodePTRSyncing           = "ptr_syncing"
 )
 
 const (
@@ -86,14 +86,14 @@ const CodeSetupRequired = "setup_required"
 const CodeFolderNotFound = "folder_not_found"
 
 const (
-	AppBookbooru  = "bookbooru"
+	AppBookbooru = "bookbooru"
 	AppMonloader = "monloader"
 	AppMonworker = "monworker"
 )
 
 // Each app's default address for its peer assumes the other's default port.
 const (
-	PortBookbooru  = "8455"
+	PortBookbooru = "8455"
 	PortMonloader = "8456"
 	PortMonworker = "8457"
 )
@@ -247,6 +247,6 @@ var RatingLevels = []string{RatingGeneral, RatingSensitive, RatingQuestionable, 
 func RatingRank(level string) int { return slices.Index(RatingLevels, level) }
 
 var BuiltinCategories = []string{
-	"general", "character", "artist", "copyright", "meta",
-	"rating", "medium", "person", "year", "species",
+	"general", "character", "author", "meta",
+	"rating", "medium", "year", "species", "series",
 }

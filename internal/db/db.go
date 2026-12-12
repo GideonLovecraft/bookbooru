@@ -229,7 +229,7 @@ func (db *DB) Close() error {
 
 const DefaultCategoryOrder = `CASE name
 	WHEN 'rating' THEN 0 WHEN 'year' THEN 1 WHEN 'meta' THEN 2 WHEN 'medium' THEN 3
-	WHEN 'person' THEN 4 WHEN 'artist' THEN 5 WHEN 'copyright' THEN 6 WHEN 'character' THEN 7
+	WHEN 'author' THEN 4 WHEN 'series' THEN 5 WHEN 'character' THEN 7
 	WHEN 'species' THEN 8 WHEN 'general' THEN 10 ELSE 9 END, name`
 
 const ResetCategoryPositions = `UPDATE tag_categories SET position = r.pos

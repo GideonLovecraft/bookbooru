@@ -128,14 +128,13 @@ func (s *Service) CreateCategory(name, color string) (*models.TagCategory, error
 var builtinCategoryColors = map[string]string{
 	"general":   "#3d90e3",
 	"character": "#00aa00",
-	"artist":    "#cc0000",
-	"copyright": "#aa00aa",
+	"author":    "#b85c9e",
 	"meta":      "#ffaa00",
 	"rating":    "#996666",
 	"medium":    "#7d4fbf",
-	"person":    "#b85c9e",
 	"year":      "#4a8fa8",
 	"species":   "#ed5d1f",
+	"series":    "#5c9e6a",
 }
 
 func DefaultCategoryColor(name string) string { return builtinCategoryColors[name] }
