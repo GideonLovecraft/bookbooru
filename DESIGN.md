@@ -27,7 +27,7 @@ Steal working implementations before writing any: npm/Go libraries, existing cod
 
 - **monbooru** — the base: tags, tag engine, database, gallery, search, reader chrome. Copy/adapt this code.
 - **BookLore** and **HomeBranch** — UI/functionality references only: how the library and book pages should look, and what tools the reader needs (metadata, shelves, progress, highlights, linked formats, OPDS). Do not treat them as code bases.
-- No other reference projects. Calibre/Kavita/Komga/Readarr/etc. were never chosen.
+- Other projects are not UI/design references. Their **implementations** can still be used at the technical level when they solve a real function (parser, OCR, conversion, OPDS, metadata API), under the engineering rule: compatible license, vendored with attribution, glue only.
 
 ## Repo layout
 
