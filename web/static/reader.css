@@ -331,6 +331,7 @@ body.book-reader {
 
 .pdf-text-layer {
   opacity: 1;
+  line-height: 1.25;
 }
 
 .pdf-text-layer span,
@@ -340,12 +341,14 @@ body.book-reader {
   position: absolute;
   white-space: pre;
   cursor: text;
+  line-height: 1.25;
+  padding: 0.08em 0;
   transform-origin: 0% 0%;
 }
 
 .pdf-text-layer span::selection,
 .pdf-text-layer br::selection {
-  background: rgba(0, 105, 235, .38);
+  background: rgba(0, 105, 235, .22);
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
 }
