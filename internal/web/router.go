@@ -352,6 +352,25 @@ func (s *Server) StartWatchers() {
 		}
 	}
 	s.applyGlobalChanges(false)
+	go s.startupSync()
+}
+
+// startupSync catches files added while the process was down: the watcher
+// only reports events after it starts, so an existing library would wait
+// for a manual sync otherwise.
+func (s *Server) startupSync() {
+	for _, cx := range s.set.All() {
+		if cx == nil || cx.Degraded {
+			continue
+		}
+		result, err := cx.Sync(context.Background(), s.maxFileSizeMB(), s.ingestNaming(cx.Name),
+			func(int, int, string) {}, func() {})
+		if err != nil {
+			logx.Warnf("startup sync %q: %v", cx.Name, err)
+			continue
+		}
+		logx.Infof("startup sync %q: %s", cx.Name, result.Summary())
+	}
 }
 
 func (s *Server) background(name string) library.Background {

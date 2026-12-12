@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"bookbooru/internal/book"
 	"bookbooru/internal/db"
 	"bookbooru/internal/models"
 	"bookbooru/internal/shared/logx"
@@ -715,7 +716,7 @@ func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeN
 
 	// Sniffed, as a rewrite can change the type under the same name;
 	// bytes that are no longer media leave the row as it was.
-	fileType, err := MagicFileType(path)
+	fileType, err := DetectFileType(path)
 	if err != nil {
 		return nil, fmt.Errorf("contents of %q are not a supported media type: %w", path, err)
 	}
@@ -745,6 +746,10 @@ func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeN
 		); err != nil {
 			return fmt.Errorf("update image_paths mtime: %w", err)
 		}
+		if sc, statErr := os.Stat(book.SidecarPath(path)); statErr == nil {
+			_, _ = tx.Exec(`UPDATE images SET meta_mtime = ? WHERE id = ?`,
+				float64(sc.ModTime().UnixNano())/1e9, imageID)
+		}
 		if _, err := tx.Exec(`DELETE FROM manga_metadata WHERE image_id = ?`, imageID); err != nil {
 			return fmt.Errorf("clear manga_metadata: %w", err)
 		}
@@ -752,6 +757,15 @@ func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeN
 			facts.manga.ImageID = imageID
 			if err := insertMangaMeta(tx, facts.manga); err != nil {
 				return fmt.Errorf("insert manga_metadata: %w", err)
+			}
+		}
+		if _, err := tx.Exec(`DELETE FROM book_metadata WHERE image_id = ?`, imageID); err != nil {
+			return fmt.Errorf("clear book_metadata: %w", err)
+		}
+		if facts.bookMeta != nil {
+			facts.bookMeta.ImageID = imageID
+			if err := insertBookMeta(tx, facts.bookMeta); err != nil {
+				return fmt.Errorf("insert book_metadata: %w", err)
 			}
 		}
 		return nil
@@ -768,6 +782,9 @@ func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeN
 	phash := regenerateDerived(database, thumbnailsPath, path, imageID, fileType, logCtx)
 	if err := ApplyMetaTags(h, imageID); err != nil {
 		logx.Warnf("%s: meta tags for %q: %v", logCtx, path, err)
+	}
+	if err := ApplyBookTags(h, imageID, facts.bookTags); err != nil {
+		logx.Warnf("%s: book tags for %q: %v", logCtx, path, err)
 	}
 	if oldSHA == newSHA {
 		logx.Infof("placeholder read: image id=%d at %q read from its file (%d bytes)", imageID, path, newSize)

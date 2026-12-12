@@ -41,6 +41,8 @@ const (
 	// TagSourceBookbooru attributes the meta tags bookbooru derives from a
 	// file's own properties.
 	TagSourceBookbooru = "bookbooru"
+	// TagSourceBook attributes a book file's embedded or sidecar tags.
+	TagSourceBook = "book"
 	// MaxDerivedMetaTags bounds the tags an image nobody tagged can carry.
 	MaxDerivedMetaTags = 14
 )

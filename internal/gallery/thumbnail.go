@@ -23,6 +23,7 @@ import (
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 
+	"bookbooru/internal/book"
 	"bookbooru/internal/db"
 	"bookbooru/internal/metadata"
 	"bookbooru/internal/shared/fsx"
@@ -413,6 +414,11 @@ func writeThumbnails(srcPath, dstDir string, imageID int64, fileType string, pag
 	_ = os.Remove(midRenditionPath(dstDir, imageID))
 
 	dstPath := ThumbnailPath(dstDir, imageID)
+
+	switch fileType {
+	case "epub", "pdf", "fb2", "html":
+		return book.WriteThumbnail(srcPath, fileType, dstPath)
+	}
 
 	if IsVideoType(fileType) {
 		offset := tenPercentOffset(srcPath)

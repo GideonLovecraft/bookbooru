@@ -16,6 +16,7 @@ import (
 
 	_ "golang.org/x/image/webp"
 
+	"bookbooru/internal/book"
 	"bookbooru/internal/db"
 	"bookbooru/internal/metadata"
 	"bookbooru/internal/models"
@@ -207,7 +208,7 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 
 	// The walk trusts extensions, so the signature decides here whether
 	// to add a row and which type it records.
-	fileType, err := MagicFileType(path)
+	fileType, err := DetectFileType(path)
 	if err != nil {
 		logx.Warnf("ingest: skip %q: contents are not a supported media type", path)
 		return nil, ingestCreated, fmt.Errorf("ingest %q: %w", path, err)
@@ -282,9 +283,19 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 	); err != nil {
 		return nil, ingestCreated, fmt.Errorf("inserting image_path: %w", err)
 	}
+	if sc, err := os.Stat(book.SidecarPath(path)); err == nil {
+		_, _ = tx.Exec(`UPDATE images SET meta_mtime = ? WHERE id = ?`,
+			float64(sc.ModTime().UnixNano())/1e9, imgID)
+	}
 
 	if err := insertGenerationMetadata(context.Background(), tx, imgID, facts.sd, facts.comfy); err != nil {
 		return nil, ingestCreated, err
+	}
+	if facts.bookMeta != nil {
+		facts.bookMeta.ImageID = imgID
+		if err := insertBookMeta(tx, facts.bookMeta); err != nil {
+			return nil, ingestCreated, fmt.Errorf("inserting book_metadata: %w", err)
+		}
 	}
 	if facts.manga != nil {
 		facts.manga.ImageID = imgID
@@ -309,6 +320,9 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 	// After the thumbnail, which is what the greyscale probe reads.
 	if err := ApplyMetaTags(h, imgID); err != nil {
 		logx.Warnf("ingest: meta tags for %q: %v", path, err)
+	}
+	if err := ApplyBookTags(h, imgID, facts.bookTags); err != nil {
+		logx.Warnf("ingest: book tags for %q: %v", path, err)
 	}
 
 	img := &models.Image{
@@ -346,7 +360,7 @@ func ingestInPlaceEdit(h Handle, path, hash, sum string, id int64) (*models.Imag
 	case err != sql.ErrNoRows:
 		return nil, ingestCreated, fmt.Errorf("checking sha256: %w", err)
 	}
-	fileType, err := MagicFileType(path)
+	fileType, err := DetectFileType(path)
 	if err != nil {
 		logx.Warnf("ingest: skip %q: contents are not a supported media type", path)
 		return nil, ingestCreated, fmt.Errorf("ingest %q: %w", path, err)
@@ -382,6 +396,8 @@ type fileFacts struct {
 	pageCount     *int
 	durationSec   *float64
 	manga         *models.MangaMetadata
+	bookMeta      *models.BookMetadata
+	bookTags      []book.Tag
 	sd            *models.SDMetadata
 	comfy         *models.ComfyUIMetadata
 	sourceType    string
@@ -421,6 +437,13 @@ func deriveFileFacts(path, fileType, logCtx string) (fileFacts, error) {
 			f.width, f.height = &p.width, &p.height
 		}
 		f.comfy, f.sourceType = p.comfy, generationSourceType(nil, p.comfy)
+	case models.MediaKind(fileType) == "book":
+		res, readErr := book.ReadWithSidecar(path, fileType)
+		if readErr != nil {
+			logx.Warnf("%s book %q: %v", logCtx, path, readErr)
+		}
+		f.bookMeta = bookMetaFromResult(path, res)
+		f.bookTags = res.Meta.Tags
 	default:
 		f.width, f.height = stillDimensions(path, fileType)
 	}
