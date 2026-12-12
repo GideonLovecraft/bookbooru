@@ -43,13 +43,13 @@ body {
 /* ---------- top bar ---------- */
 #topbar {
   height: 58px;
-  padding: 0 18px;
-  gap: 12px;
+  padding: 0 22px;
+  gap: 10px;
   background: rgba(10, 12, 17, .88);
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(14px);
 }
-#logo { gap: 10px; margin-right: 10px; }
+#logo { gap: 10px; margin-right: 6px; }
 #logo img { width: 30px; height: 30px; border-radius: 8px; }
 #logo > span {
   font-family: "Inter", "Segoe UI", sans-serif;
@@ -59,13 +59,13 @@ body {
   color: var(--fg);
   text-transform: none;
 }
-#nav { gap: 2px; align-items: center; }
+#nav { gap: 5px; align-items: center; margin-left: 4px; }
 #nav a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 36px;
-  padding: 3px 12px 0;
+  height: 38px;
+  padding: 3px 14px 0;
   border: 0 !important;
   border-radius: 8px;
   color: var(--fg-dim);
@@ -94,9 +94,12 @@ body {
   width: 256px;
   background: #0d1016;
   border-right: 1px solid var(--border);
-  padding: 14px 12px;
+  padding: 18px 14px;
   font-size: 12px;
 }
+#sidebar .tag-group-header { margin: 14px 0 5px; }
+#sidebar .tag-entry { padding: 3px 6px; border-radius: 6px; }
+#sidebar .tag-list-sidebar { margin: 0; padding: 0; }
 #sidebar h2, #sidebar h3, #sidebar .sidebar-title, #sidebar summary {
   font-size: 10px !important;
   font-weight: 700;
@@ -198,8 +201,8 @@ input:focus, select:focus, textarea:focus { border-color: #4c63a8; box-shadow: 0
 a { color: var(--link); }
 
 /* ---------- library ---------- */
-#gallery-header { margin: 18px 0 0; }
-.library-hero { margin: 4px 0 16px; align-items: center; }
+#gallery-header { margin: 22px 0 0; }
+.library-hero { margin: 8px 0 20px; align-items: center; }
 .library-hero h1 {
   font-family: "Inter", "Segoe UI", sans-serif;
   font-size: 28px;
@@ -244,8 +247,8 @@ a { color: var(--link); }
 
 .thumb-grid {
   grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-  gap: 26px 20px;
-  padding: 20px 0 8px;
+  gap: 28px 22px;
+  padding: 22px 0 10px;
 }
 .thumb-card, .thumb-card.book-card {
   background: transparent !important;
@@ -362,12 +365,12 @@ a { color: var(--link); }
 }
 .book-head .book-author a, .book-head .book-series a { color: #b9c6ff; text-decoration: none; }
 .book-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; color: var(--fg-dim); font-size: 12px; }
-.book-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
+.book-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
 .book-actions form { display: flex; margin: 0; }
 .book-actions .btn-primary, .book-actions .btn-secondary, .book-actions .btn-fav, .book-actions .btn-inbox {
   height: 38px;
   min-height: 38px;
-  padding: 1px 16px 0;
+  padding: 1px 18px 0;
   line-height: 1;
   white-space: nowrap;
 }
