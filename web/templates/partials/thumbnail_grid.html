@@ -106,7 +106,7 @@
     {{else if eq $.Query "inbox:true"}}Inbox zero. (－ω－) zzZ
     <p class="field-hint">New books land here. Press <kbd>Y</kbd> to sync now.</p>
     {{else if $.Query}}No books found. (￣～￣;)
-    <p class="field-hint">Try fewer tags{{if ne $.ActiveRating "explicit"}}, or raise the rating ceiling in the footer{{end}}.</p>
+    <p class="field-hint">Try fewer tags.</p>
     {{else}}No books found.
     <p class="field-hint empty-gallery-hint">
       <button type="button" class="btn-link-accent" onclick="document.getElementById('sync-form').requestSubmit()">[sync library]</button>

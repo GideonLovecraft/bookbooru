@@ -723,20 +723,6 @@ func BuildLabel() string {
 	return strings.Join(parts, ", ")
 }
 
-type ratingLevel struct {
-	Value string
-	Label string
-}
-
-var ratingFooterLevels = func() []ratingLevel {
-	levels := make([]ratingLevel, len(contract.RatingLevels))
-	for i, name := range contract.RatingLevels {
-		levels[i] = ratingLevel{Value: name, Label: name}
-	}
-	levels[0].Label = "sfw"
-	return levels
-}()
-
 type baseData struct {
 	Title       string
 	ActiveNav   string
@@ -764,8 +750,6 @@ type baseData struct {
 	CollectionsCount    int
 	InboxNavActive      bool
 	HiddenByCeiling     int
-	RatingLevels        []ratingLevel
-	ActiveRating        string
 	RequestStart        time.Time
 	MonloaderPaired     bool
 	MonloaderUsable     bool
@@ -829,7 +813,6 @@ func (s *Server) base(r *http.Request, nav, title string) baseData {
 	}
 	inboxNavActive := inboxFilterActive(search.Parse(r.URL.Query().Get("q")))
 	galleries := s.galleries()
-	active := cmp.Or(readRatingCookie(r), "explicit")
 	ml := s.ml.Status()
 	if s.ml.Paused() {
 		ml = monloader.Status{Conn: peer.ConnPaused}
@@ -868,8 +851,6 @@ func (s *Server) base(r *http.Request, nav, title string) baseData {
 		TagCount:            tagCount,
 		CollectionsCount:    collectionsCount,
 		InboxNavActive:      inboxNavActive,
-		RatingLevels:        ratingFooterLevels,
-		ActiveRating:        active,
 		RequestStart:        requestStartFromContext(r.Context()),
 		PairNotice:          s.pairNotice(),
 		AutoPairNotice:      s.autoPairNotice(),

@@ -96,10 +96,6 @@
       <span id="footer-count-collections">{{.CollectionsCount}} collections</span>
       </span>
       {{if .Degraded}}<span class="footer-sep">·</span><span class="footer-degraded">degraded</span>{{end}}
-      <span class="footer-sep-strong">::</span>
-      <span class="footer-rating-label footer-wide">show up to:</span>
-      {{$active := .ActiveRating}}{{range $i, $lv := .RatingLevels}}{{if $i}}<span class="footer-sep">·</span>{{end}}{{$title := printf "Hide images rated above %s (this browser only)" $lv.Label}}{{if eq $lv.Value "explicit"}}{{$title = "Show every rating (this browser only)"}}{{end}}{{if eq $lv.Value $active}}<span class="footer-rating-active" title="{{$title}}">[{{$lv.Label}}]</span>{{else}}<form hx-post="/internal/rating-ceiling?level={{$lv.Value}}" hx-swap="none" hx-on::after-request="if(event.detail.successful){clearSelection();window.location.reload()}" style="display:inline"><button type="submit" class="footer-rating-link" title="{{$title}}">{{$lv.Label}}</button></form>{{end}}{{end}}
-      {{template "footer_hidden" dict "N" .HiddenByCeiling "OOB" false}}
     </div>
     <div id="footer-right">
       {{template "webui/peer_light" .MonloaderLight}}<span class="footer-peer-sep"> · </span><span class="footer-wide">{{template "footer_version" dict "D" .}} · </span>{{template "webui/footer_links" .DocURL}}
@@ -124,7 +120,6 @@
           <li><kbd>g</kbd><kbd>r</kbd><span>Relations</span></li>
           <li><kbd>g</kbd><kbd>s</kbd><span>Settings</span></li>
           <li data-when="form[hx-post=&#34;/internal/sync&#34;]"><kbd>Y</kbd><span>Sync library</span></li>
-          <li><kbd>,</kbd><kbd>.</kbd><span>Rating ceiling switch</span></li>
           <li data-when="#gallery-switch-dialog"><kbd>\</kbd><span>Switch library</span></li>
           <li data-when=".pagination"><kbd>[</kbd><kbd>]</kbd><span>Previous / next page</span></li>
           <li data-when=".pagination"><kbd>G</kbd><span>Last page</span></li>

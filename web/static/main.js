@@ -245,24 +245,6 @@ function pruneRelationGroup(btn) {
   sub.remove();
 }
 
-// The footer lists the ceilings low to high, so +1 is more permissive.
-function cycleRatingCeiling(delta) {
-  var active = document.querySelector('.footer-rating-active');
-  if (!active) return false;
-  var siblings = active.parentNode.parentNode.querySelectorAll('.footer-rating-active, .footer-rating-link');
-  var ordered = Array.prototype.slice.call(siblings);
-  var idx = ordered.indexOf(active);
-  if (idx < 0) return false;
-  var next = idx + delta;
-  if (next < 0 || next >= ordered.length) return false;
-  var target = ordered[next];
-  if (target.tagName === 'BUTTON') {
-    var f = target.closest('form');
-    if (f) { f.requestSubmit ? f.requestSubmit() : f.submit(); return true; }
-  }
-  return false;
-}
-
 // Collection order forces asc: a descending pick carried over would
 // render the collection backwards.
 function applySortChange(sortEl) {
@@ -1338,9 +1320,6 @@ document.addEventListener('keydown', function(e) {
     var syncForm = document.querySelector('form[hx-post="/internal/sync"]');
     if (syncForm) { e.preventDefault(); syncForm.requestSubmit ? syncForm.requestSubmit() : syncForm.submit(); return; }
   }
-
-  if (e.key === ',') { if (cycleRatingCeiling(-1)) { e.preventDefault(); return; } }
-  if (e.key === '.') { if (cycleRatingCeiling(+1)) { e.preventDefault(); return; } }
 
   if (e.key === '\\') {
     var swDlg = document.getElementById('gallery-switch-dialog');
