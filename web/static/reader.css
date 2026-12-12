@@ -345,7 +345,7 @@ body.book-reader {
 
 .pdf-text-layer span::selection,
 .pdf-text-layer br::selection {
-  background: rgba(255, 184, 0, .38);
+  background: rgba(0, 105, 235, .38);
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
 }
