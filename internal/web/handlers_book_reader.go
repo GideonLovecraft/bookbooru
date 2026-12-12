@@ -19,13 +19,14 @@ import (
 
 type bookReaderData struct {
 	baseData
-	Image           models.Image
-	Book            models.BookMetadata
-	Content         template.HTML
-	ProgressLocator string
-	ProgressPercent float64
-	ProgressLabel   string
-	BookmarksJSON   template.JS
+	Image               models.Image
+	Book                models.BookMetadata
+	Content             template.HTML
+	ProgressLocator     string
+	ProgressLocatorType string
+	ProgressPercent     float64
+	ProgressLabel       string
+	BookmarksJSON       template.JS
 }
 
 type bookProgressPayload struct {
@@ -101,14 +102,15 @@ func (s *Server) bookReaderHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := bookReaderData{
-		baseData:        s.base(r, "gallery", bm.Title+" - Reader - "+s.booruName()),
-		Image:           *img,
-		Book:            *bm,
-		Content:         template.HTML(content),
-		ProgressLocator: locator,
-		ProgressPercent: percent,
-		ProgressLabel:   fmt.Sprintf("%.0f%%", percent*100),
-		BookmarksJSON:   template.JS(rawBookmarks),
+		baseData:            s.base(r, "gallery", bm.Title+" - Reader - "+s.booruName()),
+		Image:               *img,
+		Book:                *bm,
+		Content:             template.HTML(content),
+		ProgressLocator:     locator,
+		ProgressLocatorType: locatorType,
+		ProgressPercent:     percent,
+		ProgressLabel:       fmt.Sprintf("%.0f%%", percent*100),
+		BookmarksJSON:       template.JS(rawBookmarks),
 	}
 	s.renderTemplate(w, "book_reader.html", data)
 }

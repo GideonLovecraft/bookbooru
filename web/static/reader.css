@@ -217,6 +217,38 @@ body.book-reader {
   font-size: 16px;
 }
 
+.reader-main-pdf {
+  max-width: none;
+  height: calc(100vh - 56px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#pdf-stage {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 16px;
+  background: #15171d;
+}
+
+#pdf-canvas {
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+}
+
+.pdf-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 8px;
+  border-top: 1px solid var(--border, #2a2e38);
+}
+
 .pdf-frame {
   width: 100%;
   height: calc(100vh - 56px);

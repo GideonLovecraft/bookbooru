@@ -15,18 +15,23 @@
       <strong>{{.Book.Title}}</strong>
       {{if .Book.Author}}<span>{{.Book.Author}}</span>{{end}}
     </div>
-    {{if ne .Image.FileType "pdf"}}
     <div class="reader-actions">
-      <button id="toc-btn" type="button">Contents</button>
+      {{if ne .Image.FileType "pdf"}}<button id="toc-btn" type="button">Contents</button>{{end}}
       <button id="bookmarks-btn" type="button">Bookmarks</button>
       <button id="bookmark-add" type="button">+ Bookmark</button>
       <span id="reader-progress" class="reader-progress">{{.ProgressLabel}}</span>
     </div>
-    {{end}}
   </header>
 
   {{if eq .Image.FileType "pdf"}}
-  <iframe class="pdf-frame" src="/read/{{.Image.ID}}/file" title="{{.Book.Title}}"></iframe>
+  <main class="reader-main reader-main-pdf">
+    <div id="pdf-stage"><canvas id="pdf-canvas"></canvas></div>
+    <div class="pdf-nav">
+      <button id="pdf-prev" type="button">‹ Prev</button>
+      <span id="pdf-page"></span>
+      <button id="pdf-next" type="button">Next ›</button>
+    </div>
+  </main>
   {{else}}
   <aside id="toc-panel" class="reader-toc" hidden>
     <div class="reader-toc-head">Contents <button id="toc-close" type="button">×</button></div>
@@ -46,6 +51,7 @@
     {{end}}
   </main>
   {{end}}
+  {{end}}
 
   <dialog id="bookmarks-dialog" class="bookmarks-dialog">
     <div class="reader-toc-head">Bookmarks <button id="bookmarks-close" type="button">×</button></div>
@@ -59,6 +65,7 @@
       percent: {{.ProgressPercent}},
       file: "/read/{{.Image.ID}}/file",
       locator: "{{.ProgressLocator}}",
+      locatorType: "{{.ProgressLocatorType}}",
       bookmarks: {{.BookmarksJSON}},
       endpoints: {
         progress: "/read/{{.Image.ID}}/progress",
@@ -66,12 +73,14 @@
       }
     };
   </script>
-  {{if eq .Image.FileType "epub"}}
+  {{if eq .Image.FileType "pdf"}}
+  <script src="{{static "/static/vendor/pdf.min.js"}}"></script>
+  <script src="{{static "/static/reader_pdf.js"}}"></script>
+  {{else if eq .Image.FileType "epub"}}
   <script src="{{static "/static/vendor/epub.min.js"}}"></script>
   <script src="{{static "/static/reader_epub.js"}}"></script>
   {{else}}
   <script src="{{static "/static/reader.js"}}" defer></script>
-  {{end}}
   {{end}}
 </body>
 </html>
