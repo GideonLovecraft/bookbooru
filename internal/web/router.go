@@ -560,7 +560,6 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /internal/sidebar-browse", s.sidebarBrowse)
 	rt.read("POST /internal/rating-ceiling", s.ratingCeilingPost)
 	rt.read("POST /internal/view-prefs", s.viewPrefsPost)
-	rt.read("POST /images/{id}/autotag", s.autotagImage)
 	rt.read("GET /images/{id}/tags", s.getImageTagsHandler)
 
 	rt.write("POST /internal/gallery/switch", s.gallerySwitchHandler)
