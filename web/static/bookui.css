@@ -61,14 +61,21 @@ body {
 }
 #nav { gap: 2px; align-items: center; }
 #nav a {
-  padding: 7px 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 3px 12px 0;
+  border: 0 !important;
   border-radius: 8px;
   color: var(--fg-dim);
   font-size: 13px;
   font-weight: 500;
+  line-height: 1;
   letter-spacing: 0;
   text-decoration: none;
   background: transparent;
+  box-shadow: none;
 }
 #nav a::after, #nav a::before { display: none !important; content: none !important; }
 #nav a:hover { color: var(--fg); background: rgba(255, 255, 255, .045); }
@@ -119,13 +126,21 @@ body {
 
 /* ---------- shared controls ---------- */
 button, .btn, .btn-primary, .btn-secondary, .btn-sm, .btn-fav, .btn-inbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border-radius: 8px;
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1;
   letter-spacing: -.01em;
+  text-align: center;
+  vertical-align: middle;
   transition: background .12s ease, border-color .12s ease, color .12s ease, transform .12s ease;
 }
+button { appearance: none; -webkit-appearance: none; }
 .btn-primary, button.btn-primary {
   padding: 10px 16px;
   background: linear-gradient(180deg, #7b97ff, #5f7df2);
@@ -326,10 +341,13 @@ a { color: var(--link); }
 .book-head .book-author a, .book-head .book-series a { color: #b9c6ff; text-decoration: none; }
 .book-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; color: var(--fg-dim); font-size: 12px; }
 .book-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
-.book-actions form { margin: 0; }
+.book-actions form { display: flex; margin: 0; }
 .book-actions .btn-primary, .book-actions .btn-secondary, .book-actions .btn-fav, .book-actions .btn-inbox {
   height: 38px;
-  padding: 0 15px;
+  min-height: 38px;
+  padding: 1px 16px 0;
+  line-height: 1;
+  white-space: nowrap;
 }
 .book-section {
   margin-top: 26px;
