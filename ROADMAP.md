@@ -8,29 +8,23 @@
 - EPUB (epub.js), PDF (PDF.js, selectable text layer, zoom, find highlight), FB2 (frozen), HTML.
 - Progress, bookmarks with excerpts, two-page mode, page jump, find, font family/size.
 - Ghost books: create, edit, tags, reviews, attach a real file.
+- Editable metadata for every book; manual values write the DB and the sidecar JSON.
+- Book language and content-rating selects, with language codes managed in Settings.
+- Generate tags from metadata: `author:`, `series:`, `booktype:`, `status:`, `rating:`, `year:`, `language:`.
+- Book relations: same author, same series, same published year.
+- Continuous EPUB scroll across the whole book.
+- Controlled book status.
 
 ## Next
 
-1. **Editable metadata for every book**
-   - Title, author, series/index, type, status, summary, rating, tags.
-   - Manual values are authoritative: write the database and the sidecar JSON; ingesting or regenerating a sidecar must not overwrite manual values.
-   - Do not rewrite the book binary.
-
-2. **Book relations on the book page**
-   - Same author, same series (ordered), same published year/decade, same language.
-   - Reuse the monbooru relation-card layout; books instead of images.
-
-3. **Generate tags from metadata**
-   - Button on the book page.
-   - Example: author `Henry Ford` → `author:Henry_Ford`, plus series, type, status, rating, year, language.
-   - Tags appear in the normal tag pages and can be edited/removed.
-
-4. **Continuous EPUB scroll**
-   - Scroll mode must use epub.js's continuous manager, not chapter-by-chapter pagination.
-   - Wheel/Up/Down must scroll the whole book.
-
-5. **Full-text search**
+1. **Full-text search**
    - FTS5 index over book text, rebuild job, jump to match.
+
+2. **Reader annotations**
+   - Persistent highlights/notes; not just find highlighting.
+
+3. **Author and series pages**
+   - Dedicated browse pages; sort by title/author/series.
 
 ## Later
 

@@ -515,6 +515,15 @@ func (s *Server) detailHandler(w http.ResponseWriter, r *http.Request) {
 	s.renderTemplate(w, "detail.html", data)
 }
 
+type relatedBook struct {
+	ID       int64
+	Title    string
+	Author   string
+	Series   string
+	BookType string
+	Year     string
+}
+
 type bookPageData struct {
 	baseData
 	Image       models.Image
@@ -522,6 +531,10 @@ type bookPageData struct {
 	Tags        []models.ImageTag
 	Collections []models.Collection
 	Reviews     []models.BookReview
+	SameAuthor  []relatedBook
+	SameSeries  []relatedBook
+	SameYear    []relatedBook
+	YearLabel   string
 	Filename    string
 	SidebarURL  string
 }
@@ -540,6 +553,10 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	if img.IsGhost {
 		filename = ""
 	}
+	year := ""
+	if len(book.Published) >= 4 && book.Published[:4] >= "1000" && book.Published[:4] <= "2999" {
+		year = book.Published[:4]
+	}
 	s.renderTemplate(w, "book_detail.html", bookPageData{
 		baseData:    s.base(r, "gallery", book.Title+" - "+s.booruName()),
 		Image:       *img,
@@ -547,9 +564,56 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		Tags:        imageTags,
 		Collections: collections,
 		Reviews:     s.bookReviews(img.ID),
+		SameAuthor:  s.relatedBooks("author", book.Author, img.ID),
+		SameSeries:  s.relatedBooks("series", book.Series, img.ID),
+		SameYear:    s.relatedBooks("year", year, img.ID),
+		YearLabel:   year,
 		Filename:    filename,
 		SidebarURL:  buildSidebarURL("", []int64{img.ID}),
 	})
+}
+
+// relatedBooks finds other books sharing one bibliographic field. The field
+// is a fixed whitelist, never user input.
+func (s *Server) relatedBooks(field, value string, exclude int64) []relatedBook {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil
+	}
+	var query string
+	switch field {
+	case "author":
+		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type, substr(bm.published,1,4)
+		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
+		         WHERE bm.image_id <> ? AND i.is_missing = 0 AND bm.author = ? COLLATE NOCASE
+		         ORDER BY bm.series_index, bm.title LIMIT 6`
+	case "series":
+		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type, substr(bm.published,1,4)
+		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
+		         WHERE bm.image_id <> ? AND i.is_missing = 0 AND bm.series = ? COLLATE NOCASE
+		         ORDER BY bm.series_index, bm.title LIMIT 6`
+	case "year":
+		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type, substr(bm.published,1,4)
+		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
+		         WHERE bm.image_id <> ? AND i.is_missing = 0 AND substr(bm.published,1,4) = ?
+		         ORDER BY bm.title LIMIT 6`
+	default:
+		return nil
+	}
+	rows, err := s.db().Read.Query(query, exclude, value)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	var out []relatedBook
+	for rows.Next() {
+		var b relatedBook
+		if err := rows.Scan(&b.ID, &b.Title, &b.Author, &b.Series, &b.BookType, &b.Year); err != nil {
+			break
+		}
+		out = append(out, b)
+	}
+	return out
 }
 
 func (s *Server) relatedImagesHandler(w http.ResponseWriter, r *http.Request) {

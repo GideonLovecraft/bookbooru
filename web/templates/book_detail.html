@@ -89,6 +89,48 @@
   </section>
   {{end}}
 
+  {{if or .SameAuthor .SameSeries .SameYear}}
+  <section class="book-section" id="book-relations">
+    <h2>Related books</h2>
+    {{if .SameAuthor}}
+    <h3 class="book-rel-heading">More by {{.Book.Author}}</h3>
+    <div class="book-rel-grid">
+      {{range .SameAuthor}}
+      <a class="book-rel-card" href="/books/{{.ID}}">
+        <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
+        <span class="book-rel-title">{{.Title}}</span>
+        <span class="book-rel-meta">{{.Author}}{{if .Year}} · {{.Year}}{{end}}</span>
+      </a>
+      {{end}}
+    </div>
+    {{end}}
+    {{if .SameSeries}}
+    <h3 class="book-rel-heading">More in {{.Book.Series}}</h3>
+    <div class="book-rel-grid">
+      {{range .SameSeries}}
+      <a class="book-rel-card" href="/books/{{.ID}}">
+        <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
+        <span class="book-rel-title">{{.Title}}</span>
+        <span class="book-rel-meta">{{if .Series}}{{.Series}}{{end}}{{if .Year}} · {{.Year}}{{end}}</span>
+      </a>
+      {{end}}
+    </div>
+    {{end}}
+    {{if .SameYear}}
+    <h3 class="book-rel-heading">Published in {{.YearLabel}}</h3>
+    <div class="book-rel-grid">
+      {{range .SameYear}}
+      <a class="book-rel-card" href="/books/{{.ID}}">
+        <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
+        <span class="book-rel-title">{{.Title}}</span>
+        <span class="book-rel-meta">{{.Author}}{{if .Year}} · {{.Year}}{{end}}</span>
+      </a>
+      {{end}}
+    </div>
+    {{end}}
+  </section>
+  {{end}}
+
   <section class="book-section" id="reviews">
     <h2>Reviews</h2>
     {{range .Reviews}}
