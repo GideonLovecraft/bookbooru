@@ -201,8 +201,9 @@ input:focus, select:focus, textarea:focus { border-color: #4c63a8; box-shadow: 0
 a { color: var(--link); }
 
 /* ---------- library ---------- */
-#gallery-header { margin: 22px 0 0; }
-.library-hero { margin: 8px 0 20px; align-items: center; }
+#content { padding: 8px 18px 16px; }
+#gallery-header { margin: 0; }
+.library-hero { margin: 2px 0 18px; align-items: center; }
 .library-hero h1 {
   font-family: "Inter", "Segoe UI", sans-serif;
   font-size: 28px;
@@ -317,7 +318,7 @@ a { color: var(--link); }
 .thumb-checkbox { top: 9px; left: 9px; }
 
 /* ---------- book page ---------- */
-#book-page { max-width: 1120px; padding: 22px 34px 90px; }
+#book-page { max-width: 1120px; padding: 6px 34px 90px; }
 .book-topbar { margin-bottom: 6px; }
 .book-hero {
   display: grid;
