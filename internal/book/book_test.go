@@ -216,6 +216,25 @@ func TestSidecarMerge(t *testing.T) {
 	}
 }
 
+func TestNormalizeType(t *testing.T) {
+	cases := map[string]string{
+		"short story":                  TypeShortStory,
+		"Short Story":                  TypeShortStory,
+		"short_story":                  TypeShortStory,
+		"light novel":                  TypeLightNovel,
+		"Light-Novel":                  TypeLightNovel,
+		"compilation of short stories": TypeCompilation,
+		"anthology":                    TypeCompilation,
+		"novel":                        TypeNovel,
+		"something else":               "",
+	}
+	for in, want := range cases {
+		if got := NormalizeType(in); got != want {
+			t.Errorf("NormalizeType(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestParseFilename(t *testing.T) {
 	id, title, author := ParseFilename("[123456] A Title - An Author")
 	if id != 123456 || title != "A Title" || author != "An Author" {

@@ -17,11 +17,11 @@ import (
 func insertBookMeta(tx *sql.Tx, m *models.BookMetadata) error {
 	_, err := tx.Exec(
 		`INSERT OR REPLACE INTO book_metadata (
-			image_id, title, author, series, series_index, language, summary,
+			image_id, title, author, book_type, series, series_index, language, summary,
 			rating, warnings, category, status, words, chapters, kudos, hits,
 			bookmarks, comments, published, updated, source, extra
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ImageID, m.Title, m.Author, m.Series, m.SeriesIndex, m.Language,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ImageID, m.Title, m.Author, m.BookType, m.Series, m.SeriesIndex, m.Language,
 		m.Summary, m.Rating, m.Warnings, m.Category, m.Status, m.Words,
 		m.Chapters, m.Kudos, m.Hits, m.Bookmarks, m.Comments, m.Published,
 		m.Updated, m.Source, m.Extra,
@@ -49,6 +49,7 @@ func bookMetaFromResult(path string, res book.Result) *models.BookMetadata {
 	return &models.BookMetadata{
 		Title:       m.Title,
 		Author:      m.Author,
+		BookType:    book.NormalizeType(m.Type),
 		Series:      m.Series,
 		SeriesIndex: m.SeriesIndex,
 		Language:    m.Language,

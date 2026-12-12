@@ -153,6 +153,9 @@ Route `/read/{id}` (web handler) with vendored `epub.min.js` / `pdf.min.js` + a 
 - Grid card: cover, **title/name** (`book_metadata.title`, filename only as fallback), **author**, **series + index**, word count, status/rating, a few tags.
 - Detail: cover, title, author, series, summary, tags grouped by category, words/chapters/kudos, source link, read/bookmark actions.
 - Tag display uses spaces; the stored key stays normalized for search. The current booru-underscore rendering is not acceptable for book tags.
+- User-facing terminology: **Gallery/Galleries → Library/Libraries** and **Image/Images → Book/Books**. Internal table/route names may keep `image`/`gallery` in v1; the UI never shows them.
+- **Book types**: `short_story`, `light_novel`, `compilation`, `novel`, plus unknown. Sidecar field `type`; shown as a badge and available as a filter.
+- **Genres stay tags** (category `genre`), not a separate column — a genre field would fragment tags and search.
 
 ## Search
 

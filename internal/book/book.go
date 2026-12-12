@@ -45,6 +45,7 @@ type Metadata struct {
 	ID          int64          `json:"id,omitempty"`
 	Title       string         `json:"title,omitempty"`
 	Author      string         `json:"author,omitempty"`
+	Type        string         `json:"type,omitempty"`
 	Series      string         `json:"series,omitempty"`
 	SeriesIndex string         `json:"series_index,omitempty"`
 	Language    string         `json:"language,omitempty"`
@@ -134,6 +135,7 @@ func Merge(base, over Metadata) Metadata {
 	}
 	setString(&out.Title, over.Title)
 	setString(&out.Author, over.Author)
+	setString(&out.Type, over.Type)
 	setString(&out.Series, over.Series)
 	setString(&out.SeriesIndex, over.SeriesIndex)
 	setString(&out.Language, over.Language)
@@ -193,6 +195,34 @@ func mergeTags(base, over []Tag) []Tag {
 		out = append(out, byKey[key])
 	}
 	return out
+}
+
+// Book types are a fixed vocabulary; genres stay tags.
+const (
+	TypeShortStory  = "short_story"
+	TypeLightNovel  = "light_novel"
+	TypeCompilation = "compilation"
+	TypeNovel       = "novel"
+)
+
+// NormalizeType folds free-text sidecar values into the fixed vocabulary.
+// An unknown value is empty (unknown), never a new type.
+func NormalizeType(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.ReplaceAll(s, "-", " ")
+	s = strings.ReplaceAll(s, "_", " ")
+	switch s {
+	case "short story", "shortstory", "short":
+		return TypeShortStory
+	case "light novel", "lightnovel", "ln":
+		return TypeLightNovel
+	case "compilation", "compilation of short stories", "short story collection", "anthology", "collection":
+		return TypeCompilation
+	case "novel", "full length", "book":
+		return TypeNovel
+	default:
+		return ""
+	}
 }
 
 var filenameRe = regexp.MustCompile(`^\[(\d{3,})\]\s*(.+?)(?:\s+-\s+(.+))?$`)

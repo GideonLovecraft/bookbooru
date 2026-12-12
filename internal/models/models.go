@@ -216,6 +216,7 @@ type BookMetadata struct {
 	ImageID     int64
 	Title       string
 	Author      string
+	BookType    string
 	Series      string
 	SeriesIndex string
 	Language    string

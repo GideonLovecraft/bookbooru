@@ -434,6 +434,7 @@ CREATE TABLE IF NOT EXISTS book_metadata (
     image_id     INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
     title        TEXT NOT NULL DEFAULT '',
     author       TEXT NOT NULL DEFAULT '',
+    book_type    TEXT NOT NULL DEFAULT '',
     series       TEXT NOT NULL DEFAULT '',
     series_index TEXT NOT NULL DEFAULT '',
     language     TEXT NOT NULL DEFAULT '',
