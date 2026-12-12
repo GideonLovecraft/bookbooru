@@ -89,6 +89,7 @@
       {{if .BookAuthor}}<div class="book-author">{{.BookAuthor}}</div>{{end}}
       <div class="book-meta">
         {{if .BookType}}<span class="book-type">{{bookTypeLabel .BookType}}</span>{{end}}
+        {{if .BookYear}}<span class="book-year">{{.BookYear}}</span>{{end}}
         {{if .BookSeries}}<span class="book-series">{{.BookSeries}}{{if .BookSeriesIndex}} #{{.BookSeriesIndex}}{{end}}</span>{{end}}
         {{if .BookWords}}<span class="book-words">{{wordCount .BookWords}}</span>{{end}}
       </div>

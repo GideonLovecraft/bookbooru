@@ -149,6 +149,7 @@ type Image struct {
 	BookTitle       string
 	BookAuthor      string
 	BookType        string
+	BookYear        string
 	BookSeries      string
 	BookSeriesIndex string
 	BookWords       int64
@@ -234,6 +235,7 @@ type BookMetadata struct {
 	Title       string
 	Author      string
 	BookType    string
+	Year        string
 	Series      string
 	SeriesIndex string
 	Language    string

@@ -14,18 +14,31 @@ import (
 	"bookbooru/internal/tags"
 )
 
+func bookYear(year, published string) string {
+	year = strings.TrimSpace(year)
+	if len(year) >= 4 {
+		return year[:4]
+	}
+	published = strings.TrimSpace(published)
+	if len(published) >= 4 && published[:4] >= "1000" && published[:4] <= "2999" {
+		return published[:4]
+	}
+	return ""
+}
+
 // insertBookMeta upserts the bibliographic side table for one book file.
 func insertBookMeta(tx *sql.Tx, m *models.BookMetadata) error {
 	m.Status = book.NormalizeStatus(m.Status)
 	m.Rating = book.NormalizeRating(m.Rating)
 	m.Language = strings.ToLower(strings.TrimSpace(m.Language))
+	m.Year = bookYear(m.Year, m.Published)
 	_, err := tx.Exec(
 		`INSERT OR REPLACE INTO book_metadata (
-			image_id, title, author, book_type, series, series_index, language, summary,
+			image_id, title, author, book_type, year, series, series_index, language, summary,
 			rating, warnings, category, status, words, chapters, kudos, hits,
 			bookmarks, comments, published, updated, source, extra
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ImageID, m.Title, m.Author, m.BookType, m.Series, m.SeriesIndex, m.Language,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ImageID, m.Title, m.Author, m.BookType, m.Year, m.Series, m.SeriesIndex, m.Language,
 		m.Summary, m.Rating, m.Warnings, m.Category, m.Status, m.Words,
 		m.Chapters, m.Kudos, m.Hits, m.Bookmarks, m.Comments, m.Published,
 		m.Updated, m.Source, m.Extra,
@@ -38,12 +51,12 @@ func insertBookMeta(tx *sql.Tx, m *models.BookMetadata) error {
 func LoadBookMeta(q db.Querier, imageID int64) (*models.BookMetadata, error) {
 	rows, err := db.QueryAll(q, db.ScanRow(func(m *models.BookMetadata) []any {
 		return []any{
-			&m.ImageID, &m.Title, &m.Author, &m.BookType, &m.Series, &m.SeriesIndex,
+			&m.ImageID, &m.Title, &m.Author, &m.BookType, &m.Year, &m.Series, &m.SeriesIndex,
 			&m.Language, &m.Summary, &m.Rating, &m.Warnings, &m.Category, &m.Status,
 			&m.Words, &m.Chapters, &m.Kudos, &m.Hits, &m.Bookmarks, &m.Comments,
 			&m.Published, &m.Updated, &m.Source, &m.Extra,
 		}
-	}), `SELECT image_id, title, author, book_type, series, series_index, language,
+	}), `SELECT image_id, title, author, book_type, year, series, series_index, language,
 		summary, rating, warnings, category, status, words, chapters, kudos, hits,
 		bookmarks, comments, published, updated, source, extra
 		FROM book_metadata WHERE image_id = ?`, imageID)
@@ -80,6 +93,7 @@ func bookMetaFromResult(path string, res book.Result) *models.BookMetadata {
 		Title:       m.Title,
 		Author:      m.Author,
 		BookType:    book.NormalizeType(m.Type),
+		Year:        bookYear(m.Year, m.Published),
 		Series:      m.Series,
 		SeriesIndex: m.SeriesIndex,
 		Language:    m.Language,

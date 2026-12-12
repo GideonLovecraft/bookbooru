@@ -60,6 +60,7 @@ type Metadata struct {
 	Hits        int            `json:"hits,omitempty"`
 	Bookmarks   int            `json:"bookmarks,omitempty"`
 	Comments    int            `json:"comments,omitempty"`
+	Year        string         `json:"year,omitempty"`
 	Published   string         `json:"published,omitempty"`
 	Updated     string         `json:"updated,omitempty"`
 	Source      string         `json:"source,omitempty"`
@@ -144,6 +145,7 @@ func Merge(base, over Metadata) Metadata {
 	setString(&out.Warnings, over.Warnings)
 	setString(&out.Category, over.Category)
 	setString(&out.Status, over.Status)
+	setString(&out.Year, over.Year)
 	setString(&out.Chapters, over.Chapters)
 	setString(&out.Published, over.Published)
 	setString(&out.Updated, over.Updated)

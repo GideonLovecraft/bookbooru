@@ -129,6 +129,7 @@ func parseBookForm(r *http.Request) (models.BookMetadata, string) {
 		Title:       strings.TrimSpace(r.FormValue("title")),
 		Author:      strings.TrimSpace(r.FormValue("author")),
 		BookType:    book.NormalizeType(r.FormValue("book_type")),
+		Year:        strings.TrimSpace(r.FormValue("year")),
 		Series:      strings.TrimSpace(r.FormValue("series")),
 		SeriesIndex: strings.TrimSpace(r.FormValue("series_index")),
 		Language:    strings.ToLower(strings.TrimSpace(r.FormValue("language"))),
@@ -160,9 +161,9 @@ func (s *Server) insertGhost(bm models.BookMetadata) (int64, error) {
 		return 0, err
 	}
 	_, err = s.db().Write.Exec(
-		`INSERT INTO book_metadata (image_id, title, author, book_type, series, series_index, language, summary, rating, status)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, bm.Title, bm.Author, bm.BookType, bm.Series, bm.SeriesIndex, bm.Language, bm.Summary, bm.Rating, bm.Status)
+		`INSERT INTO book_metadata (image_id, title, author, book_type, year, series, series_index, language, summary, rating, status)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, bm.Title, bm.Author, bm.BookType, bm.Year, bm.Series, bm.SeriesIndex, bm.Language, bm.Summary, bm.Rating, bm.Status)
 	if err != nil {
 		_, _ = s.db().Write.Exec(`DELETE FROM images WHERE id = ?`, id)
 		return 0, err
@@ -172,9 +173,9 @@ func (s *Server) insertGhost(bm models.BookMetadata) (int64, error) {
 
 func (s *Server) updateGhost(id int64, bm models.BookMetadata) error {
 	_, err := s.db().Write.Exec(
-		`UPDATE book_metadata SET title = ?, author = ?, book_type = ?, series = ?, series_index = ?,
+		`UPDATE book_metadata SET title = ?, author = ?, book_type = ?, year = ?, series = ?, series_index = ?,
 		 language = ?, summary = ?, rating = ?, status = ? WHERE image_id = ?`,
-		bm.Title, bm.Author, bm.BookType, bm.Series, bm.SeriesIndex,
+		bm.Title, bm.Author, bm.BookType, bm.Year, bm.Series, bm.SeriesIndex,
 		bm.Language, bm.Summary, bm.Rating, bm.Status, id)
 	return err
 }
@@ -231,6 +232,7 @@ func (s *Server) writeBookSidecar(img *models.Image, bm models.BookMetadata) {
 		Title:       bm.Title,
 		Author:      bm.Author,
 		Type:        bm.BookType,
+		Year:        bm.Year,
 		Series:      bm.Series,
 		SeriesIndex: bm.SeriesIndex,
 		Language:    bm.Language,

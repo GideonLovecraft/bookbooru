@@ -39,8 +39,14 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 	add("status", bm.Status, "general")
 	add("rating", bm.Rating, "general")
 	add("language", bm.Language, "general")
-	if m := yearRe.FindStringSubmatch(bm.Published); m != nil {
-		list = append(list, desired{name: "year:" + m[1], cat: "year"})
+	year := strings.TrimSpace(bm.Year)
+	if year == "" {
+		if m := yearRe.FindStringSubmatch(bm.Published); m != nil {
+			year = m[1]
+		}
+	}
+	if year != "" {
+		list = append(list, desired{name: "year:" + year, cat: "year"})
 	}
 
 	seen := map[string]bool{}

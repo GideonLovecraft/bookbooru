@@ -553,8 +553,8 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	if img.IsGhost {
 		filename = ""
 	}
-	year := ""
-	if len(book.Published) >= 4 && book.Published[:4] >= "1000" && book.Published[:4] <= "2999" {
+	year := strings.TrimSpace(book.Year)
+	if year == "" && len(book.Published) >= 4 && book.Published[:4] >= "1000" && book.Published[:4] <= "2999" {
 		year = book.Published[:4]
 	}
 	s.renderTemplate(w, "book_detail.html", bookPageData{
@@ -583,19 +583,23 @@ func (s *Server) relatedBooks(field, value string, exclude int64) []relatedBook 
 	var query string
 	switch field {
 	case "author":
-		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type, substr(bm.published,1,4)
+		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type,
+		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
 		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
 		         WHERE bm.image_id <> ? AND i.is_missing = 0 AND bm.author = ? COLLATE NOCASE
 		         ORDER BY bm.series_index, bm.title LIMIT 6`
 	case "series":
-		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type, substr(bm.published,1,4)
+		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type,
+		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
 		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
 		         WHERE bm.image_id <> ? AND i.is_missing = 0 AND bm.series = ? COLLATE NOCASE
 		         ORDER BY bm.series_index, bm.title LIMIT 6`
 	case "year":
-		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type, substr(bm.published,1,4)
+		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type,
+		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
 		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
-		         WHERE bm.image_id <> ? AND i.is_missing = 0 AND substr(bm.published,1,4) = ?
+		         WHERE bm.image_id <> ? AND i.is_missing = 0
+		           AND COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4)) = ?
 		         ORDER BY bm.title LIMIT 6`
 	default:
 		return nil

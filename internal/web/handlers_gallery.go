@@ -871,21 +871,21 @@ func (s *Server) decorateBookRows(cx *library.Gallery, rows []models.Image) {
 	}
 	ph, args := db.InPlaceholders(ids)
 	result, err := cx.DB.Read.Query(
-		`SELECT image_id, title, author, book_type, series, series_index, words, status, rating
+		`SELECT image_id, title, author, book_type, year, series, series_index, words, status, rating
 		 FROM book_metadata WHERE image_id IN (`+ph+`)`, args...)
 	if err != nil {
 		return
 	}
 	defer func() { _ = result.Close() }()
 	type bookMeta struct {
-		title, author, bookType, series, seriesIndex, status, rating string
-		words                                                        int64
+		title, author, bookType, year, series, seriesIndex, status, rating string
+		words                                                              int64
 	}
 	meta := make(map[int64]bookMeta, len(ids))
 	for result.Next() {
 		var id int64
 		var m bookMeta
-		if err := result.Scan(&id, &m.title, &m.author, &m.bookType, &m.series,
+		if err := result.Scan(&id, &m.title, &m.author, &m.bookType, &m.year, &m.series,
 			&m.seriesIndex, &m.words, &m.status, &m.rating); err != nil {
 			return
 		}
@@ -899,6 +899,7 @@ func (s *Server) decorateBookRows(cx *library.Gallery, rows []models.Image) {
 		rows[i].BookTitle = m.title
 		rows[i].BookAuthor = m.author
 		rows[i].BookType = m.bookType
+		rows[i].BookYear = m.year
 		rows[i].BookSeries = m.series
 		rows[i].BookSeriesIndex = m.seriesIndex
 		rows[i].BookWords = m.words

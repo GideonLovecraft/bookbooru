@@ -28,6 +28,7 @@
           <option value="compilation" {{if eq .Book.BookType "compilation"}}selected{{end}}>Compilation</option>
         </select>
       </label>
+      <label>Year<input name="year" value="{{.Book.Year}}" inputmode="numeric" placeholder="1920"></label>
       <label>Status
         <select name="status">
           <option value="" {{if eq .Book.Status ""}}selected{{end}}>Unknown</option>

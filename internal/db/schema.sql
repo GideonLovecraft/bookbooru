@@ -437,6 +437,7 @@ CREATE TABLE IF NOT EXISTS book_metadata (
     title        TEXT NOT NULL DEFAULT '',
     author       TEXT NOT NULL DEFAULT '',
     book_type    TEXT NOT NULL DEFAULT '',
+    year         TEXT NOT NULL DEFAULT '',
     series       TEXT NOT NULL DEFAULT '',
     series_index TEXT NOT NULL DEFAULT '',
     language     TEXT NOT NULL DEFAULT '',

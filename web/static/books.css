@@ -194,6 +194,11 @@ a.book-type {
   color: var(--link);
 }
 
+.thumb-caption .book-year {
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Reader-first book page. */
 #book-page {
   max-width: 1040px;
