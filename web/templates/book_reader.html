@@ -1,0 +1,65 @@
+{{define "book_reader.html"}}<!DOCTYPE html>
+<html lang="en" data-app="bookbooru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Book.Title}} - Reader - {{.BooruName}}</title>
+  <link rel="stylesheet" href="{{static "/static/shared/base.css"}}">
+  <link rel="stylesheet" href="{{static "/static/main.css"}}">
+  <link rel="stylesheet" href="{{static "/static/reader.css"}}">
+</head>
+<body class="book-reader">
+  <header class="reader-bar">
+    <a href="/images/{{.Image.ID}}" class="reader-back">‹ Book</a>
+    <div class="reader-heading">
+      <strong>{{.Book.Title}}</strong>
+      {{if .Book.Author}}<span>{{.Book.Author}}</span>{{end}}
+    </div>
+    {{if ne .Image.FileType "pdf"}}
+    <div class="reader-actions">
+      <button id="toc-btn" type="button">Contents</button>
+      <button id="bookmarks-btn" type="button">Bookmarks</button>
+      <button id="bookmark-add" type="button">+ Bookmark</button>
+      <span id="reader-progress" class="reader-progress">{{.ProgressLabel}}</span>
+    </div>
+    {{end}}
+  </header>
+
+  {{if eq .Image.FileType "pdf"}}
+  <iframe class="pdf-frame" src="/read/{{.Image.ID}}/file" title="{{.Book.Title}}"></iframe>
+  {{else}}
+  <aside id="toc-panel" class="reader-toc" hidden>
+    <div class="reader-toc-head">Contents <button id="toc-close" type="button">×</button></div>
+    <div id="toc-list"></div>
+  </aside>
+
+  <main class="reader-main">
+    {{if .Content}}
+    <article id="book-content" class="book-content">{{.Content}}</article>
+    {{else}}
+    <p class="reader-msg">This format does not have an in-browser reader yet. Use <a href="/read/{{.Image.ID}}/file">the file</a>.</p>
+    {{end}}
+  </main>
+
+  <dialog id="bookmarks-dialog" class="bookmarks-dialog">
+    <div class="reader-toc-head">Bookmarks <button id="bookmarks-close" type="button">×</button></div>
+    <div id="bookmark-list" class="bookmark-list"></div>
+  </dialog>
+
+  <script>
+    window.BOOKBOORU_READER = {
+      id: {{.Image.ID}},
+      type: {{printf "%q" .Image.FileType}},
+      percent: {{.ProgressPercent}},
+      bookmarks: {{.BookmarksJSON}},
+      endpoints: {
+        progress: "/read/{{.Image.ID}}/progress",
+        bookmarks: "/read/{{.Image.ID}}/bookmarks"
+      }
+    };
+  </script>
+  <script src="{{static "/static/reader.js"}}" defer></script>
+  {{end}}
+</body>
+</html>
+{{end}}
