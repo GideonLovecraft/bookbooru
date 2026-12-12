@@ -64,6 +64,13 @@ func Bootstrap(db *DB) error {
 	b.ensureColumn("images", "meta_mtime", `ALTER TABLE images ADD COLUMN meta_mtime REAL NOT NULL DEFAULT 0`)
 	b.ensureColumn("saved_searches", "pinned", `ALTER TABLE saved_searches ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0`)
 	b.ensureColumn("book_metadata", "book_type", `ALTER TABLE book_metadata ADD COLUMN book_type TEXT NOT NULL DEFAULT ''`)
+	// An alias belongs to its canonical's category. Older alias forms could
+	// leave one in general; move it unless the target category already holds
+	// the same name.
+	b.exec("align alias categories", `UPDATE OR IGNORE tags
+		SET category_id = (SELECT c.category_id FROM tags c WHERE c.id = tags.canonical_tag_id)
+		WHERE is_alias = 1 AND canonical_tag_id IS NOT NULL
+		  AND category_id != (SELECT c.category_id FROM tags c WHERE c.id = tags.canonical_tag_id)`)
 	b.exec("create idx_images_duration_visible", `CREATE INDEX IF NOT EXISTS idx_images_duration_visible ON images(duration_seconds) WHERE is_missing = 0 AND duration_seconds IS NOT NULL`)
 	// Not UNIQUE: a crafted md5 collision would abort an ingest.
 	b.exec("create idx_images_md5", `CREATE INDEX IF NOT EXISTS idx_images_md5 ON images(md5) WHERE md5 != ''`)

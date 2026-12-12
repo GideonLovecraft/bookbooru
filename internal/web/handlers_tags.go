@@ -619,7 +619,12 @@ func (s *Server) createAliasPost(w http.ResponseWriter, r *http.Request) {
 
 	var alias *models.Tag
 	if canon.id != 0 {
-		alias, err = s.tagSvc().CreateAlias(name, catID, canon.id)
+		var canonCat int64
+		if err := s.db().Read.QueryRow(`SELECT category_id FROM tags WHERE id = ?`, canon.id).Scan(&canonCat); err != nil {
+			externalErr(w, r, "Could not read the target tag's category.", http.StatusInternalServerError)
+			return
+		}
+		alias, err = s.tagSvc().CreateAlias(name, canonCat, canon.id)
 	} else {
 		alias, err = s.tagSvc().CreateAliasToNewTag(name, catID, canon.name, canon.catID)
 	}
@@ -647,10 +652,15 @@ func (s *Server) addTagAliasPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var canonCat int64
+	if err := s.db().Read.QueryRow(`SELECT category_id FROM tags WHERE id = ?`, id).Scan(&canonCat); err != nil {
+		writeInlineFlash(w, "err", "Could not read the target tag's category.")
+		return
+	}
 	added := 0
 	var failures []string
 	for _, ct := range catTags {
-		if _, err := s.tagSvc().CreateAlias(ct.name, ct.catID, id); err != nil {
+		if _, err := s.tagSvc().CreateAlias(ct.name, canonCat, id); err != nil {
 			failures = append(failures, ct.name+": "+err.Error())
 			continue
 		}
