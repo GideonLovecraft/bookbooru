@@ -60,17 +60,27 @@
 
   function applyRendition(r) {
     r.themes.default({
+      html: {
+        background: "#0f1218 !important",
+        color: "#e6e9f0 !important"
+      },
       body: {
-        background: "#12141a",
-        color: "#e5e7eb",
+        background: "#0f1218 !important",
+        color: "#e6e9f0 !important",
         "font-family": "Georgia, 'Times New Roman', serif",
         "line-height": "1.7",
         padding: "0 6%"
       },
-      a: { color: "#93c5fd" },
+      "p, div, li, span, blockquote, td, th": { color: "inherit !important" },
+      "h1, h2, h3, h4, h5, h6": { color: "#f4f6fa !important" },
+      a: { color: "#9db1ff !important" },
       img: { "max-width": "100%", height: "auto" },
-      "::selection": { background: "#3b82f6" }
+      "::selection": { background: "rgba(109,140,255,.38)" }
     });
+    try {
+      r.themes.override("color", "#e6e9f0");
+      r.themes.override("background", "#0f1218");
+    } catch (e) {}
     r.themes.fontSize(fontPercent + "%");
     if (fontFamily) r.themes.font(fontFamily.value);
     r.hooks.content.register(function (contents) {

@@ -23,6 +23,12 @@ Steal working implementations before writing any: npm/Go libraries, existing cod
 
 **Hard rule for this fork:** reuse the existing monbooru components before adding anything. The tag sidebar, tag add flow, reader bar/pager, jump dialog, keyboard handling and tag engine already exist — wire the book surfaces into them instead of building a parallel version. If a feature exists for images, adapt that code path first.
 
+## Reference projects
+
+- **monbooru** — the base: tags, tag engine, database, gallery, search, reader chrome. Copy/adapt this code.
+- **BookLore** and **HomeBranch** — UI/functionality references only: how the library and book pages should look, and what tools the reader needs (metadata, shelves, progress, highlights, linked formats, OPDS). Do not treat them as code bases.
+- No other reference projects. Calibre/Kavita/Komga/Readarr/etc. were never chosen.
+
 ## Repo layout
 
 ```

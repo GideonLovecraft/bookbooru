@@ -93,24 +93,47 @@ var accentPalette = []color.RGBA{
 func drawPlaceholder(canvas *image.RGBA, meta Metadata) {
 	sum := sha1.Sum([]byte(meta.Title + "\x00" + meta.Author))
 	accent := accentPalette[int(sum[0])%len(accentPalette)]
-	draw.Draw(canvas, image.Rect(0, 0, thumbW, 10), image.NewUniform(accent), image.Point{}, draw.Src)
-	draw.Draw(canvas, image.Rect(26, 26, thumbW-26, thumbH-26), image.NewUniform(color.RGBA{30, 33, 42, 255}), image.Point{}, draw.Src)
-
-	titleFace := newFace(20)
-	authorFace := newFace(12)
-	drawCentered(canvas, titleFace, "BOOK", 66, accent)
-	lines := wrapFace(titleFace, meta.Title, thumbW-64)
-	if len(lines) > 6 {
-		lines = lines[:6]
+	// Soft vertical gradient instead of a flat card.
+	top, bottom := color.RGBA{25, 29, 39, 255}, color.RGBA{14, 17, 24, 255}
+	for y := 0; y < thumbH; y++ {
+		t := float64(y) / float64(thumbH)
+		mix := func(a, b uint8) uint8 { return uint8(float64(a)*(1-t) + float64(b)*t) }
+		row := color.RGBA{mix(top.R, bottom.R), mix(top.G, bottom.G), mix(top.B, bottom.B), 255}
+		draw.Draw(canvas, image.Rect(0, y, thumbW, y+1), image.NewUniform(row), image.Point{}, draw.Src)
 	}
-	y := 130
+	draw.Draw(canvas, image.Rect(0, 0, 6, thumbH), image.NewUniform(accent), image.Point{}, draw.Src)
+
+	typeFace := newFace(11)
+	titleFace := newFace(23)
+	metaFace := newFace(12)
+	if meta.Type != "" {
+		drawLeft(canvas, typeFace, strings.ToUpper(meta.Type), 30, 46, accent)
+	}
+	lines := wrapFace(titleFace, meta.Title, thumbW-60)
+	if len(lines) > 7 {
+		lines = lines[:7]
+	}
+	y := 104
 	for _, line := range lines {
-		drawCentered(canvas, titleFace, line, y, color.RGBA{243, 244, 246, 255})
-		y += 30
+		drawLeft(canvas, titleFace, line, 30, y, color.RGBA{238, 241, 248, 255})
+		y += 32
 	}
 	if meta.Author != "" {
-		drawCentered(canvas, authorFace, truncate(meta.Author, 34), min(y+24, 404), color.RGBA{203, 213, 225, 255})
+		drawLeft(canvas, metaFace, truncate(meta.Author, 32), 30, thumbH-58, color.RGBA{160, 170, 190, 255})
 	}
+	if len(meta.Published) >= 4 {
+		drawLeft(canvas, metaFace, meta.Published[:4], 30, thumbH-36, color.RGBA{120, 130, 150, 255})
+	}
+}
+
+func drawLeft(dst *image.RGBA, face font.Face, text string, x, baseline int, col color.RGBA) {
+	d := font.Drawer{
+		Dst:  dst,
+		Src:  image.NewUniform(col),
+		Face: face,
+		Dot:  fixed.P(x, baseline),
+	}
+	d.DrawString(text)
 }
 
 func drawCentered(dst *image.RGBA, face font.Face, text string, baseline int, col color.RGBA) {
