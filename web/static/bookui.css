@@ -413,6 +413,21 @@ a { color: var(--link); }
 .book-bookmark:hover { background: var(--bg-hover); }
 .book-bookmark-page { color: var(--fg-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
 .book-bookmark-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.sidebar-tag-remove {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-dim);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sidebar-tag-remove:hover { background: var(--danger, #8b2f38); color: #fff; }
 
 /* ---------- reader (BookLore shell) ---------- */
 .reader-header {

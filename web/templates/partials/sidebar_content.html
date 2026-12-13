@@ -36,6 +36,13 @@
             <button class="tag-add-btn btn-tag-add" data-tag="{{$q}}" title="Add to current search">+</button>
             {{end}}
             <span class="tag-count" title="{{.UsageCount}} images in the library with this tag">{{abbrevCount .UsageCount}}</span>
+            {{if $.SingleImageID}}
+            <button class="tag-remove-btn sidebar-tag-remove"
+                    title="Remove this tag"
+                    hx-delete="/images/{{$.SingleImageID}}/tags/{{.ID}}"
+                    hx-swap="none"
+                    hx-on:htmx:after-request="location.reload()">×</button>
+            {{end}}
           </li>
           {{end}}
         </ul>
