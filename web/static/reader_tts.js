@@ -50,6 +50,8 @@ function init() {
     sampleRate: 24000,
     maxTokens: 500,
     startSection: -1,
+    kokoroInfo: null,
+    kokoroRuInfo: null,
   };
 
   const blocks = "p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, td, dd, dt";
@@ -66,6 +68,27 @@ function init() {
   }
 
   function setStatus(text) { statusEl.textContent = text; }
+
+  function heapMB() {
+    const m = performance.memory;
+    return m && m.usedJSHeapSize ? Math.round(m.usedJSHeapSize / 1048576) + " MB JS heap" : "JS heap n/a";
+  }
+
+  function loadedAgo(ms) {
+    const sec = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    if (sec < 60) return sec + "s ago";
+    if (sec < 3600) return Math.round(sec / 60) + "m ago";
+    return Math.round(sec / 3600) + "h ago";
+  }
+
+  function renderModelInfo() {
+    const el = document.getElementById("tts-model-info");
+    if (!el) return;
+    const rows = [];
+    if (state.kokoroInfo) rows.push("Kokoro 82M EN · " + state.kokoroInfo.voice + " · WebGPU · ~326 MB · loaded " + loadedAgo(state.kokoroInfo.loadedAt));
+    if (state.kokoroRuInfo) rows.push("Kokoro-ru · " + state.kokoroRuInfo.voice + " · WebGPU · ~326 MB · loaded " + loadedAgo(state.kokoroRuInfo.loadedAt));
+    el.textContent = (rows.length ? "TTS models:\n" + rows.join("\n") : "TTS model: not loaded") + "\n" + heapMB();
+  }
   function setSentence(text) { sentenceEl.textContent = text || ""; }
   function wordsOf(text) { return text.match(wordRe) || []; }
   function fmt(n) { return n.toLocaleString("en-US"); }
@@ -279,6 +302,7 @@ function init() {
           },
         });
       state.kokoroDevice = "webgpu";
+      state.kokoroInfo = { voice: settings.voice, loadedAt: Date.now() };
       setStatus("Kokoro ready on GPU (WebGPU).");
     })();
     try { await state.kokoroPromise; } catch (e) { state.kokoroPromise = null; throw e; }
@@ -293,6 +317,7 @@ function init() {
       const { KokoroRu } = await import("/static/kokoro_ru.js");
       state.kokoroRu = new KokoroRu(settings.voice);
       await state.kokoroRu.init((text) => setStatus(text));
+      state.kokoroRuInfo = { voice: settings.voice, loadedAt: Date.now() };
       setStatus("Kokoro-ru ready.");
     })();
     try { await state.kokoroRuPromise; } catch (e) { state.kokoroRuPromise = null; throw e; }
@@ -504,6 +529,7 @@ function init() {
     playBtn.textContent = "Play";
   }
 
+  setInterval(renderModelInfo, 1000);
   playBtn.addEventListener("click", () => {
     if (state.running && !state.paused) pause();
     else play();
@@ -513,6 +539,7 @@ function init() {
     panel.hidden = false;
     document.body.classList.add("tts-open");
     configure();
+    renderModelInfo();
     if (settings.model === "kokoro-ru") {
       ensureKokoroRu().catch((e) => setStatus("Could not load Kokoro-ru: " + e.message));
     }
