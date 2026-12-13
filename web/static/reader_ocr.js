@@ -18,7 +18,7 @@ function init() {
   let serviceLang = "";
   let busy = false;
   let cancelRequested = false;
-  let mode = "layer";
+  let mode = "text";
 
   function setStatus(text) { statusEl.textContent = text; }
   function currentPage() { return (window.__bbPdf && window.__bbPdf.page) || 1; }
@@ -87,6 +87,11 @@ function init() {
     });
   }
 
+  function syncLangFromPage() {
+    const entry = saved.get(currentPage());
+    if (entry && entry.lang && ["eng", "rus", "eng+rus"].includes(entry.lang)) langSel.value = entry.lang;
+  }
+
   async function loadSaved() {
     try {
       const rows = await fetch(cfg.endpoints.ocr).then((r) => r.json());
@@ -94,9 +99,10 @@ function init() {
       for (const row of rows || []) {
         let boxes = [];
         try { boxes = typeof row.boxes === "string" ? JSON.parse(row.boxes) : row.boxes || []; } catch (e) {}
-        saved.set(Number(row.page), { text: row.text || "", boxes });
+        saved.set(Number(row.page), { text: row.text || "", boxes, lang: row.lang || "" });
       }
       refreshCurrent();
+      syncLangFromPage();
       setStatus(saved.size ? "OCR cached for " + saved.size + " page" + (saved.size === 1 ? "" : "s") + "." : "Ready.");
     } catch (e) {
       setStatus("Could not load cached OCR.");
@@ -166,7 +172,7 @@ function init() {
       body: JSON.stringify({ page: pageNumber, lang: langSel.value, text: entry.text, boxes: entry.boxes }),
     });
     if (!res.ok) throw new Error("save failed: " + res.status);
-    saved.set(pageNumber, entry);
+    saved.set(pageNumber, { ...entry, lang: langSel.value });
   }
 
   async function ocrCurrent() {
@@ -245,6 +251,6 @@ function init() {
     cancelBtn.disabled = true;
     setStatus("Stopping after the current page…");
   });
-  document.addEventListener("bb-pdf-page", refreshCurrent);
-  window.addEventListener("bb-pdf-page", refreshCurrent);
+  document.addEventListener("bb-pdf-page", () => { refreshCurrent(); syncLangFromPage(); });
+  window.addEventListener("bb-pdf-page", () => { refreshCurrent(); syncLangFromPage(); });
 }

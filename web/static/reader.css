@@ -528,3 +528,9 @@ body.ocr-open .reader-main-pdf { width: calc(100% - min(430px, 100vw)); margin-r
 .pdf-tts-panel .tts-body { display: flex; flex-direction: column; gap: 5px; padding: 0 14px 14px; overflow-y: auto; }
 .pdf-tts-panel .field-label { margin-top: 8px; color: var(--fg-dim); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
 .pdf-tts-panel select, .pdf-tts-panel input[type="range"] { width: 100%; }
+
+.pdf-ocr-layer.ocr-layer-mode .ocr-line,
+.pdf-ocr-layer.ocr-layer-mode .ocr-line * {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
