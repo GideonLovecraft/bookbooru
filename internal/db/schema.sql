@@ -469,6 +469,7 @@ CREATE TABLE IF NOT EXISTS pdf_ocr_pages (
     lang       TEXT NOT NULL DEFAULT '',
     text       TEXT NOT NULL DEFAULT '',
     boxes      TEXT NOT NULL DEFAULT '[]',
+    blocks     TEXT NOT NULL DEFAULT '[]',
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
     PRIMARY KEY (image_id, page)
 );

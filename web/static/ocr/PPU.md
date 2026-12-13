@@ -7,3 +7,5 @@
 - Runtime: ONNX Runtime Web, WebGPU preferred with WASM fallback.
 
 The OCR models are downloaded on first use and cached by the browser.
+
+Document layout: PP-DocLayout, run on WASM because its MaxPool kernel is not implemented in WebGPU; text detection/recognition stay on WebGPU.

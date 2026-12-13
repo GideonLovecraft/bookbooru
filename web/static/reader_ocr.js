@@ -22,6 +22,36 @@ function init() {
 
   function setStatus(text) { statusEl.textContent = text; }
 
+  function paragraphsFromEntry(entry) {
+    const lines = (entry.boxes || []).filter((l) => (l.text || "").trim());
+    if (!lines.length) {
+      const flat = (entry.text || "").replace(/\s+/g, " ").trim();
+      return flat ? [flat] : [];
+    }
+    const sorted = lines.slice().sort((a, b) => (a.box.y - b.box.y) || (a.box.x - b.box.x));
+    const hs = sorted.map((l) => l.box.height || 1).sort((a, b) => a - b);
+    const medianH = hs[Math.floor(hs.length / 2)] || 1;
+    const paras = [];
+    let cur = [];
+    for (const line of sorted) {
+      if (cur.length) {
+        const prev = cur[cur.length - 1];
+        const gap = line.box.y - (prev.box.y + prev.box.height);
+        const indent = line.box.x - prev.box.x;
+        if (gap > Math.max(0.9, medianH * 1.15) || indent > medianH * 1.4) {
+          paras.push(cur);
+          cur = [];
+        }
+      }
+      cur.push(line);
+    }
+    if (cur.length) paras.push(cur);
+    return paras.map((linesInPara) => linesInPara.map((l) => l.text.trim()).join(" ")
+      .replace(/\s+/g, " ")
+      .replace(/\s+([,.;:!?…»”])/g, "$1")
+      .replace(/-\s+/, "-"));
+  }
+
   function readableText(text) {
     return String(text || "")
       .split(/\n+/)
@@ -80,7 +110,22 @@ function init() {
       layer.hidden = true;
       return;
     }
-    layer.textContent = readableText(entry.text);
+    const blocks = Array.isArray(entry.blocks) ? entry.blocks : [];
+    if (blocks.length) {
+      for (const block of blocks) {
+        const text = readableText(block.text || "");
+        if (!text) continue;
+        const p = document.createElement(block.type === "heading" ? "h3" : "p");
+        p.textContent = text;
+        layer.append(p);
+      }
+    } else {
+      for (const para of paragraphsFromEntry(entry)) {
+        const p = document.createElement("p");
+        p.textContent = para;
+        layer.append(p);
+      }
+    }
     layer.hidden = false;
   }
 
@@ -110,7 +155,9 @@ function init() {
       for (const row of rows || []) {
         let boxes = [];
         try { boxes = typeof row.boxes === "string" ? JSON.parse(row.boxes) : row.boxes || []; } catch (e) {}
-        saved.set(Number(row.page), { text: row.text || "", boxes, lang: row.lang || "" });
+        let blocks = [];
+        try { blocks = typeof row.blocks === "string" ? JSON.parse(row.blocks) : row.blocks || []; } catch (e) {}
+        saved.set(Number(row.page), { text: row.text || "", boxes, blocks, lang: row.lang || "" });
       }
       refreshCurrent();
       syncLangFromPage();
@@ -135,18 +182,31 @@ function init() {
   async function ensureService(lang) {
     if (service && serviceLang === lang) return service;
     if (service) { try { await service.destroy(); } catch (e) {} service = null; }
-    setStatus("Loading PaddleOCR model (" + lang + ")…");
+    setStatus("Loading PaddleOCR document model (" + lang + ")…");
     const { PaddleOcrService, model, isWebGpuAvailable } = await modelFor(lang);
     const gpu = typeof isWebGpuAvailable === "function" ? await isWebGpuAvailable() : false;
     const s = new PaddleOcrService({
       model,
+      document: {
+        enabled: true,
+        tables: false,
+        formulas: false,
+        orientation: true,
+        deskew: true,
+        textlineOrientation: false,
+      },
       session: { executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"] },
+      sessions: {
+        layout: { executionProviders: ["wasm"] },
+        orientation: { executionProviders: ["wasm"] },
+        textlineOrientation: { executionProviders: ["wasm"] },
+      },
       recognition: { mainThreadYieldMs: 10 },
     });
     await s.initialize();
     service = s;
     serviceLang = lang;
-    setStatus("PaddleOCR ready · " + (gpu ? "GPU via WebGPU" : "CPU via WASM") + ".");
+    setStatus("PaddleOCR ready · " + (gpu ? "text GPU / layout CPU" : "CPU") + ".");
     return service;
   }
 
@@ -162,25 +222,43 @@ function init() {
     canvas.height = Math.ceil(viewport.height);
     await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
     const s = await ensureService(langSel.value);
-    const result = await s.recognize(canvas);
-    const lines = (result.lines || []).flat();
-    const boxes = lines.map((line) => ({
-      text: line.text || "",
-      box: {
-        x: ((line.box?.x || 0) / canvas.width) * 100,
-        y: ((line.box?.y || 0) / canvas.height) * 100,
-        width: ((line.box?.width || 0) / canvas.width) * 100,
-        height: ((line.box?.height || 0) / canvas.height) * 100,
-      },
-    }));
-    return { text: result.text || "", boxes };
+    const result = await s.recognizeDocument(canvas);
+    const blocks = (result.blocks || []).map((block) => ({
+      type: block.type,
+      level: block.level || 0,
+      text: block.text || block.latex || "",
+      box: block.box ? {
+        x: (block.box.x / canvas.width) * 100,
+        y: (block.box.y / canvas.height) * 100,
+        width: (block.box.width / canvas.width) * 100,
+        height: (block.box.height / canvas.height) * 100,
+      } : null,
+    })).filter((b) => b.text.trim() || b.type === "table");
+    const boxes = [];
+    for (const block of result.blocks || []) {
+      for (const line of block.lines || []) {
+        for (const item of line) {
+          if (!item.box) continue;
+          boxes.push({
+            text: item.text || "",
+            box: {
+              x: (item.box.x / canvas.width) * 100,
+              y: (item.box.y / canvas.height) * 100,
+              width: (item.box.width / canvas.width) * 100,
+              height: (item.box.height / canvas.height) * 100,
+            },
+          });
+        }
+      }
+    }
+    return { text: result.text || "", boxes, blocks };
   }
 
   async function persist(pageNumber, entry) {
     const res = await fetch(cfg.endpoints.ocr, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ page: pageNumber, lang: langSel.value, text: entry.text, boxes: entry.boxes }),
+      body: JSON.stringify({ page: pageNumber, lang: langSel.value, text: entry.text, boxes: entry.boxes, blocks: entry.blocks || [] }),
     });
     if (!res.ok) throw new Error("save failed: " + res.status);
     saved.set(pageNumber, { ...entry, lang: langSel.value });

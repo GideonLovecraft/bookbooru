@@ -78,10 +78,12 @@ func Bootstrap(db *DB) error {
 		lang       TEXT NOT NULL DEFAULT '',
 		text       TEXT NOT NULL DEFAULT '',
 		boxes      TEXT NOT NULL DEFAULT '[]',
+		blocks     TEXT NOT NULL DEFAULT '[]',
 		updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
 		PRIMARY KEY (image_id, page)
 	)`)
 	b.ensureColumn("pdf_ocr_pages", "boxes", `ALTER TABLE pdf_ocr_pages ADD COLUMN boxes TEXT NOT NULL DEFAULT '[]'`)
+	b.ensureColumn("pdf_ocr_pages", "blocks", `ALTER TABLE pdf_ocr_pages ADD COLUMN blocks TEXT NOT NULL DEFAULT '[]'`)
 	b.exec("backfill book years", `UPDATE book_metadata SET year = substr(published, 1, 4)
 		WHERE year = '' AND length(published) >= 4 AND substr(published, 1, 4) GLOB '[12][0-9][0-9][0-9]'`)
 	// monbooru used to fabricate an AO3 source URL from the book id when no

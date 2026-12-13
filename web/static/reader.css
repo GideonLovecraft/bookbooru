@@ -540,3 +540,9 @@ body.ocr-open .reader-main-pdf { width: calc(100% - min(430px, 100vw)); margin-r
   font-size: 17px;
   line-height: 1.55;
 }
+
+.pdf-page-wrap.ocr-text-mode .pdf-ocr-layer p {
+  margin: 0 0 .85em;
+  text-indent: 1.4em;
+}
+.pdf-page-wrap.ocr-text-mode .pdf-ocr-layer p:first-child { text-indent: 0; }
