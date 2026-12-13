@@ -97,6 +97,14 @@ func templateFuncs() template.FuncMap {
 		"shelfURL": func(name string) string {
 			return "/shelves/" + url.PathEscape(strings.TrimSpace(name))
 		},
+		"tagSearchURL": func(category, name string) template.URL {
+			// year: is a numeric book-year filter; a five-year range tag only
+			// resolves as a tag name, so search it in free text.
+			if strings.EqualFold(category, "year") && strings.Contains(name, "-") {
+				return template.URL("/?q=" + url.QueryEscape(`"`+name+`"`))
+			}
+			return template.URL("/?q=" + url.QueryEscape(category+":"+name))
+		},
 		"qval": search.QuoteValue,
 		"tagsHref": func(filter []queryParam, kv ...any) template.URL {
 			over := map[string]string{}

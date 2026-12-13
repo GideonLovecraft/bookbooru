@@ -116,6 +116,7 @@ type Service struct {
 	db           *db.DB
 	ratingCatID  int64
 	generalCatID int64
+	yearCatID    int64
 	onChange     func()
 }
 
@@ -132,6 +133,14 @@ func New(database *db.DB, onChange func()) *Service {
 		logx.Warnf("tags.New: general category lookup failed: %v", err)
 	} else if ok {
 		s.generalCatID = id
+	}
+	if id, ok, err := CategoryIDByName(database, "year"); err != nil {
+		logx.Warnf("tags.New: year category lookup failed: %v", err)
+	} else if ok {
+		s.yearCatID = id
+		if err := s.backfillYearRanges(); err != nil {
+			logx.Warnf("tags.New: year ranges: %v", err)
+		}
 	}
 	return s
 }

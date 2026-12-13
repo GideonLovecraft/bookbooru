@@ -59,7 +59,7 @@
               data-name="{{.TagName}}" data-tag-id="{{.TagID}}" data-source="{{.Source}}" data-depth="{{.Depth}}">
             {{if .Depth}}<span class="tag-entry-branch">└</span>{{end}}
             <a href="/tags/{{.TagID}}" class="tag-wiki" title="Tag details">?</a>
-            <a href="/?q={{.Category}}:{{.TagName}}" class="tag-link" style="color:{{catColor .Color}}"
+            <a href="{{tagSearchURL .Category .TagName}}" class="tag-link" style="color:{{catColor .Color}}"
                title="{{.NameHint}}">{{.TagName}}</a>
             {{with .ImpliedBy}}<span class="tag-entry-parents" title="implied by {{.}}">← {{.}}</span>{{end}}
             {{if .Marker}}<span class="tag-marker tag-marker-{{.MarkerKind}}"{{if .MarkerHint}} title="{{.MarkerHint}}"{{end}}>{{.Marker}}</span>{{end}}

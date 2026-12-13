@@ -62,7 +62,11 @@ func (s *Service) GetOrCreateTagFrom(name string, categoryID int64, origin strin
 	}
 
 	tag, err := writeTx(s, func(tx *sql.Tx) (*models.Tag, error) {
-		return getOrCreateTagTx(tx, normalized, categoryID, origin)
+		tag, err := getOrCreateTagTx(tx, normalized, categoryID, origin)
+		if err == nil {
+			_, err = s.ensureYearRangeTx(tx, tag)
+		}
+		return tag, err
 	})
 	if errors.Is(err, ErrTagRejected) {
 		// The refusal rolled the transaction back, so the drop is counted here.
@@ -83,6 +87,9 @@ func (s *Service) GetOrCreateTagsFrom(names []string, categoryID int64, origin s
 				return nil, err
 			}
 			tag, err := getOrCreateTagTx(tx, normalized, categoryID, origin)
+			if err == nil {
+				_, err = s.ensureYearRangeTx(tx, tag)
+			}
 			if errors.Is(err, ErrTagRejected) {
 				if err := noteRejectedDrop(tx, tag.ID, origin); err != nil {
 					return nil, err
