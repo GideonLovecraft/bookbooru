@@ -924,3 +924,22 @@ dialog { color: var(--fg); }
   .book-title { font-size: 27px; }
   #book-page { padding: 18px 18px 70px; }
 }
+
+.book-cover { position: relative; }
+.book-cover-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cover-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: #171c26;
+  color: var(--fg);
+  font-size: 11px;
+  cursor: pointer;
+}
+.cover-action:hover { background: var(--bg-hover); }
+.cover-action input[type="file"] { display: none; }
+.cover-notice { margin: 7px 0 0; color: var(--fg-dim); font-size: 11px; line-height: 1.35; }

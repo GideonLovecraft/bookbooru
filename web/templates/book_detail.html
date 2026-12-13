@@ -15,6 +15,17 @@
   <div class="book-hero">
     <div class="book-cover">
       <img src="/thumbnails/{{.ActiveGallery}}/{{.Image.ID}}.jpg" alt="{{.Book.Title}}">
+      <div class="book-cover-actions">
+        <form method="post" action="/books/{{.Image.ID}}/cover" enctype="multipart/form-data">
+          <label class="cover-action">Change cover
+            <input type="file" name="cover" accept="image/png,image/jpeg,image/webp,image/gif" onchange="this.form.submit()">
+          </label>
+        </form>
+        <form method="post" action="/books/{{.Image.ID}}/cover/delete" onsubmit="return confirm('Remove this cover and use the title placeholder?')">
+          <button type="submit" class="cover-action">Remove cover</button>
+        </form>
+      </div>
+      {{if .CoverNotice}}<p class="cover-notice">{{.CoverNotice}}</p>{{end}}
     </div>
     <div class="book-head">
       <div class="book-kicker">

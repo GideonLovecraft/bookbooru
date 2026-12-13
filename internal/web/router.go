@@ -445,6 +445,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /images/{id}", s.legacyBookRedirect)
 	rt.read("POST /books/{id}/tags", s.addTagToImage)
 	rt.read("POST /books/{id}/generate-tags", s.bookGenerateTags)
+	rt.read("POST /books/{id}/cover", s.bookCoverPost)
+	rt.read("POST /books/{id}/cover/delete", s.bookCoverDelete)
 	rt.read("POST /books/{id}/favorite", s.toggleFavorite)
 	rt.read("POST /books/{id}/inbox", s.toggleInbox)
 	rt.read("POST /books/{id}/reviews", s.bookReviewPost)
@@ -907,6 +909,16 @@ func (s *Server) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fullPath := filepath.Join(cx.ThumbnailsPath, file)
+	if strings.HasSuffix(file, ".jpg") {
+		base := strings.TrimSuffix(file, ".jpg")
+		custom := filepath.Join(cx.ThumbnailsPath, base+"_custom.jpg")
+		hidden := filepath.Join(cx.ThumbnailsPath, base+"_nocover.jpg")
+		if _, err := os.Stat(custom); err == nil {
+			fullPath = custom
+		} else if _, err := os.Stat(hidden); err == nil {
+			fullPath = hidden
+		}
+	}
 	// 204, not 404: the img onerror still fires, and the console logs no
 	// error per card.
 	if _, err := os.Stat(fullPath); os.IsNotExist(err) {

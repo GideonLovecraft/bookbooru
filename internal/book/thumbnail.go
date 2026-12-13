@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/draw"
 	_ "image/gif"
+	"io"
 	"image/jpeg"
 	_ "image/png"
 	"os"
@@ -51,6 +52,19 @@ func WriteThumbnail(file, fileType, dst string) error {
 		meta.Title = "Untitled"
 	}
 	drawPlaceholder(canvas, meta)
+	return writeJPEG(canvas, dst)
+}
+
+// WriteCustomCover normalizes a user-supplied cover image into the 300x450
+// thumbnail format used everywhere in the UI.
+func WriteCustomCover(src io.Reader, dst string) error {
+	img, _, err := image.Decode(src)
+	if err != nil {
+		return err
+	}
+	canvas := image.NewRGBA(image.Rect(0, 0, thumbW, thumbH))
+	draw.Draw(canvas, canvas.Bounds(), image.NewUniform(color.RGBA{18, 20, 26, 255}), image.Point{}, draw.Src)
+	fitCover(canvas, img)
 	return writeJPEG(canvas, dst)
 }
 

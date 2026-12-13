@@ -546,6 +546,7 @@ type bookPageData struct {
 	SameYear    []relatedBook
 	YearLabel   string
 	Filename    string
+	CoverNotice string
 	SidebarURL  string
 }
 
@@ -567,6 +568,17 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	if year == "" && len(book.Published) >= 4 && book.Published[:4] >= "1000" && book.Published[:4] <= "2999" {
 		year = book.Published[:4]
 	}
+	coverNotice := ""
+	switch r.URL.Query().Get("cover") {
+	case "updated":
+		coverNotice = "Cover updated."
+	case "removed":
+		coverNotice = "Cover removed; the title placeholder is used."
+	case "missing":
+		coverNotice = "Choose an image file to upload."
+	case "invalid":
+		coverNotice = "That file is not a readable image."
+	}
 	s.renderTemplate(w, "book_detail.html", bookPageData{
 		baseData:    s.base(r, "gallery", book.Title+" - "+s.booruName()),
 		Image:       *img,
@@ -580,6 +592,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		SameYear:    s.relatedBooks("year", year, img.ID),
 		YearLabel:   year,
 		Filename:    filename,
+		CoverNotice: coverNotice,
 		SidebarURL:  buildSidebarURL("", []int64{img.ID}),
 	})
 }
