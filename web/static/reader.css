@@ -435,3 +435,40 @@ body.book-reader {
 @media (max-width: 700px) { .tts-panel { right: 10px; bottom: 10px; } }
 .reader-speak-btn { margin-left: 4px; }
 #tts-btn.reader-speak-btn { width: auto; padding: 0 10px; }
+.tts-panel {
+  top: 40px;
+  right: 0;
+  bottom: 0;
+  width: min(410px, 100vw);
+  height: auto;
+  padding: 16px 18px;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  overflow-y: auto;
+}
+.tts-panel[hidden] { display: none; }
+.tts-controls { grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.tts-range {
+  grid-column: 1 / -1;
+  display: grid !important;
+  grid-template-columns: 58px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 8px !important;
+}
+.tts-range output { text-align: right; color: var(--fg); font-variant-numeric: tabular-nums; }
+.tts-range input { min-width: 0; }
+.tts-actions { position: sticky; bottom: 0; padding-top: 8px; background: var(--bg-surface, #151a24); }
+body.tts-open .reader-main { margin-right: min(410px, 100vw); }
+.reader-main { transition: margin-right .2s ease; }
+.tts-controls { grid-template-columns: 1fr; }
+@media (max-width: 720px) {
+  body.tts-open .reader-main { margin-right: 0; }
+}
+body.tts-open .reader-main-epub {
+  width: calc(100% - min(410px, 100vw));
+  margin-right: min(410px, 100vw);
+}
+@media (max-width: 720px) {
+  body.tts-open .reader-main-epub { width: 100%; margin-right: 0; }
+}
+.tts-controls select { height: 34px; padding: 0 8px; font-size: 12px; line-height: normal; }

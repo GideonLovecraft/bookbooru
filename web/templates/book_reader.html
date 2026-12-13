@@ -232,16 +232,25 @@
     <div class="tts-controls">
       <label>Model
         <select id="tts-model">
-          <option value="tinyvoca">TinyVoca · English</option>
+          <option value="tinyvoca">TinyVoca · EN (small)</option>
+          <option value="kokoro">Kokoro 82M · EN</option>
           <option value="system">Browser voices</option>
         </select>
       </label>
       <label>Voice
         <select id="tts-voice"></select>
       </label>
-      <label class="tts-speed">Speed
-        <input id="tts-speed" type="range" min="0.7" max="1.4" step="0.05" value="1">
+      <label class="tts-range">Speed
+        <input id="tts-speed" type="range" min="0.7" max="1.6" step="0.05" value="1">
         <output id="tts-speed-value">1.00×</output>
+      </label>
+      <label class="tts-range">Pitch
+        <input id="tts-pitch" type="range" min="-6" max="6" step="0.5" value="0">
+        <output id="tts-pitch-value">0 st</output>
+      </label>
+      <label class="tts-range">Volume
+        <input id="tts-volume" type="range" min="0" max="1" step="0.05" value="1">
+        <output id="tts-volume-value">100%</output>
       </label>
     </div>
     <p id="tts-status" class="tts-status">Ready.</p>
