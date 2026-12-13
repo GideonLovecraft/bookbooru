@@ -96,7 +96,7 @@ func (s *Server) shelfHandler(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) shelfManageData(r *http.Request, name, query string) (shelfManageData, error) {
 	ceiling := resolveCeiling(r, s.active())
-	sq := viewQuery(search.Parse(query), strings.TrimSpace(query), "title", "asc", ceiling)
+	sq := viewQuery(search.WithBookFallback(search.Parse(query)), strings.TrimSpace(query), "title", "asc", ceiling)
 	sq.Page, sq.Limit, sq.DeferCount = 1, 120, false
 	result, err := search.Execute(r.Context(), s.source(), sq)
 	if err != nil {
