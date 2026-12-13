@@ -428,6 +428,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /internal/cleanup/nonbooks", s.removeNonBookRows)
 
 	rt.read("GET /{$}", s.galleryHandler)
+	rt.read("GET /history", s.historyHandler)
 	rt.read("GET /", s.notFoundHandler)
 
 	// Switches the active gallery when the image lives in another one.

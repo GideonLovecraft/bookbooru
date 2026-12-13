@@ -67,6 +67,11 @@ func (s *Server) bookReaderHandler(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	_, _ = s.db().Write.Exec(
+		`INSERT INTO book_history (image_id, opened_at) VALUES (?, datetime('now'))
+		 ON CONFLICT(image_id) DO UPDATE SET opened_at = datetime('now')`,
+		img.ID,
+	)
 	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
 	if err != nil {
 		bm = &models.BookMetadata{

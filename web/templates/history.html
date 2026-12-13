@@ -1,0 +1,42 @@
+{{define "history.html"}}
+{{template "layout_head_bare" .}}
+<main id="history-page">
+  <div class="history-head">
+    <h1>Reading history</h1>
+    <p>Last 20 books you opened in the reader.</p>
+  </div>
+
+  <div class="history-stats">
+    <div class="history-stat"><span>Opened</span><strong>{{.Opened}}</strong></div>
+    <div class="history-stat"><span>In progress</span><strong>{{.InProgress}}</strong></div>
+    <div class="history-stat"><span>Finished</span><strong>{{.Finished}}</strong></div>
+    <div class="history-stat"><span>Pages read</span><strong>{{commaInt .PagesRead}}</strong></div>
+    <div class="history-stat"><span>Words read</span><strong>{{commaInt .WordsRead}}</strong></div>
+  </div>
+
+  {{if .Rows}}
+  <div class="history-list">
+    {{range .Rows}}
+    <a class="history-row" href="/read/{{.ID}}">
+      <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="" loading="lazy">
+      <div class="history-info">
+        <strong>{{if .Title}}{{.Title}}{{else}}Book {{.ID}}{{end}}</strong>
+        {{if .Author}}<span>{{.Author}}</span>{{end}}
+      </div>
+      <div class="history-progress">
+        <div class="history-progress-track"><span style="width:{{.Percent}}%"></span></div>
+        <span>{{.Percent}}%</span>
+      </div>
+      <time>{{.OpenedAt}}</time>
+    </a>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="history-empty">
+    <h2>No books opened yet</h2>
+    <p>Open a book from the library and it will appear here.</p>
+  </div>
+  {{end}}
+</main>
+{{template "layout_end" .}}
+{{end}}
