@@ -1369,3 +1369,28 @@ dialog { color: var(--fg); }
 .book-place-dialog { width: min(520px, 92vw); }
 .book-place-dialog .field input { width: 100%; max-width: 100%; }
 .book-place-dialog .dialog-actions { margin-top: 14px; }
+
+.book-reading-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+  margin: 12px 0 4px;
+}
+.book-progress-track {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #202735;
+}
+.book-progress-track span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.book-progress-label { color: var(--fg-dim); font-size: 11px; white-space: nowrap; }
+@media (min-width: 900px) {
+  .book-hero { grid-template-columns: 210px minmax(0, 1fr); gap: 28px; }
+}

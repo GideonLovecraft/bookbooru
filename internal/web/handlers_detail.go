@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"math"
 	"net/http"
 	"os"
 	"path"
@@ -546,9 +547,10 @@ type bookPageData struct {
 	SameSeries  []relatedBook
 	SameYear    []relatedBook
 	YearLabel   string
-	Filename    string
-	FileStem    string
-	CoverNotice string
+	Filename        string
+	FileStem        string
+	ProgressPercent int
+	CoverNotice     string
 	Notice      string
 	SidebarURL  string
 }
@@ -564,6 +566,8 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		}
 	}
 	s.ensureBookStats(img, book)
+	var progress float64
+	_ = s.db().Read.QueryRow(`SELECT percent FROM book_progress WHERE image_id = ?`, img.ID).Scan(&progress)
 	filename := filepath.Base(img.CanonicalPath)
 	if img.IsGhost {
 		filename = ""
@@ -604,9 +608,10 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		SameSeries:  s.relatedBooks("series", book.Series, img.ID),
 		SameYear:    s.relatedBooks("year", year, img.ID),
 		YearLabel:   year,
-		Filename:    filename,
-		FileStem:    strings.TrimSuffix(filename, filepath.Ext(filename)),
-		CoverNotice: coverNotice,
+		Filename:        filename,
+		FileStem:        strings.TrimSuffix(filename, filepath.Ext(filename)),
+		ProgressPercent: int(math.Round(progress * 100)),
+		CoverNotice:     coverNotice,
 		Notice:      notice,
 		SidebarURL:  buildSidebarURL("", []int64{img.ID}) + "&book=1",
 	})

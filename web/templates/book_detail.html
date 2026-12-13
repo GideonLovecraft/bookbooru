@@ -44,13 +44,19 @@
         {{if .Book.Kudos}}<span>{{.Book.Kudos}} kudos</span>{{end}}
         {{if .Book.Hits}}<span>{{.Book.Hits}} hits</span>{{end}}
       </div>
+      {{if gt .ProgressPercent 0}}
+      <div class="book-reading-progress">
+        <div class="book-progress-track"><span style="width:{{.ProgressPercent}}%"></span></div>
+        <span class="book-progress-label">{{.ProgressPercent}}% read</span>
+      </div>
+      {{end}}
       <div class="book-actions">
         {{if .Image.IsGhost}}
         <a class="btn-primary" href="/books/{{.Image.ID}}/edit">Edit book</a>
         <a class="btn-secondary" href="/books/{{.Image.ID}}/attach">Attach file</a>
         <span class="book-ghost-note">Not in library</span>
         {{else}}
-        <a class="btn-primary" href="/read/{{.Image.ID}}">Open book</a>
+        <a class="btn-primary" href="/read/{{.Image.ID}}">{{if gt .ProgressPercent 0}}Continue reading{{else}}Start reading{{end}}</a>
         <a class="btn-secondary" href="/books/{{.Image.ID}}/edit">Edit metadata</a>
         <button type="button" class="btn-secondary" onclick="document.getElementById('book-place-dialog').showModal()">Rename / move</button>
         <a class="btn-secondary" target="_blank" rel="noopener"
@@ -96,7 +102,7 @@
     </form>
   </section>
 
-  <details class="book-section book-details" open>
+  <details class="book-section book-details">
     <summary>Details</summary>
     <dl>
       <dt>Folder</dt><dd>{{if .Image.FolderPath}}{{.Image.FolderPath}}{{else}}/{{end}}</dd>
