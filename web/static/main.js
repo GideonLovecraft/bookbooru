@@ -3486,6 +3486,7 @@ function cancelJobStatus() {
 Object.assign(suggestPairs, {
   'search-suggest': {input: 'search-input', blurOnSubmit: true, clearOnEmpty: true},
   'tag-suggest-dropdown': {input: 'tag-input', clearOnEmpty: true},
+  'book-tag-suggest': {input: 'book-tag-input', clearOnEmpty: true},
   'batch-tag-suggest': {input: 'batch-tag-input', clearOnEmpty: true},
   'batch-strip-suggest': {input: 'batch-strip-input', clearOnEmpty: true},
   'source-suggest': {input: 'source-site-input'},
