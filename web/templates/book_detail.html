@@ -83,6 +83,15 @@
     </div>
   </div>
 
+  <section class="book-section book-tag-add-section">
+    <h2>Tags</h2>
+    <form class="book-tag-add" hx-post="/books/{{.Image.ID}}/tags" hx-swap="none"
+          hx-on:htmx:after-request="location.reload()">
+      <input name="tag" placeholder="Add tag (category:name)" autocomplete="off" aria-label="Add tag">
+      <button type="submit" class="btn-secondary">Add tag</button>
+    </form>
+  </section>
+
   <details class="book-section book-details" open>
     <summary>Details</summary>
     <dl>

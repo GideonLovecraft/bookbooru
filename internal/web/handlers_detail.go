@@ -602,7 +602,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		Filename:    filename,
 		CoverNotice: coverNotice,
 		Notice:      notice,
-		SidebarURL:  buildSidebarURL("", []int64{img.ID}),
+		SidebarURL:  buildSidebarURL("", []int64{img.ID}) + "&book=1",
 	})
 }
 

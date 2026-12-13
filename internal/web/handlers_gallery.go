@@ -534,6 +534,7 @@ func (s *Server) gallerySidebar(w http.ResponseWriter, r *http.Request) {
 
 	s.renderTemplate(w, "partials/sidebar_content.html", map[string]any{
 		"Query":             queryStr,
+		"HideTagAdd":        q.Get("book") == "1",
 		"SidebarTags":       sb.Tags,
 		"Folders":           sb.Folders,
 		"SourceLabelCounts": sb.SourceLabels,

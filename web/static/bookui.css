@@ -1118,3 +1118,15 @@ dialog { color: var(--fg); }
   background: #7f2430;
   border-color: #a33b48;
 }
+
+.book-tag-add {
+  display: flex;
+  gap: 8px;
+  max-width: 520px;
+}
+.book-tag-add input {
+  flex: 1 1 auto;
+  height: 34px;
+  min-width: 0;
+}
+.book-tag-add button { flex: 0 0 auto; height: 34px; }
