@@ -472,3 +472,4 @@ body.tts-open .reader-main-epub {
   body.tts-open .reader-main-epub { width: 100%; margin-right: 0; }
 }
 .tts-controls select { height: 34px; padding: 0 8px; font-size: 12px; line-height: normal; }
+.tts-note { margin: 8px 0 0; color: var(--fg-dim); font-size: 10px; line-height: 1.4; }

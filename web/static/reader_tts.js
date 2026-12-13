@@ -9,6 +9,7 @@ function init() {
   const stopBtn = document.getElementById("tts-stop");
   const modelSel = document.getElementById("tts-model");
   const voiceSel = document.getElementById("tts-voice");
+  const deviceSel = document.getElementById("tts-device");
   const speedInput = document.getElementById("tts-speed");
   const speedValue = document.getElementById("tts-speed-value");
   const pitchInput = document.getElementById("tts-pitch");
@@ -21,7 +22,7 @@ function init() {
   const currentWordEl = document.getElementById("tts-current-word");
 
   const SETTINGS_KEY = "bb-tts-settings";
-  let settings = { model: "kokoro", voice: "af_heart", speed: 1, pitch: 0, volume: 1 };
+  let settings = { model: "kokoro", voice: "af_heart", speed: 1, pitch: 0, volume: 1, device: "auto" };
   try { settings = { ...settings, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")) }; } catch (e) {}
   const state = {
     runId: 0,
@@ -53,6 +54,7 @@ function init() {
     if (!Number.isFinite(settings.volume)) settings.volume = 1;
     settings.model = modelSel.value;
     settings.voice = voiceSel.value;
+    settings.device = deviceSel.value;
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
   }
 
@@ -117,11 +119,13 @@ function init() {
     pitchValue.textContent = (Number(pitchInput.value) >= 0 ? "+" : "") + Number(pitchInput.value).toFixed(1) + " st";
     volumeInput.value = String(settings.volume ?? 1);
     volumeValue.textContent = Math.round(Number(volumeInput.value) * 100) + "%";
+    deviceSel.value = settings.device || "auto";
     fillVoices();
     if (modelSel.value === "tinyvoca") setStatus("TinyVoca is local; English only.");
     else if (modelSel.value === "kokoro") setStatus("Kokoro 82M; downloads once, then cached.");
     else setStatus("Uses the voices installed in this browser.");
     pitchInput.disabled = modelSel.value === "kokoro";
+    deviceSel.disabled = modelSel.value !== "kokoro";
   }
 
   function currentEntry() {
@@ -251,24 +255,50 @@ function init() {
     return out;
   }
 
+  async function kokoroTarget() {
+    const choice = settings.device || "auto";
+    if (choice === "wasm") return { device: "wasm", dtype: "q8" };
+    if (choice === "webgpu") return { device: "webgpu", dtype: "fp32" };
+    if (navigator.gpu) {
+      try {
+        const adapter = await navigator.gpu.requestAdapter();
+        if (adapter) return { device: "webgpu", dtype: "fp32" };
+      } catch (e) {}
+    }
+    return { device: "wasm", dtype: "q8" };
+  }
+
+  async function loadKokoro(target) {
+    return window.KokoroTTS.from_pretrained(
+      "onnx-community/Kokoro-82M-v1.0-ONNX",
+      {
+        dtype: target.dtype,
+        device: target.device,
+        progress_callback: (p) => {
+          if (p && p.status === "progress" && Number.isFinite(p.progress)) {
+            setStatus("Loading Kokoro (" + target.device.toUpperCase() + ")… " + Math.round(p.progress) + "%");
+          }
+        },
+      });
+  }
+
   async function ensureKokoro() {
     if (state.kokoroPromise) return state.kokoroPromise;
     state.kokoroPromise = (async () => {
-      setStatus("Loading Kokoro 82M (first run downloads ~90 MB)…");
+      setStatus("Loading Kokoro 82M…");
       await import("/static/tts/kokoro.js");
       if (!window.KokoroTTS) throw new Error("Kokoro bundle did not load");
-      state.kokoro = await window.KokoroTTS.from_pretrained(
-        "onnx-community/Kokoro-82M-v1.0-ONNX",
-        {
-          dtype: "q8",
-          device: "wasm",
-          progress_callback: (p) => {
-            if (p && p.status === "progress" && Number.isFinite(p.progress)) {
-              setStatus("Loading Kokoro… " + Math.round(p.progress) + "%");
-            }
-          },
-        });
-      setStatus("Kokoro ready.");
+      const target = await kokoroTarget();
+      try {
+        state.kokoro = await loadKokoro(target);
+        state.kokoroDevice = target.device;
+      } catch (e) {
+        if (target.device !== "webgpu") throw e;
+        setStatus("WebGPU failed; falling back to CPU…");
+        state.kokoro = await loadKokoro({ device: "wasm", dtype: "q8" });
+        state.kokoroDevice = "wasm";
+      }
+      setStatus("Kokoro ready on " + (state.kokoroDevice === "webgpu" ? "GPU (WebGPU)" : "CPU (WASM)") + ".");
     })();
     try { await state.kokoroPromise; } catch (e) { state.kokoroPromise = null; throw e; }
     return state.kokoroPromise;
@@ -496,6 +526,12 @@ function init() {
   closeBtn.addEventListener("click", () => { stop("Closed."); panel.hidden = true; document.body.classList.remove("tts-open"); });
   modelSel.addEventListener("change", () => { settings.model = modelSel.value; configure(); });
   voiceSel.addEventListener("change", saveSettings);
+  deviceSel.addEventListener("change", () => {
+    settings.device = deviceSel.value;
+    state.kokoroPromise = null;
+    state.kokoro = null;
+    saveSettings();
+  });
   speedInput.addEventListener("input", () => {
     speedValue.textContent = Number(speedInput.value).toFixed(2) + "×";
     saveSettings();
