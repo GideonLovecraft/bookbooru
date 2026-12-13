@@ -35,6 +35,7 @@ function init() {
     const textMode = mode === "text" && hasText;
     const layerMode = mode === "layer" && hasText;
     wrap.classList.toggle("ocr-text-mode", textMode);
+    wrap.classList.toggle("ocr-replaces-text", hasText);
     layer.classList.toggle("ocr-layer-mode", layerMode);
     if (!hasText || mode === "hide") {
       layer.hidden = true;
@@ -69,7 +70,10 @@ function init() {
     const pages = visiblePages();
     const list = wraps();
     // Clear stale replacement state before applying the new page's text.
-    for (const wrap of list) wrap.classList.remove("ocr-text-mode");
+    for (const wrap of list) {
+      wrap.classList.remove("ocr-text-mode");
+      wrap.classList.remove("ocr-replaces-text");
+    }
     list.forEach((wrap, idx) => {
       const page = pages[idx];
       fillLayer(wrap, page, page ? saved.get(page) : null);

@@ -519,3 +519,4 @@ body.ocr-open .reader-main-pdf { width: calc(100% - min(430px, 100vw)); margin-r
   transform-origin: left top;
 }
 .pdf-ocr-layer.ocr-layer-mode .ocr-line::selection { color: #fff; background: rgba(80,140,255,.7); }
+.pdf-page-wrap.ocr-replaces-text .pdf-text-layer { display: none; }
