@@ -5,6 +5,7 @@ import (
 	"crypto/md5"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -220,10 +221,62 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 	_ = gallery.Rebuild(target, s.thumbnailsPath(), img.ID, "epub")
 	_, _ = gallery.RecomputeAndStorePhash(context.Background(), s.db(), img.ID, s.thumbnailsPath())
 	_ = os.Remove(stage)
-	if err := os.Remove(original); err != nil {
+	if err := s.trashOriginal(img, original); err != nil {
 		return false, nil
 	}
 	return true, nil
+}
+
+// trashOriginal keeps a recoverable copy outside the gallery. The original is
+// only removed after the copy is known to be complete.
+func (s *Server) trashOriginal(img *models.Image, original string) error {
+	dir := filepath.Join(s.dataPath(), "trash", "converted", fmt.Sprintf("%d", img.ID))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	dest := filepath.Join(dir, filepath.Base(original))
+	if _, err := os.Stat(dest); err == nil {
+		dest = filepath.Join(dir, fmt.Sprintf("%d-%s", time.Now().UnixNano(), filepath.Base(original)))
+	}
+	if err := os.Rename(original, dest); err == nil {
+		return nil
+	}
+	in, err := os.Open(original)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	tmp, err := os.CreateTemp(dir, ".trash-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := io.Copy(tmp, in); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpName, dest); err != nil {
+		return err
+	}
+	cleanup = false
+	srcInfo, err := os.Stat(original)
+	if err != nil {
+		return err
+	}
+	dstInfo, err := os.Stat(dest)
+	if err != nil || srcInfo.Size() != dstInfo.Size() {
+		return fmt.Errorf("trash copy size mismatch")
+	}
+	return os.Remove(original)
 }
 
 func convertedTargetPath(source string) string {
@@ -276,6 +329,82 @@ func copyConvertedAtomic(src, dst string) (sha, md5sum string, size int64, err e
 	return hex.EncodeToString(sh.Sum(nil)), hex.EncodeToString(mh.Sum(nil)), n, nil
 }
 
+type convertCheck struct {
+	ID     int64  `json:"id"`
+	Title  string `json:"title"`
+	Reason string `json:"reason,omitempty"`
+}
+
+type convertPreflight struct {
+	Total   int            `json:"total"`
+	Ready   int            `json:"ready"`
+	Skipped []convertCheck `json:"skipped"`
+}
+
+func (s *Server) batchConvertPreflight(w http.ResponseWriter, r *http.Request) {
+	ids, ok := s.resolveBatchScope(w, r, "convert check", false)
+	if !ok {
+		return
+	}
+	cx := s.active()
+	if cx == nil {
+		http.Error(w, "no active library", http.StatusBadRequest)
+		return
+	}
+	report := convertPreflight{Total: len(ids), Skipped: []convertCheck{}}
+	for _, id := range ids {
+		img, err := loadImage(r.Context(), s.db(), id)
+		if err != nil {
+			report.Skipped = append(report.Skipped, convertCheck{ID: id, Reason: "book not found"})
+			continue
+		}
+		check := convertCheck{ID: id, Title: filepath.Base(img.CanonicalPath)}
+		if img.FileType != "fb2" {
+			check.Reason = "not an FB2 file"
+			report.Skipped = append(report.Skipped, check)
+			continue
+		}
+		if _, err := os.Stat(img.CanonicalPath); err != nil {
+			check.Reason = "source file missing"
+			report.Skipped = append(report.Skipped, check)
+			continue
+		}
+		bm, err := gallery.LoadBookMeta(s.db().Read, id)
+		if err != nil {
+			check.Reason = "metadata unreadable"
+			report.Skipped = append(report.Skipped, check)
+			continue
+		}
+		if bm.Title != "" {
+			check.Title = bm.Title
+		}
+		target := convertedTargetPath(img.CanonicalPath)
+		if !gallery.NamedInside(cx.GalleryPath, target) {
+			check.Reason = "target would leave the library folder"
+			report.Skipped = append(report.Skipped, check)
+			continue
+		}
+		if err := dirWritable(filepath.Dir(target)); err != nil {
+			check.Reason = "source folder is not writable"
+			report.Skipped = append(report.Skipped, check)
+			continue
+		}
+		report.Ready++
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(report)
+}
+
+func dirWritable(dir string) error {
+	f, err := os.CreateTemp(dir, ".bookbooru-write-check-*")
+	if err != nil {
+		return err
+	}
+	name := f.Name()
+	_ = f.Close()
+	return os.Remove(name)
+}
+
 // batchConvert converts the selected FB2 books in the background.
 func (s *Server) batchConvert(w http.ResponseWriter, r *http.Request) {
 	ids, ok := s.resolveBatchScope(w, r, "convert", false)
@@ -301,6 +430,7 @@ func (s *Server) runBulkConvert(ids []int64) {
 	s.jobs.Update(0, total, "converting FB2…")
 	converted, failed, partial := 0, 0, 0
 	var firstErr error
+	var failures []string
 	for i, id := range ids {
 		if s.jobs.Context().Err() != nil {
 			break
@@ -308,6 +438,7 @@ func (s *Server) runBulkConvert(ids []int64) {
 		img, err := loadImage(s.jobs.Context(), s.db(), id)
 		if err != nil {
 			failed++
+			failures = append(failures, fmt.Sprintf("#%d: %v", id, err))
 			if firstErr == nil {
 				firstErr = fmt.Errorf("book %d: %w", id, err)
 			}
@@ -330,6 +461,7 @@ func (s *Server) runBulkConvert(ids []int64) {
 		}
 		if err != nil {
 			failed++
+			failures = append(failures, fmt.Sprintf("#%d: %v", id, err))
 			if firstErr == nil {
 				firstErr = fmt.Errorf("book %d: %w", id, err)
 			}
@@ -344,6 +476,16 @@ func (s *Server) runBulkConvert(ids []int64) {
 	}
 	if failed > 0 {
 		done += fmt.Sprintf(" %d failed.", failed)
+		if len(failures) > 0 {
+			shown := failures
+			if len(shown) > 3 {
+				shown = shown[:3]
+			}
+			done += " " + strings.Join(shown, " · ")
+			if len(failures) > 3 {
+				done += " · …"
+			}
+		}
 	}
 	cancelled := s.jobs.Context().Err() != nil
 	s.jobs.Finish(firstErr, cancelled, fmt.Sprintf("conversion cancelled (%d/%d converted)", converted, total), done)

@@ -3273,6 +3273,46 @@ function openRenameDialog(btn) {
   }
 }
 
+function openBatchConvertDialog() {
+  var scope = selectAllMatching ? 'search' : 'selection';
+  var flash = document.getElementById('batch-convert-flash');
+  var scoped = batchScopeParams(scope, flash);
+  if (!scoped) return;
+  document.getElementById('batch-convert-scope').value = scope;
+  var dialog = document.getElementById('batch-convert-dialog');
+  var report = document.getElementById('batch-convert-report');
+  var btn = document.getElementById('batch-convert-confirm');
+  report.textContent = 'Checking selection…';
+  btn.disabled = true;
+  dialog.showModal();
+  fetch('/internal/batch-convert/preflight', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: ['scope=' + encodeURIComponent(scope)].concat(scoped).join('&')
+  }).then(function (r) {
+    if (!r.ok) throw new Error('preflight failed');
+    return r.json();
+  }).then(function (data) {
+    var skipped = data.skipped || [];
+    var text = data.ready + ' of ' + data.total + ' selected book' + (data.total === 1 ? '' : 's') + ' ready.';
+    if (skipped.length) {
+      text += ' Skipped: ' + skipped.slice(0, 6).map(function (s) {
+        return '#' + s.id + ' ' + (s.title || '') + ' (' + s.reason + ')';
+      }).join('; ');
+      if (skipped.length > 6) text += '; +' + (skipped.length - 6) + ' more';
+    }
+    report.textContent = text;
+    var count = document.getElementById('batch-convert-count');
+    var noun = document.getElementById('batch-convert-noun');
+    if (count) count.textContent = data.total;
+    if (noun) noun.textContent = 'books';
+    btn.disabled = data.ready === 0;
+  }).catch(function () {
+    report.textContent = 'Could not check the selection.';
+    btn.disabled = true;
+  });
+}
+
 function confirmBatchSimple(prefix, endpoint, extraParams, failMsg, consumesScope) {
   var scope = document.getElementById(prefix + '-scope').value;
   var flashId = prefix + '-flash';
