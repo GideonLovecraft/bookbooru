@@ -169,52 +169,36 @@ function readStash(key, maxAgeMs, take) {
   return stash;
 }
 
-var _lastToast = '', _lastToastAt = 0;
-
-function showToast(text, kind) {
-  var stack = document.getElementById('toast-stack');
-  if (!stack || !text) return;
-  if (text === _lastToast && Date.now() - _lastToastAt < 600) return;
-  _lastToast = text;
-  _lastToastAt = Date.now();
-  var toast = document.createElement('div');
-  toast.className = 'toast toast-' + (kind === 'err' ? 'err' : kind === 'warn' ? 'warn' : 'ok');
-  var body = document.createElement('span');
-  body.textContent = text;
-  toast.appendChild(body);
-  var close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'toast-close';
-  close.setAttribute('aria-label', 'Dismiss');
-  close.textContent = '×';
-  close.addEventListener('click', function () { toast.remove(); });
-  toast.appendChild(close);
-  stack.appendChild(toast);
-  setTimeout(function () { toast.remove(); }, kind === 'err' ? 8000 : 4500);
-}
-window.showToast = showToast;
-
-function queueToastFromResponse(html) {
+// The book page keeps the tag result over its own add field, as monbooru did,
+// instead of the page-corner status slot.
+function queueBookTagFlash(html) {
   var d = document.createElement('div');
   d.innerHTML = html || '';
   var flash = d.querySelector('.flash');
   if (!flash) return;
-  var kind = flash.classList.contains('flash-err') ? 'err'
-    : flash.classList.contains('flash-warn') ? 'warn' : 'ok';
+  var kind = flash.classList.contains('flash-err') ? 'flash-err'
+    : flash.classList.contains('flash-warn') ? 'flash-warn' : 'flash-ok';
   try {
-    sessionStorage.setItem('bb_toast', JSON.stringify({text: flash.textContent.trim(), kind: kind, t: Date.now()}));
+    sessionStorage.setItem('book_tag_flash', JSON.stringify({h: flash.innerHTML, k: kind}));
   } catch (e) {}
 }
-window.queueToastFromResponse = queueToastFromResponse;
+window.queueBookTagFlash = queueBookTagFlash;
 
-function flashText(html) {
-  var d = document.createElement('div');
-  d.innerHTML = html || '';
-  return (d.textContent || '').trim();
-}
+document.addEventListener('DOMContentLoaded', function() {
+  var slot = document.getElementById('book-tag-flash');
+  if (!slot) return;
+  var raw = null;
+  try { raw = sessionStorage.getItem('book_tag_flash'); sessionStorage.removeItem('book_tag_flash'); } catch (e) {}
+  var q = null;
+  try { q = JSON.parse(raw); } catch (e) {}
+  if (!q || !q.h) return;
+  slot.innerHTML = '<div class="flash ' + (q.k || 'flash-ok') + '">' + q.h + '</div>';
+  if (q.k !== 'flash-err') {
+    setTimeout(function() { slot.innerHTML = ''; }, 6000);
+  }
+});
 
 function showActionFlash(html, kind) {
-  if (html) showToast(flashText(html), kind);
   var slot = document.querySelector('[data-action-flash]');
   if (!slot || !html) return;
   var cls = kind === 'err' ? 'flash-err' : 'flash-ok';
@@ -248,36 +232,9 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 document.addEventListener('DOMContentLoaded', function() {
-  if (document.querySelector('[data-action-flash]')) {
-    var stash = readStash('action_flash', stashStalenessMs, true);
-    if (stash && stash.h) showActionFlash(stash.h, stash.k);
-  }
-  try {
-    var q = JSON.parse(sessionStorage.getItem('bb_toast') || 'null');
-    sessionStorage.removeItem('bb_toast');
-    if (q && Date.now() - q.t < 10000) showToast(q.text, q.kind);
-  } catch (e) {}
-});
-
-// Inline flash fragments (tag lists, tag editors, dialogs) also pop.
-document.addEventListener('DOMContentLoaded', function() {
-  var observer = new MutationObserver(function(records) {
-    records.forEach(function(rec) {
-      rec.addedNodes.forEach(function(node) {
-        if (node.nodeType !== 1) return;
-        if (node.matches && node.matches('.flash')) {
-          showToast(node.textContent.trim(), node.classList.contains('flash-err') ? 'err'
-            : node.classList.contains('flash-warn') ? 'warn' : 'ok');
-        } else if (node.querySelectorAll) {
-          node.querySelectorAll('.flash').forEach(function(f) {
-            showToast(f.textContent.trim(), f.classList.contains('flash-err') ? 'err'
-              : f.classList.contains('flash-warn') ? 'warn' : 'ok');
-          });
-        }
-      });
-    });
-  });
-  observer.observe(document.body, {childList: true, subtree: true});
+  if (!document.querySelector('[data-action-flash]')) return;
+  var stash = readStash('action_flash', stashStalenessMs, true);
+  if (stash && stash.h) showActionFlash(stash.h, stash.k);
 });
 
 // Shown and stashed both: the same response may or may not end in a

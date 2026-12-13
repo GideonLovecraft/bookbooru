@@ -111,8 +111,8 @@
 document.addEventListener('DOMContentLoaded', function() {
   var q = new URLSearchParams(location.search);
   var msg = q.get('toast');
-  if (!msg || !window.showToast) return;
-  showToast(msg, 'ok');
+  if (!msg) return;
+  showActionFlash(msg, 'ok');
   q.delete('toast');
   var url = location.pathname + (q.toString() ? '?' + q.toString() : '');
   history.replaceState(null, '', url);
