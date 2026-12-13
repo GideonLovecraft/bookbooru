@@ -8,6 +8,7 @@ function init() {
   const statusEl = document.getElementById("ocr-status");
   const pageBtn = document.getElementById("ocr-page");
   const allBtn = document.getElementById("ocr-all");
+  const cancelBtn = document.getElementById("ocr-cancel");
   const layerBtn = document.getElementById("ocr-mode-layer");
   const textBtn = document.getElementById("ocr-mode-text");
   const hideBtn = document.getElementById("ocr-mode-hide");
@@ -16,6 +17,7 @@ function init() {
   let service = null;
   let serviceLang = "";
   let busy = false;
+  let cancelRequested = false;
   let mode = "layer";
 
   function setStatus(text) { statusEl.textContent = text; }
@@ -53,8 +55,13 @@ function init() {
           el.style.top = (b.y || 0) + "%";
           el.style.width = (b.width || 0) + "%";
           el.style.height = (b.height || 0) + "%";
-          el.style.fontSize = Math.max(5, ((b.height || 0) / 100) * (layer.clientHeight || 800)) + "px";
+          el.style.fontSize = Math.max(5, ((b.height || 0) / 100) * (layer.clientHeight || 800) * 0.78) + "px";
           layer.append(el);
+          const targetW = ((b.width || 0) / 100) * (layer.clientWidth || 600);
+          const naturalW = el.scrollWidth || 0;
+          if (targetW > 1 && naturalW > targetW * 1.02) {
+            el.style.transform = "scaleX(" + (targetW / naturalW) + ")";
+          }
         }
         layer.hidden = false;
         return;
@@ -189,20 +196,25 @@ function init() {
     if (!total) return;
     if (!confirm("OCR all " + total + " pages? This can take a while.")) return;
     busy = true;
+    cancelRequested = false;
+    cancelBtn.hidden = false;
     pageBtn.disabled = allBtn.disabled = true;
+    let stoppedAt = 0;
     try {
       for (let page = 1; page <= total; page++) {
+        if (cancelRequested) { stoppedAt = page; break; }
         setStatus("OCR page " + page + " / " + total + "…");
         const entry = await recognizePage(page);
         await persist(page, entry);
         if (visiblePages().includes(page)) refreshCurrent();
       }
-      setStatus("OCR done for " + total + " pages.");
+      setStatus(stoppedAt ? "OCR stopped at page " + stoppedAt + "." : "OCR done for " + total + " pages.");
     } catch (e) {
       console.error(e);
       setStatus("OCR stopped: " + e.message);
     } finally {
       busy = false;
+      cancelBtn.hidden = true;
       pageBtn.disabled = allBtn.disabled = false;
     }
   }
@@ -223,6 +235,12 @@ function init() {
   hideBtn.addEventListener("click", () => { mode = "hide"; refreshCurrent(); });
   pageBtn.addEventListener("click", ocrCurrent);
   allBtn.addEventListener("click", ocrAll);
+  cancelBtn.addEventListener("click", () => {
+    if (!busy) return;
+    cancelRequested = true;
+    cancelBtn.disabled = true;
+    setStatus("Stopping after the current page…");
+  });
   document.addEventListener("bb-pdf-page", refreshCurrent);
   window.addEventListener("bb-pdf-page", refreshCurrent);
 }
