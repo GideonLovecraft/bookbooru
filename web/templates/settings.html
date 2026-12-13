@@ -24,6 +24,7 @@
   <nav class="settings-nav">
     {{if .DesktopProfile}}<a href="#desktop">Desktop</a>{{end}}
     <a href="#general">General</a>
+    <a href="#tts-models">Models</a>
     <a href="#galleries">Libraries</a>
     <a href="#plugins">Plugins<span id="settings-pair-count" class="nav-count">{{with len .PluginPairing.Requests.Rows}} ({{.}}){{end}}</span></a>
     <a href="#auth">Authentication</a>
@@ -156,6 +157,32 @@
     }
   }
   </script>
+
+  <section id="tts-models" class="settings-section">
+    {{template "webui/settings_section_header" dict "Title" "Read-aloud models" "Hint" "Model files and available voices."}}
+    <div class="field">
+      <label>Model folder</label>
+      <div class="tts-model-folder">
+        <code>{{.TTSModelsPath}}</code>
+        <form hx-post="/internal/open-folder" hx-swap="none">
+          <input type="hidden" name="kind" value="models">
+          <button type="submit" class="btn-secondary">Open folder</button>
+        </form>
+      </div>
+      <p class="field-hint">Place custom TTS model files here. Kokoro is cached by the browser after its first download; TinyVoca is bundled in the binary.</p>
+    </div>
+    <div class="table-scroll">
+      <table class="stack-table">
+        <thead><tr><th>Model</th><th>Language</th><th>Size</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td class="stack-head">TinyVoca</td><td>English</td><td>8 MB</td><td>Bundled in bookbooru</td></tr>
+          <tr><td class="stack-head">Kokoro 82M</td><td>English</td><td>~90 MB CPU / ~330 MB GPU</td><td>Browser cache, downloaded on first play</td></tr>
+          <tr><td class="stack-head">Browser voices</td><td>System</td><td>0</td><td>Installed on this computer</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="field-hint">Select the active model, voice and CPU/GPU in the reader's Read aloud drawer.</p>
+  </section>
 
   <section id="galleries" class="settings-section">
     {{template "webui/settings_section_header" dict "Title" "Libraries"}}

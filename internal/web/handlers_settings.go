@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -42,6 +43,7 @@ type settingsData struct {
 	ScheduleScope      scheduleScope
 	ScheduleAutotag    scheduleAutotag
 	Stats              statsData
+	TTSModelsPath      string
 	ExecutionProviders []struct{ Name, Label string }
 	Workers            workersData
 	LocalRunning       bool
@@ -121,6 +123,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		ScheduleScope:      scheduleScopeView(cfg, taggers, base.MonloaderPaired),
 		ScheduleAutotag:    scheduleAutotagView(cfg, taggers, tagger.CurrentPool().Workers()),
 		Stats:              s.gatherStats(),
+		TTSModelsPath:      ttsModelsPath(cfg),
 		DataFree:           dataFree(cfg.Paths.DataPath),
 		ExecutionProviders: config.ExecutionProviders,
 		Workers:            workers,
@@ -779,4 +782,14 @@ func (s *Server) settingsRemovePasswordPost(w http.ResponseWriter, r *http.Reque
 	s.sessions.Clear()
 	writeInlineFlash(w, "ok", "Password removed. Authentication is now disabled.")
 	s.renderAuthPasswordOOB(w, r)
+}
+
+func ttsModelsPath(cfg *config.Config) string {
+	root := cfg.Paths.ModelPath
+	if root == "" {
+		root = filepath.Join(cfg.Paths.DataPath, "models")
+	}
+	dir := filepath.Join(root, "tts")
+	_ = os.MkdirAll(dir, 0o755)
+	return dir
 }
