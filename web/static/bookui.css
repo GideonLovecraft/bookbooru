@@ -91,7 +91,7 @@ body {
 
 /* ---------- sidebar ---------- */
 #sidebar {
-  width: 256px;
+  width: clamp(256px, 18vw, 350px);
   background: #0d1016;
   border-right: 1px solid var(--border);
   padding: 18px 14px;
