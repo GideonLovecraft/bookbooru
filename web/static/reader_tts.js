@@ -194,7 +194,9 @@ function init() {
         let cfi = "";
         try { cfi = view.getCFI(entry.index, range); } catch (e) {}
         if (!cfi) continue;
-        result.push({ text: sentence, cfi, range, words: wordsOf(sentence), block: el.tagName.toLowerCase() });
+        const anchor = range.startContainer.parentElement;
+        const heading = !!el.closest("h1,h2,h3,h4,h5,h6") || !!(anchor && anchor.closest("h1,h2,h3,h4,h5,h6,a"));
+        result.push({ text: sentence, cfi, range, words: wordsOf(sentence), block: el.tagName.toLowerCase(), heading });
       }
     }
     return result;
@@ -203,7 +205,6 @@ function init() {
   function firstVisible(sentences) {
     const current = view.lastLocation?.range;
     const currentDoc = current?.startContainer?.ownerDocument;
-    const headings = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
     let heading = -1;
     for (let i = 0; i < sentences.length; i++) {
       const s = sentences[i];
@@ -214,7 +215,7 @@ function init() {
       }
       const rect = s.range.getBoundingClientRect();
       if (!rect.width || !rect.height || rect.bottom <= 4 || rect.top >= window.innerHeight - 4) continue;
-      if (headings.has(s.block)) {
+      if (s.heading) {
         if (heading < 0) heading = i;
         continue;
       }
