@@ -627,6 +627,31 @@ a { color: var(--link); }
 .location-popover input { width: 72px; height: 30px; }
 .location-popover button { height: 30px; padding: 0 10px; }
 .location-popover #jump-info { color: var(--fg-dim); font-size: 11px; }
+.note-dialog {
+  width: min(520px, 92vw);
+  padding: 18px 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: #11151d;
+  color: var(--fg);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+}
+.note-dialog textarea {
+  width: 100%;
+  min-height: 130px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  resize: vertical;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: #0d1118;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.note-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.note-actions .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* legacy reader bar, kept for non-JS fallback */
 .reader-bar {

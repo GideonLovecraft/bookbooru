@@ -336,6 +336,11 @@ function bindSelection() {
     }, { passive: false });
     doc.addEventListener("keydown", (e) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "F")) {
+        e.preventDefault();
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true }));
+        return;
+      }
       if (["ArrowRight", "ArrowLeft", "PageDown", "PageUp", "ArrowDown", "ArrowUp", " ", "Escape", "Home", "End"].indexOf(e.key) >= 0) {
         e.preventDefault();
         document.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, bubbles: true }));
@@ -746,8 +751,8 @@ if (selectionPopup) {
       return;
     }
     if (e.target.closest("#selection-note")) {
-      const note = window.prompt("Note (optional)") || "";
-      saveSelection("#ffd54f", note);
+      hideSelectionPopup();
+      window.BookbooruAskNote((note) => saveSelection("#ffd54f", note));
     }
   });
   document.addEventListener("mousedown", (e) => {

@@ -521,21 +521,22 @@
     loadAnnotations();
     if (annotationAdd) annotationAdd.addEventListener("click", function () {
       if (!pendingSelection) return;
-      var note = window.prompt("Note (optional)") || "";
-      fetch(cfg.endpoints.annotations, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          locator_type: "rects",
-          locator: pendingSelection.locator,
-          quote: pendingSelection.quote.slice(0, 2000),
-          note: note,
-          color: "#ffd54f"
-        })
-      }).then(function (r) { return r.json(); }).then(function () {
-        pendingSelection = null;
-        annotationAdd.disabled = true;
-        loadAnnotations();
+      window.BookbooruAskNote(function (note) {
+        fetch(cfg.endpoints.annotations, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            locator_type: "rects",
+            locator: pendingSelection.locator,
+            quote: pendingSelection.quote.slice(0, 2000),
+            note: note,
+            color: "#ffd54f"
+          })
+        }).then(function (r) { return r.json(); }).then(function () {
+          pendingSelection = null;
+          annotationAdd.disabled = true;
+          loadAnnotations();
+        });
       });
     });
     annotationOpen.addEventListener("click", function () {
