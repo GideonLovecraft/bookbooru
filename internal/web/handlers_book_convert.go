@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"bookbooru/internal/book"
 	"bookbooru/internal/fb2convert"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/models"
@@ -129,14 +130,28 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 		s.renderConvertPage(w, r, img, bm, "The converted file would leave the library folder.", http.StatusBadRequest)
 		return
 	}
+	// Write the sidecar before the EPUB appears so the watcher never imports
+	// fbc's generated metadata over the operator's metadata.
+	sidecar := book.SidecarPath(target)
+	oldSidecar := book.SidecarPath(original)
+	newImg := *img
+	newImg.CanonicalPath = target
+	newImg.FileType = "epub"
+	s.writeBookSidecar(&newImg, *bm)
+	if _, err := os.Stat(sidecar); err != nil {
+		s.renderConvertPage(w, r, img, bm, "Could not write the metadata sidecar.", http.StatusInternalServerError)
+		return
+	}
 	sum, md5sum, size, err := copyConvertedAtomic(stage, target)
 	if err != nil {
+		_ = os.Remove(sidecar)
 		s.renderConvertPage(w, r, img, bm, "Could not save the EPUB: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 	var other int64
 	if err := s.db().Read.QueryRow(`SELECT id FROM images WHERE sha256 = ? AND id <> ?`, sum, img.ID).Scan(&other); err == nil {
 		_ = os.Remove(target)
+		_ = os.Remove(sidecar)
 		s.renderConvertPage(w, r, img, bm, fmt.Sprintf("That EPUB already exists as book #%d.", other), http.StatusConflict)
 		return
 	}
@@ -147,12 +162,14 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 	info, err := os.Stat(target)
 	if err != nil {
 		_ = os.Remove(target)
+		_ = os.Remove(sidecar)
 		s.renderConvertPage(w, r, img, bm, "Could not stat the EPUB.", http.StatusInternalServerError)
 		return
 	}
 	tx, err := s.db().Write.Begin()
 	if err != nil {
 		_ = os.Remove(target)
+		_ = os.Remove(sidecar)
 		s.renderConvertPage(w, r, img, bm, "Could not start the database update.", http.StatusInternalServerError)
 		return
 	}
@@ -163,12 +180,14 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 		sum, md5sum, target, folder, size, img.ID); err != nil {
 		rollback()
 		_ = os.Remove(target)
+		_ = os.Remove(sidecar)
 		s.renderConvertPage(w, r, img, bm, "Could not update the book row: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if _, err = tx.Exec(`DELETE FROM image_paths WHERE image_id = ?`, img.ID); err != nil {
 		rollback()
 		_ = os.Remove(target)
+		_ = os.Remove(sidecar)
 		s.renderConvertPage(w, r, img, bm, "Could not update image paths: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -177,13 +196,22 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 		img.ID, target, info.ModTime().Unix(), info.ModTime().Nanosecond()); err != nil {
 		rollback()
 		_ = os.Remove(target)
+		_ = os.Remove(sidecar)
 		s.renderConvertPage(w, r, img, bm, "Could not record the new path: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	if sc, statErr := os.Stat(sidecar); statErr == nil {
+		_, _ = tx.Exec(`UPDATE images SET meta_mtime = ? WHERE id = ?`,
+			float64(sc.ModTime().UnixNano())/1e9, img.ID)
+	}
 	if err = tx.Commit(); err != nil {
 		_ = os.Remove(target)
+		_ = os.Remove(sidecar)
 		s.renderConvertPage(w, r, img, bm, "Could not commit the conversion: "+err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if oldSidecar != sidecar {
+		_ = os.Remove(oldSidecar)
 	}
 	_ = gallery.Rebuild(target, s.thumbnailsPath(), img.ID, "epub")
 	_, _ = gallery.RecomputeAndStorePhash(context.Background(), s.db(), img.ID, s.thumbnailsPath())

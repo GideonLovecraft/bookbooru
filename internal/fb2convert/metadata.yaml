@@ -1,0 +1,4 @@
+document:
+  metainformation:
+    title_template: '{{ .Title }}'
+    creator_name_template: '{{- .FirstName -}}{{- if .MiddleName }} {{ .MiddleName }}{{- end -}}{{- if .LastName }} {{ .LastName }}{{- end -}}'

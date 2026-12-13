@@ -17,6 +17,9 @@ import (
 //go:embed fbc.exe
 var fbcExe []byte
 
+//go:embed metadata.yaml
+var metadataConfig []byte
+
 var (
 	toolMu   sync.Mutex
 	toolPath string
@@ -46,8 +49,26 @@ func ensureTool(baseDir string) (string, error) {
 		_ = os.Remove(tmp)
 		return "", err
 	}
+	cfg := filepath.Join(dir, "metadata.yaml")
+	if err := os.WriteFile(cfg, metadataConfig, 0o644); err != nil {
+		return "", err
+	}
 	toolPath, toolDir = exe, baseDir
 	return exe, nil
+}
+
+func ensureConfig(baseDir string) (string, error) {
+	exe, err := ensureTool(baseDir)
+	if err != nil {
+		return "", err
+	}
+	cfg := filepath.Join(filepath.Dir(exe), "metadata.yaml")
+	if _, err := os.Stat(cfg); err != nil {
+		if err := os.WriteFile(cfg, metadataConfig, 0o644); err != nil {
+			return "", err
+		}
+	}
+	return cfg, nil
 }
 
 // Convert writes an EPUB3 file at dst from the FB2 file at src. toolDir is a
@@ -57,12 +78,16 @@ func Convert(ctx context.Context, src, dst, toolDir string) error {
 	if err != nil {
 		return fmt.Errorf("unpack converter: %w", err)
 	}
+	cfg, err := ensureConfig(toolDir)
+	if err != nil {
+		return fmt.Errorf("write converter config: %w", err)
+	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
 	_ = os.Remove(dst)
 	cmd := exec.CommandContext(ctx, exe,
-		"convert", "--to", "epub3", "--output-file", dst, "--overwrite", src)
+		"-c", cfg, "convert", "--to", "epub3", "--output-file", dst, "--overwrite", src)
 	var output bytes.Buffer
 	cmd.Stdout = &output
 	cmd.Stderr = &output
