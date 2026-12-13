@@ -22,6 +22,18 @@ function init() {
 
   function setStatus(text) { statusEl.textContent = text; }
 
+  async function gpuName() {
+    try {
+      if (!navigator.gpu) return "";
+      const adapter = await navigator.gpu.requestAdapter();
+      const info = adapter && adapter.info ? adapter.info : null;
+      if (!info) return "WebGPU";
+      return info.description || info.device || info.architecture || "WebGPU";
+    } catch (e) {
+      return "WebGPU";
+    }
+  }
+
   function paragraphsFromEntry(entry) {
     const lines = (entry.boxes || []).filter((l) => (l.text || "").trim());
     if (!lines.length) {
@@ -206,7 +218,12 @@ function init() {
     await s.initialize();
     service = s;
     serviceLang = lang;
-    setStatus("PaddleOCR ready · " + (gpu ? "text GPU / layout CPU" : "CPU") + ".");
+    if (gpu) {
+      const name = await gpuName();
+      setStatus("PaddleOCR ready · text GPU" + (name ? " (" + name + ")" : "") + " · layout CPU.");
+    } else {
+      setStatus("PaddleOCR ready · CPU.");
+    }
     return service;
   }
 
@@ -325,9 +342,9 @@ function init() {
     loadSaved();
   });
   closeBtn.addEventListener("click", () => {
+    // Keep the OCR service and its compiled models alive for this reader session.
     panel.hidden = true;
     document.body.classList.remove("ocr-open");
-    if (service) { try { service.destroy(); } catch (e) {} service = null; serviceLang = ""; }
   });
   layerBtn.addEventListener("click", () => { mode = "layer"; refreshCurrent(); });
   textBtn.addEventListener("click", () => { mode = "text"; refreshCurrent(); });

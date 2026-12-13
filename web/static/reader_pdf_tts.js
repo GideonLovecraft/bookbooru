@@ -116,7 +116,7 @@ function init() {
           }
         },
       });
-      setStatus("Kokoro English ready.");
+      setStatus("Kokoro English ready on WebGPU.");
       return state.en;
     })();
     try { return await state.enPromise; } catch (e) { state.enPromise = null; throw e; }
@@ -132,7 +132,7 @@ function init() {
       const { KokoroRu } = await import("/static/kokoro_ru.js");
       state.ru = new KokoroRu(settings.voice);
       await state.ru.init((text) => setStatus(text));
-      setStatus("Kokoro-ru ready.");
+      setStatus("Kokoro-ru ready on WebGPU.");
       return state.ru;
     })();
     try { return await state.ruPromise; } catch (e) { state.ruPromise = null; throw e; }
