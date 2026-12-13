@@ -423,7 +423,7 @@ a { color: var(--link); }
 .thumb-checkbox { top: 9px; left: 9px; }
 
 /* ---------- book page ---------- */
-#book-page { max-width: 1120px; padding: 0 34px 90px; }
+#book-page { max-width: none; padding: 0 34px 90px; }
 .book-topbar { margin-bottom: 6px; }
 .book-hero {
   display: grid;
@@ -1393,7 +1393,7 @@ dialog { color: var(--fg); }
 .book-progress-label { color: var(--fg-dim); font-size: 11px; white-space: nowrap; }
 .book-body-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 468px);
   gap: 34px;
   align-items: start;
 }
@@ -1402,15 +1402,34 @@ dialog { color: var(--fg); }
 .book-rail .book-section:first-child { margin-top: 0; border-top: 0; }
 .book-stat-line { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .book-stats-inline {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
   margin: 0 0 12px;
-  color: var(--fg-dim);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.book-stats-inline span { color: var(--fg-dim); }
+.book-stats-key { color: var(--fg-dim); }
+.book-stats-value { color: var(--fg); font-size: 12px; font-weight: 600; }
 .book-path { overflow-wrap: anywhere; font-size: 11px; }
 @media (max-width: 980px) {
   .book-body-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .book-rail { display: grid; grid-template-columns: minmax(0, 1fr); }
 }
+
+.book-section > summary { cursor: pointer; color: var(--fg-dim); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.book-section > summary::marker { color: var(--fg-dim); }
+.book-section-count { margin-left: 5px; color: var(--fg-dim); font-weight: 400; letter-spacing: 0; }
+
+.book-section {
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.book-hero { margin: 4px 0 14px; }
+.book-rail .book-rel-grid {
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 12px;
+}
+.book-rail .book-rel-title { font-size: 12px; }
+.book-rail .book-rel-meta { font-size: 10px; }

@@ -13,6 +13,9 @@
   </div>
   {{if .Notice}}<div class="flash flash-ok">{{.Notice}}</div>{{end}}
 
+  <div class="book-body-grid">
+  <div class="book-main-col">
+
   <div class="book-hero">
     <div class="book-cover">
       <img src="/thumbnails/{{.ActiveGallery}}/{{.Image.ID}}.jpg" alt="{{.Book.Title}}">
@@ -90,9 +93,6 @@
     </div>
   </div>
 
-  <div class="book-body-grid">
-  <div class="book-main-col">
-
   <section class="book-section book-tag-add-section">
     <h2>Tags</h2>
     <div id="book-tag-flash" class="book-tag-flash" role="status"></div>
@@ -106,8 +106,8 @@
   </section>
 
   {{if .Bookmarks}}
-  <section class="book-section" id="bookmarks">
-    <h2>Bookmarks</h2>
+  <details class="book-section" id="bookmarks">
+    <summary>Bookmarks <span class="book-section-count">{{len .Bookmarks}}</span></summary>
     <div class="book-bookmark-list">
       {{range .Bookmarks}}
       <a class="book-bookmark" href="/read/{{$.Image.ID}}?bookmark={{.ID}}">
@@ -116,7 +116,7 @@
       </a>
       {{end}}
     </div>
-  </section>
+  </details>
   {{end}}
 
   {{if .Book.Summary}}
@@ -126,8 +126,8 @@
   </section>
   {{end}}
 
-  <section class="book-section" id="reviews">
-    <h2>Reviews</h2>
+  <details class="book-section" id="reviews">
+    <summary>Reviews</summary>
     {{range .Reviews}}
     <article class="book-review">
       <div class="book-review-head">
@@ -156,14 +156,14 @@
       <label>Review<textarea name="body" rows="3" placeholder="What did you think?"></textarea></label>
       <button type="submit" class="btn-secondary">Save review</button>
     </form>
-  </section>
+  </details>
 
   </div>
   <aside class="book-rail">
     <section class="book-section book-details book-rail-section">
       <h2>Details</h2>
       {{if or .Book.Words .Book.Characters}}
-      <p class="book-stats-inline"><span>Words \ Symbols \ Pages</span> — {{commaInt .Book.Words}} \ {{commaInt .Book.Characters}} \ {{commaInt (stdPages .Book.Characters .Book.Words)}}</p>
+      <p class="book-stats-inline"><span class="book-stats-key">Words \ Symbols \ Pages</span> <span class="book-stats-value">— {{commaInt .Book.Words}} \ {{commaInt .Book.Characters}} \ {{commaInt (stdPages .Book.Characters .Book.Words)}}</span></p>
       {{end}}
       <dl>
         <dt>Book ID</dt><dd>{{.Image.ID}}</dd>
