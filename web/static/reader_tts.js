@@ -28,8 +28,9 @@ function init() {
     settings = { ...settings, ...(JSON.parse(savedSettings || "{}")) };
   } catch (e) {}
   const bookLanguage = String(window.BOOKBOORU_READER?.language || "").toLowerCase();
-  if (!savedSettings && bookLanguage && !bookLanguage.startsWith("en")) {
-    settings.model = "system";
+  if (!savedSettings && bookLanguage.startsWith("ru")) {
+    settings.model = "kokoro-ru";
+    settings.voice = "sveta";
   }
   const state = {
     runId: 0,
@@ -76,7 +77,19 @@ function init() {
   function fillVoices() {
     const model = modelSel.value;
     voiceSel.innerHTML = "";
-    if (model === "kokoro") {
+    if (model === "kokoro-ru") {
+      for (const [id, label] of [
+        ["sveta", "Sveta · RU female"],
+        ["masha", "Masha · RU female"],
+        ["dima", "Dima · RU male"],
+      ]) {
+        const o = document.createElement("option");
+        o.value = id; o.textContent = label;
+        voiceSel.append(o);
+      }
+      if (!voiceSel.querySelector(`option[value="${settings.voice}"]`)) settings.voice = "sveta";
+      voiceSel.value = settings.voice;
+    } else if (model === "kokoro") {
       for (const [id, label] of [
         ["af_heart", "Heart · US female"],
         ["af_bella", "Bella · US female"],
@@ -116,7 +129,7 @@ function init() {
   }
 
   function configure() {
-    modelSel.value = settings.model === "system" ? "system" : "kokoro";
+    modelSel.value = settings.model === "kokoro-ru" ? "kokoro-ru" : "kokoro";
     speedInput.value = String(settings.speed || 1);
     speedValue.textContent = Number(speedInput.value).toFixed(2) + "×";
     pitchInput.value = String(Number(settings.pitch) || 0);
@@ -124,9 +137,9 @@ function init() {
     volumeInput.value = String(settings.volume ?? 1);
     volumeValue.textContent = Math.round(Number(volumeInput.value) * 100) + "%";
     fillVoices();
-    if (modelSel.value === "kokoro") setStatus("Kokoro 82M runs on the GPU; downloads once, then cached.");
-    else setStatus("Uses the voices installed in this browser.");
-    pitchInput.disabled = modelSel.value === "kokoro";
+    if (modelSel.value === "kokoro-ru") setStatus("Kokoro-ru runs on the GPU; local model.");
+    else setStatus("Kokoro 82M runs on the GPU; downloads once, then cached.");
+    pitchInput.disabled = true;
   }
 
   function currentEntry() {
@@ -250,6 +263,24 @@ function init() {
     return state.kokoroPromise;
   }
 
+  async function ensureKokoroRu() {
+    if (state.kokoroRuPromise && state.kokoroRuVoice === settings.voice) return state.kokoroRuPromise;
+    state.kokoroRuVoice = settings.voice;
+    state.kokoroRuPromise = (async () => {
+      setStatus("Loading Kokoro-ru…");
+      const { KokoroRu } = await import("/static/kokoro_ru.js");
+      state.kokoroRu = new KokoroRu(settings.voice);
+      await state.kokoroRu.init((text) => setStatus(text));
+      setStatus("Kokoro-ru ready.");
+    })();
+    try { await state.kokoroRuPromise; } catch (e) { state.kokoroRuPromise = null; throw e; }
+    return state.kokoroRuPromise;
+  }
+
+  async function synthesizeKokoroRu(text) {
+    return state.kokoroRu.speak(text, settings.speed);
+  }
+
   async function synthesizeKokoro(text) {
     const audio = await state.kokoro.generate(text, { voice: settings.voice, speed: settings.speed });
     return { audio: audio.audio, rate: audio.sampling_rate || 24000 };
@@ -346,13 +377,11 @@ function init() {
     if (run !== state.runId) return false;
     await highlight(sentence.cfi);
     setStatus("Speaking…");
-    if (modelSel.value === "system") {
-      await speakSystem(sentence.text, sentence.words, run);
-    } else {
-      const result = await synthesizeKokoro(sentence.text);
-      if (!result || !result.audio || run !== state.runId) return false;
-      await playAudio(result.audio, sentence.words, run, result.rate);
-    }
+    const result = modelSel.value === "kokoro-ru"
+      ? await synthesizeKokoroRu(sentence.text)
+      : await synthesizeKokoro(sentence.text);
+    if (!result || !result.audio || run !== state.runId) return false;
+    await playAudio(result.audio, sentence.words, run, result.rate);
     return run === state.runId;
   }
 
@@ -401,9 +430,10 @@ function init() {
     const entry = currentEntry();
     state.startSection = entry ? entry.index : -1;
     playBtn.textContent = "Pause";
-    if (modelSel.value === "kokoro") {
+    if (modelSel.value === "kokoro" || modelSel.value === "kokoro-ru") {
       try {
-        await ensureKokoro();
+        if (modelSel.value === "kokoro-ru") await ensureKokoroRu();
+        else await ensureKokoro();
       } catch (e) {
         setStatus("Could not load model: " + e.message);
         state.running = false;

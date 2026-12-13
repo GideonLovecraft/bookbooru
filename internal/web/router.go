@@ -637,6 +637,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /settings/galleries/{name}/rename", s.settingsGalleryRenamePost)
 	rt.write("POST /settings/galleries/{name}/delete", s.settingsGalleryDeletePost)
 	rt.write("POST /settings/galleries/{name}/default", s.settingsGalleryDefaultPost)
+	rt.free("GET /models/", s.modelsFileHandler)
 	rt.free("GET /settings/galleries/{name}/export", s.settingsGalleryExport)
 	rt.write("POST /settings/galleries/{name}/import", s.settingsGalleryImport)
 

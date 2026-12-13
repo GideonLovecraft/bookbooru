@@ -789,7 +789,9 @@ func ttsModelsPath(cfg *config.Config) string {
 	if root == "" {
 		root = filepath.Join(cfg.Paths.DataPath, "models")
 	}
-	dir := filepath.Join(root, "tts")
-	_ = os.MkdirAll(dir, 0o755)
-	return dir
+	_ = os.MkdirAll(root, 0o755)
+	for _, name := range []string{"kokoro-en", "kokoro-ru", "chatterbox", "silero"} {
+		_ = os.MkdirAll(filepath.Join(root, name), 0o755)
+	}
+	return root
 }
