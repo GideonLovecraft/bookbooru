@@ -126,12 +126,11 @@
   </section>
   {{end}}
 
-  <details class="book-section" id="reviews">
-    <summary>Reviews</summary>
+  <section class="book-section" id="reviews">
+    <h2>My notes</h2>
     {{range .Reviews}}
     <article class="book-review">
       <div class="book-review-head">
-        <span class="book-review-stars">{{if .Rating}}{{.Rating}}/5{{else}}No rating{{end}}</span>
         <span class="book-review-date">{{.CreatedAt}}</span>
         <form method="post" action="/books/{{$.Image.ID}}/reviews/{{.ID}}/delete">
           <button type="submit" class="btn-link-danger">Delete</button>
@@ -140,30 +139,24 @@
       {{if .Body}}<p>{{.Body}}</p>{{end}}
     </article>
     {{else}}
-    <p class="field-hint">No reviews yet.</p>
+    <p class="field-hint">No notes yet.</p>
     {{end}}
     <form method="post" action="/books/{{.Image.ID}}/reviews" class="review-form">
-      <label>Rating
-        <select name="rating">
-          <option value="0">No rating</option>
-          <option value="1">1 / 5</option>
-          <option value="2">2 / 5</option>
-          <option value="3">3 / 5</option>
-          <option value="4">4 / 5</option>
-          <option value="5">5 / 5</option>
-        </select>
-      </label>
-      <label>Review<textarea name="body" rows="3" placeholder="What did you think?"></textarea></label>
-      <button type="submit" class="btn-secondary">Save review</button>
+      <label>Note<textarea name="body" rows="3" placeholder="Note about this book"></textarea></label>
+      <button type="submit" class="btn-secondary">Save note</button>
     </form>
-  </details>
+  </section>
 
   </div>
   <aside class="book-rail">
     <section class="book-section book-details book-rail-section">
       <h2>Details</h2>
       {{if or .Book.Words .Book.Characters}}
-      <p class="book-stats-inline"><span class="book-stats-key">Words \ Symbols \ Pages</span> <span class="book-stats-value">— {{commaInt .Book.Words}} \ {{commaInt .Book.Characters}} \ {{commaInt (stdPages .Book.Characters .Book.Words)}}</span></p>
+      <div class="book-stats-grid">
+        <div><span>Words</span><strong>{{commaInt .Book.Words}}</strong></div>
+        <div><span>Symbols</span><strong>{{commaInt .Book.Characters}}</strong></div>
+        <div><span>Pages</span><strong>{{commaInt (stdPages .Book.Characters .Book.Words)}}</strong></div>
+      </div>
       {{end}}
       <dl>
         <dt>Book ID</dt><dd>{{.Image.ID}}</dd>
