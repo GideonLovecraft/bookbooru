@@ -20,6 +20,12 @@ window.BookReaderScroll = function () {
   var contextMenu = document.getElementById("reader-context-menu");
   var ctxBookmark = document.getElementById("ctx-bookmark");
   var ctxCopy = document.getElementById("ctx-copy");
+  var ctxGoogle = document.getElementById("ctx-google");
+  var ctxOxford = document.getElementById("ctx-oxford");
+  var locationPopover = document.getElementById("location-popover");
+  var jumpForm = document.getElementById("jump-form");
+  var jumpPage = document.getElementById("jump-page");
+  var jumpInfo = document.getElementById("jump-info");
   var contextQuote = "";
   var tocPanel = document.getElementById("toc-panel");
   var tocList = document.getElementById("toc-list");
@@ -33,6 +39,22 @@ window.BookReaderScroll = function () {
     return Math.min(1, Math.max(0, window.scrollY / max));
   }
 
+  if (progressLabel) progressLabel.addEventListener("click", function () {
+    if (locationPopover) locationPopover.hidden = !locationPopover.hidden;
+  });
+  if (jumpForm) jumpForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pct = Math.max(0, Math.min(100, Number(jumpPage.value) || 0));
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    window.scrollTo(0, max * pct / 100);
+    if (locationPopover) locationPopover.hidden = true;
+  });
+  document.addEventListener("mousedown", function (e) {
+    if (locationPopover && !locationPopover.hidden &&
+        !locationPopover.contains(e.target) && e.target !== progressLabel) {
+      locationPopover.hidden = true;
+    }
+  });
   if (displayBtn) displayBtn.addEventListener("click", function () { displayDialog.showModal(); });
   if (displayClose) displayClose.addEventListener("click", function () { displayDialog.close(); });
   if (fontInc) fontInc.addEventListener("click", function () {
@@ -79,6 +101,8 @@ window.BookReaderScroll = function () {
     var fill = document.getElementById("reader-progress-fill");
     if (fill) fill.style.width = (Math.max(0, Math.min(1, value)) * 100) + "%";
     if (readerSlider) readerSlider.value = String(Math.round(value * 100));
+    if (jumpPage) { jumpPage.max = "100"; jumpPage.value = String(Math.round(value * 100)); }
+    if (jumpInfo) jumpInfo.textContent = "% of book";
     if (Date.now() - lastSave > 1500) {
       lastSave = Date.now();
       saveProgress(false);
@@ -243,8 +267,8 @@ window.BookReaderScroll = function () {
     e.preventDefault();
     contextQuote = window.getSelection() ? window.getSelection().toString().trim() : "";
     if (contextMenu) {
-      contextMenu.style.left = Math.max(8, Math.min(window.innerWidth - 190, e.clientX)) + "px";
-      contextMenu.style.top = Math.max(8, Math.min(window.innerHeight - 90, e.clientY)) + "px";
+      contextMenu.style.left = Math.max(8, Math.min(window.innerWidth - 250, e.clientX)) + "px";
+      contextMenu.style.top = Math.max(8, Math.min(window.innerHeight - 220, e.clientY)) + "px";
       contextMenu.hidden = false;
     }
   });
@@ -254,6 +278,15 @@ window.BookReaderScroll = function () {
   });
   if (ctxCopy) ctxCopy.addEventListener("click", function () {
     if (contextQuote && navigator.clipboard) navigator.clipboard.writeText(contextQuote).catch(function () {});
+    hideReaderContext();
+  });
+  if (ctxGoogle) ctxGoogle.addEventListener("click", function () {
+    if (contextQuote) window.open("https://www.google.com/search?q=" + encodeURIComponent(contextQuote), "_blank", "noopener");
+    hideReaderContext();
+  });
+  if (ctxOxford) ctxOxford.addEventListener("click", function () {
+    // Placeholder: dictionary endpoint is wired, exact Oxford integration comes later.
+    if (contextQuote) window.open("https://www.oxfordlearnersdictionaries.com/search/english/?q=" + encodeURIComponent(contextQuote), "_blank", "noopener");
     hideReaderContext();
   });
   document.addEventListener("mousedown", function (e) {

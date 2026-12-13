@@ -77,6 +77,15 @@
   {{end}}
   {{end}}
 
+  <div id="location-popover" class="location-popover" hidden>
+    <form id="jump-form">
+      <label for="jump-page">Page</label>
+      <input id="jump-page" type="number" min="1" value="1">
+      <button type="submit">Go</button>
+      <span id="jump-info"></span>
+    </form>
+  </div>
+
   <footer class="reader-navbar">
     {{if eq .Image.FileType "pdf"}}<button id="pdf-prev" type="button" class="reader-icon-btn" title="Previous page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{else if eq .Image.FileType "epub"}}<button id="epub-prev" type="button" class="reader-icon-btn" title="Previous page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{end}}
     <button id="reader-progress" type="button" class="reader-percent">{{.ProgressLabel}}</button>
@@ -106,7 +115,13 @@
       <div class="reader-setting">
         <label for="font-family">Font</label>
         <select id="font-family">
-          <option value="Georgia, 'Times New Roman', serif" selected>Georgia</option>
+          <option value="" selected>Book default</option>
+          <option value="serif">Serif</option>
+          <option value="system-ui, sans-serif">Sans serif</option>
+          <option value="Roboto, sans-serif">Roboto</option>
+          <option value="cursive">Cursive</option>
+          <option value="monospace">Monospace</option>
+          <option value="Georgia, 'Times New Roman', serif">Georgia</option>
           <option value="'Times New Roman', serif">Times New Roman</option>
           <option value="'Segoe UI', sans-serif">Segoe UI</option>
           <option value="Arial, sans-serif">Arial</option>
@@ -175,6 +190,8 @@
   <div id="reader-context-menu" class="reader-context-menu" hidden>
     <button id="ctx-bookmark" type="button">Add bookmark</button>
     <button id="ctx-copy" type="button">Copy text</button>
+    <button id="ctx-google" type="button">Search Google</button>
+    <button id="ctx-oxford" type="button">Oxford Dictionary (placeholder)</button>
   </div>
 
   <div id="selection-popup" class="selection-popup" hidden>

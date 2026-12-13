@@ -524,6 +524,15 @@ type relatedBook struct {
 	Year     string
 }
 
+type bookBookmark struct {
+	ID          int64
+	LocatorType string
+	Locator     string
+	Note        string
+	Page        string
+	CreatedAt   string
+}
+
 type bookPageData struct {
 	baseData
 	Image       models.Image
@@ -531,6 +540,7 @@ type bookPageData struct {
 	Tags        []models.ImageTag
 	Collections []models.Collection
 	Reviews     []models.BookReview
+	Bookmarks   []bookBookmark
 	SameAuthor  []relatedBook
 	SameSeries  []relatedBook
 	SameYear    []relatedBook
@@ -564,6 +574,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		Tags:        imageTags,
 		Collections: collections,
 		Reviews:     s.bookReviews(img.ID),
+		Bookmarks:   s.bookBookmarks(img.ID),
 		SameAuthor:  s.relatedBooks("author", book.Author, img.ID),
 		SameSeries:  s.relatedBooks("series", book.Series, img.ID),
 		SameYear:    s.relatedBooks("year", year, img.ID),
@@ -571,6 +582,34 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		Filename:    filename,
 		SidebarURL:  buildSidebarURL("", []int64{img.ID}),
 	})
+}
+
+func (s *Server) bookBookmarks(id int64) []bookBookmark {
+	rows, err := s.db().Read.Query(
+		`SELECT id, locator_type, locator, note, created_at FROM book_bookmarks
+		 WHERE image_id = ? ORDER BY created_at DESC`, id)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	out := []bookBookmark{}
+	for rows.Next() {
+		var b bookBookmark
+		if err := rows.Scan(&b.ID, &b.LocatorType, &b.Locator, &b.Note, &b.CreatedAt); err != nil {
+			break
+		}
+		if b.LocatorType == "page" {
+			b.Page = "p. " + b.Locator
+		} else if b.LocatorType == "scroll" {
+			if p, err := strconv.ParseFloat(b.Locator, 64); err == nil {
+				b.Page = fmt.Sprintf("%.0f%%", p*100)
+			}
+		} else if i := strings.Index(b.Note, " · "); i > 0 && strings.HasPrefix(b.Note, "p. ") {
+			b.Page = b.Note[:i]
+		}
+		out = append(out, b)
+	}
+	return out
 }
 
 // relatedBooks finds other books sharing one bibliographic field. The field

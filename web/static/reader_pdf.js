@@ -32,6 +32,10 @@
   var findNext = document.getElementById("find-next");
   var findCount = document.getElementById("find-count");
   var readerSlider = document.getElementById("reader-slider");
+  var locationPopover = document.getElementById("location-popover");
+  var jumpForm = document.getElementById("jump-form");
+  var jumpPage = document.getElementById("jump-page");
+  var jumpInfo = document.getElementById("jump-info");
   var displayBtn = document.getElementById("display-btn");
   var displayDialog = document.getElementById("display-dialog");
   var displayClose = document.getElementById("display-close");
@@ -39,6 +43,8 @@
   var contextMenu = document.getElementById("reader-context-menu");
   var ctxBookmark = document.getElementById("ctx-bookmark");
   var ctxCopy = document.getElementById("ctx-copy");
+  var ctxGoogle = document.getElementById("ctx-google");
+  var ctxOxford = document.getElementById("ctx-oxford");
   var contextTarget = null;
   var doc = null;
   var pageNum = 1;
@@ -87,6 +93,8 @@
       pageLabel.textContent = (shown === pageNum ? String(pageNum) : pageNum + "–" + shown) + " / " + numPages + " · " + pct + "%";
     }
     if (pageInput) pageInput.value = String(pageNum);
+    if (jumpPage && numPages) { jumpPage.max = String(numPages); jumpPage.value = String(pageNum); }
+    if (jumpInfo && numPages) jumpInfo.textContent = "of " + numPages;
     if (progressLabel && Date.now() >= findLockUntil) {
       progressLabel.textContent = pct + "%";
     }
@@ -228,6 +236,20 @@
   if (prev) prev.addEventListener("click", function () { step(-1); });
   if (next) next.addEventListener("click", function () { step(1); });
 
+  if (progressLabel) progressLabel.addEventListener("click", function () {
+    if (locationPopover) locationPopover.hidden = !locationPopover.hidden;
+  });
+  if (jumpForm) jumpForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var n = parseInt(jumpPage.value, 10);
+    if (n > 0) { render(n); if (locationPopover) locationPopover.hidden = true; }
+  });
+  document.addEventListener("mousedown", function (e) {
+    if (locationPopover && !locationPopover.hidden &&
+        !locationPopover.contains(e.target) && e.target !== progressLabel) {
+      locationPopover.hidden = true;
+    }
+  });
   if (readerSlider) readerSlider.addEventListener("input", function () {
     if (!numPages) return;
     render(Math.max(1, Math.round(numPages * Number(readerSlider.value) / 100)));
@@ -543,8 +565,8 @@
       var quote = sel ? sel.toString().trim() : "";
       contextTarget = { page: pageNum, quote: quote };
       if (contextMenu) {
-        contextMenu.style.left = Math.max(8, Math.min(window.innerWidth - 190, e.clientX)) + "px";
-        contextMenu.style.top = Math.max(8, Math.min(window.innerHeight - 90, e.clientY)) + "px";
+        contextMenu.style.left = Math.max(8, Math.min(window.innerWidth - 250, e.clientX)) + "px";
+        contextMenu.style.top = Math.max(8, Math.min(window.innerHeight - 220, e.clientY)) + "px";
         contextMenu.hidden = false;
       }
     });
@@ -556,6 +578,19 @@
   if (ctxCopy) ctxCopy.addEventListener("click", function () {
     if (contextTarget && contextTarget.quote && navigator.clipboard) {
       navigator.clipboard.writeText(contextTarget.quote).catch(function () {});
+    }
+    if (contextMenu) contextMenu.hidden = true;
+  });
+  if (ctxGoogle) ctxGoogle.addEventListener("click", function () {
+    if (contextTarget && contextTarget.quote) {
+      window.open("https://www.google.com/search?q=" + encodeURIComponent(contextTarget.quote), "_blank", "noopener");
+    }
+    if (contextMenu) contextMenu.hidden = true;
+  });
+  if (ctxOxford) ctxOxford.addEventListener("click", function () {
+    // Placeholder: dictionary endpoint is wired, exact Oxford integration comes later.
+    if (contextTarget && contextTarget.quote) {
+      window.open("https://www.oxfordlearnersdictionaries.com/search/english/?q=" + encodeURIComponent(contextTarget.quote), "_blank", "noopener");
     }
     if (contextMenu) contextMenu.hidden = true;
   });

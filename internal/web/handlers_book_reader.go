@@ -79,6 +79,20 @@ func (s *Server) bookReaderHandler(w http.ResponseWriter, r *http.Request) {
 	_ = s.db().Read.QueryRow(
 		`SELECT locator_type, locator, percent FROM book_progress WHERE image_id = ?`, img.ID,
 	).Scan(&locatorType, &locator, &percent)
+	if bookmarkID, err := strconv.ParseInt(r.URL.Query().Get("bookmark"), 10, 64); err == nil && bookmarkID > 0 {
+		var bType, bLocator string
+		if err := s.db().Read.QueryRow(
+			`SELECT locator_type, locator FROM book_bookmarks WHERE id = ? AND image_id = ?`,
+			bookmarkID, img.ID,
+		).Scan(&bType, &bLocator); err == nil {
+			locatorType, locator = bType, bLocator
+			if bType == "scroll" {
+				if p, err := strconv.ParseFloat(bLocator, 64); err == nil {
+					percent = p
+				}
+			}
+		}
+	}
 
 	bookmarks := []map[string]any{}
 	rows, err := s.db().Read.Query(

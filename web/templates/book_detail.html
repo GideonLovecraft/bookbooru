@@ -74,6 +74,20 @@
     </dl>
   </details>
 
+  {{if .Bookmarks}}
+  <section class="book-section" id="bookmarks">
+    <h2>Bookmarks</h2>
+    <div class="book-bookmark-list">
+      {{range .Bookmarks}}
+      <a class="book-bookmark" href="/read/{{$.Image.ID}}?bookmark={{.ID}}">
+        <span class="book-bookmark-page">{{if .Page}}{{.Page}}{{else}}bookmark{{end}}</span>
+        <span class="book-bookmark-note">{{if .Note}}{{.Note}}{{else}}Bookmark{{end}}</span>
+      </a>
+      {{end}}
+    </div>
+  </section>
+  {{end}}
+
   {{if .Book.Summary}}
   <section class="book-section">
     <h2>Summary</h2>

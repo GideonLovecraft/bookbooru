@@ -42,6 +42,8 @@ const selectionNote = document.getElementById("selection-note");
 const contextMenu = document.getElementById("reader-context-menu");
 const ctxBookmark = document.getElementById("ctx-bookmark");
 const ctxCopy = document.getElementById("ctx-copy");
+const ctxGoogle = document.getElementById("ctx-google");
+const ctxOxford = document.getElementById("ctx-oxford");
 const findToggle = document.getElementById("find-toggle");
 const findBar = document.getElementById("find-bar");
 const findClose = document.getElementById("find-close");
@@ -50,6 +52,10 @@ const findNext = document.getElementById("find-next");
 const findCount = document.getElementById("find-count");
 const readerSlider = document.getElementById("reader-slider");
 const chapterLabel = document.getElementById("reader-chapter");
+const locationPopover = document.getElementById("location-popover");
+const jumpForm = document.getElementById("jump-form");
+const jumpPage = document.getElementById("jump-page");
+const jumpInfo = document.getElementById("jump-info");
 const fontSizeValue = document.getElementById("font-size-value");
 const lineHeightInput = document.getElementById("line-height");
 const lineHeightValue = document.getElementById("line-height-value");
@@ -71,11 +77,11 @@ let pendingSelection = null;
 let annotations = cfg.annotations || [];
 const annotationColors = new Map(annotations.map((a) => [a.locator, a.color || "#ffd54f"]));
 
-const SETTINGS_KEY = "bb-reader-settings:" + cfg.id;
+const SETTINGS_KEY = "bb-reader-settings";
 let settings = {
   theme: "night",
   fontPercent: 100,
-  fontFamily: "Georgia, 'Times New Roman', serif",
+  fontFamily: "",
   lineHeight: 1.65,
   margin: 4,
   maxWidth: 720,
@@ -139,12 +145,12 @@ function applyStyles() {
   if (!view || !view.renderer) return;
   const renderer = view.renderer;
   const t = theme();
-  const family = settings.fontFamily || "Georgia, 'Times New Roman', serif";
+  const family = settings.fontFamily;
   const css = `
     html, body {
       background: ${t.bg} !important;
       color: ${t.fg} !important;
-      font-family: ${family} !important;
+      ${family ? `font-family: ${family} !important;` : ""}
       font-size: ${settings.fontPercent}% !important;
       line-height: ${settings.lineHeight} !important;
       padding: 0 ${settings.margin}% !important;
@@ -191,6 +197,13 @@ function updateChrome(detail) {
   if (pageInput && totalLocations) {
     pageInput.max = String(totalLocations);
     pageInput.value = String(currentLocation);
+  }
+  if (jumpPage && totalLocations) {
+    jumpPage.max = String(totalLocations);
+    jumpPage.value = String(currentLocation);
+  }
+  if (jumpInfo && totalLocations) {
+    jumpInfo.textContent = "of " + totalLocations;
   }
   if (progressLabel) progressLabel.textContent = Math.round(pct * 100) + "%";
   if (progressFill) progressFill.style.width = pct * 100 + "%";
@@ -287,8 +300,8 @@ function hideContextMenu() {
 function showContextMenu(x, y, target) {
   if (!contextMenu) return;
   contextTarget = target;
-  const left = isFinite(x) ? Math.max(8, Math.min(window.innerWidth - 190, x)) : 40;
-  const top = isFinite(y) ? Math.max(8, Math.min(window.innerHeight - 90, y)) : 80;
+  const left = isFinite(x) ? Math.max(8, Math.min(window.innerWidth - 250, x)) : 40;
+  const top = isFinite(y) ? Math.max(8, Math.min(window.innerHeight - 220, y)) : 80;
   contextMenu.style.left = left + "px";
   contextMenu.style.top = top + "px";
   contextMenu.hidden = false;
@@ -296,10 +309,12 @@ function showContextMenu(x, y, target) {
 
 function addBookmarkAt(locator, locatorType, quote) {
   if (!locator) return;
+  const pageLabel = totalLocations ? `p. ${currentLocation} / ${totalLocations}` : "";
+  const note = [pageLabel, (quote || "").slice(0, 140)].filter(Boolean).join(" · ");
   fetch(cfg.endpoints.bookmarks, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ locator_type: locatorType || "cfi", locator: locator, note: (quote || "").slice(0, 140) })
+    body: JSON.stringify({ locator_type: locatorType || "cfi", locator: locator, note: note })
   }).then(loadBookmarks).then(() => {
     if (progressLabel) {
       progressLabel.textContent = "Bookmark added";
@@ -314,6 +329,11 @@ function bindSelection() {
   for (const { index, doc } of contents) {
     if (!doc || doc.__bbSelectionBound) continue;
     doc.__bbSelectionBound = true;
+    doc.addEventListener("wheel", (e) => {
+      if (settings.scrolled) return;
+      e.preventDefault();
+      if (e.deltaY > 0) view.next(); else view.prev();
+    }, { passive: false });
     doc.addEventListener("keydown", (e) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (["ArrowRight", "ArrowLeft", "PageDown", "PageUp", "ArrowDown", "ArrowUp", " ", "Escape", "Home", "End"].indexOf(e.key) >= 0) {
@@ -381,7 +401,7 @@ function renderToc() {
       b.textContent = item.label || item.href || "";
       b.addEventListener("click", () => {
         view.goTo(item.href);
-        if (tocPanel) tocPanel.hidden = true;
+        setTocOpen(false);
       });
       tocList.append(b);
       if (item.subitems) walk(item.subitems, depth + 1);
@@ -628,16 +648,21 @@ if (findForm) findForm.addEventListener("submit", async (e) => {
 });
 if (findNext) findNext.addEventListener("click", () => showSearchResult(searchIndex + 1));
 if (findPrev) findPrev.addEventListener("click", () => showSearchResult(searchIndex - 1));
+function setTocOpen(open) {
+  if (!tocPanel) return;
+  tocPanel.hidden = !open;
+  document.body.classList.toggle("toc-open", open);
+}
 if (tocBtn) tocBtn.addEventListener("click", () => {
   renderToc();
-  tocPanel.hidden = false;
+  setTocOpen(true);
 });
-if (tocClose) tocClose.addEventListener("click", () => { tocPanel.hidden = true; });
+if (tocClose) tocClose.addEventListener("click", () => setTocOpen(false));
 document.addEventListener("mousedown", (e) => {
   if (!tocPanel || tocPanel.hidden) return;
   if (tocPanel.contains(e.target)) return;
   if (e.target.closest && e.target.closest("#toc-btn")) return;
-  tocPanel.hidden = true;
+  setTocOpen(false);
 });
 if (bookmarksBtn) bookmarksBtn.addEventListener("click", () => {
   loadBookmarks();
@@ -655,9 +680,45 @@ if (ctxCopy) ctxCopy.addEventListener("click", () => {
   }
   hideContextMenu();
 });
+if (ctxGoogle) ctxGoogle.addEventListener("click", () => {
+  const q = contextTarget && contextTarget.quote;
+  if (q) window.open("https://www.google.com/search?q=" + encodeURIComponent(q), "_blank", "noopener");
+  hideContextMenu();
+});
+if (ctxOxford) ctxOxford.addEventListener("click", () => {
+  const q = contextTarget && contextTarget.quote;
+  // Placeholder: dictionary endpoint is wired, exact Oxford integration comes later.
+  if (q) window.open("https://www.oxfordlearnersdictionaries.com/search/english/?q=" + encodeURIComponent(q), "_blank", "noopener");
+  hideContextMenu();
+});
 document.addEventListener("mousedown", (e) => {
   if (contextMenu && !contextMenu.hidden && !contextMenu.contains(e.target)) hideContextMenu();
 });
+if (progressLabel) progressLabel.addEventListener("click", () => {
+  if (!locationPopover) return;
+  locationPopover.hidden = !locationPopover.hidden;
+});
+if (jumpForm) jumpForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const n = parseInt(jumpPage.value, 10);
+  if (totalLocations > 0 && !isNaN(n)) {
+    view.goToFraction(Math.max(0, Math.min(1, (n - 1) / totalLocations)));
+    if (locationPopover) locationPopover.hidden = true;
+  }
+});
+document.addEventListener("mousedown", (e) => {
+  if (locationPopover && !locationPopover.hidden &&
+      !locationPopover.contains(e.target) && e.target !== progressLabel) {
+    locationPopover.hidden = true;
+  }
+});
+if (viewer) {
+  viewer.addEventListener("wheel", (e) => {
+    if (settings.scrolled) return;
+    e.preventDefault();
+    if (e.deltaY > 0) view.next(); else view.prev();
+  }, { passive: false });
+}
 if (readerSlider) readerSlider.addEventListener("input", () => {
   view.goToFraction(Math.max(0, Math.min(100, Number(readerSlider.value))) / 100);
 });
@@ -711,7 +772,7 @@ document.addEventListener("keydown", (e) => {
     if (contextMenu && !contextMenu.hidden) { hideContextMenu(); return; }
     if (selectionPopup && !selectionPopup.hidden) { hideSelectionPopup(); return; }
     if (findBar && !findBar.hidden) { findBar.hidden = true; return; }
-    if (tocPanel && !tocPanel.hidden) { tocPanel.hidden = true; return; }
+    if (tocPanel && !tocPanel.hidden) { setTocOpen(false); return; }
     window.location.href = "/books/" + cfg.id;
   }
 });
