@@ -39,9 +39,9 @@
             {{if $.SingleImageID}}
             <button class="tag-remove-btn sidebar-tag-remove"
                     title="Remove this tag"
-                    hx-delete="/images/{{$.SingleImageID}}/tags/{{.ID}}"
+                    hx-delete="/images/{{$.SingleImageID}}/tags/{{.ID}}?slim=1"
                     hx-swap="none"
-                    hx-on:htmx:after-request="location.reload()">×</button>
+                    hx-on:htmx:after-request="if (event.detail.successful) this.closest('.tag-entry').remove()">×</button>
             {{end}}
           </li>
           {{end}}

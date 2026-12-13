@@ -418,6 +418,21 @@ func (s *Server) removeTagFromImage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if r.URL.Query().Get("slim") == "1" {
+		id, ok := pathInt64(w, r, "id")
+		if !ok {
+			return
+		}
+		if removed, err := s.tagSvc().RemoveTagFromImage(id, tagID); err != nil {
+			flashStatus(w, http.StatusInternalServerError, err.Error())
+		} else if removed == 0 {
+			flashStatus(w, http.StatusBadRequest, "This tag is implied by another; remove the parent instead.")
+		} else {
+			w.Header().Set("HX-Trigger", "tags-changed")
+			w.WriteHeader(http.StatusNoContent)
+		}
+		return
+	}
 	s.removeImageTagsWithMsg(w, r, func(id int64) (string, error) {
 		var name string
 		_ = s.db().Read.QueryRow(`SELECT name FROM tags WHERE id = ?`, tagID).Scan(&name)
