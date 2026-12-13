@@ -613,7 +613,7 @@ body.marquee-active { user-select: none; }
 
 #batch-bars {
   position: sticky;
-  top: -16px;
+  top: 0;
   z-index: 10;
   background: var(--bg);
 }
