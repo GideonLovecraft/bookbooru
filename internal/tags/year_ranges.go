@@ -8,7 +8,10 @@ import (
 	"bookbooru/internal/models"
 )
 
-const yearRangeOrigin = "year-range"
+const (
+	yearRangeOrigin        = "year-range"
+	defaultYearRangeOrigin = "year-range-default"
+)
 
 // Year ranges narrow as they approach the present: five-year buckets from
 // 2000, ten-year buckets through the 20th century, fifty-year buckets for the
@@ -30,6 +33,37 @@ func yearRangeBounds(year int) (int, int) {
 func yearRangeName(year int) string {
 	start, end := yearRangeBounds(year)
 	return fmt.Sprintf("%d-%d", start, end)
+}
+
+// defaultYearRanges is the full set of buckets the Tags page should offer,
+// including periods the library does not hold yet.
+func defaultYearRanges() []string {
+	var out []string
+	for year := 2000; year < 2100; year += 5 {
+		out = append(out, yearRangeName(year))
+	}
+	for year := 1900; year < 2000; year += 10 {
+		out = append(out, yearRangeName(year))
+	}
+	for year := 1800; year < 1900; year += 50 {
+		out = append(out, yearRangeName(year))
+	}
+	for year := 1000; year < 1800; year += 100 {
+		out = append(out, yearRangeName(year))
+	}
+	return out
+}
+
+func ensureDefaultYearRangesTx(tx *sql.Tx, yearCatID int64) error {
+	for _, name := range defaultYearRanges() {
+		if _, err := tx.Exec(
+			`INSERT OR IGNORE INTO tags (name, category_id, origin) VALUES (?, ?, ?)`,
+			name, yearCatID, defaultYearRangeOrigin,
+		); err != nil {
+			return fmt.Errorf("creating default year range %q: %w", name, err)
+		}
+	}
+	return nil
 }
 
 func parseYearTag(name string) (int, bool) {
@@ -106,7 +140,7 @@ func pruneYearRangesTx(tx *sql.Tx) error {
 		`UPDATE tags SET usage_count = (
 		   SELECT COUNT(*) FROM image_tags it JOIN images i ON i.id = it.image_id
 		   WHERE it.tag_id = tags.id AND i.is_missing = 0)
-		 WHERE origin = ?`, yearRangeOrigin,
+		 WHERE origin IN (?, ?)`, yearRangeOrigin, defaultYearRangeOrigin,
 	); err != nil {
 		return err
 	}
@@ -125,6 +159,11 @@ func pruneYearRangesTx(tx *sql.Tx) error {
 func (s *Service) backfillYearRanges() error {
 	if s.yearCatID == 0 {
 		return nil
+	}
+	if err := s.inWriteTx(func(tx *sql.Tx) error {
+		return ensureDefaultYearRangesTx(tx, s.yearCatID)
+	}); err != nil {
+		return err
 	}
 	rows, err := s.db.Read.Query(
 		`SELECT id, name, category_id, is_alias FROM tags
