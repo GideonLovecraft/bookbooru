@@ -93,7 +93,7 @@ let settings = {
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")); } catch (e) {}
 const QUILL_STACK = "'Bookbooru Quill', 'Bookbooru Hand Cyrillic', 'Caveat', 'Marck Script', 'Segoe Script', cursive";
-const GOTHIC_STACK = "'Bookbooru Gothic', 'Bookbooru Gothic Cyrillic', 'Ruslan Display', 'Old English Text MT', serif";
+const GOTHIC_STACK = "'Bookbooru Greengoth', 'Greengoth', 'Bookbooru Gothic', 'Bookbooru Gothic Cyrillic', 'Ruslan Display', 'Old English Text MT', serif";
 function normalizeFont(value) {
   if (!value) return "";
   if (value.includes("Bookbooru Quill")) return QUILL_STACK;
@@ -186,6 +186,12 @@ function applyStyles() {
       font-family: 'Bookbooru Gothic Cyrillic';
       src: url('${location.origin}/static/fonts/RuslanDisplay-Regular.ttf') format('truetype');
       font-weight: 400 700;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Bookbooru Greengoth';
+      src: url('${location.origin}/static/fonts/Greengoth-Regular.ttf') format('truetype');
+      font-weight: 400;
       font-style: normal;
     }
     html, body {

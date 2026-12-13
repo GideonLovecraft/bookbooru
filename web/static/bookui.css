@@ -460,6 +460,12 @@ a { color: var(--link); }
   font-weight: 400 700;
   font-style: normal;
 }
+@font-face {
+  font-family: 'Bookbooru Greengoth';
+  src: url('/static/fonts/Greengoth-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+}
 
 /* ---------- reader (BookLore shell) ---------- */
 .reader-header {
