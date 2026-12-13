@@ -49,6 +49,7 @@
   var doc = null;
   var pageNum = 1;
   var numPages = 0;
+  var visiblePages = [];
   var renderToken = 0;
   var twoPages = false;
   var findLockUntil = 0;
@@ -219,6 +220,7 @@
       applyPdfAnnotations(canvas.closest(".pdf-page-wrap"), pages[0]);
       if (pages[1]) applyPdfAnnotations(canvas2.closest(".pdf-page-wrap"), pages[1]);
       saveProgress(false);
+      visiblePages = pages.slice();
       window.dispatchEvent(new CustomEvent("bb-pdf-page", { detail: { page: pages[0], pages: pages } }));
     }).catch(function () {});
   }
@@ -230,6 +232,7 @@
       get doc() { return doc; },
       get page() { return pageNum; },
       get pages() { return numPages; },
+      get visiblePages() { return visiblePages; },
       render: render,
     };
     if (pageInput) { pageInput.max = String(numPages); pageInput.value = String(initialPage()); }

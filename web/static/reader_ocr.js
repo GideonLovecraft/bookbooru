@@ -16,7 +16,7 @@ function init() {
   let worker = null;
   let workerLang = "";
   let busy = false;
-  let mode = "layer";
+  let mode = "text";
 
   const workerOptions = {
     workerPath: "/static/ocr/worker.min.js",
@@ -42,21 +42,27 @@ function init() {
     return [...document.querySelectorAll(".pdf-page-wrap")];
   }
 
+  function visiblePages() {
+    return (window.__bbPdf && window.__bbPdf.visiblePages) || [currentPage()];
+  }
+
   function layerFor(page) {
-    const list = wraps();
-    const idx = page === currentPage() ? 0 : list.length > 1 ? 1 : -1;
+    const pages = visiblePages();
+    const idx = pages.indexOf(page);
     if (idx < 0) return null;
-    return list[idx].querySelector(".pdf-ocr-layer");
+    const list = wraps();
+    return list[idx] ? list[idx].querySelector(".pdf-ocr-layer") : null;
   }
 
   function applyMode() {
     for (const wrap of wraps()) {
       const layer = wrap.querySelector(".pdf-ocr-layer");
       if (!layer) continue;
-      wrap.classList.toggle("ocr-text-mode", mode === "text");
-      layer.classList.toggle("ocr-layer-mode", mode === "layer");
-      if (mode === "hide") layer.hidden = true;
-      else layer.hidden = !layer.textContent.trim();
+      const hasText = !!layer.textContent.trim();
+      const textMode = mode === "text" && hasText;
+      wrap.classList.toggle("ocr-text-mode", textMode);
+      layer.classList.toggle("ocr-layer-mode", mode === "layer" && hasText);
+      layer.hidden = mode === "hide" || !hasText;
     }
   }
 
@@ -69,13 +75,14 @@ function init() {
   }
 
   function refreshCurrent() {
-    const page = currentPage();
-    const text = saved.get(page);
-    const layer = layerFor(page);
-    if (layer) {
-      layer.textContent = text || "";
-      applyMode();
-    }
+    const pages = visiblePages();
+    const list = wraps();
+    list.forEach((wrap, idx) => {
+      const layer = wrap.querySelector(".pdf-ocr-layer");
+      if (!layer) return;
+      layer.textContent = (pages[idx] && saved.get(pages[idx])) || "";
+    });
+    applyMode();
   }
 
   async function loadSaved() {
@@ -136,7 +143,7 @@ function init() {
       const page = currentPage();
       const text = await recognizePage(page);
       await persist(page, text);
-      showText(page, text, "layer");
+      showText(page, text);
       setStatus("Page " + page + " done · " + (text ? text.length.toLocaleString() + " characters" : "no text found"));
     } catch (e) {
       console.error(e);
@@ -161,7 +168,7 @@ function init() {
         setStatus("OCR page " + page + " / " + total + "…");
         const text = await recognizePage(page);
         await persist(page, text);
-        if (page === currentPage()) showText(page, text, "layer");
+        if (visiblePages().includes(page)) showText(page, text);
       }
       setStatus("OCR done for " + total + " pages.");
     } catch (e) {
