@@ -28,11 +28,18 @@
   var findToggle = document.getElementById("find-toggle");
   var findBar = document.getElementById("find-bar");
   var findClose = document.getElementById("find-close");
+  var findPrev = document.getElementById("find-prev");
+  var findNext = document.getElementById("find-next");
+  var findCount = document.getElementById("find-count");
   var readerSlider = document.getElementById("reader-slider");
   var displayBtn = document.getElementById("display-btn");
   var displayDialog = document.getElementById("display-dialog");
   var displayClose = document.getElementById("display-close");
   var spreadBtn = document.getElementById("spread-btn");
+  var contextMenu = document.getElementById("reader-context-menu");
+  var ctxBookmark = document.getElementById("ctx-bookmark");
+  var ctxCopy = document.getElementById("ctx-copy");
+  var contextTarget = null;
   var doc = null;
   var pageNum = 1;
   var numPages = 0;
@@ -253,41 +260,57 @@
     render(pageNum);
   });
 
+  var pdfSearchPages = [];
+  var pdfSearchIndex = -1;
+  var pdfSearchQuery = "";
+
+  function updateFindCount() {
+    if (!findCount) return;
+    findCount.textContent = pdfSearchPages.length ? (pdfSearchIndex + 1) + "/" + pdfSearchPages.length : "0/0";
+  }
+
+  function showSearchPage(i) {
+    if (!pdfSearchPages.length) return;
+    pdfSearchIndex = (i + pdfSearchPages.length) % pdfSearchPages.length;
+    findLockUntil = Date.now() + 2200;
+    if (progressLabel) progressLabel.textContent = "Found";
+    render(pdfSearchPages[pdfSearchIndex], pdfSearchQuery);
+    updateFindCount();
+  }
+
   function findText(query) {
     query = (query || "").trim().toLowerCase();
     if (!query || !doc) return;
+    pdfSearchQuery = query;
+    pdfSearchPages = [];
+    pdfSearchIndex = -1;
     if (progressLabel) progressLabel.textContent = "Searching…";
-    var order = [];
-    var i;
-    for (i = pageNum; i <= numPages; i++) order.push(i);
-    for (i = 1; i < pageNum; i++) order.push(i);
-    var at = 0;
-    function nextPage() {
-      if (at >= order.length) {
-        if (progressLabel) {
+    function scan(p) {
+      if (p > numPages) {
+        if (pdfSearchPages.length) showSearchPage(0);
+        else {
+          updateFindCount();
           findLockUntil = Date.now() + 2200;
-          progressLabel.textContent = "Not found";
+          if (progressLabel) progressLabel.textContent = "Not found";
           setTimeout(updateChrome, 2200);
         }
         return;
       }
-      var p = order[at++];
       doc.getPage(p).then(function (page) { return page.getTextContent(); }).then(function (content) {
         var text = content.items.map(function (item) { return item.str; }).join(" ").toLowerCase();
-        if (text.indexOf(query) >= 0) {
-          findLockUntil = Date.now() + 2200;
-          if (progressLabel) progressLabel.textContent = "Found";
-          render(p, query);
-        } else nextPage();
-      }).catch(nextPage);
+        if (text.indexOf(query) >= 0) pdfSearchPages.push(p);
+        scan(p + 1);
+      }).catch(function () { scan(p + 1); });
     }
-    nextPage();
+    scan(1);
   }
 
   if (findForm) findForm.addEventListener("submit", function (e) {
     e.preventDefault();
     findText(findInput.value);
   });
+  if (findNext) findNext.addEventListener("click", function () { showSearchPage(pdfSearchIndex + 1); });
+  if (findPrev) findPrev.addEventListener("click", function () { showSearchPage(pdfSearchIndex - 1); });
 
   if (stageEl) stageEl.addEventListener("wheel", function (e) {
     e.preventDefault();
@@ -304,8 +327,13 @@
       e.preventDefault(); render(1);
     } else if (e.key === "End") {
       e.preventDefault(); render(numPages);
-    } else if (e.key === "Escape" || e.key === "Backspace") {
-      e.preventDefault(); window.location.href = "/books/" + cfg.id;
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      var openDialog = document.querySelector("dialog[open]");
+      if (openDialog) { openDialog.close(); return; }
+      if (contextMenu && !contextMenu.hidden) { contextMenu.hidden = true; return; }
+      if (findBar && !findBar.hidden) { findBar.hidden = true; return; }
+      window.location.href = "/books/" + cfg.id;
     }
   });
 
@@ -495,21 +523,54 @@
     if (annotationClose) annotationClose.addEventListener("click", function () { annotationDialog.close(); });
   }
 
+  function addBookmarkAt(pn, note) {
+    fetch(cfg.endpoints.bookmarks, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ locator_type: "page", locator: String(pn), note: note || "" })
+    }).then(loadBookmarks).then(function () {
+      if (progressLabel) {
+        progressLabel.textContent = "Bookmark added";
+        setTimeout(updateChrome, 1400);
+      }
+    });
+  }
+
+  if (stageEl) {
+    stageEl.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+      var sel = window.getSelection();
+      var quote = sel ? sel.toString().trim() : "";
+      contextTarget = { page: pageNum, quote: quote };
+      if (contextMenu) {
+        contextMenu.style.left = Math.max(8, Math.min(window.innerWidth - 190, e.clientX)) + "px";
+        contextMenu.style.top = Math.max(8, Math.min(window.innerHeight - 90, e.clientY)) + "px";
+        contextMenu.hidden = false;
+      }
+    });
+  }
+  if (ctxBookmark) ctxBookmark.addEventListener("click", function () {
+    if (contextTarget) addBookmarkAt(contextTarget.page, contextTarget.quote);
+    if (contextMenu) contextMenu.hidden = true;
+  });
+  if (ctxCopy) ctxCopy.addEventListener("click", function () {
+    if (contextTarget && contextTarget.quote && navigator.clipboard) {
+      navigator.clipboard.writeText(contextTarget.quote).catch(function () {});
+    }
+    if (contextMenu) contextMenu.hidden = true;
+  });
+  document.addEventListener("mousedown", function (e) {
+    if (contextMenu && !contextMenu.hidden && !contextMenu.contains(e.target)) contextMenu.hidden = true;
+  });
+
   if (list) {
     loadBookmarks();
     if (add) add.addEventListener("click", function () {
-      function post(note) {
-        fetch(cfg.endpoints.bookmarks, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ locator_type: "page", locator: String(pageNum), note: note })
-        }).then(loadBookmarks);
-      }
-      if (!doc) { post(""); return; }
+      if (!doc) { addBookmarkAt(pageNum, ""); return; }
       doc.getPage(pageNum).then(function (page) { return page.getTextContent(); }).then(function (content) {
         var text = content.items.map(function (item) { return item.str; }).join(" ").replace(/\s+/g, " ").trim();
-        post(text.slice(0, 140));
-      }).catch(function () { post(""); });
+        addBookmarkAt(pageNum, text.slice(0, 140));
+      }).catch(function () { addBookmarkAt(pageNum, ""); });
     });
     if (open) open.addEventListener("click", function () {
       loadBookmarks();

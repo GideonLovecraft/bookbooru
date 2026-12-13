@@ -12,19 +12,18 @@
 <body class="book-reader">
   <header class="reader-header">
     <div class="reader-header-left">
-      {{if ne .Image.FileType "pdf"}}<button id="toc-btn" type="button" class="reader-icon-btn" title="Contents"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>{{end}}
+      {{if ne .Image.FileType "pdf"}}<button id="toc-btn" type="button" class="reader-icon-btn" title="Chapters"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>{{end}}
       <button id="bookmarks-btn" type="button" class="reader-icon-btn" title="Bookmarks"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button>
       <button id="bookmark-add" type="button" class="reader-icon-btn" title="Add bookmark"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <button id="find-toggle" type="button" class="reader-icon-btn" title="Search"><svg class="reader-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>
     </div>
-    <span class="reader-chapter">{{.Book.Title}}</span>
+    <span id="reader-chapter" class="reader-chapter">{{.Book.Title}}</span>
     <div class="reader-header-right">
       {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
       <button id="annotations-btn" type="button" class="reader-icon-btn" title="Highlights"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button>
       {{end}}
-      {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
       <button id="display-btn" type="button" class="reader-icon-btn" title="Display settings"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
-      {{end}}
+      <button id="fullscreen-btn" type="button" class="reader-icon-btn" title="Fullscreen"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <a href="/books/{{.Image.ID}}" class="reader-close" title="Close reader"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
     </div>
   </header>
@@ -33,6 +32,9 @@
     <form id="find-form" class="reader-inline-form">
       <input id="find-input" type="search" placeholder="Find in book" aria-label="Find in book">
       <button type="submit">Find</button>
+      <button id="find-prev" type="button" title="Previous match">‹</button>
+      <button id="find-next" type="button" title="Next match">›</button>
+      <span id="find-count" class="reader-find-count"></span>
       <button id="find-close" type="button" class="reader-icon-btn">×</button>
     </form>
   </div>
@@ -52,7 +54,7 @@
   </div>
   {{else}}
   <aside id="toc-panel" class="reader-toc" hidden>
-    <div class="reader-toc-head">Contents <button id="toc-close" type="button">×</button></div>
+    <div class="reader-toc-head">Chapters <button id="toc-close" type="button">×</button></div>
     <div id="toc-list"></div>
   </aside>
 
@@ -100,20 +102,61 @@
     <div id="theme-grid" class="theme-grid"></div>
     {{end}}
     <div class="reader-display-controls">
-      {{if ne .Image.FileType "pdf"}}
-      <div class="reader-tool-group">
-        <select id="font-family" title="Font" aria-label="Font">
+      {{if eq .Image.FileType "epub"}}
+      <div class="reader-setting">
+        <label for="font-family">Font</label>
+        <select id="font-family">
           <option value="Georgia, 'Times New Roman', serif" selected>Georgia</option>
           <option value="'Times New Roman', serif">Times New Roman</option>
           <option value="'Segoe UI', sans-serif">Segoe UI</option>
           <option value="Arial, sans-serif">Arial</option>
         </select>
       </div>
-      {{end}}
-      <div class="reader-tool-group">
-        <button id="font-dec" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom out{{else}}Smaller text{{end}}">A−</button>
-        <button id="font-inc" type="button" title="{{if eq .Image.FileType "pdf"}}Zoom in{{else}}Larger text{{end}}">A+</button>
+      <div class="reader-setting">
+        <label>Size <span id="font-size-value">100%</span></label>
+        <div class="reader-inline-form">
+          <button id="font-dec" type="button">A−</button>
+          <button id="font-inc" type="button">A+</button>
+        </div>
       </div>
+      <div class="reader-setting">
+        <label for="line-height">Line height <span id="line-height-value">1.65</span></label>
+        <input id="line-height" type="range" min="1.2" max="2.2" step="0.05" value="1.65">
+      </div>
+      <div class="reader-setting">
+        <label for="margin-size">Margins</label>
+        <select id="margin-size">
+          <option value="0">None</option>
+          <option value="2">Narrow</option>
+          <option value="4" selected>Normal</option>
+          <option value="8">Wide</option>
+          <option value="12">Extra wide</option>
+        </select>
+      </div>
+      <div class="reader-setting">
+        <label for="max-width">Text width</label>
+        <select id="max-width">
+          <option value="600">Narrow</option>
+          <option value="720" selected>Normal</option>
+          <option value="860">Wide</option>
+          <option value="1000">Full</option>
+        </select>
+      </div>
+      <div class="reader-setting">
+        <label for="column-gap">Column gap <span id="column-gap-value">5%</span></label>
+        <input id="column-gap" type="range" min="0" max="12" step="1" value="5">
+      </div>
+      <div class="reader-setting reader-setting-checks">
+        <label><input id="justify" type="checkbox"> Justify text</label>
+        <label><input id="hyphenate" type="checkbox"> Hyphenate</label>
+      </div>
+      {{end}}
+      {{if ne .Image.FileType "epub"}}
+      <div class="reader-tool-group">
+        <button id="font-dec" type="button" title="Zoom out">A−</button>
+        <button id="font-inc" type="button" title="Zoom in">A+</button>
+      </div>
+      {{end}}
       {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
       <div class="reader-tool-group">
         <button id="spread-btn" type="button">2 pages</button>
@@ -128,6 +171,11 @@
       {{end}}
     </div>
   </dialog>
+
+  <div id="reader-context-menu" class="reader-context-menu" hidden>
+    <button id="ctx-bookmark" type="button">Add bookmark</button>
+    <button id="ctx-copy" type="button">Copy text</button>
+  </div>
 
   <div id="selection-popup" class="selection-popup" hidden>
     <button type="button" class="selection-color" data-color="#ffd54f" title="Yellow highlight"></button>
