@@ -199,8 +199,8 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 		return false, fmt.Errorf("could not update image paths: %w", err)
 	}
 	if _, err = tx.Exec(
-		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 1, ?, ?)`,
-		img.ID, target, info.ModTime().Unix(), info.ModTime().Nanosecond()); err != nil {
+		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)`,
+		img.ID, target, info.ModTime().Unix(), info.ModTime().Nanosecond(), gallery.FileCreatedUnix(info)); err != nil {
 		rollback()
 		_ = os.Remove(target)
 		_ = os.Remove(sidecar)

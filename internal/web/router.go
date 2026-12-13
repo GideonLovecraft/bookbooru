@@ -370,6 +370,7 @@ func (s *Server) startupSync() {
 			continue
 		}
 		logx.Infof("startup sync %q: %s", cx.Name, result.Summary())
+		gallery.BackfillCreatedTimes(cx.DB)
 	}
 }
 

@@ -229,10 +229,15 @@ func repointCanonical(tx *sql.Tx, id int64, newPath, newFolder, dropOldPath stri
 	); err != nil {
 		return fmt.Errorf("drop old canonical: %w", err)
 	}
+	created := int64(0)
+	if info, err := os.Stat(newPath); err == nil {
+		created = FileCreatedUnix(info)
+	}
 	if _, err := tx.Exec(
-		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 1, ?, ?)
-		 ON CONFLICT(path) DO UPDATE SET is_canonical = 1, mtime_unix = excluded.mtime_unix, mtime_nsec = excluded.mtime_nsec`,
-		id, newPath, mtime, mtimeNano,
+		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)
+		 ON CONFLICT(path) DO UPDATE SET is_canonical = 1, mtime_unix = excluded.mtime_unix, mtime_nsec = excluded.mtime_nsec,
+		 created_unix = CASE WHEN excluded.created_unix != 0 THEN excluded.created_unix ELSE image_paths.created_unix END`,
+		id, newPath, mtime, mtimeNano, created,
 	); err != nil {
 		return fmt.Errorf("install new canonical: %w", err)
 	}

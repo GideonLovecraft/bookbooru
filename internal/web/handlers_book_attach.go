@@ -146,8 +146,8 @@ func (s *Server) bookAttachPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = s.db().Write.Exec(
-		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 1, ?, ?)`,
-		img.ID, path, info.ModTime().Unix(), info.ModTime().Nanosecond())
+		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)`,
+		img.ID, path, info.ModTime().Unix(), info.ModTime().Nanosecond(), gallery.FileCreatedUnix(info))
 	// The ghost's metadata is operator-authored and wins over the file's.
 	_ = gallery.Rebuild(path, s.thumbnailsPath(), img.ID, fileType)
 	http.Redirect(w, r, fmt.Sprintf("/books/%d", img.ID), http.StatusSeeOther)

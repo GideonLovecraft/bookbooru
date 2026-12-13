@@ -176,6 +176,7 @@ func templateFuncs() template.FuncMap {
 		},
 		"cancelTitle": cancelTitle,
 		"jobLabel":    jobLabel,
+		"sortLabel":   sortLabel,
 		"localTime": func(t time.Time) string {
 			return t.In(time.Local).Format("2006-01-02 15:04:05")
 		},
@@ -293,6 +294,20 @@ var runningJobNames = map[string]string{
 }
 
 func runningJobName(jobType string) string { return cmp.Or(runningJobNames[jobType], "A job") }
+
+var sortLabels = map[string]string{
+	"newest":      "Date added",
+	"filecreated": "File creation",
+	"filesize":    "File size",
+	"title":       "Name",
+	"year":        "Year",
+	"series":      "Series",
+	"order":       "Collection order",
+	"random":      "Random",
+	"similarity":  "Similarity",
+}
+
+func sortLabel(s string) string { return cmp.Or(sortLabels[s], s) }
 
 var jobLabels = map[string]string{
 	"autotag":         "auto-tag",

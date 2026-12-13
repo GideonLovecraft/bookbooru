@@ -1192,7 +1192,8 @@ func PinnedCollectionName(expr Expr) string {
 // Collection order reads forwards, 1..N; every other sort leads with the
 // newest or largest.
 func DefaultOrder(sort string) string {
-	if sort == "order" {
+	switch sort {
+	case "order", "title", "year", "series":
 		return "asc"
 	}
 	return "desc"
@@ -1203,6 +1204,23 @@ func buildOrder(sort, order string, randomSeed int64) string {
 	case "filesize":
 		dir := sqlDir(order, "DESC")
 		return "ORDER BY i.file_size " + dir + ", i.id " + dir
+	case "filecreated":
+		dir := sqlDir(order, "DESC")
+		expr := `COALESCE((SELECT p.created_unix FROM image_paths p WHERE p.image_id = i.id AND p.is_canonical = 1), 0)`
+		return "ORDER BY CASE WHEN " + expr + " = 0 THEN 1 ELSE 0 END, " + expr + " " + dir + ", i.id " + dir
+	case "title":
+		dir := sqlDir(order, "ASC")
+		expr := `COALESCE(NULLIF((SELECT bm.title FROM book_metadata bm WHERE bm.image_id = i.id), ''), i.basename_lower)`
+		return "ORDER BY CASE WHEN " + expr + " = '' THEN 1 ELSE 0 END, " + expr + " COLLATE NOCASE " + dir + ", i.id " + dir
+	case "year":
+		dir := sqlDir(order, "ASC")
+		expr := `COALESCE((SELECT bm.year FROM book_metadata bm WHERE bm.image_id = i.id), '')`
+		return "ORDER BY CASE WHEN " + expr + " = '' THEN 1 ELSE 0 END, CAST(" + expr + " AS INTEGER) " + dir + ", " + expr + " " + dir + ", i.id " + dir
+	case "series":
+		dir := sqlDir(order, "ASC")
+		expr := `COALESCE(NULLIF((SELECT bm.series FROM book_metadata bm WHERE bm.image_id = i.id), ''), i.series)`
+		return "ORDER BY CASE WHEN " + expr + " = '' THEN 1 ELSE 0 END, " + expr + " COLLATE NOCASE " + dir +
+			", CASE WHEN i.series_order IS NULL THEN 1 ELSE 0 END, i.series_order " + dir + ", i.id " + dir
 	case "order":
 		// NULL positions sort last in both directions; id makes the order
 		// total.

@@ -193,6 +193,7 @@ func Bootstrap(db *DB) error {
 	b.exec("create idx_images_basename_lower_visible", `CREATE INDEX IF NOT EXISTS idx_images_basename_lower_visible ON images(basename_lower) WHERE is_missing = 0 AND basename_lower != ''`)
 	b.ensureColumn("image_paths", "basename_lower",
 		`ALTER TABLE image_paths ADD COLUMN basename_lower TEXT GENERATED ALWAYS AS (lower(basename(path))) VIRTUAL`)
+	b.ensureColumn("image_paths", "created_unix", `ALTER TABLE image_paths ADD COLUMN created_unix INTEGER NOT NULL DEFAULT 0`)
 	b.ensureColumn("images", "series", `ALTER TABLE images ADD COLUMN series TEXT NOT NULL DEFAULT ''`)
 	// NULL = no position; sorts after the numbered members.
 	b.ensureColumn("images", "series_order", `ALTER TABLE images ADD COLUMN series_order INTEGER`)

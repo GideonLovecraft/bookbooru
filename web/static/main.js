@@ -247,10 +247,73 @@ function pruneRelationGroup(btn) {
 
 // Collection order forces asc: a descending pick carried over would
 // render the collection backwards.
+var sortMenuLabels = {
+  newest: 'Date added', filecreated: 'File creation', filesize: 'File size',
+  title: 'Name', year: 'Year', series: 'Series', order: 'Collection order',
+  random: 'Random', similarity: 'Similarity'
+};
+
+function syncSortMenu() {
+  var select = document.getElementById('search-sort');
+  var label = document.getElementById('sort-button-label');
+  if (!select) return;
+  if (label) label.textContent = sortMenuLabels[select.value] || select.value;
+  document.querySelectorAll('#sort-menu .sort-option').forEach(function (b) {
+    b.classList.toggle('selected', b.dataset.sort === select.value);
+  });
+}
+
+function setSortMenu(open) {
+  var menu = document.getElementById('sort-menu');
+  var btn = document.getElementById('sort-button');
+  if (!menu || !btn) return;
+  menu.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function chooseSort(value) {
+  var select = document.getElementById('search-sort');
+  if (!select) return;
+  select.value = value;
+  syncSortMenu();
+  setSortMenu(false);
+  applySortChange(select);
+}
+
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest && e.target.closest('#sort-button');
+  if (btn) {
+    e.preventDefault();
+    var menu = document.getElementById('sort-menu');
+    setSortMenu(menu && menu.hidden);
+    return;
+  }
+  var opt = e.target.closest && e.target.closest('#sort-menu .sort-option');
+  if (opt) {
+    e.preventDefault();
+    chooseSort(opt.dataset.sort);
+    return;
+  }
+  if (!e.target.closest || !e.target.closest('.sort-control')) setSortMenu(false);
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') setSortMenu(false);
+});
+document.addEventListener('htmx:afterSwap', syncSortMenu);
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', syncSortMenu);
+} else {
+  syncSortMenu();
+}
+
 function applySortChange(sortEl) {
-  if (sortEl.value === 'order') {
-    var orderEl = document.querySelector('#search-form select[name="order"]');
-    if (orderEl) orderEl.value = 'asc';
+  var orderEl = document.querySelector('#search-form select[name="order"]');
+  if (orderEl) {
+    if (sortEl.value === 'order' || sortEl.value === 'title' || sortEl.value === 'year' || sortEl.value === 'series') {
+      orderEl.value = 'asc';
+    } else if (sortEl.value === 'newest' || sortEl.value === 'filesize' || sortEl.value === 'filecreated') {
+      orderEl.value = 'desc';
+    }
   }
   // A seed belongs to the random sort; left on the form it rides into the
   // pushed URL and into Save search.
@@ -264,7 +327,7 @@ function applySortChange(sortEl) {
 function cycleSort() {
   var sortEl = document.getElementById('search-sort');
   if (!sortEl) return false;
-  var order = ['newest', 'filesize', 'order', 'random'];
+  var order = ['newest', 'title', 'year', 'series', 'filesize', 'filecreated', 'order', 'random'];
   var i = order.indexOf(sortEl.value);
   var next = order[(i + 1) % order.length];
   if (next === 'random') {

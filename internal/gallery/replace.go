@@ -93,8 +93,8 @@ func ApplyReplacedFile(h Handle, imageID int64, stagedPath, newSHA, newMD5, newT
 			return err
 		}
 		if _, err := tx.Exec(
-			`UPDATE image_paths SET path = ?, mtime_unix = ?, mtime_nsec = ? WHERE image_id = ? AND is_canonical = 1`,
-			newPath, fi.ModTime().Unix(), fi.ModTime().UnixNano(), imageID,
+			`UPDATE image_paths SET path = ?, mtime_unix = ?, mtime_nsec = ?, created_unix = ? WHERE image_id = ? AND is_canonical = 1`,
+			newPath, fi.ModTime().Unix(), fi.ModTime().UnixNano(), FileCreatedUnix(fi), imageID,
 		); err != nil {
 			return fmt.Errorf("update canonical path: %w", err)
 		}

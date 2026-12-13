@@ -300,8 +300,8 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 	}
 
 	if _, err := tx.Exec(
-		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 1, ?, ?)`,
-		imgID, path, fi.ModTime().Unix(), fi.ModTime().UnixNano(),
+		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)`,
+		imgID, path, fi.ModTime().Unix(), fi.ModTime().UnixNano(), fileCreatedUnix(fi),
 	); err != nil {
 		return nil, ingestCreated, fmt.Errorf("inserting image_path: %w", err)
 	}

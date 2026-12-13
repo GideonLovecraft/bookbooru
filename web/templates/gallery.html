@@ -16,7 +16,7 @@
     {{template "partials/search_input.html" .Query}}
     <span class="search-controls">
       {{template "partials/sort_select.html" .}}
-      <select name="order" aria-label="Sort direction" onchange="submitSearch()">
+      <select name="order" class="sort-order" aria-label="Sort direction" onchange="submitSearch()">
         <option value="desc" {{if eq .Order "desc"}}selected{{end}}>↓</option>
         <option value="asc"  {{if eq .Order "asc"}}selected{{end}}>↑</option>
       </select>
