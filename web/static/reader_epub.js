@@ -108,7 +108,7 @@ const THEMES = [
   { name: "aurora", label: "Aurora", bg: "#2e3440", fg: "#d8dee9", link: "#88c0d0" },
   { name: "amoled", label: "AMOLED", bg: "#000000", fg: "#ffffff", link: "#77bbee" },
   { name: "parchment", label: "Parchment", bg: "#f1e2c2", fg: "#3d2b1c", link: "#7a431c" },
-  { name: "gothic", label: "Gothic", bg: "#120d16", fg: "#d8c7dd", link: "#c9a227" },
+  { name: "gothic", label: "Gothic", bg: "#e7d3ae", fg: "#2d1b10", link: "#6b1f1f" },
 ];
 let selectedTheme = settings.theme || "night";
 function theme() { return THEMES.find((t) => t.name === selectedTheme) || THEMES[0]; }
@@ -191,7 +191,7 @@ function applyStyles() {
   renderer.setAttribute("flow", settings.scrolled ? "scrolled" : "paginated");
   const header = document.querySelector(".reader-header");
   const footer = document.querySelector(".reader-navbar");
-  for (const el of [header, footer]) {
+  for (const el of [header, footer, viewer, view]) {
     if (!el) continue;
     el.style.background = t.bg;
     el.style.setProperty("--reader-chrome-fg", t.fg);
