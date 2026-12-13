@@ -31,6 +31,9 @@
       {{if eq .Image.FileType "epub"}}
       <button id="tts-btn" type="button" class="reader-icon-btn reader-speak-btn" title="Read aloud">Speak</button>
       {{end}}
+      {{if eq .Image.FileType "pdf"}}
+      <button id="ocr-btn" type="button" class="reader-icon-btn reader-ocr-btn" title="OCR this PDF">OCR</button>
+      {{end}}
       <button id="display-btn" type="button" class="reader-icon-btn" title="Display settings"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
       <button id="fullscreen-btn" type="button" class="reader-icon-btn" title="Fullscreen"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <a href="/books/{{.Image.ID}}" class="reader-close" title="Close reader"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
@@ -266,6 +269,30 @@
   </aside>
   {{end}}
 
+  {{if eq .Image.FileType "pdf"}}
+  <aside id="ocr-panel" class="ocr-panel" hidden aria-label="OCR">
+    <div class="tts-head">
+      <strong>OCR</strong>
+      <button id="ocr-close" type="button" title="Close">×</button>
+    </div>
+    <label class="ocr-lang">Language
+      <select id="ocr-lang">
+        <option value="eng">English</option>
+        <option value="rus">Russian</option>
+        <option value="eng+rus">English + Russian</option>
+      </select>
+    </label>
+    <p id="ocr-status" class="tts-status">Ready.</p>
+    <div class="ocr-actions">
+      <button id="ocr-page" type="button" class="primary">OCR this page</button>
+      <button id="ocr-all" type="button">OCR all pages</button>
+    </div>
+    <textarea id="ocr-text" rows="14" spellcheck="false" placeholder="Recognized text appears here."></textarea>
+    <button id="ocr-save" type="button" class="btn-secondary">Save text</button>
+    <p class="field-hint">OCR text is cached per page in the library database.</p>
+  </aside>
+  {{end}}
+
   <script src="{{static "/static/reader_shell.js"}}" defer></script>
   <script>
     window.BOOKBOORU_READER = {
@@ -283,13 +310,15 @@
       endpoints: {
         progress: "/read/{{.Image.ID}}/progress",
         bookmarks: "/read/{{.Image.ID}}/bookmarks",
-        annotations: "/read/{{.Image.ID}}/annotations"
+        annotations: "/read/{{.Image.ID}}/annotations",
+        ocr: "/read/{{.Image.ID}}/ocr"
       }
     };
   </script>
   {{if eq .Image.FileType "pdf"}}
   <script src="{{static "/static/vendor/pdf.min.js"}}"></script>
   <script src="{{static "/static/reader_pdf.js"}}"></script>
+  <script type="module" src="{{static "/static/reader_ocr.js"}}"></script>
   {{else if eq .Image.FileType "epub"}}
   <script type="module" src="{{static "/static/vendor/foliate/view.js"}}"></script>
   <script type="module" src="{{static "/static/reader_epub.js"}}"></script>

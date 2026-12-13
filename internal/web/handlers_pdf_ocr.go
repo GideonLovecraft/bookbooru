@@ -1,0 +1,82 @@
+package web
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+)
+
+type pdfOCRPage struct {
+	Page      int    `json:"page"`
+	Lang      string `json:"lang"`
+	Text      string `json:"text"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+func (s *Server) pdfOCRGet(w http.ResponseWriter, r *http.Request) {
+	img, ok := s.loadBookImage(w, r)
+	if !ok {
+		return
+	}
+	if img.FileType != "pdf" {
+		http.NotFound(w, r)
+		return
+	}
+	rows, err := s.db().Read.Query(
+		`SELECT page, lang, text, updated_at FROM pdf_ocr_pages WHERE image_id = ? ORDER BY page`, img.ID)
+	if err != nil {
+		http.Error(w, "Could not load OCR.", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	out := []pdfOCRPage{}
+	for rows.Next() {
+		var p pdfOCRPage
+		if err := rows.Scan(&p.Page, &p.Lang, &p.Text, &p.UpdatedAt); err != nil {
+			http.Error(w, "Could not load OCR.", http.StatusInternalServerError)
+			return
+		}
+		out = append(out, p)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+func (s *Server) pdfOCRPost(w http.ResponseWriter, r *http.Request) {
+	img, ok := s.loadBookImage(w, r)
+	if !ok {
+		return
+	}
+	if img.FileType != "pdf" {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct {
+		Page int    `json:"page"`
+		Lang string `json:"lang"`
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&body); err != nil {
+		http.Error(w, "Bad request.", http.StatusBadRequest)
+		return
+	}
+	if body.Page < 1 || len(body.Text) > 4<<20 {
+		http.Error(w, "Bad page or text.", http.StatusBadRequest)
+		return
+	}
+	lang := strings.TrimSpace(body.Lang)
+	if len(lang) > 32 {
+		lang = lang[:32]
+	}
+	_, err := s.db().Write.Exec(
+		`INSERT INTO pdf_ocr_pages (image_id, page, lang, text, updated_at)
+		 VALUES (?, ?, ?, ?, datetime('now'))
+		 ON CONFLICT(image_id, page) DO UPDATE SET
+		   lang = excluded.lang, text = excluded.text, updated_at = excluded.updated_at`,
+		img.ID, body.Page, lang, body.Text)
+	if err != nil {
+		http.Error(w, "Could not save OCR.", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

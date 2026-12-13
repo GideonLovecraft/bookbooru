@@ -225,6 +225,12 @@
   pdfjsLib.getDocument(cfg.file).promise.then(function (loaded) {
     doc = loaded;
     numPages = doc.numPages;
+    window.__bbPdf = {
+      get doc() { return doc; },
+      get page() { return pageNum; },
+      get pages() { return numPages; },
+      render: render,
+    };
     if (pageInput) { pageInput.max = String(numPages); pageInput.value = String(initialPage()); }
     requestAnimationFrame(function () { render(initialPage()); });
   }).catch(function () {

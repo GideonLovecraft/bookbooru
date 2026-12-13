@@ -463,6 +463,14 @@ CREATE TABLE IF NOT EXISTS book_metadata (
     extra        TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS pdf_ocr_pages (
+    image_id   INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    page       INTEGER NOT NULL,
+    lang       TEXT NOT NULL DEFAULT '',
+    text       TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+    PRIMARY KEY (image_id, page)
+);
 CREATE TABLE IF NOT EXISTS book_history (
     image_id  INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
     opened_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
@@ -527,4 +535,5 @@ CREATE TABLE IF NOT EXISTS book_annotations (
 CREATE INDEX IF NOT EXISTS idx_book_annotations_image ON book_annotations(image_id);
 CREATE INDEX IF NOT EXISTS idx_book_reviews_image     ON book_reviews(image_id);
 CREATE INDEX IF NOT EXISTS idx_collection_items_image ON collection_items(image_id);
+
 

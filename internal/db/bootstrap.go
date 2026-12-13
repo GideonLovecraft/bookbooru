@@ -72,6 +72,14 @@ func Bootstrap(db *DB) error {
 	)`)
 	b.exec("backfill book history", `INSERT OR IGNORE INTO book_history (image_id, opened_at)
 		SELECT image_id, updated_at FROM book_progress WHERE updated_at != ''`)
+	b.exec("create pdf ocr table", `CREATE TABLE IF NOT EXISTS pdf_ocr_pages (
+		image_id   INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+		page       INTEGER NOT NULL,
+		lang       TEXT NOT NULL DEFAULT '',
+		text       TEXT NOT NULL DEFAULT '',
+		updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+		PRIMARY KEY (image_id, page)
+	)`)
 	b.exec("backfill book years", `UPDATE book_metadata SET year = substr(published, 1, 4)
 		WHERE year = '' AND length(published) >= 4 AND substr(published, 1, 4) GLOB '[12][0-9][0-9][0-9]'`)
 	// monbooru used to fabricate an AO3 source URL from the book id when no
