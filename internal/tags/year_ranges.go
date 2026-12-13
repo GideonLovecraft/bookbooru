@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"fmt"
 	"strconv"
+	"time"
 
+	"bookbooru/internal/db"
 	"bookbooru/internal/models"
 )
 
@@ -39,16 +41,15 @@ func yearRangeName(year int) string {
 // including periods the library does not hold yet.
 func defaultYearRanges() []string {
 	var out []string
-	for year := 2000; year < 2100; year += 5 {
+	// No future buckets: default ranges stop at the current five-year bucket.
+	lastModern := time.Now().Year() / 5 * 5
+	for year := 2000; year <= lastModern; year += 5 {
 		out = append(out, yearRangeName(year))
 	}
 	for year := 1900; year < 2000; year += 10 {
 		out = append(out, yearRangeName(year))
 	}
 	for year := 1800; year < 1900; year += 50 {
-		out = append(out, yearRangeName(year))
-	}
-	for year := 1000; year < 1800; year += 100 {
 		out = append(out, yearRangeName(year))
 	}
 	return out
@@ -144,11 +145,25 @@ func pruneYearRangesTx(tx *sql.Tx) error {
 	); err != nil {
 		return err
 	}
-	_, err := tx.Exec(
+	if _, err := tx.Exec(
 		`DELETE FROM tags
 		 WHERE origin = ? AND usage_count = 0
 		   AND NOT EXISTS (SELECT 1 FROM image_tags WHERE tag_id = tags.id)
 		   AND NOT EXISTS (SELECT 1 FROM tag_implications WHERE implied_tag_id = tags.id)`, yearRangeOrigin,
+	); err != nil {
+		return err
+	}
+	// Drop defaults that are no longer offered, such as future buckets left by
+	// an older version of this list.
+	names := defaultYearRanges()
+	placeholders, args := db.InPlaceholders(names)
+	args = append([]any{defaultYearRangeOrigin}, args...)
+	_, err := tx.Exec(
+		`DELETE FROM tags
+		 WHERE origin = ? AND name NOT IN (`+placeholders+`) AND usage_count = 0
+		   AND NOT EXISTS (SELECT 1 FROM image_tags WHERE tag_id = tags.id)
+		   AND NOT EXISTS (SELECT 1 FROM tag_implications WHERE implied_tag_id = tags.id)`,
+		args...,
 	)
 	return err
 }
