@@ -16,7 +16,7 @@ function init() {
   let service = null;
   let serviceLang = "";
   let busy = false;
-  let mode = "text";
+  let mode = "layer";
 
   function setStatus(text) { statusEl.textContent = text; }
   function currentPage() { return (window.__bbPdf && window.__bbPdf.page) || 1; }
@@ -58,6 +58,8 @@ function init() {
         layer.hidden = false;
         return;
       }
+      layer.hidden = true;
+      return;
     }
     layer.textContent = entry.text;
     layer.hidden = false;
@@ -165,7 +167,7 @@ function init() {
       const entry = await recognizePage(page);
       await persist(page, entry);
       refreshCurrent();
-      setStatus("Page " + page + " done · " + (entry.text ? entry.text.length.toLocaleString() + " characters" : "no text found"));
+      setStatus("Page " + page + " done · text layer applied · " + (entry.text ? entry.text.length.toLocaleString() + " characters" : "no text found"));
     } catch (e) {
       console.error(e);
       setStatus("OCR failed: " + e.message);
