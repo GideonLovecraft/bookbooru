@@ -1,5 +1,5 @@
 {{define "partials/sort_select.html"}}
-<span class="sort-control">
+<span id="sort-control" class="sort-control"{{if .SortSelectOOB}} hx-swap-oob="true"{{end}}>
   <span class="sort-caption">Sort</span>
   <button type="button" id="sort-button" class="sort-button" aria-haspopup="listbox" aria-expanded="false">
     <span id="sort-button-label">{{sortLabel .Sort}}</span>
@@ -16,7 +16,7 @@
     {{if eq .Sort "random"}}<button type="button" class="sort-option selected" data-sort="random" role="option">Random</button>{{end}}
     {{if eq .Sort "similarity"}}<button type="button" class="sort-option selected" data-sort="similarity" role="option">Similarity</button>{{end}}
   </div>
-  <select name="sort" id="search-sort" class="sort-native" aria-hidden="true" tabindex="-1" onchange="applySortChange(this)"{{if .SortSelectOOB}} hx-swap-oob="true"{{end}}>
+  <select name="sort" id="search-sort" class="sort-native" aria-hidden="true" tabindex="-1" onchange="applySortChange(this)">
     <option value="newest"      {{if eq .Sort "newest"}}selected{{end}}>Date added</option>
     <option value="filecreated" {{if eq .Sort "filecreated"}}selected{{end}}>File creation</option>
     <option value="filesize"    {{if eq .Sort "filesize"}}selected{{end}}>File size</option>
