@@ -107,6 +107,8 @@ const THEMES = [
   { name: "dawn", label: "Dawn", bg: "#fdf6e3", fg: "#586e75", link: "#268bd2" },
   { name: "aurora", label: "Aurora", bg: "#2e3440", fg: "#d8dee9", link: "#88c0d0" },
   { name: "amoled", label: "AMOLED", bg: "#000000", fg: "#ffffff", link: "#77bbee" },
+  { name: "parchment", label: "Parchment", bg: "#f1e2c2", fg: "#3d2b1c", link: "#7a431c" },
+  { name: "gothic", label: "Gothic", bg: "#120d16", fg: "#d8c7dd", link: "#c9a227" },
 ];
 let selectedTheme = settings.theme || "night";
 function theme() { return THEMES.find((t) => t.name === selectedTheme) || THEMES[0]; }
@@ -147,6 +149,24 @@ function applyStyles() {
   const t = theme();
   const family = settings.fontFamily;
   const css = `
+    @font-face {
+      font-family: 'Bookbooru Quill';
+      src: url('${location.origin}/static/fonts/Tangerine-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Bookbooru Quill';
+      src: url('${location.origin}/static/fonts/Tangerine-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Bookbooru Gothic';
+      src: url('${location.origin}/static/fonts/UnifrakturCook-Bold.ttf') format('truetype');
+      font-weight: 400 700;
+      font-style: normal;
+    }
     html, body {
       background: ${t.bg} !important;
       color: ${t.fg} !important;
