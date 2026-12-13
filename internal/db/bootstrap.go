@@ -67,6 +67,10 @@ func Bootstrap(db *DB) error {
 	b.ensureColumn("book_metadata", "year", `ALTER TABLE book_metadata ADD COLUMN year TEXT NOT NULL DEFAULT ''`)
 	b.exec("backfill book years", `UPDATE book_metadata SET year = substr(published, 1, 4)
 		WHERE year = '' AND length(published) >= 4 AND substr(published, 1, 4) GLOB '[12][0-9][0-9][0-9]'`)
+	// monbooru used to fabricate an AO3 source URL from the book id when no
+	// source was known. Keep real AO3 sources with a different work id.
+	b.exec("clear fabricated ao3 sources", `UPDATE book_metadata SET source = ''
+		WHERE source = 'https://archiveofourown.org/works/' || image_id`)
 	// Book libraries use author/series, not the image categories artist,
 	// copyright and person.
 	b.exec("clean generated author prefixes", `UPDATE OR IGNORE tags

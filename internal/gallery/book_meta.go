@@ -80,9 +80,6 @@ func bookMetaFromResult(path string, res book.Result) *models.BookMetadata {
 		_, title, author := book.ParseFilename(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
 		m.Title, m.Author = title, author
 	}
-	if m.Source == "" && m.ID != 0 {
-		m.Source = fmt.Sprintf("https://archiveofourown.org/works/%d", m.ID)
-	}
 	extra := ""
 	if len(m.Extra) > 0 {
 		if raw, err := json.Marshal(m.Extra); err == nil {
