@@ -84,7 +84,7 @@
   <footer id="footer">
     <div id="footer-left">
       {{with .Galleries}}{{if gt (len .) 1}}
-      <button id="gallery-switch-btn" class="footer-gallery" type="button" title="Switch gallery"
+      <button id="gallery-switch-btn" class="footer-gallery" type="button" title="Switch library"
               onclick="document.getElementById('gallery-switch-dialog').showModal()">[{{$.ActiveGallery}}]</button>
       {{else}}
       <span class="footer-gallery">[{{$.ActiveGallery}}]</span>
@@ -173,7 +173,7 @@
         <ul>
           <li><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>h</kbd><kbd>l</kbd><kbd>j</kbd><kbd>k</kbd><span>Previous / next</span></li>
           <li data-when=".coll-nav-keyed .coll-step"><kbd>[</kbd><kbd>]</kbd><span>Previous / next in shelf</span></li>
-          <li><kbd>Esc</kbd><kbd>Backspace</kbd><span>Back to gallery</span></li>
+          <li><kbd>Esc</kbd><kbd>Backspace</kbd><span>Back to library</span></li>
           <li data-when="#detail-open"><kbd>o</kbd><span>Open in a new tab</span></li>
           <li data-when=".detail-actions a[download]"><kbd>d</kbd><span>Download</span></li>
           <li data-when=".tag-mode-toggle"><kbd>B</kbd><span>Group tags by...</span></li>
@@ -188,7 +188,7 @@
           <li><kbd>e</kbd><kbd>n</kbd><span>Edit Note</span></li>
           <li data-when=".btn-add-annotation"><kbd>e</kbd><kbd>a</kbd><span>Add annotation</span></li>
           <li data-when="#remove-tags-btn"><kbd>e</kbd><kbd>t</kbd><span>Remove tags</span></li>
-          <li data-when="#transfer-image-btn"><kbd>e</kbd><kbd>g</kbd><span>Transfer gallery</span></li>
+          <li data-when="#transfer-image-btn"><kbd>e</kbd><kbd>g</kbd><span>Transfer library</span></li>
           <li data-when=".btn-edit-collection"><kbd>e</kbd><kbd>1-9</kbd><span>Edit Nth collection</span></li>
           <li data-when=".add-tag-form .btn-hash-lookup:not([disabled])"><kbd>L</kbd><span>Lookup online boorus</span></li>
           <li data-when=".btn-manga-action.btn-read"><kbd>R</kbd><span>Open in reader</span></li>
@@ -307,7 +307,7 @@
   </dialog>
   {{with .Galleries}}{{if gt (len .) 1}}
   <dialog id="gallery-switch-dialog">
-    <p class="dlg-title">Switch gallery{{template "webui/dialog_x"}}</p>
+    <p class="dlg-title">Switch library{{template "webui/dialog_x"}}</p>
     <ul class="gallery-switch-list">
       {{range .}}
       <li>

@@ -89,7 +89,7 @@
 
     {{if or .OtherGalleries $scope}}
     <div class="filter-group">
-      <span class="filter-label" title="A global tag is the same tag in every gallery">Scope</span>
+      <span class="filter-label" title="A global tag is the same tag in every library">Scope</span>
       <a class="filter-btn{{if not $scope}} active{{end}}"
          href="{{tagsHref $.Filter "scope" ""}}">All</a>
       <a class="filter-btn{{if eq $scope "global"}} active{{end}}"
@@ -220,7 +220,7 @@
           <span class="alias-badge rejected-badge">rejected</span>
           {{else}}
           <a href="/tags/{{.ID}}?back={{urlQ $.BackQS}}" style="color:{{catColor .CategoryColor}}">{{.Name}}</a>
-          {{if .Global}}<span class="alias-badge" title="The same tag in every gallery">global</span>{{end}}
+          {{if .Global}}<span class="alias-badge" title="The same tag in every library">global</span>{{end}}
           {{with index $.DistinctOf .ID}}<span class="alias-badge" title="Marked distinct from {{range $i, $p := .}}{{if $i}}, {{end}}{{$p.Category}}:{{$tag.Name}}{{end}}">distinct</span>{{end}}
           {{if .FoldedInto}}<span class="merge-arrow">→</span> <span class="field-hint">{{.FoldedInto}}</span>{{end}}
           {{if eq .CategoryName "rating"}}<span class="field-hint">(built-in)</span>{{end}}
@@ -428,7 +428,7 @@
   <form hx-post="/tags/aliases"
         hx-target="#alias-create-error">
     <p class="dlg-title">Create an alias{{template "webui/dialog_x"}}</p>
-    <p class="field-hint">An alias is another name for a tag. The target is created if it does not exist. <span class="status-badge status-ok">this gallery</span><span class="status-badge status-off">on arrival</span></p>
+    <p class="field-hint">An alias is another name for a tag. The target is created if it does not exist. <span class="status-badge status-ok">this library</span><span class="status-badge status-off">on arrival</span></p>
     <div class="field">
       <label>Alias name</label>
       <input type="text" name="name" id="alias-create-name" required autocomplete="off">
@@ -450,7 +450,7 @@
   <form hx-post="/tags/reject"
         hx-target="#tag-reject-error">
     <p class="dlg-title">Reject tags{{template "webui/dialog_x"}}</p>
-    <p class="field-hint">Each name is removed from every image and dropped on arrival, whatever brings it, until you un-reject it. Separate names with spaces; a name may start with its category. <span class="status-badge status-ok">this gallery</span><span class="status-badge status-off">on arrival</span></p>
+    <p class="field-hint">Each name is removed from every image and dropped on arrival, whatever brings it, until you un-reject it. Separate names with spaces; a name may start with its category. <span class="status-badge status-ok">this library</span><span class="status-badge status-off">on arrival</span></p>
     <div class="field" style="position:relative">
       <label for="tag-reject-name">Tag names</label>
       {{template "webui/tags_input" tagsInput "Name" "name" "InputID" "tag-reject-name" "SuggestID" "tag-reject-suggest" "ValsKey" "name" "Required" true}}

@@ -26,13 +26,13 @@ var folderPickerKinds = map[string]webui.FolderPicker{
 	// so a folder the gallery does not hold yet may be one the tokens
 	// build: no hint for it.
 	"batch-place": {
-		Route: folderPickerRoute, Kind: "batch-place", ID: "batch-place-folder", Name: "folder", Label: "folder", Blank: "(gallery root)",
+		Route: folderPickerRoute, Kind: "batch-place", ID: "batch-place-folder", Name: "folder", Label: "folder", Blank: "(library root)",
 	},
 	"place-image": {
-		Route: folderPickerRoute, Kind: "place-image", ID: "place-image-folder", Name: "folder", Label: "folder", Blank: "(gallery root)",
+		Route: folderPickerRoute, Kind: "place-image", ID: "place-image-folder", Name: "folder", Label: "folder", Blank: "(library root)",
 	},
 	"default-upload": {
-		Route: folderPickerRoute, Kind: "default-upload", ID: "default-upload-folder", Name: "default_upload_folder", Label: "folder", Blank: "(gallery root)",
+		Route: folderPickerRoute, Kind: "default-upload", ID: "default-upload-folder", Name: "default_upload_folder", Label: "folder", Blank: "(library root)",
 	},
 }
 
@@ -45,7 +45,7 @@ func (s *Server) folderPicker(kind string) webui.FolderPicker {
 	p := folderPickerKinds[kind]
 	p.Listed = true
 	if kind == "upload" {
-		p.Blank = "(gallery root)"
+		p.Blank = "(library root)"
 		if folder := strings.TrimSpace(s.cfgSnapshot().Gallery.DefaultUploadFolder); folder != "" {
 			p.Blank = "(default: " + folder + ")"
 		}

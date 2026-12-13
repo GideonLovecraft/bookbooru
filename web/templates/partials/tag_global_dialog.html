@@ -1,7 +1,7 @@
 {{define "partials/tag_global_dialog.html"}}
 <dialog id="make-global-dialog">
   <p class="dlg-title"><span id="make-global-scope"></span>{{template "webui/dialog_x"}}</p>
-  <p style="font-size:12px">A global tag is the same tag in every gallery: its name, category, aliases, what it implies and its note. Images and counts stay per gallery. Editing it in one gallery edits it in all.</p>
+  <p style="font-size:12px">A global tag is the same tag in every library: its name, category, aliases, what it implies and its note. Books and counts stay per library. Editing it in one library edits it in all.</p>
   <div id="make-global-check" style="font-size:12px"></div>
   <div id="make-global-flash"></div>
   <div class="dialog-actions">
@@ -26,7 +26,7 @@ function checkMakeGlobal(merge) {
   if (merge) values.merge = '1';
   clearSlots('make-global-flash');
   document.getElementById('make-global-confirm').disabled = true;
-  document.getElementById('make-global-check').textContent = 'Checking every gallery…';
+  document.getElementById('make-global-check').textContent = 'Checking every library…';
   htmx.ajax('POST', '/tags/global/check', {target: '#make-global-check', swap: 'innerHTML', values: values});
 }
 
@@ -62,7 +62,7 @@ function confirmMakeGlobal() {
 {{range .Report.Galleries}}{{if .Any}}
 <p><strong>{{.Name}}</strong> gets {{globalCounts .Counts}}.</p>
 {{end}}{{end}}
-{{if not .Changes}}<p style="color:var(--fg-dim)">{{if .Report.Global}}Every gallery already has {{if eq (len .Report.Global) 1}}it{{else}}them{{end}}; only the mark is set.{{else}}Nothing can be made global.{{end}}</p>{{end}}
+{{if not .Changes}}<p style="color:var(--fg-dim)">{{if .Report.Global}}Every library already has {{if eq (len .Report.Global) 1}}it{{else}}them{{end}}; only the mark is set.{{else}}Nothing can be made global.{{end}}</p>{{end}}
 {{if .Report.ComesAlong}}
 <p style="color:var(--fg-dim)">{{if eq (len .Report.ComesAlong) 1}}Comes{{else}}Come{{end}} along, being implied: {{range $i, $k := .ComesAlong}}{{if $i}}, {{end}}{{$k}}{{end}}{{if .MoreAlong}} and {{.MoreAlong}} more{{end}}.</p>
 {{end}}

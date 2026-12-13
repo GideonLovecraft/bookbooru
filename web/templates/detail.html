@@ -27,7 +27,7 @@
 
   {{if and .Image.IsMissing .LeftOut}}
   <div class="missing-banner">
-    <span>⚠ This file is still on disk, but the gallery leaves it out: {{.LeftOut}}. Its tags stay with it, and it comes back if the ignore list lets it in again.</span>
+    <span>⚠ This file is still on disk, but the library leaves it out: {{.LeftOut}}. Its tags stay with it, and it comes back if the ignore list lets it in again.</span>
   </div>
   {{else if and .Image.IsMissing .OnDisk}}
   <div class="missing-banner">
@@ -632,20 +632,20 @@
       {{template "partials/detail_danger_zone.html" (dict "ImageID" .Image.ID "ImageTags" .ImageTags "HasUserTags" .HasUserTags "HasStaleTags" .HasStaleTags "ImageTaggers" .ImageTaggers "ImageSources" .ImageSources "CanTransfer" (gt (len .Galleries) 1) "BackKVQS" .BackKVQS "Ref" .Ref "CurrentFolder" .Image.FolderPath "PlaceFolder" .PlaceFolder "Filename" .Filename "ExtraPaths" .ExtraPaths "RewrittenBy" .RewrittenBy)}}
       {{if gt (len .Galleries) 1}}
       <dialog id="transfer-image-dialog">
-        <p class="dlg-title">Transfer this image to another gallery{{template "webui/dialog_x"}}</p>
-        <p class="field-hint">The image and its tags, sources and notes are copied into the target gallery.</p>
+        <p class="dlg-title">Transfer this book to another library{{template "webui/dialog_x"}}</p>
+        <p class="field-hint">The book and its tags, sources and notes are copied into the target library.</p>
         <p class="field-hint" style="color:var(--error)">Relations and collections are not carried over.</p>
         <form id="transfer-image-form"
               hx-post="/images/{{.Image.ID}}/transfer"
               hx-target="#transfer-image-error">
           <div class="field">
-            <label>Target gallery</label>
+            <label>Target library</label>
             <select name="target" id="transfer-image-target" class="upload-wide-input">
               {{range .Galleries}}{{if ne .Name $.ActiveGallery}}<option value="{{.Name}}">{{.Name}}</option>{{end}}{{end}}
             </select>
           </div>
           <div class="field">
-            <label><input type="checkbox" name="remove_after" id="transfer-image-remove" value="1"> Remove from this gallery after transfer</label>
+            <label><input type="checkbox" name="remove_after" id="transfer-image-remove" value="1"> Remove from this library after transfer</label>
           </div>
           <div id="transfer-image-error"></div>
           {{template "webui/dialog_actions" dict "ID" "transfer-image-dialog" "Submit" "Transfer"}}

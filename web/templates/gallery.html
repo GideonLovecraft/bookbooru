@@ -238,19 +238,19 @@
 </dialog>
 
 <dialog id="batch-transfer-dialog">
-  <p class="dlg-title">Transfer {{template "batch_count" "batch-transfer"}} to another gallery{{template "webui/dialog_x"}}</p>
+  <p class="dlg-title">Transfer {{template "batch_count" "batch-transfer"}} to another library{{template "webui/dialog_x"}}</p>
   <p class="field-hint">Each image is copied with its tags, sources and notes.</p>
   <p class="field-hint" style="color:var(--error)">Relations and collections are not carried over.</p>
   <form id="batch-transfer-form" onsubmit="event.preventDefault(); confirmBatchTransfer();">
     <input type="hidden" id="batch-transfer-scope">
     <div class="field">
-      <label>Target gallery</label>
+      <label>Target library</label>
       <select name="target" id="batch-transfer-target" class="upload-wide-input">
         {{range .Galleries}}{{if ne .Name $.ActiveGallery}}<option value="{{.Name}}">{{.Name}}</option>{{end}}{{end}}
       </select>
     </div>
     <div class="field">
-      <label><input type="checkbox" name="remove_after" id="batch-transfer-remove" value="1"> Remove from this gallery after transfer</label>
+      <label><input type="checkbox" name="remove_after" id="batch-transfer-remove" value="1"> Remove from this library after transfer</label>
     </div>
     <div id="batch-transfer-flash"></div>
     {{template "webui/dialog_actions" dict "ID" "batch-transfer-dialog" "Submit" "Transfer"}}
@@ -434,7 +434,7 @@ function confirmBatchDelete() {
     null, 'Delete failed.', true);
 }
 
-// {folder}, not blank: a blank folder means the gallery root, and a batch
+// {folder}, not blank: a blank folder means the library root, and a batch
 // spans folders.
 function openBatchPlaceDialog(scope) {
   openBatchDialog('batch-place', scope, {
@@ -489,7 +489,7 @@ function confirmBatchTransfer() {
   var target = document.getElementById('batch-transfer-target');
   var flash = document.getElementById('batch-transfer-flash');
   if (!target || !target.value) {
-    setFlashText(flash, 'err', 'Pick a target gallery.');
+    setFlashText(flash, 'err', 'Pick a target library.');
     return;
   }
   var params = ['target=' + encodeURIComponent(target.value)];

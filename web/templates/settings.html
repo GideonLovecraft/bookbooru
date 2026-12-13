@@ -78,7 +78,7 @@
           <label>
             {{$pin := $cfg.EnvPinned "gallery.watch_enabled"}}
             <input type="checkbox" name="watch_enabled" {{if $cfg.Gallery.WatchEnabled}}checked{{end}}{{if $pin}} disabled{{end}}>
-            Watch gallery for new files automatically
+            Watch library for new files automatically
           </label>
           <span class="field-hint">{{if $pin}}Set by {{$pin}} in the environment.{{else}}Takes effect after a restart.{{end}}</span>
         </div>
@@ -97,7 +97,7 @@
             </div>
           </div>
           <div class="dest-hints">
-            <span class="field-hint">Blank = the gallery root.</span>
+            <span class="field-hint">Blank = the library root.</span>
             <span class="field-hint">Blank = the sender's name.</span>
           </div>
           <div id="upload-dest-preview"
@@ -126,7 +126,7 @@
       <ul class="ignore-rules">
         <li>One name or path per line.</li>
         <li>A name is left out wherever it appears.</li>
-        <li>A path with / counts from each gallery's root.</li>
+        <li>A path with / counts from each library's root.</li>
         <li>* and ? are wildcards; case does not matter.</li>
         <li>A sync applies it at once, the watcher after a restart.</li>
       </ul>
@@ -158,20 +158,20 @@
   </script>
 
   <section id="galleries" class="settings-section">
-    {{template "webui/settings_section_header" dict "Title" "Galleries"}}
+    {{template "webui/settings_section_header" dict "Title" "Libraries"}}
     <div id="flash-galleries"></div>
     <div class="table-scroll">
     <table class="gallery-table stack-table">
       <thead>
         <tr>
-          <th>Name</th><th>Gallery path</th><th>Status</th><th>Content</th><th>Actions</th>
+          <th>Name</th><th>Library path</th><th>Status</th><th>Content</th><th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {{range $galleries}}
         <tr>
           <td class="stack-head"><strong>{{.Name}}</strong></td>
-          <td class="gallery-path-cell" data-label="Gallery path"><code>{{.GalleryPath}}</code>{{range .LeavesOut}}<span class="gallery-leaves">leaves out {{.}}</span>{{end}}</td>
+          <td class="gallery-path-cell" data-label="Library path"><code>{{.GalleryPath}}</code>{{range .LeavesOut}}<span class="gallery-leaves">leaves out {{.}}</span>{{end}}</td>
           <td class="gallery-status-cell" data-label="Status">
             {{- if eq .Name $active}}<span class="status-badge status-ok">active</span>{{end}}
             {{- if eq .Name $cfg.DefaultGallery}}<span class="status-badge status-ok">default</span>{{end -}}
@@ -202,7 +202,7 @@
             {{if and (ne .Name $active) (ne .Name $cfg.DefaultGallery) (gt (len $galleries) 1)}}
             <button class="btn-sm btn-danger btn-gallery-delete" data-name="{{.Name}}" data-keeps="{{range $i, $k := .LeavesOut}}{{if $i}}, {{end}}{{$k}}{{end}}">Delete</button>
             {{else}}
-            <button class="btn-sm btn-danger" disabled title="{{if le (len $galleries) 1}}The last gallery cannot be deleted{{else if eq .Name $active}}Switch to another gallery first{{else}}Set another gallery as the default first{{end}}">Delete</button>
+            <button class="btn-sm btn-danger" disabled title="{{if le (len $galleries) 1}}The last library cannot be deleted{{else if eq .Name $active}}Switch to another library first{{else}}Set another library as the default first{{end}}">Delete</button>
             {{end}}
             </div>
           </td>
@@ -213,7 +213,7 @@
     </div>
     <div class="settings-actions">
       <button type="button" id="add-gallery-btn"
-              onclick="openAddGalleryDialog()">Add gallery</button>
+              onclick="openAddGalleryDialog()">Add library</button>
     </div>
 
     <dialog id="gallery-add-dialog">
@@ -223,7 +223,7 @@
             hx-on::before-request="if (importFits(this, event, 'import_file', 'flash-gallery-add')) setAddGalleryBusy(this, true)"
             hx-on:htmx:xhr:progress="showImportProgress(this, event)"
             hx-on::after-request="onAddGalleryResponse(this, event)">
-        <p class="dlg-title">Add a new gallery{{template "webui/dialog_x"}}</p>
+        <p class="dlg-title">Add a new library{{template "webui/dialog_x"}}</p>
         <div class="field">
           <label>Name</label>
           <input type="text" name="name" required pattern="[A-Za-z0-9_\-]+"
@@ -231,7 +231,7 @@
                  placeholder="letters / digits / _ / -">
         </div>
         <div class="field">
-          <label>Gallery path</label>
+          <label>Library path</label>
           <div class="path-row">
             <input type="text" name="gallery_path" id="gallery-add-path" required>
             {{if .DesktopProfile}}
@@ -241,7 +241,7 @@
           </div>
         </div>
         <div class="field">
-          <label><input type="checkbox" id="gallery-add-import-toggle" onchange="syncImportToggle()"> Import an existing gallery</label>
+          <label><input type="checkbox" id="gallery-add-import-toggle" onchange="syncImportToggle()"> Import an existing library</label>
         </div>
         <div class="field" id="gallery-add-import-row" hidden>
           <label>Import file (.db / .json / .zip)</label>
@@ -311,14 +311,14 @@
   <dialog id="gallery-delete-dialog">
     <form id="gallery-delete-form" hx-post="" hx-target="#flash-gallery-delete" hx-swap="innerHTML"
           hx-on::after-request="onDeleteGalleryResponse()">
-      <p class="dlg-title">Delete gallery <strong id="gallery-delete-src"></strong>?{{template "webui/dialog_x"}}</p>
+      <p class="dlg-title">Delete library <strong id="gallery-delete-src"></strong>?{{template "webui/dialog_x"}}</p>
       <p class="confirm-dialog-danger">The database and covers will be erased.</p>
       <div class="field">
-        <label><input type="checkbox" name="remove_folder"> Also delete the gallery folder and everything in it</label>
+        <label><input type="checkbox" name="remove_folder"> Also delete the library folder and everything in it</label>
         <span class="field-hint" id="gallery-delete-keeps"></span>
       </div>
       <div class="field">
-        <label>Type the gallery name to confirm</label>
+        <label>Type the library name to confirm</label>
         <input type="text" name="confirm_name" id="gallery-delete-confirm" required autocomplete="off">
       </div>
       <div id="flash-gallery-delete"></div>
@@ -329,7 +329,7 @@
   <dialog id="gallery-export-dialog">
     <form id="gallery-export-form" method="get" action=""
           onsubmit="setTimeout(function(){document.getElementById('gallery-export-dialog').close()}, 100)">
-      <p class="dlg-title">Export gallery <strong id="gallery-export-src"></strong>{{template "webui/dialog_x"}}</p>
+      <p class="dlg-title">Export library <strong id="gallery-export-src"></strong>{{template "webui/dialog_x"}}</p>
       <div class="field">
         <label><input type="radio" name="format" value="db" checked> Database (.db): SQLite snapshot, bookbooru format</label>
       </div>
@@ -353,16 +353,16 @@
           hx-on::before-request="if (importFits(this, event, 'file', 'flash-gallery-import')) setImportBusy(this, true)"
           hx-on:htmx:xhr:progress="showImportProgress(this, event)"
           hx-on::after-request="onImportResponse(this, event)">
-      <p class="dlg-title">Import into gallery <strong id="gallery-import-src"></strong>{{template "webui/dialog_x"}}</p>
+      <p class="dlg-title">Import into library <strong id="gallery-import-src"></strong>{{template "webui/dialog_x"}}</p>
       <div class="field">
         <label><input type="radio" name="mode" value="merge" checked onchange="syncImportModeFields()"> Merge: add tags from the uploaded file, and books too when it carries their files (.zip)</label>
       </div>
       <div class="field">
-        <label><input type="radio" name="mode" value="replace" onchange="syncImportModeFields()"> Replace: wipe this gallery and restore from the uploaded file</label>
+        <label><input type="radio" name="mode" value="replace" onchange="syncImportModeFields()"> Replace: wipe this library and restore from the uploaded file</label>
       </div>
       <p id="gallery-import-danger" class="confirm-dialog-danger">Destructive: replaces the current database. If the uploaded file is a .zip with book files, the source folder is replaced as well.</p>
       <div class="field" id="gallery-import-confirm-row">
-        <label>Type the gallery name to confirm</label>
+        <label>Type the library name to confirm</label>
         <input type="text" name="confirm_name" autocomplete="off">
       </div>
       <div class="field">
@@ -649,7 +649,7 @@
     </div>
     <div class="settings-sub" style="margin-top:16px">
       <h4>Danbooru compatible endpoint</h4>
-      <p class="field-hint">For booru client apps such as LoliSnatcher or Boorusama: turn on the galleries to share, then add an address as a Danbooru site, one per gallery. Login and API key can stay empty.</p>
+      <p class="field-hint">For booru client apps such as LoliSnatcher or Boorusama: turn on the libraries to share, then add an address as a Danbooru site, one per library. Login and API key can stay empty.</p>
       {{template "partials/booru_endpoints.html" (dict "View" .BooruEndpoints)}}
     </div>
   </section>
@@ -775,7 +775,7 @@
     <button type="button" class="name-preview-more"
             hx-post="/settings/maintenance/apply-destination" hx-vals='{"check": "1"}'
             hx-target="#apply-dest-dialog-flash" hx-swap="innerHTML"
-            hx-on::after-request="onApplyDestChecked()">check the whole gallery for name clashes</button>
+            hx-on::after-request="onApplyDestChecked()">check the whole library for name clashes</button>
     <div id="apply-dest-dialog-flash"></div>
     <form hx-post="/settings/maintenance/apply-destination" hx-target="#apply-dest-dialog-flash" hx-swap="innerHTML"
           hx-confirm="Rename and move the books that do not follow the received-file destination?"
@@ -818,7 +818,7 @@
     <form hx-post="/settings/schedule" hx-target="#flash-schedule" hx-swap="innerHTML">
       <div class="schedule-grid">
         <div class="field">
-          <label><input type="checkbox" name="sync_gallery"{{if $sched.SyncGallery}} checked{{end}}> Sync gallery</label>
+          <label><input type="checkbox" name="sync_gallery"{{if $sched.SyncGallery}} checked{{end}}> Sync library</label>
         </div>
         <div class="field">
           <label><input type="checkbox" name="remove_orphans"{{if $sched.RemoveOrphans}} checked{{end}}> Remove orphaned covers</label>
@@ -852,7 +852,7 @@
                 </tr>
                 {{range $g := $scope.Galleries}}
                 <tr><th scope="row">{{$g}}</th>
-                  {{range $scope.Columns}}{{$idle := index .Idle $g}}<td data-scope-col="{{.Action}}" class="{{if not .On}}scope-off{{end}}{{if $idle}} scope-idle{{end}}"{{if $idle}} title="no enabled auto-tagger runs on this gallery"{{end}}><input type="checkbox" name="on_{{.Action}}" value="{{$g}}" aria-label="{{.Title}}: {{$g}}"{{if .Every}} checked disabled{{else if index .Picked $g}} checked{{end}}></td>{{end}}
+                  {{range $scope.Columns}}{{$idle := index .Idle $g}}<td data-scope-col="{{.Action}}" class="{{if not .On}}scope-off{{end}}{{if $idle}} scope-idle{{end}}"{{if $idle}} title="not scheduled for this library"{{end}}><input type="checkbox" name="on_{{.Action}}" value="{{$g}}" aria-label="{{.Title}}: {{$g}}"{{if .Every}} checked disabled{{else if index .Picked $g}} checked{{end}}></td>{{end}}
                 </tr>
                 {{end}}
               </tbody>
@@ -895,7 +895,7 @@
     <div class="stats-cols">
     {{template "webui/memory_table" $stats.Mem}}
     <div class="settings-sub">
-      <h4>Database size per gallery</h4>
+      <h4>Database size per library</h4>
       <div class="table-scroll">
       <table class="stats-table stack-table">
         <thead><tr><th>Library</th><th>DB path</th><th>Size</th></tr></thead>
