@@ -52,6 +52,9 @@
         {{else}}
         <a class="btn-primary" href="/read/{{.Image.ID}}">Open book</a>
         <a class="btn-secondary" href="/books/{{.Image.ID}}/edit">Edit metadata</a>
+        <a class="btn-secondary" target="_blank" rel="noopener"
+           href="https://www.google.com/search?tbm=bks&amp;q={{urlquery .Book.Title}}{{if .Book.Author}}+{{urlquery .Book.Author}}{{end}}"
+           title="Search Google Books for this title and author">Google Books</a>
         {{if eq .Image.FileType "fb2"}}
         <form method="post" action="/books/{{.Image.ID}}/convert">
           <button type="submit" class="btn-secondary" title="Convert this FB2 to EPUB 3">Convert to EPUB 3</button>
