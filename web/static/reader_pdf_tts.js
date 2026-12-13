@@ -48,10 +48,31 @@ function init() {
   const state = {
     run: 0, running: false, paused: false, wordsDone: 0,
     en: null, enPromise: null, ru: null, ruVoice: "", ruPromise: null,
-    audio: null, source: null,
+    audio: null, source: null, enInfo: null, ruInfo: null,
   };
 
   function setStatus(text) { statusEl.textContent = text; }
+
+  function heapMB() {
+    const m = performance.memory;
+    return m && m.usedJSHeapSize ? Math.round(m.usedJSHeapSize / 1048576) + " MB JS heap" : "JS heap n/a";
+  }
+
+  function loadedAgo(ms) {
+    const sec = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    if (sec < 60) return sec + "s ago";
+    if (sec < 3600) return Math.round(sec / 60) + "m ago";
+    return Math.round(sec / 3600) + "h ago";
+  }
+
+  function renderModelInfo() {
+    const el = document.getElementById("pdf-tts-model-info");
+    if (!el) return;
+    const rows = [];
+    if (state.enInfo) rows.push("Kokoro 82M EN · " + state.enInfo.voice + " · WebGPU · ~326 MB · loaded " + loadedAgo(state.enInfo.loadedAt));
+    if (state.ruInfo) rows.push("Kokoro-ru · " + state.ruInfo.voice + " · WebGPU · ~326 MB · loaded " + loadedAgo(state.ruInfo.loadedAt));
+    el.textContent = (rows.length ? "TTS models:\n" + rows.join("\n") : "TTS model: not loaded") + "\n" + heapMB();
+  }
   function saveSettings() {
     settings.model = modelSel.value;
     settings.voice = voiceSel.value;
@@ -116,6 +137,7 @@ function init() {
           }
         },
       });
+      state.enInfo = { voice: settings.voice, loadedAt: Date.now() };
       setStatus("Kokoro English ready on WebGPU.");
       return state.en;
     })();
@@ -132,6 +154,7 @@ function init() {
       const { KokoroRu } = await import("/static/kokoro_ru.js");
       state.ru = new KokoroRu(settings.voice);
       await state.ru.init((text) => setStatus(text));
+      state.ruInfo = { voice: settings.voice, loadedAt: Date.now() };
       setStatus("Kokoro-ru ready on WebGPU.");
       return state.ru;
     })();
@@ -189,13 +212,26 @@ function init() {
   }
 
   async function runSpeech(run) {
-    const ocr = await loadOCR();
+    let ocr = await loadOCR();
     let page = currentPage();
     while (run === state.run) {
-      const entry = ocr.get(page);
-      const text = entry && entry.text;
+      let entry = ocr.get(page);
+      let text = entry && entry.text;
+      if (!text && window.__bbOCR) {
+        try {
+          setStatus("No OCR text on page " + page + " — running OCR…");
+          const lang = modelSel.value === "kokoro-ru" ? "rus" : "eng";
+          await window.__bbOCR.ensurePage(page, lang);
+          ocr = await loadOCR();
+          entry = ocr.get(page);
+          text = entry && entry.text;
+        } catch (e) {
+          setStatus("OCR for page " + page + " failed: " + e.message);
+          break;
+        }
+      }
       if (!text) {
-        setStatus(page === currentPage() ? "No OCR text on page " + page + ". OCR this page first." : "Stopped: page " + page + " has no OCR.");
+        setStatus("Stopped: page " + page + " has no readable text.");
         break;
       }
       const sentences = sentencesOf(text);
@@ -270,9 +306,11 @@ function init() {
       state.ru = null;
       state.ruPromise = null;
       state.ruVoice = "";
+      state.ruInfo = null;
     }
     state.en = null;
     state.enPromise = null;
+    state.enInfo = null;
   }
 
   function stop() {
@@ -286,12 +324,14 @@ function init() {
     setStatus("Stopped.");
   }
 
+  setInterval(renderModelInfo, 1000);
   openBtn.addEventListener("click", () => {
     panel.hidden = false;
     document.body.classList.add("tts-open");
     const ocrPanel = document.getElementById("ocr-panel");
     if (ocrPanel) { ocrPanel.hidden = true; document.body.classList.remove("ocr-open"); }
     configure();
+    renderModelInfo();
     detectModelFromOCR();
   });
   closeBtn.addEventListener("click", () => {

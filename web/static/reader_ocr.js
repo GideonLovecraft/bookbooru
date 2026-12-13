@@ -19,8 +19,39 @@ function init() {
   let busy = false;
   let cancelRequested = false;
   let mode = "text";
+  let serviceInfo = null;
 
   function setStatus(text) { statusEl.textContent = text; }
+
+  function heapMB() {
+    const m = performance.memory;
+    return m && m.usedJSHeapSize ? Math.round(m.usedJSHeapSize / 1048576) + " MB JS heap" : "JS heap n/a";
+  }
+
+  function loadedAgo(ms) {
+    const sec = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    if (sec < 60) return sec + "s ago";
+    if (sec < 3600) return Math.round(sec / 60) + "m ago";
+    return Math.round(sec / 3600) + "h ago";
+  }
+
+  function renderModelInfo() {
+    const el = document.getElementById("ocr-model-info");
+    if (!el) return;
+    if (!serviceInfo) {
+      el.textContent = "OCR model: not loaded\nWeights: —\n" + heapMB();
+      return;
+    }
+    el.textContent = [
+      "OCR models: PaddleOCR PP-OCRv5 " + serviceInfo.lang,
+      "text: detection + recognition · " + serviceInfo.provider,
+      "layout: PP-DocLayout · WASM",
+      "weights estimate: ~" + serviceInfo.weightsMB + " MB",
+      "GPU: " + (serviceInfo.gpu || "n/a"),
+      "loaded: " + loadedAgo(serviceInfo.loadedAt),
+      heapMB(),
+    ].join("\n");
+  }
 
   async function gpuName() {
     try {
@@ -194,6 +225,7 @@ function init() {
   async function ensureService(lang) {
     if (service && serviceLang === lang) return service;
     if (service) { try { await service.destroy(); } catch (e) {} service = null; }
+    serviceInfo = null;
     setStatus("Loading PaddleOCR document model (" + lang + ")…");
     const { PaddleOcrService, model, isWebGpuAvailable } = await modelFor(lang);
     const gpu = typeof isWebGpuAvailable === "function" ? await isWebGpuAvailable() : false;
@@ -218,6 +250,13 @@ function init() {
     await s.initialize();
     service = s;
     serviceLang = lang;
+    serviceInfo = {
+      lang: lang,
+      provider: gpu ? "WebGPU" : "WASM",
+      gpu: gpu ? await gpuName() : "",
+      weightsMB: lang === "eng" ? 149 : 149,
+      loadedAt: Date.now(),
+    };
     if (gpu) {
       const name = await gpuName();
       setStatus("PaddleOCR ready · text GPU" + (name ? " (" + name + ")" : "") + " · layout CPU.");
@@ -333,12 +372,26 @@ function init() {
     }
   }
 
+  window.__bbOCR = {
+    async ensurePage(page, lang) {
+      if (saved.has(page) && saved.get(page).text) return saved.get(page);
+      if (lang && ["eng", "rus", "eng+rus"].includes(lang)) langSel.value = lang;
+      const entry = await recognizePage(page);
+      await persist(page, entry);
+      saved.set(page, { ...entry, lang: langSel.value });
+      refreshCurrent();
+      return entry;
+    },
+  };
+
+  setInterval(renderModelInfo, 1000);
   openBtn.addEventListener("click", () => {
     panel.hidden = false;
     document.body.classList.add("ocr-open");
     const ttsPanel = document.getElementById("pdf-tts-panel");
     if (ttsPanel) { ttsPanel.hidden = true; document.body.classList.remove("tts-open"); }
     langSel.value = defaultLang();
+    renderModelInfo();
     loadSaved();
   });
   closeBtn.addEventListener("click", () => {
