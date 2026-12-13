@@ -86,7 +86,7 @@
   <section class="book-section book-tag-add-section">
     <h2>Tags</h2>
     <form class="book-tag-add" hx-post="/books/{{.Image.ID}}/tags" hx-swap="none"
-          hx-on:htmx:after-request="if (event.detail.elt === this) location.reload()">
+          hx-on:htmx:after-request="if (event.detail.elt === this) { queueToastFromResponse(event.detail.xhr.responseText); location.reload(); }">
       <div class="book-tag-input-wrap">
         {{template "webui/tags_input" tagsInput "Name" "tag" "InputID" "book-tag-input" "SuggestID" "book-tag-suggest" "Placeholder" "Add tag (category:name)" "ValsKey" "tag"}}
       </div>

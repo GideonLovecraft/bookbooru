@@ -108,6 +108,16 @@
 </dialog>
 
 <script>
+document.addEventListener('DOMContentLoaded', function() {
+  var q = new URLSearchParams(location.search);
+  var msg = q.get('toast');
+  if (!msg || !window.showToast) return;
+  showToast(msg, 'ok');
+  q.delete('toast');
+  var url = location.pathname + (q.toString() ? '?' + q.toString() : '');
+  history.replaceState(null, '', url);
+});
+
 function openCollectionRename(btn) {
   var name = btn.dataset.name;
   document.getElementById('collection-rename-prev').value = name;

@@ -245,7 +245,7 @@ func (s *Server) createShelfPost(w http.ResponseWriter, r *http.Request) {
 		flashStatus(w, http.StatusBadRequest, "A shelf with that name already exists.")
 		return
 	}
-	http.Redirect(w, r, "/collections", http.StatusSeeOther)
+	http.Redirect(w, r, "/collections?toast=Shelf+created", http.StatusSeeOther)
 }
 
 func (s *Server) deleteShelfPost(w http.ResponseWriter, r *http.Request) {
@@ -260,7 +260,7 @@ func (s *Server) deleteShelfPost(w http.ResponseWriter, r *http.Request) {
 		flashStatus(w, http.StatusInternalServerError, "Could not delete the shelf.")
 		return
 	}
-	http.Redirect(w, r, "/collections", http.StatusSeeOther)
+	http.Redirect(w, r, "/collections?toast=Shelf+deleted", http.StatusSeeOther)
 }
 
 func (s *Server) dissolveCollectionPost(w http.ResponseWriter, r *http.Request) {
@@ -275,6 +275,7 @@ func (s *Server) dissolveCollectionPost(w http.ResponseWriter, r *http.Request) 
 		flashStatus(w, http.StatusInternalServerError, "Could not delete the shelf.")
 		return
 	}
+	setFlashHeader(w, "Shelf deleted.", "ok", nil)
 	w.WriteHeader(http.StatusAccepted)
 }
 
