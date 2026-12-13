@@ -100,6 +100,16 @@ body {
 #sidebar .tag-group-header { margin: 14px 0 5px; }
 #sidebar .tag-entry { padding: 3px 6px; border-radius: 6px; }
 #sidebar .tag-list-sidebar { margin: 0; padding: 0; }
+#sidebar .tag-entry,
+#sidebar .tag-link,
+#sidebar .tag-list-sidebar,
+.tag-suggest-dropdown,
+.tag-suggest-dropdown .suggest-name,
+.book-tag-add,
+.tag-pill,
+.tag-item {
+  font-family: 'Bookbooru Tags', 'PT Sans', 'Segoe UI', sans-serif;
+}
 #sidebar h2, #sidebar h3, #sidebar .sidebar-title, #sidebar summary {
   font-size: 10px !important;
   font-weight: 700;
@@ -556,6 +566,18 @@ a { color: var(--link); }
   font-family: 'Bookbooru Greengoth';
   src: url('/static/fonts/Greengoth-Regular.ttf') format('truetype');
   font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Bookbooru Tags';
+  src: url('/static/fonts/PTSans-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Bookbooru Tags';
+  src: url('/static/fonts/PTSans-Bold.ttf') format('truetype');
+  font-weight: 700;
   font-style: normal;
 }
 
