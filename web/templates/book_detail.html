@@ -70,7 +70,7 @@
           </button>
         </form>
         <form method="post" action="/books/{{.Image.ID}}/delete"
-              onsubmit="return confirm('Delete this book from the library? The file will be moved to recoverable trash, not permanently deleted.')">
+              onsubmit="return confirm('Delete this book from the library and permanently delete its file? This cannot be undone.')">
           <button type="submit" class="btn-secondary book-delete-btn">{{if .Image.IsGhost}}Delete ghost{{else}}Delete book{{end}}</button>
         </form>
         <form hx-post="/books/{{.Image.ID}}/inbox" hx-target="#book-inbox" hx-swap="outerHTML">
