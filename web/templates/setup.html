@@ -8,8 +8,8 @@
   <script src="{{static "/static/main.js"}}" defer></script>
 </head>
 <body>
-<div id="setup-page"{{if .Mascot}} class="setup-drawn"{{end}}>
-  {{with .Mascot}}<img src="{{.}}" alt="" class="mascot">{{end}}
+<div id="setup-page">
+  <div class="setup-placeholder" aria-hidden="true"><span>bookbooru</span></div>
   <div>
   <div class="setup-head"><h1>{{wordmark .BooruName}}</h1><span class="setup-tag">setup</span></div>
   {{if .Err}}<div class="flash flash-err">{{.Err}}</div>{{end}}
@@ -17,7 +17,7 @@
   <form method="post" action="/setup">
     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
 
-    <h2>Where are your images?</h2>
+    <h2>Where are your books?</h2>
     <div class="field">
       <div class="path-row">
         <input type="text" name="gallery_path" id="setup-gallery-path" value="{{.GalleryPath}}" required>

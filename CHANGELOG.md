@@ -17,6 +17,7 @@ First bookbooru release.
 - Portable Windows desktop build: double-click, data/models/gallery stay in the app folder.
 - Installed desktop mode: config and models under AppData; no TOML editing.
 - Default port is 8460, separate from monbooru.
+- Setup wizard is book-first and text-only: no mascot image, placeholder art for later.
 
 ### Changed
 - Forked from monbooru's library core; replaced the image gallery with a book reader.

@@ -21,7 +21,6 @@ type setupData struct {
 	BooruFavicon string
 	Theme        bool
 	ColorScheme  string
-	Mascot       string
 	Err          string
 	GalleryPath  string
 	LAN          bool
@@ -110,7 +109,6 @@ func (s *Server) renderSetup(w http.ResponseWriter, r *http.Request, d setupData
 	d.BooruFavicon = s.themes.FaviconURL(theme)
 	d.Theme = theme.Path != ""
 	d.ColorScheme = s.themes.Scheme(theme)
-	d.Mascot = s.themes.Mascots(theme)["hello"]
 	d.Port = port
 	d.BindPinned = s.envPinned("server.bind_address")
 	d.Integration = s.desktopIntegration()

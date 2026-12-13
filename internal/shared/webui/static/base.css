@@ -573,17 +573,21 @@ a.btn-sm:hover { text-decoration: none; }
 .desktop-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
 .desktop-power, .desktop-quit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .desktop-power button { white-space: nowrap; }
-#setup-page { max-width: 620px; margin: 40px auto; padding: 0 16px; }
+#setup-page { max-width: 860px; margin: 40px auto; padding: 0 16px; display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 28px; align-items: start; }
 #setup-page h2 { margin: 18px 0 10px; }
 .setup-actions { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
-#setup-page.setup-drawn { max-width: 860px; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
-#setup-page.setup-drawn .mascot { width: 200px; position: sticky; top: 24px; }
+.setup-placeholder {
+  width: 170px; min-height: 220px; border: 2px dashed var(--border-strong);
+  border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  color: var(--fg-dim); font: var(--wordmark-font); font-size: 20px;
+  letter-spacing: 0.04em; writing-mode: vertical-rl; transform: rotate(180deg);
+}
 .setup-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .setup-head h1 { font: var(--wordmark-font); font-size: 30px; text-transform: var(--wordmark-case); letter-spacing: var(--wordmark-tracking); }
 .setup-tag { color: var(--fg-dim); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
 @media (max-width: 640px) {
-  #setup-page.setup-drawn { grid-template-columns: 1fr; gap: 12px; }
-  #setup-page.setup-drawn .mascot { width: 140px; position: static; }
+  #setup-page { grid-template-columns: 1fr; gap: 12px; }
+  .setup-placeholder { display: none; }
 }
 .theme-cluster { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .theme-cluster-active { color: var(--fg); }
