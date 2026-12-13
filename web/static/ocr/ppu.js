@@ -15827,7 +15827,7 @@ var PaddleOcrService = class extends BaseDocumentOcrService {
 };
 
 // entry.js
-window.PPU = { PaddleOcrService, V5_CYRILLIC_MOBILE_MODEL, V5_EN_MOBILE_MODEL };
+window.PPU = { PaddleOcrService, V5_CYRILLIC_MOBILE_MODEL, V5_EN_MOBILE_MODEL, isWebGpuAvailable, getDefaultWebExecutionProviders, ort: ort_bundle_min_exports };
 /*! Bundled license information:
 
 onnxruntime-web/dist/ort.bundle.min.mjs:

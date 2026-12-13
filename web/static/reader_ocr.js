@@ -88,23 +88,28 @@ function init() {
     const P = window.PPU;
     if (!P) throw new Error("PaddleOCR bundle did not load");
     const cyrillic = lang === "rus" || lang === "eng+rus";
-    return { PaddleOcrService: P.PaddleOcrService, model: cyrillic ? P.V5_CYRILLIC_MOBILE_MODEL : P.V5_EN_MOBILE_MODEL };
+    return {
+      PaddleOcrService: P.PaddleOcrService,
+      model: cyrillic ? P.V5_CYRILLIC_MOBILE_MODEL : P.V5_EN_MOBILE_MODEL,
+      isWebGpuAvailable: P.isWebGpuAvailable,
+    };
   }
 
   async function ensureService(lang) {
     if (service && serviceLang === lang) return service;
     if (service) { try { await service.destroy(); } catch (e) {} service = null; }
     setStatus("Loading PaddleOCR model (" + lang + ")…");
-    const { PaddleOcrService, model } = await modelFor(lang);
+    const { PaddleOcrService, model, isWebGpuAvailable } = await modelFor(lang);
+    const gpu = typeof isWebGpuAvailable === "function" ? await isWebGpuAvailable() : false;
     const s = new PaddleOcrService({
       model,
-      session: { executionProviders: ["webgpu"] },
+      session: { executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"] },
       recognition: { mainThreadYieldMs: 10 },
     });
     await s.initialize();
     service = s;
     serviceLang = lang;
-    setStatus("PaddleOCR ready.");
+    setStatus("PaddleOCR ready · " + (gpu ? "GPU via WebGPU" : "CPU via WASM") + ".");
     return service;
   }
 
