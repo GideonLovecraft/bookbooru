@@ -52,6 +52,7 @@
         {{else}}
         <a class="btn-primary" href="/read/{{.Image.ID}}">Open book</a>
         <a class="btn-secondary" href="/books/{{.Image.ID}}/edit">Edit metadata</a>
+        <button type="button" class="btn-secondary" onclick="document.getElementById('book-place-dialog').showModal()">Rename / move</button>
         <a class="btn-secondary" target="_blank" rel="noopener"
            href="https://www.google.com/search?tbm=bks&amp;q={{urlquery .Book.Title}}{{if .Book.Author}}+{{urlquery .Book.Author}}{{end}}"
            title="Search Google Books for this title and author">Google Books</a>
@@ -236,6 +237,26 @@
   </section>
 
 </div>
+
+<dialog id="book-place-dialog" class="book-place-dialog">
+  <form hx-post="/images/{{.Image.ID}}/place" hx-swap="none">
+    <p class="dlg-title">Rename / move book{{template "webui/dialog_x"}}</p>
+    <div class="field">
+      <label for="book-place-folder">Folder</label>
+      <input type="text" id="book-place-folder" name="folder" value="{{.Image.FolderPath}}" autocomplete="off">
+      <p class="field-hint">Relative to the library root. Leave empty for the root.</p>
+    </div>
+    <div class="field">
+      <label for="book-place-name">Filename</label>
+      <input type="text" id="book-place-name" name="name" value="{{.FileStem}}" required autocomplete="off">
+      <p class="field-hint">The extension is kept automatically.</p>
+    </div>
+    <div class="dialog-actions">
+      <button type="submit" class="btn-primary">Rename / move</button>
+      <button type="button" onclick="document.getElementById('book-place-dialog').close()">Cancel</button>
+    </div>
+  </form>
+</dialog>
 
 {{template "layout_end" .}}
 {{end}}

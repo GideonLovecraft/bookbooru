@@ -1362,3 +1362,7 @@ dialog { color: var(--fg); }
 .shelf-manage-empty { padding: 24px 12px; color: var(--fg-dim); text-align: center; font-size: 12px; }
 .shelf-manage-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .shelf-manage-actions button { height: 34px; padding: 0 14px; }
+
+.book-place-dialog { width: min(520px, 92vw); }
+.book-place-dialog .field input { width: 100%; max-width: 100%; }
+.book-place-dialog .dialog-actions { margin-top: 14px; }

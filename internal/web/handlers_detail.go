@@ -547,6 +547,7 @@ type bookPageData struct {
 	SameYear    []relatedBook
 	YearLabel   string
 	Filename    string
+	FileStem    string
 	CoverNotice string
 	Notice      string
 	SidebarURL  string
@@ -604,6 +605,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		SameYear:    s.relatedBooks("year", year, img.ID),
 		YearLabel:   year,
 		Filename:    filename,
+		FileStem:    strings.TrimSuffix(filename, filepath.Ext(filename)),
 		CoverNotice: coverNotice,
 		Notice:      notice,
 		SidebarURL:  buildSidebarURL("", []int64{img.ID}) + "&book=1",
