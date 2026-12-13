@@ -263,6 +263,18 @@ function init() {
     }
   }
 
+  async function releaseTTS() {
+    stop();
+    if (state.ru) {
+      try { await state.ru.session?.release?.(); } catch (e) {}
+      state.ru = null;
+      state.ruPromise = null;
+      state.ruVoice = "";
+    }
+    state.en = null;
+    state.enPromise = null;
+  }
+
   function stop() {
     state.run++;
     state.running = false;
@@ -288,6 +300,7 @@ function init() {
     document.body.classList.remove("tts-open");
   });
   modelSel.addEventListener("change", () => {
+    releaseTTS();
     settings.model = modelSel.value;
     settings.voice = modelSel.value === "kokoro-ru" ? "sveta" : "af_heart";
     fillVoices();
