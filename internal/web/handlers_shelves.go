@@ -172,7 +172,7 @@ func (s *Server) runShelfTagConsolidation(ids []int64, name string) {
 		 FROM image_tags it
 		 JOIN tags t ON t.id = it.tag_id
 		 JOIN tag_categories tc ON tc.id = t.category_id
-		 WHERE it.image_id IN (`+placeholders+`) AND tc.name != 'rating'`, args...)
+		 WHERE it.image_id IN (`+placeholders+`) AND LOWER(tc.name) NOT IN ('rating', 'year')`, args...)
 	if err != nil {
 		s.jobs.Finish(err, false, "", "Could not read shelf tags.")
 		return
