@@ -777,7 +777,8 @@ func inboxFilterActive(expr search.Expr) bool {
 }
 
 func collectionFilterActive(expr search.Expr) bool {
-	return filterActive(expr, "collection", func(val string) bool { return val != "" })
+	return filterActive(expr, "collection", func(val string) bool { return val != "" }) ||
+		filterActive(expr, "shelf", func(val string) bool { return val != "" })
 }
 
 func filterActive(expr search.Expr, key string, match func(string) bool) bool {

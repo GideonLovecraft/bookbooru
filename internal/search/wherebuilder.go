@@ -240,7 +240,7 @@ func columnFilterIndexHint(expr Expr, sort string) string {
 	case "relation":
 		// The named kinds seek one table and match few rows.
 		switch strings.ToLower(f.Val) {
-		case "collection", "any", "none":
+		case "collection", "shelf", "any", "none":
 			return sortHint()
 		}
 	}
@@ -923,6 +923,7 @@ var filterBuilders = map[string]func(*whereBuilder, FilterExpr) string{
 	"bookyear":   bookYearFilter,
 	"year":       bookYearFilter,
 	"collection": (*whereBuilder).buildCollectionFilter,
+	"shelf":      (*whereBuilder).buildCollectionFilter,
 	// NULL page_count (not a manga) reads as 0, so pages:>=1 excludes images.
 	"pages":    comp("COALESCE(i.page_count, 0) %s ?", parseIntValue),
 	"name":     (*whereBuilder).buildNameFilter,

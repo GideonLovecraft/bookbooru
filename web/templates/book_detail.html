@@ -136,7 +136,7 @@
     <div class="book-shelf-chips">
       {{range .Collections}}
       <span class="book-shelf-chip">
-        <a href="/?q={{urlQ (printf `collection:"%s"` .Name)}}">{{.Name}}</a>
+        <a href="/?q={{urlQ (printf `shelf:"%s"` .Name)}}">{{.Name}}</a>
         <form method="post" action="/images/{{$.Image.ID}}/collections/remove">
           <input type="hidden" name="collection" value="{{.Name}}">
           <button type="submit" title="Remove from shelf" aria-label="Remove from {{.Name}}">×</button>

@@ -45,7 +45,7 @@
   <div class="shelf-grid">
     {{$gallery := .ActiveGallery}}
     {{range .Collections}}
-    {{$q := printf `collection:"%s"` (qval .Name)}}
+    {{$q := printf `shelf:"%s"` (qval .Name)}}
     <article class="shelf-card" data-name="{{.Name}}">
       <a class="shelf-cover" href="/?q={{urlQ $q}}" title="Open {{.Name}}">
         {{if .Samples}}

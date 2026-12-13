@@ -904,7 +904,7 @@
               <ul class="collection-list">
                 {{range .Collections}}
                 <li class="collection-item">
-                  <a href="/?q={{urlQ (printf "collection:\"%s\"" (qval .Name))}}" class="meta-source-value" title="Search this collection">{{.Name}}</a>{{if .Order}} <span class="series-pill-order">#{{deref .Order}}</span>{{end}}
+                  <a href="/?q={{urlQ (printf "shelf:\"%s\"" (qval .Name))}}" class="meta-source-value" title="Search this shelf">{{.Name}}</a>{{if .Order}} <span class="series-pill-order">#{{deref .Order}}</span>{{end}}
                   <button type="button" class="btn-link-accent btn-edit-collection" data-name="{{.Name}}" data-order="{{if .Order}}{{deref .Order}}{{end}}" title="Edit">[edit]</button>
                   {{template "partials/source_remove_form.html" dict "ImageID" $.Image.ID "CSRFToken" $.CSRFToken "Fields" (dict "collection" .Name) "Action" "collections/remove" "Confirm" (printf "Remove this image from %s?" .Name) "Title" "Remove from collection"}}
                 </li>

@@ -645,7 +645,7 @@ func buildAdjacencyPlan(ctx context.Context, src Source, q Query, currentID int6
 	if p.collOrder {
 		expr = withoutAndedLeaves(expr, func(e Expr) bool {
 			f, ok := e.(FilterExpr)
-			return ok && f.Key == "collection" && strings.EqualFold(f.Val, q.OrderCollection)
+			return ok && (f.Key == "collection" || f.Key == "shelf") && strings.EqualFold(f.Val, q.OrderCollection)
 		})
 	}
 	where, args, hasMissingFilter, ceilingRewrote := buildWhereDBDriverFull(expr, src, driverLegs)
@@ -1178,7 +1178,7 @@ func PinnedCollectionName(expr Expr) string {
 	seen := map[string]struct{}{}
 	last := ""
 	WalkAndedLeaves(expr, func(e Expr) {
-		if v, ok := e.(FilterExpr); ok && v.Key == "collection" && v.Val != "" && !strings.EqualFold(v.Val, "any") {
+		if v, ok := e.(FilterExpr); ok && (v.Key == "collection" || v.Key == "shelf") && v.Val != "" && !strings.EqualFold(v.Val, "any") {
 			seen[strings.ToLower(v.Val)] = struct{}{}
 			last = v.Val
 		}

@@ -77,7 +77,7 @@
       </div>
       {{template "manga_pill" .}}
       {{if .Series}}
-        <span class="series-pill" title="Collection: {{.Series}}{{if .SeriesOrder}} #{{deref .SeriesOrder}}{{end}}">
+        <span class="series-pill" title="Shelf: {{.Series}}{{if .SeriesOrder}} #{{deref .SeriesOrder}}{{end}}">
           {{if .SeriesOrder}}<span class="series-pill-order">#{{deref .SeriesOrder}}</span>{{end}}
           <span class="series-pill-name">{{.Series}}</span>
         </span>
