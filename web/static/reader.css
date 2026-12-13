@@ -534,3 +534,9 @@ body.ocr-open .reader-main-pdf { width: calc(100% - min(430px, 100vw)); margin-r
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
 }
+
+.pdf-page-wrap.ocr-text-mode .pdf-ocr-layer {
+  white-space: normal;
+  font-size: 17px;
+  line-height: 1.55;
+}

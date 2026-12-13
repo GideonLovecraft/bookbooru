@@ -21,6 +21,17 @@ function init() {
   let mode = "text";
 
   function setStatus(text) { statusEl.textContent = text; }
+
+  function readableText(text) {
+    return String(text || "")
+      .split(/\n+/)
+      .map((line) => line.trim().replace(/-\s*$/, "-"))
+      .filter(Boolean)
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .replace(/\s+([,.;:!?…»”])/g, "$1")
+      .trim();
+  }
   function currentPage() { return (window.__bbPdf && window.__bbPdf.page) || 1; }
   function visiblePages() { return (window.__bbPdf && window.__bbPdf.visiblePages) || [currentPage()]; }
   function defaultLang() {
@@ -69,7 +80,7 @@ function init() {
       layer.hidden = true;
       return;
     }
-    layer.textContent = entry.text;
+    layer.textContent = readableText(entry.text);
     layer.hidden = false;
   }
 
