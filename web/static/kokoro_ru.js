@@ -46,8 +46,9 @@ function normalizeIpa(raw) {
 }
 
 export class KokoroRu {
-  constructor(voice = "sveta") {
+  constructor(voice = "sveta", options = {}) {
     this.voice = voice;
+    this.modelFile = options.model || "";
     this.session = null;
     this.vocab = null;
     this.styles = null;
@@ -63,13 +64,14 @@ export class KokoroRu {
     ]);
     this.vocab = config.vocab;
     this.styles = new Float32Array(bin);
-    const model = `${BASE}/onnx/${this.voice === "dima" ? "model_dima_fp16.onnx" : "model_fp16.onnx"}`;
+    const file = this.modelFile || (this.voice === "dima" ? "model_dima_quantized.onnx" : "model_quantized.onnx");
+    const model = `${BASE}/onnx/${file}`;
     const graph = await fetch(model).then((r) => r.arrayBuffer());
     const ort = window.ORT;
     if (!ort) throw new Error("ONNX Runtime did not load");
     ort.env.wasm.wasmPaths = "/static/tts/ort/";
     this.session = await ort.InferenceSession.create(graph, {
-      executionProviders: ["webgpu"],
+      executionProviders: [this.device || "webgpu"],
     });
     this.ready = true;
     progress("Russian Kokoro ready.");
