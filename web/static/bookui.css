@@ -448,6 +448,18 @@ a { color: var(--link); }
   font-weight: 400 700;
   font-style: normal;
 }
+@font-face {
+  font-family: 'Bookbooru Hand Cyrillic';
+  src: url('/static/fonts/Caveat-Variable.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Bookbooru Gothic Cyrillic';
+  src: url('/static/fonts/RuslanDisplay-Regular.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+}
 
 /* ---------- reader (BookLore shell) ---------- */
 .reader-header {
