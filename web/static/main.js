@@ -3485,8 +3485,8 @@ function cancelJobStatus() {
 // Label inputs list on an empty prefix on purpose, so they are not clearOnEmpty.
 Object.assign(suggestPairs, {
   'search-suggest': {input: 'search-input', blurOnSubmit: true, clearOnEmpty: true},
-  'tag-suggest-dropdown': {input: 'tag-input', clearOnEmpty: true},
-  'book-tag-suggest': {input: 'book-tag-input', clearOnEmpty: true},
+  'tag-suggest-dropdown': {input: 'tag-input'},
+  'book-tag-suggest': {input: 'book-tag-input'},
   'batch-tag-suggest': {input: 'batch-tag-input', clearOnEmpty: true},
   'batch-strip-suggest': {input: 'batch-strip-input', clearOnEmpty: true},
   'source-suggest': {input: 'source-site-input'},

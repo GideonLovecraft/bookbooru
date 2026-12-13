@@ -2,7 +2,7 @@
       <input type="text" name="{{.Name}}" id="{{.InputID}}"{{with .Class}} class="{{.}}"{{end}} data-multi-tags="1"
              {{with .Value}}value="{{.}}" {{end}}placeholder="{{.Placeholder}}" {{if .Required}}required {{end}}autocomplete="off"
              hx-get="{{.Route}}"
-             hx-trigger="input changed delay:200ms"
+             hx-trigger="focus, input changed delay:200ms"
              hx-target="#{{.SuggestID}}"
              hx-swap="innerHTML"
              hx-vals='js:{ {{.ValsKey}}: wordAtCaret(document.getElementById("{{.InputID}}")).word}'

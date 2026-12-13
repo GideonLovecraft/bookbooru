@@ -258,10 +258,6 @@ func (s *Server) tagSuggest(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	// Inputs submit under their own names; the batch-imply one uses target.
 	prefix := cmp.Or(q.Get("q"), q.Get("tag"), q.Get("canonical_id"), q.Get("target"), q.Get("name"))
-	if prefix == "" {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
 
 	suggestions, catName, err := s.tagSvc().SuggestTyped(prefix, 10)
 	if err != nil {
