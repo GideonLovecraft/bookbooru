@@ -479,15 +479,14 @@ func deriveFileFacts(path, fileType, logCtx string) (fileFacts, error) {
 	return f, nil
 }
 
-// appendFormatTag marks a book with its source format without duplicating a
-// booktype tag the file's own metadata already carries.
+// appendFormatTag marks a book with its source format as a plain general tag.
 func appendFormatTag(tags []book.Tag, format string) []book.Tag {
 	for _, t := range tags {
-		if strings.EqualFold(t.Category, "booktype") && strings.EqualFold(t.Name, format) {
+		if strings.EqualFold(t.Category, "general") && strings.EqualFold(t.Name, format) {
 			return tags
 		}
 	}
-	return append(tags, book.Tag{Name: format, Category: "booktype"})
+	return append(tags, book.Tag{Name: format, Category: "general"})
 }
 
 // ExtractGenerationMeta reads a video's recipe from its container tags,
