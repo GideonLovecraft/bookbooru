@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"bookbooru/internal/db"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/models"
 	"bookbooru/internal/search"
@@ -142,6 +143,80 @@ func (s *Server) shelfManageList(w http.ResponseWriter, r *http.Request) {
 		data = shelfManageData{ShelfName: name, ShelfPath: shelfPath(name), Gallery: s.activeGallery(), Err: "Could not load books."}
 	}
 	s.renderTemplate(w, "partials/shelf_manage_list.html", data)
+}
+
+func (s *Server) consolidateShelfTags(w http.ResponseWriter, r *http.Request) {
+	if !parseFormOK(w, r) {
+		return
+	}
+	name := strings.TrimSpace(r.PathValue("name"))
+	ids, err := gallery.CollectionMemberIDs(s.db(), name)
+	if err != nil {
+		flashStatus(w, http.StatusInternalServerError, "Could not read the shelf.")
+		return
+	}
+	if len(ids) < 2 {
+		flashStatus(w, http.StatusBadRequest, "A shelf needs at least two books to consolidate tags.")
+		return
+	}
+	setFlashHeader(w, "Consolidating tags…", "ok", nil)
+	s.startIDsJob(w, models.JobTypeTag, ids, func(ids []int64) {
+		s.runShelfTagConsolidation(ids, name)
+	})
+}
+
+func (s *Server) runShelfTagConsolidation(ids []int64, name string) {
+	placeholders, args := db.InPlaceholders(ids)
+	rows, err := s.db().Read.Query(
+		`SELECT DISTINCT it.tag_id
+		 FROM image_tags it
+		 JOIN tags t ON t.id = it.tag_id
+		 JOIN tag_categories tc ON tc.id = t.category_id
+		 WHERE it.image_id IN (`+placeholders+`) AND tc.name != 'rating'`, args...)
+	if err != nil {
+		s.jobs.Finish(err, false, "", "Could not read shelf tags.")
+		return
+	}
+	defer rows.Close()
+	var tagIDs []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			s.jobs.Finish(err, false, "", "Could not read shelf tags.")
+			return
+		}
+		tagIDs = append(tagIDs, id)
+	}
+	if err := rows.Err(); err != nil {
+		s.jobs.Finish(err, false, "", "Could not read shelf tags.")
+		return
+	}
+	if len(tagIDs) == 0 {
+		s.jobs.Finish(nil, false, "", "No tags to copy on "+name+".")
+		return
+	}
+
+	total := len(ids)
+	copied := 0
+	s.jobs.Update(0, total, "consolidating tags…")
+	for i, id := range ids {
+		if s.jobs.Context().Err() != nil {
+			s.jobs.Finish(nil, true, "consolidation cancelled", "")
+			return
+		}
+		results, err := s.tagSvc().AddTagsToOneImage(id, tagIDs, "shelf consolidation")
+		if err != nil {
+			s.jobs.Finish(err, false, "", "Could not copy tags onto book "+strconv.FormatInt(id, 10)+".")
+			return
+		}
+		for _, res := range results {
+			if res.Added || res.Promoted {
+				copied++
+			}
+		}
+		s.jobs.Update(i+1, total, "consolidating tags…")
+	}
+	s.jobs.Finish(nil, false, "", "Consolidated tags: "+strconv.Itoa(copied)+" tag assignments across "+strconv.Itoa(total)+" books.")
 }
 
 func (s *Server) shelfAddBook(w http.ResponseWriter, r *http.Request) {

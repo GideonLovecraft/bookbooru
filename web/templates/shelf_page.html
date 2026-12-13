@@ -14,6 +14,7 @@
 {{template "layout_mid" .}}
 
 <main id="shelf-page">
+  <div id="shelf-flash" data-action-flash role="status"></div>
   <div class="shelf-page-crumb"><a href="/collections">Shelves</a> <span>/</span> {{.Name}}</div>
   <div class="shelf-page-head shelf-detail-head">
     <div>
@@ -22,6 +23,10 @@
     </div>
     <div class="shelf-detail-actions">
       <button type="button" class="btn-primary" onclick="document.getElementById('shelf-manage-dialog').showModal()">Add or remove books</button>
+      <form hx-post="{{.ShelfPath}}/consolidate-tags" hx-swap="none"
+            hx-confirm="Copy every non-rating tag on this shelf to every book on it? Existing tags are kept; nothing is removed.">
+        <button type="submit" class="btn-secondary" title="Make every book on this shelf share the same tags">Consolidate tags</button>
+      </form>
       <form method="post" action="/collections/delete" onsubmit="return confirm('Delete this shelf? Books stay in your library.');">
         <input type="hidden" name="collection" value="{{.Name}}">
         <button type="submit" class="btn-secondary">Delete shelf</button>
