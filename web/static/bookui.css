@@ -1144,7 +1144,8 @@ dialog { color: var(--fg); }
 .book-tag-add {
   display: flex;
   gap: 8px;
-  max-width: 520px;
+  width: 100%;
+  max-width: none;
 }
 .book-tag-input-wrap { position: relative; flex: 1 1 auto; min-width: 0; }
 .book-tag-add input {
