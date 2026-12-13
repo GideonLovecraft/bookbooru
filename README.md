@@ -30,13 +30,45 @@ image gallery replaced by a book library and in-browser reader.
 
 No full-text index/search over book text or OCR text is included in 1.0.
 
+## Install
+
+### Portable
+
+1. Unzip the portable archive anywhere writable.
+2. Double-click `bookbooru.exe`.
+3. First-run wizard opens in your browser.
+
+Everything stays in that folder:
+
+```text
+bookbooru.exe
+bookbooru.toml      # empty marker; app fills it
+data/
+data/models/
+gallery/
+```
+
+No config editing. No PowerShell.
+
+### Installed
+
+Run the standalone `bookbooru.exe` without the portable marker. It uses:
+
+```text
+%APPDATA%\bookbooru\bookbooru.toml
+%LOCALAPPDATA%\bookbooru\data
+%LOCALAPPDATA%\bookbooru\models
+```
+
+Same double-click, same wizard.
+
 ## Build
 
 Windows:
 
 ```powershell
 $env:CGO_ENABLED="0"
-go build -ldflags "-X bookbooru/internal/web.Version=v1.0.0" -o bookbooru.exe ./cmd/bookbooru
+go build -ldflags "-H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.0.0" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 Linux/macOS:
@@ -47,45 +79,18 @@ CGO_ENABLED=0 go build \
   -o bookbooru ./cmd/bookbooru
 ```
 
-Or:
-
-```sh
-make build
-```
-
-## Run
-
-```sh
-./bookbooru.exe -config ./bookbooru.toml
-```
-
-Minimal config:
-
-```toml
-[server]
-listen = "127.0.0.1:8460"
-
-[paths]
-data_path = "D:\\bookbooru\\demo\\data"
-gallery_path = "D:\\bookbooru\\demo\\gallery"
-model_path = "D:\\bookbooru\\models"
-```
-
 ## Models
 
-Default model root:
+Models live under the app folder:
 
 ```text
-models/
-  kokoro-en/       # Kokoro English model + voices
-  kokoro-ru/       # Kokoro-ru model + Russian voices
-  ocr-en/          # PaddleOCR English detection/recognition
-  ocr-ru/          # PaddleOCR Russian detection/recognition
-  ocr-layout/      # PP-DocLayout + orientation
+portable:   <app folder>\data\models
+installed:  %LOCALAPPDATA%\bookbooru\models
 ```
 
 Use **Settings → Models** to download/remove them. Readers prefer local files and
-fall back to Hugging Face when a model is missing.
+fall back to Hugging Face when a model is missing. The model folder is shown in
+Settings; nothing is hardcoded to `D:\`.
 
 Runtime policy: models stay loaded for the reader session. They are unloaded when
 the reader page is left, OCR language changes, or the TTS engine changes. See

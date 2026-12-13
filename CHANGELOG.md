@@ -14,6 +14,9 @@ First bookbooru release.
 - OCR text layer, text view, per-page cache and on-demand OCR from PDF TTS.
 - Model manager for Kokoro and PaddleOCR models with local download/remove.
 - Single Go binary, embedded UI, one SQLite database per library.
+- Portable Windows desktop build: double-click, data/models/gallery stay in the app folder.
+- Installed desktop mode: config and models under AppData; no TOML editing.
+- Default port is 8460, separate from monbooru.
 
 ### Changed
 - Forked from monbooru's library core; replaced the image gallery with a book reader.

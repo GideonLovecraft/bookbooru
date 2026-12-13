@@ -93,7 +93,7 @@ const (
 
 // Each app's default address for its peer assumes the other's default port.
 const (
-	PortBookbooru = "8455"
+	PortBookbooru = "8460"
 	PortMonloader = "8456"
 	PortMonworker = "8457"
 )
