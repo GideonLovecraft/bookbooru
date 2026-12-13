@@ -232,20 +232,12 @@
     <div class="tts-controls">
       <label>Model
         <select id="tts-model">
-          <option value="tinyvoca">TinyVoca · EN (small)</option>
-          <option value="kokoro">Kokoro 82M · EN</option>
+          <option value="kokoro">Kokoro 82M · GPU</option>
           <option value="system">Browser voices</option>
         </select>
       </label>
       <label>Voice
         <select id="tts-voice"></select>
-      </label>
-      <label>Compute
-        <select id="tts-device">
-          <option value="auto">Auto · GPU if available</option>
-          <option value="webgpu">GPU · WebGPU</option>
-          <option value="wasm">CPU · WASM</option>
-        </select>
       </label>
       <label class="tts-range">Speed
         <input id="tts-speed" type="range" min="0.7" max="1.6" step="0.05" value="1">
@@ -260,7 +252,7 @@
         <output id="tts-volume-value">100%</output>
       </label>
     </div>
-    <p class="tts-note">Kokoro has fixed pitch; pitch is available on TinyVoca and browser voices.</p>
+    <p class="tts-note">Kokoro runs on the GPU (WebGPU) and has fixed pitch; browser voices support pitch.</p>
     <p id="tts-status" class="tts-status">Ready.</p>
     <p id="tts-sentence" class="tts-sentence"></p>
     <div class="tts-meter">
@@ -281,6 +273,7 @@
       type: "{{.Image.FileType}}",
       words: {{.Book.Words}},
       characters: {{.Book.Characters}},
+      language: "{{.Book.Language}}",
       percent: {{.ProgressPercent}},
       file: "/read/{{.Image.ID}}/book.{{.Image.FileType}}",
       locator: "{{.ProgressLocator}}",

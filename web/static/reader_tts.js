@@ -9,7 +9,6 @@ function init() {
   const stopBtn = document.getElementById("tts-stop");
   const modelSel = document.getElementById("tts-model");
   const voiceSel = document.getElementById("tts-voice");
-  const deviceSel = document.getElementById("tts-device");
   const speedInput = document.getElementById("tts-speed");
   const speedValue = document.getElementById("tts-speed-value");
   const pitchInput = document.getElementById("tts-pitch");
@@ -22,8 +21,16 @@ function init() {
   const currentWordEl = document.getElementById("tts-current-word");
 
   const SETTINGS_KEY = "bb-tts-settings";
-  let settings = { model: "kokoro", voice: "af_heart", speed: 1, pitch: 0, volume: 1, device: "auto" };
-  try { settings = { ...settings, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")) }; } catch (e) {}
+  let settings = { model: "kokoro", voice: "af_heart", speed: 1, pitch: 0, volume: 1 };
+  let savedSettings = "";
+  try {
+    savedSettings = localStorage.getItem(SETTINGS_KEY) || "";
+    settings = { ...settings, ...(JSON.parse(savedSettings || "{}")) };
+  } catch (e) {}
+  const bookLanguage = String(window.BOOKBOORU_READER?.language || "").toLowerCase();
+  if (!savedSettings && bookLanguage && !bookLanguage.startsWith("en")) {
+    settings.model = "system";
+  }
   const state = {
     runId: 0,
     running: false,
@@ -54,7 +61,6 @@ function init() {
     if (!Number.isFinite(settings.volume)) settings.volume = 1;
     settings.model = modelSel.value;
     settings.voice = voiceSel.value;
-    settings.device = deviceSel.value;
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
   }
 
@@ -70,15 +76,7 @@ function init() {
   function fillVoices() {
     const model = modelSel.value;
     voiceSel.innerHTML = "";
-    if (model === "tinyvoca") {
-      for (const [id, label] of [["F2", "F2 · female"], ["M2", "M2 · male"]]) {
-        const o = document.createElement("option");
-        o.value = id; o.textContent = label;
-        voiceSel.append(o);
-      }
-      if (!["F2", "M2"].includes(settings.voice)) settings.voice = "F2";
-      voiceSel.value = settings.voice;
-    } else if (model === "kokoro") {
+    if (model === "kokoro") {
       for (const [id, label] of [
         ["af_heart", "Heart · US female"],
         ["af_bella", "Bella · US female"],
@@ -106,26 +104,29 @@ function init() {
         o.textContent = v.name + " · " + v.lang;
         voiceSel.append(o);
       }
-      if (settings.voice && voices.some((v) => v.name === settings.voice)) voiceSel.value = settings.voice;
+      if (settings.voice && voices.some((v) => v.name === settings.voice)) {
+        voiceSel.value = settings.voice;
+      } else if (!savedSettings && bookLanguage) {
+        const lang = bookLanguage.slice(0, 2);
+        const match = voices.find((v) => v.lang.toLowerCase().startsWith(lang));
+        if (match) { settings.voice = match.name; voiceSel.value = match.name; }
+      }
     }
     saveSettings();
   }
 
   function configure() {
-    modelSel.value = settings.model === "system" ? "system" : settings.model === "kokoro" ? "kokoro" : "tinyvoca";
+    modelSel.value = settings.model === "system" ? "system" : "kokoro";
     speedInput.value = String(settings.speed || 1);
     speedValue.textContent = Number(speedInput.value).toFixed(2) + "×";
     pitchInput.value = String(Number(settings.pitch) || 0);
     pitchValue.textContent = (Number(pitchInput.value) >= 0 ? "+" : "") + Number(pitchInput.value).toFixed(1) + " st";
     volumeInput.value = String(settings.volume ?? 1);
     volumeValue.textContent = Math.round(Number(volumeInput.value) * 100) + "%";
-    deviceSel.value = settings.device || "auto";
     fillVoices();
-    if (modelSel.value === "tinyvoca") setStatus("TinyVoca is local; English only.");
-    else if (modelSel.value === "kokoro") setStatus("Kokoro 82M; downloads once, then cached.");
+    if (modelSel.value === "kokoro") setStatus("Kokoro 82M runs on the GPU; downloads once, then cached.");
     else setStatus("Uses the voices installed in this browser.");
     pitchInput.disabled = modelSel.value === "kokoro";
-    deviceSel.disabled = modelSel.value !== "kokoro";
   }
 
   function currentEntry() {
@@ -224,97 +225,29 @@ function init() {
     return heading >= 0 ? heading : 0;
   }
 
-  async function ensureEngine() {
-    if (state.enginePromise) return state.enginePromise;
-    state.enginePromise = (async () => {
-      setStatus("Loading TinyVoca (8 MB, local)…");
-      const [{ readGGUF, TinyVoca }, { fromGGUF }, text] = await Promise.all([
-        import("/static/tts/tiny-voca.js"),
-        import("/static/tts/dizione/engine.js"),
-        import("/static/tts/text.js"),
-      ]);
-      const res = await fetch("/static/tts/tiny-voca-js.gguf", { cache: "force-cache" });
-      if (!res.ok) throw new Error("model download failed: " + res.status);
-      const file = readGGUF(await res.arrayBuffer());
-      const voca = new TinyVoca(file);
-      state.voca = voca;
-      state.phonemizer = await fromGGUF(file);
-      state.sampleRate = voca.config.sample_rate || 24000;
-      state.maxTokens = voca.config.max_tokens - 12;
-      state.text = text;
-      setStatus("TinyVoca ready.");
-    })();
-    try { await state.enginePromise; } catch (e) { state.enginePromise = null; throw e; }
-    return state.enginePromise;
-  }
-
-  function concatenate(chunks) {
-    const total = chunks.reduce((n, a) => n + a.length, 0);
-    const out = new Float32Array(total);
-    let at = 0;
-    for (const a of chunks) { out.set(a, at); at += a.length; }
-    return out;
-  }
-
-  async function kokoroTarget() {
-    const choice = settings.device || "auto";
-    if (choice === "wasm") return { device: "wasm", dtype: "q8" };
-    if (choice === "webgpu") return { device: "webgpu", dtype: "fp32" };
-    if (navigator.gpu) {
-      try {
-        const adapter = await navigator.gpu.requestAdapter();
-        if (adapter) return { device: "webgpu", dtype: "fp32" };
-      } catch (e) {}
-    }
-    return { device: "wasm", dtype: "q8" };
-  }
-
-  async function loadKokoro(target) {
-    return window.KokoroTTS.from_pretrained(
-      "onnx-community/Kokoro-82M-v1.0-ONNX",
-      {
-        dtype: target.dtype,
-        device: target.device,
-        progress_callback: (p) => {
-          if (p && p.status === "progress" && Number.isFinite(p.progress)) {
-            setStatus("Loading Kokoro (" + target.device.toUpperCase() + ")… " + Math.round(p.progress) + "%");
-          }
-        },
-      });
-  }
-
   async function ensureKokoro() {
     if (state.kokoroPromise) return state.kokoroPromise;
     state.kokoroPromise = (async () => {
-      setStatus("Loading Kokoro 82M…");
+      if (!navigator.gpu) throw new Error("WebGPU is not available in this browser");
+      setStatus("Loading Kokoro 82M on GPU…");
       await import("/static/tts/kokoro.js");
       if (!window.KokoroTTS) throw new Error("Kokoro bundle did not load");
-      const target = await kokoroTarget();
-      try {
-        state.kokoro = await loadKokoro(target);
-        state.kokoroDevice = target.device;
-      } catch (e) {
-        if (target.device !== "webgpu") throw e;
-        setStatus("WebGPU failed; falling back to CPU…");
-        state.kokoro = await loadKokoro({ device: "wasm", dtype: "q8" });
-        state.kokoroDevice = "wasm";
-      }
-      setStatus("Kokoro ready on " + (state.kokoroDevice === "webgpu" ? "GPU (WebGPU)" : "CPU (WASM)") + ".");
+      state.kokoro = await window.KokoroTTS.from_pretrained(
+        "onnx-community/Kokoro-82M-v1.0-ONNX",
+        {
+          dtype: "fp32",
+          device: "webgpu",
+          progress_callback: (p) => {
+            if (p && p.status === "progress" && Number.isFinite(p.progress)) {
+              setStatus("Loading Kokoro GPU… " + Math.round(p.progress) + "%");
+            }
+          },
+        });
+      state.kokoroDevice = "webgpu";
+      setStatus("Kokoro ready on GPU (WebGPU).");
     })();
     try { await state.kokoroPromise; } catch (e) { state.kokoroPromise = null; throw e; }
     return state.kokoroPromise;
-  }
-
-  async function synthesize(text) {
-    const parts = state.text.utterancesOf(text, state.phonemizer, state.maxTokens);
-    if (!parts.length) return null;
-    const chunks = parts.map(({ ids, stress }) =>
-      state.voca.synthesize(ids, stress, {
-        voice: settings.voice,
-        speed: settings.speed,
-        pitchShift: (Number(settings.pitch) || 0) * Math.LN2 / 12,
-      }).audio);
-    return { audio: state.text.limited(concatenate(chunks)), rate: state.sampleRate };
   }
 
   async function synthesizeKokoro(text) {
@@ -416,9 +349,7 @@ function init() {
     if (modelSel.value === "system") {
       await speakSystem(sentence.text, sentence.words, run);
     } else {
-      const result = modelSel.value === "kokoro"
-        ? await synthesizeKokoro(sentence.text)
-        : await synthesize(sentence.text);
+      const result = await synthesizeKokoro(sentence.text);
       if (!result || !result.audio || run !== state.runId) return false;
       await playAudio(result.audio, sentence.words, run, result.rate);
     }
@@ -470,10 +401,9 @@ function init() {
     const entry = currentEntry();
     state.startSection = entry ? entry.index : -1;
     playBtn.textContent = "Pause";
-    if (modelSel.value === "tinyvoca" || modelSel.value === "kokoro") {
+    if (modelSel.value === "kokoro") {
       try {
-        if (modelSel.value === "tinyvoca") await ensureEngine();
-        else await ensureKokoro();
+        await ensureKokoro();
       } catch (e) {
         setStatus("Could not load model: " + e.message);
         state.running = false;
@@ -527,12 +457,7 @@ function init() {
   closeBtn.addEventListener("click", () => { stop("Closed."); panel.hidden = true; document.body.classList.remove("tts-open"); });
   modelSel.addEventListener("change", () => { settings.model = modelSel.value; configure(); });
   voiceSel.addEventListener("change", saveSettings);
-  deviceSel.addEventListener("change", () => {
-    settings.device = deviceSel.value;
-    state.kokoroPromise = null;
-    state.kokoro = null;
-    saveSettings();
-  });
+
   speedInput.addEventListener("input", () => {
     speedValue.textContent = Number(speedInput.value).toFixed(2) + "×";
     saveSettings();
