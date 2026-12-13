@@ -90,6 +90,9 @@
     </div>
   </div>
 
+  <div class="book-body-grid">
+  <div class="book-main-col">
+
   <section class="book-section book-tag-add-section">
     <h2>Tags</h2>
     <div id="book-tag-flash" class="book-tag-flash" role="status"></div>
@@ -101,25 +104,6 @@
       <button type="submit" class="btn-secondary">Add tag</button>
     </form>
   </section>
-
-  <details class="book-section book-details">
-    <summary>Details</summary>
-    <dl>
-      <dt>Folder</dt><dd>{{if .Image.FolderPath}}{{.Image.FolderPath}}{{else}}/{{end}}</dd>
-      {{if .Book.Language}}<dt>Language</dt><dd>{{bookLanguageLabel .Book.Language}}</dd>{{end}}
-      {{if .Book.Category}}<dt>Category</dt><dd>{{.Book.Category}}</dd>{{end}}
-      {{if .Book.Warnings}}<dt>Warnings</dt><dd>{{.Book.Warnings}}</dd>{{end}}
-      {{if .Book.Year}}<dt>Year</dt><dd>{{.Book.Year}}</dd>{{end}}
-      {{if .Book.Words}}<dt>Words</dt><dd>{{commaInt .Book.Words}}</dd>{{end}}
-      {{if .Book.Characters}}<dt>Symbols</dt><dd>{{commaInt .Book.Characters}}</dd>{{end}}
-      {{if or .Book.Words .Book.Characters}}<dt>Pages</dt><dd>{{commaInt (stdPages .Book.Characters .Book.Words)}} <span class="field-hint">standard book pages</span></dd>{{end}}
-      {{if .Image.PageCount}}<dt>PDF pages</dt><dd>{{deref .Image.PageCount}}</dd>{{end}}
-      {{if .Book.Published}}<dt>Published</dt><dd>{{.Book.Published}}</dd>{{end}}
-      {{if .Book.Updated}}<dt>Updated</dt><dd>{{.Book.Updated}}</dd>{{end}}
-      {{if .Book.Source}}<dt>Source</dt><dd><a href="{{.Book.Source}}" rel="noopener noreferrer">{{.Book.Source}}</a></dd>{{end}}
-      {{if .Filename}}<dt>File</dt><dd>{{.Filename}}</dd>{{end}}
-    </dl>
-  </details>
 
   {{if .Bookmarks}}
   <section class="book-section" id="bookmarks">
@@ -139,74 +123,6 @@
   <section class="book-section">
     <h2>Summary</h2>
     <p class="book-summary">{{.Book.Summary}}</p>
-  </section>
-  {{end}}
-
-  <section class="book-section book-shelves-section">
-    <h2>Shelves</h2>
-    {{if .Collections}}
-    <div class="book-shelf-chips">
-      {{range .Collections}}
-      <span class="book-shelf-chip">
-        <a href="{{shelfURL .Name}}">{{.Name}}</a>
-        <form method="post" action="/images/{{$.Image.ID}}/collections/remove">
-          <input type="hidden" name="collection" value="{{.Name}}">
-          <button type="submit" title="Remove from shelf" aria-label="Remove from {{.Name}}">×</button>
-        </form>
-      </span>
-      {{end}}
-    </div>
-    {{else}}
-    <p class="field-hint">Not on a shelf yet.</p>
-    {{end}}
-    <form method="post" action="/images/{{.Image.ID}}/collections/set" class="book-shelf-add">
-      <select name="collection" aria-label="Shelf">
-        {{range .AllShelves}}<option value="{{.}}">{{.}}</option>{{end}}
-      </select>
-      <button type="submit" class="btn-secondary">Add to shelf</button>
-      <a class="btn-secondary" href="/collections">Manage shelves</a>
-    </form>
-  </section>
-
-  {{if or .SameAuthor .SameSeries .SameYear}}
-  <section class="book-section" id="book-relations">
-    <h2>Related books</h2>
-    {{if .SameAuthor}}
-    <h3 class="book-rel-heading">More by {{.Book.Author}}</h3>
-    <div class="book-rel-grid">
-      {{range .SameAuthor}}
-      <a class="book-rel-card" href="/books/{{.ID}}">
-        <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
-        <span class="book-rel-title">{{.Title}}</span>
-        <span class="book-rel-meta">{{.Author}}{{if .Year}} · {{.Year}}{{end}}</span>
-      </a>
-      {{end}}
-    </div>
-    {{end}}
-    {{if .SameSeries}}
-    <h3 class="book-rel-heading">More in {{.Book.Series}}</h3>
-    <div class="book-rel-grid">
-      {{range .SameSeries}}
-      <a class="book-rel-card" href="/books/{{.ID}}">
-        <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
-        <span class="book-rel-title">{{.Title}}</span>
-        <span class="book-rel-meta">{{if .Series}}{{.Series}}{{end}}{{if .Year}} · {{.Year}}{{end}}</span>
-      </a>
-      {{end}}
-    </div>
-    {{end}}
-    {{if .SameYear}}
-    <h3 class="book-rel-heading">Published in {{.YearLabel}}</h3>
-    <div class="book-rel-grid">
-      {{range .SameYear}}
-      <a class="book-rel-card" href="/books/{{.ID}}">
-        <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
-        <span class="book-rel-title">{{.Title}}</span>
-        <span class="book-rel-meta">{{.Author}}{{if .Year}} · {{.Year}}{{end}}</span>
-      </a>
-      {{end}}
-    </div>
-    {{end}}
   </section>
   {{end}}
 
@@ -241,6 +157,100 @@
       <button type="submit" class="btn-secondary">Save review</button>
     </form>
   </section>
+
+  </div>
+  <aside class="book-rail">
+    <section class="book-section book-details book-rail-section">
+      <h2>Details</h2>
+      {{if or .Book.Words .Book.Characters}}
+      <p class="book-stats-inline"><span>Words \ Symbols \ Pages</span> — {{commaInt .Book.Words}} \ {{commaInt .Book.Characters}} \ {{commaInt (stdPages .Book.Characters .Book.Words)}}</p>
+      {{end}}
+      <dl>
+        <dt>Book ID</dt><dd>{{.Image.ID}}</dd>
+        <dt>Path</dt><dd class="book-path" title="{{.Image.CanonicalPath}}">{{.Image.CanonicalPath}}</dd>
+        <dt>Type</dt><dd>{{if .Book.BookType}}{{bookTypeLabel .Book.BookType}} · {{end}}{{.Image.FileType}}</dd>
+        <dt>File size</dt><dd>{{humanBytes .Image.FileSize}}</dd>
+        <dt>Added</dt><dd>{{localDate .Image.IngestedAt}}</dd>
+        {{if .Book.Language}}<dt>Language</dt><dd>{{bookLanguageLabel .Book.Language}}</dd>{{end}}
+        {{if .Book.Category}}<dt>Category</dt><dd>{{.Book.Category}}</dd>{{end}}
+        {{if .Book.Warnings}}<dt>Warnings</dt><dd>{{.Book.Warnings}}</dd>{{end}}
+        {{if .Book.Year}}<dt>Year</dt><dd>{{.Book.Year}}</dd>{{end}}
+        {{if .Image.PageCount}}<dt>PDF pages</dt><dd>{{deref .Image.PageCount}}</dd>{{end}}
+        {{if .Book.Published}}<dt>Published</dt><dd>{{.Book.Published}}</dd>{{end}}
+        {{if .Book.Updated}}<dt>Updated</dt><dd>{{.Book.Updated}}</dd>{{end}}
+        {{if .Book.Source}}<dt>Source</dt><dd><a href="{{.Book.Source}}" rel="noopener noreferrer">{{.Book.Source}}</a></dd>{{end}}
+      </dl>
+    </section>
+
+    <section class="book-section book-shelves-section book-rail-section">
+      <h2>Shelves</h2>
+      {{if .Collections}}
+      <div class="book-shelf-chips">
+        {{range .Collections}}
+        <span class="book-shelf-chip">
+          <a href="{{shelfURL .Name}}">{{.Name}}</a>
+          <form method="post" action="/images/{{$.Image.ID}}/collections/remove">
+            <input type="hidden" name="collection" value="{{.Name}}">
+            <button type="submit" title="Remove from shelf" aria-label="Remove from {{.Name}}">×</button>
+          </form>
+        </span>
+        {{end}}
+      </div>
+      {{else}}
+      <p class="field-hint">Not on a shelf yet.</p>
+      {{end}}
+      <form method="post" action="/images/{{.Image.ID}}/collections/set" class="book-shelf-add">
+        <select name="collection" aria-label="Shelf">
+          {{range .AllShelves}}<option value="{{.}}">{{.}}</option>{{end}}
+        </select>
+        <button type="submit" class="btn-secondary">Add to shelf</button>
+        <a class="btn-secondary" href="/collections">Manage shelves</a>
+      </form>
+    </section>
+
+    {{if or .SameAuthor .SameSeries .SameYear}}
+    <section class="book-section book-rail-section" id="book-relations">
+      <h2>Related books</h2>
+      {{if .SameAuthor}}
+      <h3 class="book-rel-heading">More by {{.Book.Author}}</h3>
+      <div class="book-rel-grid">
+        {{range .SameAuthor}}
+        <a class="book-rel-card" href="/books/{{.ID}}">
+          <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
+          <span class="book-rel-title">{{.Title}}</span>
+          <span class="book-rel-meta">{{.Author}}{{if .Year}} · {{.Year}}{{end}}</span>
+        </a>
+        {{end}}
+      </div>
+      {{end}}
+      {{if .SameSeries}}
+      <h3 class="book-rel-heading">More in {{.Book.Series}}</h3>
+      <div class="book-rel-grid">
+        {{range .SameSeries}}
+        <a class="book-rel-card" href="/books/{{.ID}}">
+          <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
+          <span class="book-rel-title">{{.Title}}</span>
+          <span class="book-rel-meta">{{if .Series}}{{.Series}}{{end}}{{if .Year}} · {{.Year}}{{end}}</span>
+        </a>
+        {{end}}
+      </div>
+      {{end}}
+      {{if .SameYear}}
+      <h3 class="book-rel-heading">Published in {{.YearLabel}}</h3>
+      <div class="book-rel-grid">
+        {{range .SameYear}}
+        <a class="book-rel-card" href="/books/{{.ID}}">
+          <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
+          <span class="book-rel-title">{{.Title}}</span>
+          <span class="book-rel-meta">{{.Author}}{{if .Year}} · {{.Year}}{{end}}</span>
+        </a>
+        {{end}}
+      </div>
+      {{end}}
+    </section>
+    {{end}}
+  </aside>
+  </div>
 
 </div>
 
