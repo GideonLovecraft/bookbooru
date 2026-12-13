@@ -509,3 +509,13 @@ body.ocr-open .reader-main-pdf { width: calc(100% - min(430px, 100vw)); margin-r
 }
 .ocr-modes { display: flex; gap: 8px; margin: 10px 0; }
 .ocr-modes button { flex: 1; height: 30px; }
+.pdf-ocr-layer.ocr-layer-mode {
+  background: transparent; padding: 0; border: 0;
+  top: 0; bottom: 0; max-height: none; overflow: hidden;
+}
+.pdf-ocr-layer.ocr-layer-mode .ocr-line {
+  position: absolute; display: block; overflow: hidden;
+  color: transparent; white-space: pre; line-height: 1;
+  transform-origin: left top;
+}
+.pdf-ocr-layer.ocr-layer-mode .ocr-line::selection { color: #fff; background: rgba(80,140,255,.7); }

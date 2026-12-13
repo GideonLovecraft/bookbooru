@@ -13,83 +13,69 @@ function init() {
   const hideBtn = document.getElementById("ocr-mode-hide");
   const cfg = window.BOOKBOORU_READER || {};
   const saved = new Map();
-  let worker = null;
-  let workerLang = "";
+  let service = null;
+  let serviceLang = "";
   let busy = false;
   let mode = "text";
 
-  const workerOptions = {
-    workerPath: "/static/ocr/worker.min.js",
-    corePath: "/static/ocr/tesseract-core-simd-lstm.wasm.js",
-    langPath: "/static/ocr/lang",
-    gzip: false,
-    logger: (m) => {
-      if (m && m.status) {
-        const pct = Number.isFinite(m.progress) ? " " + Math.round(m.progress * 100) + "%" : "";
-        setStatus(m.status.charAt(0).toUpperCase() + m.status.slice(1) + pct);
-      }
-    },
-  };
-
   function setStatus(text) { statusEl.textContent = text; }
   function currentPage() { return (window.__bbPdf && window.__bbPdf.page) || 1; }
+  function visiblePages() { return (window.__bbPdf && window.__bbPdf.visiblePages) || [currentPage()]; }
   function defaultLang() {
     const lang = String(cfg.language || "").toLowerCase();
     return lang.startsWith("ru") ? "rus" : "eng";
   }
+  function wraps() { return [...document.querySelectorAll(".pdf-page-wrap")]; }
 
-  function wraps() {
-    return [...document.querySelectorAll(".pdf-page-wrap")];
-  }
-
-  function visiblePages() {
-    return (window.__bbPdf && window.__bbPdf.visiblePages) || [currentPage()];
-  }
-
-  function layerFor(page) {
-    const pages = visiblePages();
-    const idx = pages.indexOf(page);
-    if (idx < 0) return null;
-    const list = wraps();
-    return list[idx] ? list[idx].querySelector(".pdf-ocr-layer") : null;
-  }
-
-  function applyMode() {
-    for (const wrap of wraps()) {
-      const layer = wrap.querySelector(".pdf-ocr-layer");
-      if (!layer) continue;
-      const hasText = !!layer.textContent.trim();
-      const textMode = mode === "text" && hasText;
-      wrap.classList.toggle("ocr-text-mode", textMode);
-      layer.classList.toggle("ocr-layer-mode", mode === "layer" && hasText);
-      layer.hidden = mode === "hide" || !hasText;
-    }
-  }
-
-  function showText(page, text, forceMode) {
-    const layer = layerFor(page);
+  function fillLayer(wrap, page, entry) {
+    const layer = wrap.querySelector(".pdf-ocr-layer");
     if (!layer) return;
-    layer.textContent = text || "";
-    if (forceMode) mode = forceMode;
-    applyMode();
+    layer.innerHTML = "";
+    layer.classList.toggle("ocr-layer-mode", mode === "layer");
+    if (!entry) {
+      layer.hidden = true;
+      return;
+    }
+    const lines = Array.isArray(entry.boxes) ? entry.boxes : [];
+    if (mode === "layer" && lines.length) {
+      for (const line of lines) {
+        const b = line.box || {};
+        const el = document.createElement("span");
+        el.className = "ocr-line";
+        el.textContent = line.text || "";
+        el.style.left = (b.x || 0) + "%";
+        el.style.top = (b.y || 0) + "%";
+        el.style.width = (b.width || 0) + "%";
+        el.style.height = (b.height || 0) + "%";
+        el.style.fontSize = Math.max(5, ((b.height || 0) / 100) * (layer.clientHeight || 800)) + "px";
+        layer.append(el);
+      }
+      layer.hidden = false;
+    } else {
+      layer.textContent = entry.text || "";
+      layer.hidden = mode === "hide" || !entry.text;
+    }
+    layer.hidden = mode === "hide" ? true : layer.hidden;
   }
 
   function refreshCurrent() {
     const pages = visiblePages();
     const list = wraps();
     list.forEach((wrap, idx) => {
-      const layer = wrap.querySelector(".pdf-ocr-layer");
-      if (!layer) return;
-      layer.textContent = (pages[idx] && saved.get(pages[idx])) || "";
+      const page = pages[idx];
+      fillLayer(wrap, page, page ? saved.get(page) : null);
     });
-    applyMode();
   }
 
   async function loadSaved() {
     try {
       const rows = await fetch(cfg.endpoints.ocr).then((r) => r.json());
       saved.clear();
-      for (const row of rows || []) saved.set(Number(row.page), row.text || "");
+      for (const row of rows || []) {
+        let boxes = [];
+        try { boxes = typeof row.boxes === "string" ? JSON.parse(row.boxes) : row.boxes || []; } catch (e) {}
+        saved.set(Number(row.page), { text: row.text || "", boxes });
+      }
       refreshCurrent();
       setStatus(saved.size ? "OCR cached for " + saved.size + " page" + (saved.size === 1 ? "" : "s") + "." : "Ready.");
     } catch (e) {
@@ -97,16 +83,29 @@ function init() {
     }
   }
 
-  async function ensureWorker(lang) {
-    if (worker && workerLang === lang) return worker;
-    if (worker) { try { await worker.terminate(); } catch (e) {} worker = null; }
-    setStatus("Starting OCR (" + lang + ")…");
-    const module = await import("/static/ocr/tesseract.esm.min.js");
-    const createWorker = module.createWorker || module.default?.createWorker;
-    if (!createWorker) throw new Error("Tesseract.js did not load");
-    worker = await createWorker(lang, 1, workerOptions);
-    workerLang = lang;
-    return worker;
+  async function modelFor(lang) {
+    await import("/static/ocr/ppu.js");
+    const P = window.PPU;
+    if (!P) throw new Error("PaddleOCR bundle did not load");
+    const cyrillic = lang === "rus" || lang === "eng+rus";
+    return { PaddleOcrService: P.PaddleOcrService, model: cyrillic ? P.V5_CYRILLIC_MOBILE_MODEL : P.V5_EN_MOBILE_MODEL };
+  }
+
+  async function ensureService(lang) {
+    if (service && serviceLang === lang) return service;
+    if (service) { try { await service.destroy(); } catch (e) {} service = null; }
+    setStatus("Loading PaddleOCR model (" + lang + ")…");
+    const { PaddleOcrService, model } = await modelFor(lang);
+    const s = new PaddleOcrService({
+      model,
+      session: { executionProviders: ["webgpu"] },
+      recognition: { mainThreadYieldMs: 10 },
+    });
+    await s.initialize();
+    service = s;
+    serviceLang = lang;
+    setStatus("PaddleOCR ready.");
+    return service;
   }
 
   async function recognizePage(pageNumber) {
@@ -120,19 +119,29 @@ function init() {
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
     await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-    const w = await ensureWorker(langSel.value);
-    const result = await w.recognize(canvas);
-    return String(result?.data?.text || "").trim();
+    const s = await ensureService(langSel.value);
+    const result = await s.recognize(canvas);
+    const lines = (result.lines || []).flat();
+    const boxes = lines.map((line) => ({
+      text: line.text || "",
+      box: {
+        x: ((line.box?.x || 0) / canvas.width) * 100,
+        y: ((line.box?.y || 0) / canvas.height) * 100,
+        width: ((line.box?.width || 0) / canvas.width) * 100,
+        height: ((line.box?.height || 0) / canvas.height) * 100,
+      },
+    }));
+    return { text: result.text || "", boxes };
   }
 
-  async function persist(pageNumber, text) {
+  async function persist(pageNumber, entry) {
     const res = await fetch(cfg.endpoints.ocr, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ page: pageNumber, lang: langSel.value, text }),
+      body: JSON.stringify({ page: pageNumber, lang: langSel.value, text: entry.text, boxes: entry.boxes }),
     });
     if (!res.ok) throw new Error("save failed: " + res.status);
-    saved.set(pageNumber, text);
+    saved.set(pageNumber, entry);
   }
 
   async function ocrCurrent() {
@@ -141,10 +150,10 @@ function init() {
     pageBtn.disabled = allBtn.disabled = true;
     try {
       const page = currentPage();
-      const text = await recognizePage(page);
-      await persist(page, text);
-      showText(page, text);
-      setStatus("Page " + page + " done · " + (text ? text.length.toLocaleString() + " characters" : "no text found"));
+      const entry = await recognizePage(page);
+      await persist(page, entry);
+      refreshCurrent();
+      setStatus("Page " + page + " done · " + (entry.text ? entry.text.length.toLocaleString() + " characters" : "no text found"));
     } catch (e) {
       console.error(e);
       setStatus("OCR failed: " + e.message);
@@ -166,9 +175,9 @@ function init() {
     try {
       for (let page = 1; page <= total; page++) {
         setStatus("OCR page " + page + " / " + total + "…");
-        const text = await recognizePage(page);
-        await persist(page, text);
-        if (visiblePages().includes(page)) showText(page, text);
+        const entry = await recognizePage(page);
+        await persist(page, entry);
+        if (visiblePages().includes(page)) refreshCurrent();
       }
       setStatus("OCR done for " + total + " pages.");
     } catch (e) {
@@ -189,11 +198,11 @@ function init() {
   closeBtn.addEventListener("click", () => {
     panel.hidden = true;
     document.body.classList.remove("ocr-open");
-    if (worker) { try { worker.terminate(); } catch (e) {} worker = null; workerLang = ""; }
+    if (service) { try { service.destroy(); } catch (e) {} service = null; serviceLang = ""; }
   });
-  layerBtn.addEventListener("click", () => { mode = "layer"; applyMode(); });
-  textBtn.addEventListener("click", () => { mode = "text"; applyMode(); });
-  hideBtn.addEventListener("click", () => { mode = "hide"; applyMode(); });
+  layerBtn.addEventListener("click", () => { mode = "layer"; refreshCurrent(); });
+  textBtn.addEventListener("click", () => { mode = "text"; refreshCurrent(); });
+  hideBtn.addEventListener("click", () => { mode = "hide"; refreshCurrent(); });
   pageBtn.addEventListener("click", ocrCurrent);
   allBtn.addEventListener("click", ocrAll);
   document.addEventListener("bb-pdf-page", refreshCurrent);
