@@ -11,6 +11,7 @@
   <div class="book-topbar">
     <a href="/" class="back-link">‹ Library</a>
   </div>
+  {{if .Notice}}<div class="flash flash-ok">{{.Notice}}</div>{{end}}
 
   <div class="book-hero">
     <div class="book-cover">
@@ -51,6 +52,11 @@
         {{else}}
         <a class="btn-primary" href="/read/{{.Image.ID}}">Open book</a>
         <a class="btn-secondary" href="/books/{{.Image.ID}}/edit">Edit metadata</a>
+        {{if eq .Image.FileType "fb2"}}
+        <form method="post" action="/books/{{.Image.ID}}/convert">
+          <button type="submit" class="btn-secondary" title="Convert this FB2 to EPUB 3">Convert to EPUB 3</button>
+        </form>
+        {{end}}
         {{end}}
         <form method="post" action="/books/{{.Image.ID}}/generate-tags">
           <button type="submit" class="btn-secondary" title="Create author/series/type/status/rating/year tags from metadata">Generate tags</button>

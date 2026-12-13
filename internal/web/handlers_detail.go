@@ -547,6 +547,7 @@ type bookPageData struct {
 	YearLabel   string
 	Filename    string
 	CoverNotice string
+	Notice      string
 	SidebarURL  string
 }
 
@@ -579,6 +580,13 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	case "invalid":
 		coverNotice = "That file is not a readable image."
 	}
+	notice := ""
+	switch r.URL.Query().Get("converted") {
+	case "1":
+		notice = "Converted to EPUB 3. Original FB2 removed."
+	case "partial":
+		notice = "Converted to EPUB 3, but the original FB2 could not be removed."
+	}
 	s.renderTemplate(w, "book_detail.html", bookPageData{
 		baseData:    s.base(r, "gallery", book.Title+" - "+s.booruName()),
 		Image:       *img,
@@ -593,6 +601,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		YearLabel:   year,
 		Filename:    filename,
 		CoverNotice: coverNotice,
+		Notice:      notice,
 		SidebarURL:  buildSidebarURL("", []int64{img.ID}),
 	})
 }

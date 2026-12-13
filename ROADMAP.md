@@ -9,6 +9,7 @@
 - Progress, page count, two-page mode, page jump, search next/previous, font family/size, line height, margins, width, gap, justify, hyphenate, 10 themes.
 - Reader header/footer, theme-tinted chrome, chapters panel.
 - Right-click bookmarks plus bookmark list.
+- FB2 → EPUB 3 conversion via embedded fb2cng/fbc, with review and confirmation before replacing the source file.
 - EPUB/PDF highlights exist but are postponed for rework.
 - Ghost books: create, edit, tags, reviews, attach a real file.
 - Editable metadata for every book; manual values write the DB and the sidecar JSON.

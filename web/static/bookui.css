@@ -993,3 +993,26 @@ dialog { color: var(--fg); }
 .cover-action:hover { background: var(--bg-hover); }
 .cover-action input[type="file"] { display: none; }
 .cover-notice { margin: 7px 0 0; color: var(--fg-dim); font-size: 11px; line-height: 1.35; }
+
+.book-convert-review {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  max-width: 760px;
+  margin-top: 18px;
+}
+.book-convert-cover {
+  width: 180px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: #11151d;
+}
+.book-convert-review h2 { margin: 0 0 4px; font-size: 22px; }
+.book-convert-review .book-form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+@media (max-width: 720px) {
+  .book-convert-review { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
+  .book-convert-cover { width: 120px; }
+}

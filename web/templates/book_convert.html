@@ -1,0 +1,39 @@
+{{define "book_convert.html"}}
+{{template "layout_head" .}}
+<div class="detail-sidebar-back">
+  <a href="/books/{{.Image.ID}}" class="back-link">‹ {{.Book.Title}}</a>
+</div>
+{{template "layout_mid" .}}
+
+<div class="book-form-page">
+  <div class="book-topbar">
+    <a href="/books/{{.Image.ID}}" class="back-link">‹ Book</a>
+  </div>
+
+  <h1 class="book-form-title">Convert to EPUB 3</h1>
+  {{if .Error}}<div class="flash flash-err">{{.Error}}</div>{{end}}
+
+  <div class="book-convert-review">
+    <img class="book-convert-cover" src="/thumbnails/{{.ActiveGallery}}/{{.Image.ID}}.jpg" alt="{{.Book.Title}}">
+    <div>
+      <h2>{{.Book.Title}}</h2>
+      {{if .Book.Author}}<p class="book-author">{{.Book.Author}}</p>{{end}}
+      <p class="field-hint">{{.Image.FileType}} → EPUB 3</p>
+      {{if .Size}}<p>Converted file: {{.SizeLabel}}</p>{{end}}
+      <p class="field-hint">On confirm, the EPUB is written next to the original file, the original FB2 is deleted, and the book row points at the new file with fresh hashes.</p>
+      {{if not .Error}}
+      <div class="book-form-actions">
+        <form method="post" action="/books/{{.Image.ID}}/convert/confirm">
+          <button type="submit" class="btn-primary">Confirm conversion</button>
+        </form>
+        <form method="post" action="/books/{{.Image.ID}}/convert/cancel">
+          <button type="submit" class="btn-secondary">Cancel</button>
+        </form>
+      </div>
+      {{end}}
+    </div>
+  </div>
+</div>
+
+{{template "layout_end" .}}
+{{end}}
