@@ -1292,3 +1292,11 @@ dialog { color: var(--fg); }
 .book-tag-flash { margin: 0 0 8px; }
 .book-tag-flash:empty { display: none; }
 .book-tag-flash .flash { margin: 0; max-width: 100%; border-radius: 9px; }
+
+#sidebar .tag-entry {
+  padding: 0 6px;
+  line-height: 1.25;
+}
+#sidebar .tag-entry .tag-link {
+  font-size: 125%;
+}
