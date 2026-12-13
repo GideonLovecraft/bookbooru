@@ -13,6 +13,7 @@ import (
 const (
 	yearRangeOrigin        = "year-range"
 	defaultYearRangeOrigin = "year-range-default"
+	defaultYearTagOrigin   = "year-default"
 )
 
 // Year ranges narrow as they approach the present: five-year buckets from
@@ -53,6 +54,34 @@ func defaultYearRanges() []string {
 		out = append(out, yearRangeName(year))
 	}
 	return out
+}
+
+// ensureDefaultYearTagsTx makes the 20th-century years and 2000-2029 real tags
+// up front, each already connected to its range.
+func (s *Service) ensureDefaultYearTagsTx(tx *sql.Tx) error {
+	if s.yearCatID == 0 {
+		return nil
+	}
+	for year := 1900; year <= 2029; year++ {
+		name := strconv.Itoa(year)
+		if _, err := tx.Exec(
+			`INSERT OR IGNORE INTO tags (name, category_id, origin) VALUES (?, ?, ?)`,
+			name, s.yearCatID, defaultYearTagOrigin,
+		); err != nil {
+			return fmt.Errorf("creating default year %q: %w", name, err)
+		}
+		var id int64
+		if err := tx.QueryRow(
+			`SELECT id FROM tags WHERE name = ? AND category_id = ?`, name, s.yearCatID,
+		).Scan(&id); err != nil {
+			return fmt.Errorf("reading default year %q: %w", name, err)
+		}
+		tag := models.Tag{ID: id, Name: name, CategoryID: s.yearCatID}
+		if _, err := s.ensureYearRangeTx(tx, &tag); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func ensureDefaultYearRangesTx(tx *sql.Tx, yearCatID int64) error {
@@ -176,7 +205,10 @@ func (s *Service) backfillYearRanges() error {
 		return nil
 	}
 	if err := s.inWriteTx(func(tx *sql.Tx) error {
-		return ensureDefaultYearRangesTx(tx, s.yearCatID)
+		if err := ensureDefaultYearRangesTx(tx, s.yearCatID); err != nil {
+			return err
+		}
+		return s.ensureDefaultYearTagsTx(tx)
 	}); err != nil {
 		return err
 	}
