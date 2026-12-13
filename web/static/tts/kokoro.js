@@ -65897,7 +65897,7 @@ async function k3(e2) {
       const a4 = "undefined" != typeof __dirname ? __dirname : import.meta.dirname, t3 = import_path.default.resolve(a4, `../voices/${e3}.bin`), { buffer: r3 } = await import_promises.default.readFile(t3);
       return r3;
     }
-    const a3 = `https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/${e3}.bin`;
+    const a3 = `/models/kokoro-en/voices/${e3}.bin`;
     let t2;
     try {
       t2 = await caches.open("kokoro-voices");
