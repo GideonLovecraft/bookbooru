@@ -199,6 +199,7 @@ function init() {
     busy = true;
     cancelRequested = false;
     cancelBtn.hidden = false;
+    cancelBtn.disabled = false;
     pageBtn.disabled = allBtn.disabled = true;
     let stoppedAt = 0;
     try {
@@ -216,6 +217,7 @@ function init() {
     } finally {
       busy = false;
       cancelBtn.hidden = true;
+      cancelBtn.disabled = false;
       pageBtn.disabled = allBtn.disabled = false;
     }
   }
