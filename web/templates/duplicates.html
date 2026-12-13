@@ -1,0 +1,56 @@
+{{define "duplicates.html"}}
+{{template "layout_head_bare" .}}
+<main id="duplicates-page">
+  <div class="duplicates-head">
+    <h1>Duplicates</h1>
+    <p>Books sharing the same title and author. Copy tags between copies before deleting one.</p>
+  </div>
+  {{if .Copied}}<div class="flash flash-ok">Tags copied.</div>{{end}}
+  {{if .Deleted}}<div class="flash flash-ok">Duplicate deleted.</div>{{end}}
+
+  {{range $group := .Groups}}
+  <section class="duplicate-group">
+    <h2>{{$group.Title}}</h2>
+    {{if $group.Author}}<p class="duplicate-author">{{$group.Author}}</p>{{end}}
+    <div class="duplicate-copies">
+      {{range $copy := $group.Copies}}
+      <article class="duplicate-copy">
+        <a href="/books/{{$copy.ID}}"><img src="/thumbnails/{{$.ActiveGallery}}/{{$copy.ID}}.jpg" alt="" loading="lazy"></a>
+        <div class="duplicate-info">
+          <a href="/books/{{$copy.ID}}"><strong>Book {{$copy.ID}}</strong></a>
+          <span>{{$copy.FileType}} · {{humanBytes $copy.FileSize}}</span>
+          <span class="duplicate-path" title="{{$copy.Path}}">{{$copy.Path}}</span>
+        </div>
+        <form method="post" action="/duplicates/copy-tags" class="duplicate-action">
+          <input type="hidden" name="source_id" value="{{$copy.ID}}">
+          <select name="target_id" aria-label="Copy tags to">
+            {{range $other := $group.Copies}}{{if ne $other.ID $copy.ID}}
+            <option value="{{$other.ID}}">Copy tags to book {{$other.ID}}</option>
+            {{end}}{{end}}
+          </select>
+          <button type="submit" class="btn-secondary">Copy tags</button>
+        </form>
+        <form method="post" action="/duplicates/delete" class="duplicate-action"
+              onsubmit="return confirm('Permanently delete this copy? This cannot be undone.');">
+          <input type="hidden" name="image_id" value="{{$copy.ID}}">
+          <select name="copy_from" aria-label="Copy tags before deleting">
+            <option value="">Delete without copying tags</option>
+            {{range $other := $group.Copies}}{{if ne $other.ID $copy.ID}}
+            <option value="{{$other.ID}}">Copy tags from book {{$other.ID}}</option>
+            {{end}}{{end}}
+          </select>
+          <button type="submit" class="btn-danger">Delete</button>
+        </form>
+      </article>
+      {{end}}
+    </div>
+  </section>
+  {{else}}
+  <div class="duplicates-empty">
+    <h2>No duplicates found</h2>
+    <p>No books share the same title and author.</p>
+  </div>
+  {{end}}
+</main>
+{{template "layout_end" .}}
+{{end}}
