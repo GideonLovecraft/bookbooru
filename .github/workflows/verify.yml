@@ -5,7 +5,7 @@ on:
     types: [opened, synchronize, reopened, edited]
   push:
     branches:
-      - dev
+      - main
   workflow_dispatch:
 
 permissions:
@@ -13,14 +13,14 @@ permissions:
 
 jobs:
   base-branch:
-    name: Targets dev
+    name: Targets main
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: The base branch is dev
+      - name: The base branch is main
         run: |
-          if [ "${{ github.base_ref }}" != dev ]; then
-            echo "::error::Pull requests target dev, not ${{ github.base_ref }}: main only holds release snapshots. Edit the pull request's base branch; CONTRIBUTING.md has the details."
+          if [ "${{ github.base_ref }}" != main ]; then
+            echo "::error::Pull requests target main, not ${{ github.base_ref }}. Edit the pull request's base branch."
             exit 1
           fi
 
@@ -37,16 +37,6 @@ jobs:
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         with:
           go-version-file: go.mod
-
-      - name: The registry tree is monbooru-plugins'
-        env:
-          PLUGINS_COMMIT: 9d275a40de0054130ed269831b5f5e811571b33b
-        run: |
-          git init --quiet /tmp/monbooru-plugins
-          git -C /tmp/monbooru-plugins fetch --quiet --depth 1 https://github.com/monbooru/monbooru-plugins.git "$PLUGINS_COMMIT"
-          mkdir /tmp/registry
-          git -C /tmp/monbooru-plugins archive FETCH_HEAD themes/light | tar -x -C /tmp/registry
-          diff -r /tmp/registry internal/registry/plugins
 
       - name: Build
         run: go build ./...

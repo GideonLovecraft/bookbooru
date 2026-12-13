@@ -1,1 +1,1 @@
-https://monbooru.github.io/mondocs/index.html
+https://github.com/GideonLovecraft/bookbooru#readme

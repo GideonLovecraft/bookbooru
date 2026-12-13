@@ -3,7 +3,7 @@
 LDFLAGS := -ldflags="$(shell . ./packaging/release-env.sh && printf '%s' "$$LDFLAGS")"
 
 build:
-	CGO_ENABLED=0 go build $(LDFLAGS) ./cmd/monbooru
+	CGO_ENABLED=0 go build $(LDFLAGS) -o bookbooru.exe ./cmd/bookbooru
 
 lint:
 	golangci-lint run

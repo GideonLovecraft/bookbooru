@@ -1,5 +1,28 @@
 # Changelog
 
+## [v1.0.0] - 2026-12-14
+
+First bookbooru release.
+
+### Added
+- Book library and in-browser readers for EPUB, FB2, PDF and HTML.
+- Reading progress, bookmarks, annotations, libraries and book metadata.
+- Kokoro English and Russian read-aloud on WebGPU.
+- Sentence prefetch during TTS playback.
+- PDF read-aloud uses the native PDF text layer first, then OCR.
+- Local English/Russian PDF OCR with PaddleOCR PP-OCRv5 and PP-DocLayout.
+- OCR text layer, text view, per-page cache and on-demand OCR from PDF TTS.
+- Model manager for Kokoro and PaddleOCR models with local download/remove.
+- Single Go binary, embedded UI, one SQLite database per library.
+
+### Changed
+- Forked from monbooru's library core; replaced the image gallery with a book reader.
+- Removed image-dataset, relation and auto-tagger surfaces from the default 1.0 scope.
+
+### Notes
+- No full-text index/search over book text or OCR text.
+- Windows build is CPU-only Go; OCR and TTS run in the browser on WebGPU.
+
 > Fork note: this project has no Docker support. Entries below are upstream history and are kept for attribution.
 
 ## [v1.25.1] - 2026-12-08
