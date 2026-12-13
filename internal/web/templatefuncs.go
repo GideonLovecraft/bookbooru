@@ -80,6 +80,22 @@ func templateFuncs() template.FuncMap {
 			}
 		},
 		"tagDisplay": func(s string) string { return strings.ReplaceAll(s, "_", " ") },
+		"commaInt": func(n int64) string {
+			s := strconv.FormatInt(n, 10)
+			for i := len(s) - 3; i > 0; i -= 3 {
+				s = s[:i] + "," + s[i:]
+			}
+			return s
+		},
+		"stdPages": func(chars, words int64) int64 {
+			switch {
+			case chars > 0:
+				return (chars + 1799) / 1800
+			case words > 0:
+				return (words + 299) / 300
+			}
+			return 0
+		},
 		"wordCount": func(n int64) string {
 			if n <= 0 {
 				return ""

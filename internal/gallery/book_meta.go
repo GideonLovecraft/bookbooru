@@ -35,11 +35,11 @@ func insertBookMeta(tx *sql.Tx, m *models.BookMetadata) error {
 	_, err := tx.Exec(
 		`INSERT OR REPLACE INTO book_metadata (
 			image_id, title, author, book_type, year, series, series_index, language, summary,
-			rating, warnings, category, status, words, chapters, kudos, hits,
+			rating, warnings, category, status, words, characters, chapters, kudos, hits,
 			bookmarks, comments, published, updated, source, extra
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.ImageID, m.Title, m.Author, m.BookType, m.Year, m.Series, m.SeriesIndex, m.Language,
-		m.Summary, m.Rating, m.Warnings, m.Category, m.Status, m.Words,
+		m.Summary, m.Rating, m.Warnings, m.Category, m.Status, m.Words, m.Characters,
 		m.Chapters, m.Kudos, m.Hits, m.Bookmarks, m.Comments, m.Published,
 		m.Updated, m.Source, m.Extra,
 	)
@@ -53,11 +53,11 @@ func LoadBookMeta(q db.Querier, imageID int64) (*models.BookMetadata, error) {
 		return []any{
 			&m.ImageID, &m.Title, &m.Author, &m.BookType, &m.Year, &m.Series, &m.SeriesIndex,
 			&m.Language, &m.Summary, &m.Rating, &m.Warnings, &m.Category, &m.Status,
-			&m.Words, &m.Chapters, &m.Kudos, &m.Hits, &m.Bookmarks, &m.Comments,
+			&m.Words, &m.Characters, &m.Chapters, &m.Kudos, &m.Hits, &m.Bookmarks, &m.Comments,
 			&m.Published, &m.Updated, &m.Source, &m.Extra,
 		}
 	}), `SELECT image_id, title, author, book_type, year, series, series_index, language,
-		summary, rating, warnings, category, status, words, chapters, kudos, hits,
+		summary, rating, warnings, category, status, words, characters, chapters, kudos, hits,
 		bookmarks, comments, published, updated, source, extra
 		FROM book_metadata WHERE image_id = ?`, imageID)
 	if err != nil {
@@ -100,6 +100,7 @@ func bookMetaFromResult(path string, res book.Result) *models.BookMetadata {
 		Category:    m.Category,
 		Status:      book.NormalizeStatus(m.Status),
 		Words:       int64(m.Words),
+		Characters:  int64(m.Characters),
 		Chapters:    m.Chapters,
 		Kudos:       int64(m.Kudos),
 		Hits:        int64(m.Hits),

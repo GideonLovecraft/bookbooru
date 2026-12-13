@@ -562,6 +562,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 			Title:   strings.TrimSuffix(filepath.Base(img.CanonicalPath), filepath.Ext(img.CanonicalPath)),
 		}
 	}
+	s.ensureBookStats(img, book)
 	filename := filepath.Base(img.CanonicalPath)
 	if img.IsGhost {
 		filename = ""

@@ -72,6 +72,20 @@ let currentIndex = 0;
 let totalLocations = 0;
 let currentLocation = 1;
 let lastFraction = 0;
+const bookWords = Number(cfg.words) || 0;
+const bookCharacters = Number(cfg.characters) || 0;
+
+// Standard book pages: a typical printed page holds about 1,800 characters.
+// Font size changes how many such pages the viewport shows; foliate's CFI
+// locations do not, so the visible page count is derived from text size.
+function estimatedTotalPages() {
+  const base = bookCharacters > 0
+    ? Math.ceil(bookCharacters / 1800)
+    : bookWords > 0 ? Math.ceil(bookWords / 300) : totalLocations;
+  if (base <= 0) return 0;
+  const scale = Math.max(0.5, fontPercent / 100);
+  return Math.max(1, Math.round(base * scale * scale));
+}
 let lastSave = 0;
 let pendingSelection = null;
 let annotations = cfg.annotations || [];
@@ -225,14 +239,21 @@ function applyStyles() {
     el.style.setProperty("--reader-chrome-border", t.fg + "33");
   }
   syncSettingsUI();
+  refreshPageCount();
+}
+
+function refreshPageCount() {
+  updateChrome({fraction: lastFraction});
 }
 
 function updateChrome(detail) {
   const loc = detail.location || {};
-  totalLocations = loc.total || 0;
-  currentLocation = Math.max(1, loc.next || (loc.current || 0) + 1);
   const pct = Math.max(0, Math.min(1, detail.fraction || 0));
   lastFraction = pct;
+  totalLocations = estimatedTotalPages() || loc.total || 0;
+  currentLocation = totalLocations
+    ? Math.max(1, Math.min(totalLocations, Math.round(pct * totalLocations) + 1))
+    : 1;
   if (chapterLabel && detail.tocItem && detail.tocItem.label) {
     chapterLabel.textContent = detail.tocItem.label;
   }

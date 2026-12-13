@@ -245,6 +245,7 @@ type BookMetadata struct {
 	Category    string
 	Status      string
 	Words       int64
+	Characters  int64
 	Chapters    string
 	Kudos       int64
 	Hits        int64

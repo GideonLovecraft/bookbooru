@@ -469,6 +469,13 @@ func deriveFileFacts(path, fileType, logCtx string) (fileFacts, error) {
 			logx.Warnf("%s book %q: %v", logCtx, path, readErr)
 		}
 		f.bookMeta = bookMetaFromResult(path, res)
+		words, chars := book.FileStats(path, fileType)
+		if f.bookMeta.Words == 0 {
+			f.bookMeta.Words = int64(words)
+		}
+		if f.bookMeta.Characters == 0 {
+			f.bookMeta.Characters = int64(chars)
+		}
 		f.bookTags = res.Meta.Tags
 		if strings.EqualFold(fileType, "fb2") {
 			f.bookTags = appendFormatTag(f.bookTags, "fb2")

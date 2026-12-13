@@ -55,6 +55,7 @@ type Metadata struct {
 	Category    string         `json:"category,omitempty"`
 	Status      string         `json:"status,omitempty"`
 	Words       int            `json:"words,omitempty"`
+	Characters  int            `json:"characters,omitempty"`
 	Chapters    string         `json:"chapters,omitempty"`
 	Kudos       int            `json:"kudos,omitempty"`
 	Hits        int            `json:"hits,omitempty"`

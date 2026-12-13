@@ -65,6 +65,7 @@ func Bootstrap(db *DB) error {
 	b.ensureColumn("saved_searches", "pinned", `ALTER TABLE saved_searches ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0`)
 	b.ensureColumn("book_metadata", "book_type", `ALTER TABLE book_metadata ADD COLUMN book_type TEXT NOT NULL DEFAULT ''`)
 	b.ensureColumn("book_metadata", "year", `ALTER TABLE book_metadata ADD COLUMN year TEXT NOT NULL DEFAULT ''`)
+	b.ensureColumn("book_metadata", "characters", `ALTER TABLE book_metadata ADD COLUMN characters INTEGER NOT NULL DEFAULT 0`)
 	b.exec("backfill book years", `UPDATE book_metadata SET year = substr(published, 1, 4)
 		WHERE year = '' AND length(published) >= 4 AND substr(published, 1, 4) GLOB '[12][0-9][0-9][0-9]'`)
 	// monbooru used to fabricate an AO3 source URL from the book id when no

@@ -74,6 +74,7 @@ func (s *Server) bookReaderHandler(w http.ResponseWriter, r *http.Request) {
 			Title:   strings.TrimSuffix(filepath.Base(img.CanonicalPath), filepath.Ext(img.CanonicalPath)),
 		}
 	}
+	s.ensureBookStats(img, bm)
 	var locator, locatorType string
 	var percent float64
 	_ = s.db().Read.QueryRow(

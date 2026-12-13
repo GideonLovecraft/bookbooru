@@ -451,6 +451,7 @@ CREATE TABLE IF NOT EXISTS book_metadata (
     category     TEXT NOT NULL DEFAULT '',
     status       TEXT NOT NULL DEFAULT '',
     words        INTEGER NOT NULL DEFAULT 0,
+    characters   INTEGER NOT NULL DEFAULT 0,
     chapters     TEXT NOT NULL DEFAULT '',
     kudos        INTEGER NOT NULL DEFAULT 0,
     hits         INTEGER NOT NULL DEFAULT 0,
