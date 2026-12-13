@@ -478,6 +478,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /read/{id}/bookmarks", s.bookBookmarksPost)
 	rt.read("GET /read/{id}/ocr", s.pdfOCRGet)
 	rt.read("POST /read/{id}/ocr", s.pdfOCRPost)
+	rt.read("POST /read/{id}/ocr/save", s.pdfOCRSave)
 	rt.read("GET /read/{id}/annotations", s.bookAnnotationsGet)
 	rt.read("POST /read/{id}/annotations", s.bookAnnotationsPost)
 	rt.read("DELETE /read/{id}/annotations/{annotationID}", s.bookAnnotationDelete)

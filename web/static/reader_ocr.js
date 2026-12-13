@@ -9,6 +9,7 @@ function init() {
   const pageBtn = document.getElementById("ocr-page");
   const allBtn = document.getElementById("ocr-all");
   const cancelBtn = document.getElementById("ocr-cancel");
+  const saveFileBtn = document.getElementById("ocr-save-file");
   const layerBtn = document.getElementById("ocr-mode-layer");
   const textBtn = document.getElementById("ocr-mode-text");
   const hideBtn = document.getElementById("ocr-mode-hide");
@@ -235,6 +236,19 @@ function init() {
   hideBtn.addEventListener("click", () => { mode = "hide"; refreshCurrent(); });
   pageBtn.addEventListener("click", ocrCurrent);
   allBtn.addEventListener("click", ocrAll);
+  saveFileBtn.addEventListener("click", async () => {
+    saveFileBtn.disabled = true;
+    try {
+      const res = await fetch(cfg.endpoints.ocrSave, { method: "POST" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || body || res.status);
+      setStatus("Saved: " + (body.path || "OCR sidecar"));
+    } catch (e) {
+      setStatus("Save failed: " + e.message);
+    } finally {
+      saveFileBtn.disabled = false;
+    }
+  });
   cancelBtn.addEventListener("click", () => {
     if (!busy) return;
     cancelRequested = true;

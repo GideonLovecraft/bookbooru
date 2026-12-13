@@ -521,3 +521,4 @@ body.ocr-open .reader-main-pdf { width: calc(100% - min(430px, 100vw)); margin-r
 .pdf-ocr-layer.ocr-layer-mode .ocr-line::selection { color: #fff; background: rgba(80,140,255,.7); }
 .pdf-page-wrap.ocr-replaces-text .pdf-text-layer { display: none; }
 .ocr-cancel { width: 100%; height: 32px; margin-bottom: 10px; border-color: #b44444; color: #ffb4b4; }
+.ocr-save-file { width: 100%; height: 32px; margin: 6px 0 10px; }
