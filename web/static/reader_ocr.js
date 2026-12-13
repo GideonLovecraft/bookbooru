@@ -6,17 +6,18 @@ function init() {
   const closeBtn = document.getElementById("ocr-close");
   const langSel = document.getElementById("ocr-lang");
   const statusEl = document.getElementById("ocr-status");
-  const textEl = document.getElementById("ocr-text");
   const pageBtn = document.getElementById("ocr-page");
   const allBtn = document.getElementById("ocr-all");
-  const saveBtn = document.getElementById("ocr-save");
+  const layerBtn = document.getElementById("ocr-mode-layer");
+  const textBtn = document.getElementById("ocr-mode-text");
+  const hideBtn = document.getElementById("ocr-mode-hide");
   const cfg = window.BOOKBOORU_READER || {};
   const saved = new Map();
   let worker = null;
   let workerLang = "";
   let busy = false;
+  let mode = "layer";
 
-  // Tesseract.js is loaded lazily; its worker/core/lang data are served locally.
   const workerOptions = {
     workerPath: "/static/ocr/worker.min.js",
     corePath: "/static/ocr/tesseract-core-simd-lstm.wasm.js",
@@ -32,13 +33,49 @@ function init() {
 
   function setStatus(text) { statusEl.textContent = text; }
   function currentPage() { return (window.__bbPdf && window.__bbPdf.page) || 1; }
-  function currentDoc() { return window.__bbPdf && window.__bbPdf.doc; }
-
   function defaultLang() {
     const lang = String(cfg.language || "").toLowerCase();
-    if (lang.startsWith("ru")) return "rus";
-    if (lang.startsWith("en")) return "eng";
-    return "eng";
+    return lang.startsWith("ru") ? "rus" : "eng";
+  }
+
+  function wraps() {
+    return [...document.querySelectorAll(".pdf-page-wrap")];
+  }
+
+  function layerFor(page) {
+    const list = wraps();
+    const idx = page === currentPage() ? 0 : list.length > 1 ? 1 : -1;
+    if (idx < 0) return null;
+    return list[idx].querySelector(".pdf-ocr-layer");
+  }
+
+  function applyMode() {
+    for (const wrap of wraps()) {
+      const layer = wrap.querySelector(".pdf-ocr-layer");
+      if (!layer) continue;
+      wrap.classList.toggle("ocr-text-mode", mode === "text");
+      layer.classList.toggle("ocr-layer-mode", mode === "layer");
+      if (mode === "hide") layer.hidden = true;
+      else layer.hidden = !layer.textContent.trim();
+    }
+  }
+
+  function showText(page, text, forceMode) {
+    const layer = layerFor(page);
+    if (!layer) return;
+    layer.textContent = text || "";
+    if (forceMode) mode = forceMode;
+    applyMode();
+  }
+
+  function refreshCurrent() {
+    const page = currentPage();
+    const text = saved.get(page);
+    const layer = layerFor(page);
+    if (layer) {
+      layer.textContent = text || "";
+      applyMode();
+    }
   }
 
   async function loadSaved() {
@@ -46,9 +83,8 @@ function init() {
       const rows = await fetch(cfg.endpoints.ocr).then((r) => r.json());
       saved.clear();
       for (const row of rows || []) saved.set(Number(row.page), row.text || "");
+      refreshCurrent();
       setStatus(saved.size ? "OCR cached for " + saved.size + " page" + (saved.size === 1 ? "" : "s") + "." : "Ready.");
-      const page = currentPage();
-      if (saved.has(page)) textEl.value = saved.get(page);
     } catch (e) {
       setStatus("Could not load cached OCR.");
     }
@@ -56,10 +92,7 @@ function init() {
 
   async function ensureWorker(lang) {
     if (worker && workerLang === lang) return worker;
-    if (worker) {
-      try { await worker.terminate(); } catch (e) {}
-      worker = null;
-    }
+    if (worker) { try { await worker.terminate(); } catch (e) {} worker = null; }
     setStatus("Starting OCR (" + lang + ")…");
     const module = await import("/static/ocr/tesseract.esm.min.js");
     const createWorker = module.createWorker || module.default?.createWorker;
@@ -98,19 +131,19 @@ function init() {
   async function ocrCurrent() {
     if (busy) return;
     busy = true;
-    pageBtn.disabled = allBtn.disabled = saveBtn.disabled = true;
+    pageBtn.disabled = allBtn.disabled = true;
     try {
       const page = currentPage();
       const text = await recognizePage(page);
       await persist(page, text);
-      textEl.value = text;
+      showText(page, text, "layer");
       setStatus("Page " + page + " done · " + (text ? text.length.toLocaleString() + " characters" : "no text found"));
     } catch (e) {
       console.error(e);
       setStatus("OCR failed: " + e.message);
     } finally {
       busy = false;
-      pageBtn.disabled = allBtn.disabled = saveBtn.disabled = false;
+      pageBtn.disabled = allBtn.disabled = false;
     }
   }
 
@@ -122,13 +155,13 @@ function init() {
     if (!total) return;
     if (!confirm("OCR all " + total + " pages? This can take a while.")) return;
     busy = true;
-    pageBtn.disabled = allBtn.disabled = saveBtn.disabled = true;
+    pageBtn.disabled = allBtn.disabled = true;
     try {
       for (let page = 1; page <= total; page++) {
         setStatus("OCR page " + page + " / " + total + "…");
         const text = await recognizePage(page);
         await persist(page, text);
-        textEl.value = text;
+        if (page === currentPage()) showText(page, text, "layer");
       }
       setStatus("OCR done for " + total + " pages.");
     } catch (e) {
@@ -136,17 +169,7 @@ function init() {
       setStatus("OCR stopped: " + e.message);
     } finally {
       busy = false;
-      pageBtn.disabled = allBtn.disabled = saveBtn.disabled = false;
-    }
-  }
-
-  async function saveCurrent() {
-    const page = currentPage();
-    try {
-      await persist(page, textEl.value);
-      setStatus("Saved page " + page + ".");
-    } catch (e) {
-      setStatus("Save failed: " + e.message);
+      pageBtn.disabled = allBtn.disabled = false;
     }
   }
 
@@ -161,7 +184,10 @@ function init() {
     document.body.classList.remove("ocr-open");
     if (worker) { try { worker.terminate(); } catch (e) {} worker = null; workerLang = ""; }
   });
+  layerBtn.addEventListener("click", () => { mode = "layer"; applyMode(); });
+  textBtn.addEventListener("click", () => { mode = "text"; applyMode(); });
+  hideBtn.addEventListener("click", () => { mode = "hide"; applyMode(); });
   pageBtn.addEventListener("click", ocrCurrent);
   allBtn.addEventListener("click", ocrAll);
-  saveBtn.addEventListener("click", saveCurrent);
+  document.addEventListener("bb-pdf-page", refreshCurrent);
 }

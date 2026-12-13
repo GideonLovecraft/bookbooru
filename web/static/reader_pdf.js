@@ -219,6 +219,7 @@
       applyPdfAnnotations(canvas.closest(".pdf-page-wrap"), pages[0]);
       if (pages[1]) applyPdfAnnotations(canvas2.closest(".pdf-page-wrap"), pages[1]);
       saveProgress(false);
+      window.dispatchEvent(new CustomEvent("bb-pdf-page", { detail: { page: pages[0], pages: pages } }));
     }).catch(function () {});
   }
 

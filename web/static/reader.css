@@ -492,3 +492,20 @@ body.tts-open .reader-main-epub {
 #ocr-save { margin-top: 6px; width: 100%; height: 32px; }
 body.ocr-open .reader-main-pdf { width: calc(100% - min(430px, 100vw)); margin-right: min(430px, 100vw); }
 @media (max-width: 720px) { body.ocr-open .reader-main-pdf { width: 100%; margin-right: 0; } }
+.pdf-page-wrap { position: relative; }
+.pdf-ocr-layer {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 6;
+  max-height: 46%; overflow-y: auto; padding: 14px 16px;
+  background: rgba(12, 15, 21, 0.94); color: var(--fg, #e6e9f0);
+  border-bottom: 1px solid var(--border-strong);
+  font-family: Georgia, "Times New Roman", serif; font-size: 16px;
+  line-height: 1.5; white-space: pre-wrap; user-select: text;
+}
+.pdf-ocr-layer.ocr-layer-mode { max-height: 46%; }
+.pdf-page-wrap.ocr-text-mode canvas { visibility: hidden; }
+.pdf-page-wrap.ocr-text-mode .pdf-ocr-layer {
+  max-height: none; bottom: 0; overflow-y: auto; background: #0f1218;
+  border-bottom: 0;
+}
+.ocr-modes { display: flex; gap: 8px; margin: 10px 0; }
+.ocr-modes button { flex: 1; height: 30px; }
