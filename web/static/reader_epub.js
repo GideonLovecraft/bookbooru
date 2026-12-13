@@ -581,6 +581,7 @@ function loadBookmarks() {
 
 viewer.innerHTML = "";
 view = document.createElement("foliate-view");
+window.__bbReaderView = view;
 view.style.cssText = "display:block;width:100%;height:100%";
 viewer.append(view);
 

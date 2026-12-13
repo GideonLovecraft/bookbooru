@@ -28,6 +28,9 @@
       {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
       <button id="annotations-btn" type="button" class="reader-icon-btn" title="Highlights"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button>
       {{end}}
+      {{if eq .Image.FileType "epub"}}
+      <button id="tts-btn" type="button" class="reader-icon-btn reader-speak-btn" title="Read aloud">Speak</button>
+      {{end}}
       <button id="display-btn" type="button" class="reader-icon-btn" title="Display settings"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
       <button id="fullscreen-btn" type="button" class="reader-icon-btn" title="Fullscreen"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <a href="/books/{{.Image.ID}}" class="reader-close" title="Close reader"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
@@ -220,6 +223,40 @@
     <button type="button" id="selection-note" class="selection-note">Note</button>
   </div>
 
+  {{if eq .Image.FileType "epub"}}
+  <aside id="tts-panel" class="tts-panel" hidden aria-label="Read aloud">
+    <div class="tts-head">
+      <strong>Read aloud</strong>
+      <button id="tts-close" type="button" title="Close">×</button>
+    </div>
+    <div class="tts-controls">
+      <label>Model
+        <select id="tts-model">
+          <option value="tinyvoca">TinyVoca · English</option>
+          <option value="system">Browser voices</option>
+        </select>
+      </label>
+      <label>Voice
+        <select id="tts-voice"></select>
+      </label>
+      <label class="tts-speed">Speed
+        <input id="tts-speed" type="range" min="0.7" max="1.4" step="0.05" value="1">
+        <output id="tts-speed-value">1.00×</output>
+      </label>
+    </div>
+    <p id="tts-status" class="tts-status">Ready.</p>
+    <p id="tts-sentence" class="tts-sentence"></p>
+    <div class="tts-meter">
+      <span id="tts-words">0 words</span>
+      <span id="tts-current-word"></span>
+    </div>
+    <div class="tts-actions">
+      <button id="tts-play" type="button" class="primary">Play</button>
+      <button id="tts-stop" type="button">Stop</button>
+    </div>
+  </aside>
+  {{end}}
+
   <script src="{{static "/static/reader_shell.js"}}" defer></script>
   <script>
     window.BOOKBOORU_READER = {
@@ -246,6 +283,7 @@
   {{else if eq .Image.FileType "epub"}}
   <script type="module" src="{{static "/static/vendor/foliate/view.js"}}"></script>
   <script type="module" src="{{static "/static/reader_epub.js"}}"></script>
+  <script type="module" src="{{static "/static/reader_tts.js"}}"></script>
   {{else}}
   <script src="{{static "/static/reader.js"}}" defer></script>
   {{if eq .Image.FileType "fb2"}}
