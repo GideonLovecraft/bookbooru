@@ -65,7 +65,7 @@ export class KokoroRu {
     ]);
     this.vocab = config.vocab;
     this.styles = new Float32Array(bin);
-    const file = this.modelFile || (this.voice === "dima" ? "model_dima_quantized.onnx" : "model_quantized.onnx");
+    const file = this.modelFile || (this.voice === "dima" ? "model_dima.onnx" : "model.onnx");
     const model = `${BASE}/onnx/${file}`;
     const graph = await fetch(model).then((r) => r.arrayBuffer());
     const ort = window.ORT;
