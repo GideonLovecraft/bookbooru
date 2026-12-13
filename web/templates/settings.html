@@ -173,14 +173,66 @@
     </div>
     <div class="table-scroll">
       <table class="stack-table">
-        <thead><tr><th>Model</th><th>Language</th><th>Size</th><th>Source</th></tr></thead>
-        <tbody>
-          <tr><td class="stack-head">Kokoro 82M</td><td>English</td><td>~330 MB GPU + 15 MB voices</td><td>28 voices in <code>models\kokoro-en\voices</code></td></tr>
-          <tr><td class="stack-head">Kokoro-ru</td><td>Russian</td><td>~164 MB GPU</td><td><code>models\kokoro-ru</code>; WebGPU</td></tr>
-        </tbody>
+        <thead><tr><th>Model</th><th>Language</th><th>Installed</th><th>Status</th><th></th></tr></thead>
+        <tbody id="model-manager-body"><tr><td colspan="5">Loading…</td></tr></tbody>
       </table>
     </div>
-    <p class="field-hint">Select the active model, voice and CPU/GPU in the reader's Read aloud drawer.</p>
+    <p id="model-manager-flash" class="field-hint"></p>
+    <script>
+    (function () {
+      const body = document.getElementById("model-manager-body");
+      const flash = document.getElementById("model-manager-flash");
+      function human(n) {
+        if (!n) return "0 B";
+        const u = ["B", "KB", "MB", "GB"]; let i = 0;
+        while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+        return n.toFixed(i > 1 ? 1 : 0) + " " + u[i];
+      }
+      function row(m) {
+        const tr = document.createElement("tr");
+        const name = document.createElement("td"); name.className = "stack-head"; name.textContent = m.name;
+        const lang = document.createElement("td"); lang.textContent = m.lang === "any" ? "All" : m.lang.toUpperCase();
+        const size = document.createElement("td"); size.textContent = human(m.bytes) + " / " + human(m.total);
+        const st = document.createElement("td");
+        if (m.job && m.job.status === "running") st.textContent = "Downloading " + human(m.job.downloaded) + "…";
+        else if (m.job && m.job.status === "error") st.textContent = "Error: " + m.job.error;
+        else if (m.installed) st.textContent = "Installed";
+        else if (m.bytes > 0) st.textContent = "Partial";
+        else st.textContent = "Missing";
+        const act = document.createElement("td");
+        if (!m.installed) {
+          const b = document.createElement("button"); b.type = "button"; b.className = "btn-secondary"; b.textContent = "Download";
+          b.disabled = !!(m.job && m.job.status === "running");
+          b.addEventListener("click", async () => {
+            flash.textContent = "Starting " + m.name + "…";
+            await fetch("/settings/models/download", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: m.id})});
+            load();
+          });
+          act.append(b);
+        } else {
+          const b = document.createElement("button"); b.type = "button"; b.className = "btn-secondary"; b.textContent = "Remove";
+          b.addEventListener("click", async () => {
+            if (!confirm("Remove " + m.name + " files?")) return;
+            await fetch("/settings/models/remove", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: m.id})});
+            load();
+          });
+          act.append(b);
+        }
+        tr.append(name, lang, size, st, act);
+        return tr;
+      }
+      async function load() {
+        try {
+          const rows = await fetch("/settings/models").then((r) => r.json());
+          body.replaceChildren(...rows.map(row));
+          const busy = rows.some((m) => m.job && m.job.status === "running");
+          if (busy) setTimeout(load, 1500);
+        } catch (e) { body.textContent = "Could not load model status."; }
+      }
+      load();
+    })();
+    </script>
+    <p class="field-hint">Models stay in the folder above. Downloaded OCR/layout files are used locally when present.</p>
   </section>
 
   <section id="galleries" class="settings-section">

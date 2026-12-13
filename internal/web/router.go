@@ -559,6 +559,9 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /categories", s.categoriesHandler)
 
 	rt.read("GET /settings", s.settingsHandler)
+	rt.read("GET /settings/models", s.modelStatus)
+	rt.read("POST /settings/models/download", s.modelDownload)
+	rt.read("POST /settings/models/remove", s.modelRemove)
 	rt.read("POST /settings/general", s.settingsGeneralPost)
 	rt.read("POST /settings/general/ignore", s.settingsIgnorePost)
 	rt.free("POST /settings/auth/password", s.settingsPasswordPost)

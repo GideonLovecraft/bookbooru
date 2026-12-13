@@ -215,9 +215,35 @@ function init() {
     const P = window.PPU;
     if (!P) throw new Error("PaddleOCR bundle did not load");
     const cyrillic = lang === "rus" || lang === "eng+rus";
+    const folder = cyrillic ? "ocr-ru" : "ocr-en";
+    const base = "/models/" + folder + "/";
+    const files = {
+      detection: base + "detection/PP-OCRv5_mobile_det_infer.onnx",
+      recognition: cyrillic
+        ? base + "recognition/cyrillic_PP-OCRv5_mobile_rec_infer.onnx"
+        : base + "recognition/en_PP-OCRv5_mobile_rec_infer.onnx",
+      charactersDictionary: cyrillic
+        ? base + "recognition/cyrillic_dict.txt"
+        : base + "recognition/en_dict.txt",
+    };
+    let model = cyrillic ? P.V5_CYRILLIC_MOBILE_MODEL : P.V5_EN_MOBILE_MODEL;
+    try {
+      const checks = await Promise.all(Object.values(files).map((u) => fetch(u, { method: "HEAD" })));
+      if (checks.every((r) => r.ok)) model = files;
+    } catch (e) {}
+    const layoutBase = "/models/ocr-layout/layout/";
+    let localLayout = null;
+    try {
+      const layout = layoutBase + "PP-DocLayoutV3.onnx";
+      const orientation = layoutBase + "PP-LCNet_x1_0_doc_ori.onnx";
+      const textline = layoutBase + "PP-LCNet_x0_25_textline_ori.onnx";
+      const checks = await Promise.all([layout, orientation, textline].map((u) => fetch(u, { method: "HEAD" })));
+      if (checks.every((r) => r.ok)) localLayout = { layout, orientation, textlineOrientation: textline };
+    } catch (e) {}
     return {
       PaddleOcrService: P.PaddleOcrService,
-      model: cyrillic ? P.V5_CYRILLIC_MOBILE_MODEL : P.V5_EN_MOBILE_MODEL,
+      model,
+      localLayout,
       isWebGpuAvailable: P.isWebGpuAvailable,
     };
   }
@@ -227,10 +253,11 @@ function init() {
     if (service) { try { await service.destroy(); } catch (e) {} service = null; }
     serviceInfo = null;
     setStatus("Loading PaddleOCR document model (" + lang + ")…");
-    const { PaddleOcrService, model, isWebGpuAvailable } = await modelFor(lang);
+    const { PaddleOcrService, model, localLayout, isWebGpuAvailable } = await modelFor(lang);
     const gpu = typeof isWebGpuAvailable === "function" ? await isWebGpuAvailable() : false;
+    const modelOpts = localLayout ? { ...model, ...localLayout } : model;
     const s = new PaddleOcrService({
-      model,
+      model: modelOpts,
       document: {
         enabled: true,
         tables: false,

@@ -128,7 +128,12 @@ function init() {
       await platform();
       setStatus("Loading Kokoro English…");
       await import("/static/tts/kokoro.js");
-      state.en = await window.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
+      let modelID = "onnx-community/Kokoro-82M-v1.0-ONNX";
+      try {
+        const r = await fetch("/models/kokoro-en/onnx/model.onnx", { method: "HEAD" });
+        if (r.ok) modelID = location.origin + "/models/kokoro-en";
+      } catch (e) {}
+      const loadOpts = {
         dtype: "fp32",
         device: "webgpu",
         progress_callback: (p) => {
@@ -136,7 +141,16 @@ function init() {
             setStatus("Loading Kokoro English… " + Math.round(p.progress) + "%");
           }
         },
-      });
+      };
+      try {
+        state.en = await window.KokoroTTS.from_pretrained(modelID, loadOpts);
+      } catch (e) {
+        if (modelID !== "onnx-community/Kokoro-82M-v1.0-ONNX") {
+          state.en = await window.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", loadOpts);
+        } else {
+          throw e;
+        }
+      }
       state.enInfo = { voice: settings.voice, loadedAt: Date.now() };
       setStatus("Kokoro English ready on WebGPU.");
       return state.en;
