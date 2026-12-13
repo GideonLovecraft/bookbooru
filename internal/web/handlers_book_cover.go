@@ -54,6 +54,15 @@ func (s *Server) bookCoverDelete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not store cover", http.StatusInternalServerError)
 		return
 	}
+	primary := filepath.Join(s.thumbnailsPath(), fmt.Sprintf("%d.jpg", img.ID))
+	_ = os.Remove(s.customCoverPath(img.ID))
+	_ = os.Remove(s.hiddenCoverPath(img.ID))
+	if !img.IsGhost && img.CanonicalPath != "" {
+		if err := book.WriteThumbnail(img.CanonicalPath, img.FileType, primary); err == nil {
+			http.Redirect(w, r, fmt.Sprintf("/books/%d?cover=removed", img.ID), http.StatusSeeOther)
+			return
+		}
+	}
 	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
 	if err != nil {
 		bm = &models.BookMetadata{Title: filepath.Base(img.CanonicalPath)}
@@ -62,10 +71,9 @@ func (s *Server) bookCoverDelete(w http.ResponseWriter, r *http.Request) {
 	if title == "" {
 		title = filepath.Base(img.CanonicalPath)
 	}
-	if err := book.WritePlaceholder(book.Metadata{Title: title, Author: bm.Author, Type: bm.BookType}, s.hiddenCoverPath(img.ID)); err != nil {
+	if err := book.WritePlaceholder(book.Metadata{Title: title, Author: bm.Author, Type: bm.BookType}, primary); err != nil {
 		http.Error(w, "could not render cover", http.StatusInternalServerError)
 		return
 	}
-	_ = os.Remove(s.customCoverPath(img.ID))
 	http.Redirect(w, r, fmt.Sprintf("/books/%d?cover=removed", img.ID), http.StatusSeeOther)
 }

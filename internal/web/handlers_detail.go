@@ -573,7 +573,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	case "updated":
 		coverNotice = "Cover updated."
 	case "removed":
-		coverNotice = "Cover removed; the title placeholder is used."
+		coverNotice = "Custom cover removed."
 	case "missing":
 		coverNotice = "Choose an image file to upload."
 	case "invalid":
