@@ -385,3 +385,18 @@ body.book-reader {
 .reader-msg {
   color: var(--fg-dim, #9ca3af);
 }
+
+.reader-font-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 4px;
+  padding-right: 6px;
+  border-right: 1px solid var(--reader-chrome-border, #333);
+}
+.reader-font-btn {
+  width: 32px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}

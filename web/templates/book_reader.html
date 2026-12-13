@@ -19,6 +19,12 @@
     </div>
     <span id="reader-chapter" class="reader-chapter">{{.Book.Title}}</span>
     <div class="reader-header-right">
+      <div class="reader-font-controls" role="group" aria-label="Text size">
+        <button type="button" id="reader-font-dec" class="reader-icon-btn reader-font-btn" title="Smaller text"
+                onclick="document.getElementById('font-dec').click()">A−</button>
+        <button type="button" id="reader-font-inc" class="reader-icon-btn reader-font-btn" title="Larger text"
+                onclick="document.getElementById('font-inc').click()">A+</button>
+      </div>
       {{if or (eq .Image.FileType "epub") (eq .Image.FileType "pdf")}}
       <button id="annotations-btn" type="button" class="reader-icon-btn" title="Highlights"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button>
       {{end}}
