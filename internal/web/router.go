@@ -452,6 +452,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /books/{id}/convert/confirm", s.bookConvertConfirm)
 	rt.read("POST /books/{id}/convert/cancel", s.bookConvertCancel)
 	rt.read("POST /books/{id}/favorite", s.toggleFavorite)
+	rt.read("POST /books/{id}/delete", s.bookDelete)
 	rt.read("POST /books/{id}/inbox", s.toggleInbox)
 	rt.read("POST /books/{id}/reviews", s.bookReviewPost)
 	rt.read("POST /books/{id}/reviews/{reviewID}/delete", s.bookReviewDelete)

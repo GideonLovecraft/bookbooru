@@ -230,25 +230,30 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 // trashOriginal keeps a recoverable copy outside the gallery. The original is
 // only removed after the copy is known to be complete.
 func (s *Server) trashOriginal(img *models.Image, original string) error {
-	dir := filepath.Join(s.dataPath(), "trash", "converted", fmt.Sprintf("%d", img.ID))
+	_, err := s.trashFile(img, original, "converted")
+	return err
+}
+
+func (s *Server) trashFile(img *models.Image, original, category string) (string, error) {
+	dir := filepath.Join(s.dataPath(), "trash", category, fmt.Sprintf("%d", img.ID))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+		return "", err
 	}
 	dest := filepath.Join(dir, filepath.Base(original))
 	if _, err := os.Stat(dest); err == nil {
 		dest = filepath.Join(dir, fmt.Sprintf("%d-%s", time.Now().UnixNano(), filepath.Base(original)))
 	}
 	if err := os.Rename(original, dest); err == nil {
-		return nil
+		return dest, nil
 	}
 	in, err := os.Open(original)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { _ = in.Close() }()
 	tmp, err := os.CreateTemp(dir, ".trash-*")
 	if err != nil {
-		return err
+		return "", err
 	}
 	tmpName := tmp.Name()
 	cleanup := true
@@ -259,24 +264,27 @@ func (s *Server) trashOriginal(img *models.Image, original string) error {
 	}()
 	if _, err := io.Copy(tmp, in); err != nil {
 		_ = tmp.Close()
-		return err
+		return "", err
 	}
 	if err := tmp.Close(); err != nil {
-		return err
+		return "", err
 	}
 	if err := os.Rename(tmpName, dest); err != nil {
-		return err
+		return "", err
 	}
 	cleanup = false
 	srcInfo, err := os.Stat(original)
 	if err != nil {
-		return err
+		return "", err
 	}
 	dstInfo, err := os.Stat(dest)
 	if err != nil || srcInfo.Size() != dstInfo.Size() {
-		return fmt.Errorf("trash copy size mismatch")
+		return "", fmt.Errorf("trash copy size mismatch")
 	}
-	return os.Remove(original)
+	if err := os.Remove(original); err != nil {
+		return "", err
+	}
+	return dest, nil
 }
 
 func convertedTargetPath(source string) string {

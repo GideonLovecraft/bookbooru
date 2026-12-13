@@ -69,6 +69,10 @@
             {{if .Image.IsFavorited}}♥ Favorited{{else}}♡ Favorite{{end}}
           </button>
         </form>
+        <form method="post" action="/books/{{.Image.ID}}/delete"
+              onsubmit="return confirm('Delete this book from the library? The file will be moved to recoverable trash, not permanently deleted.')">
+          <button type="submit" class="btn-secondary book-delete-btn">{{if .Image.IsGhost}}Delete ghost{{else}}Delete book{{end}}</button>
+        </form>
         <form hx-post="/books/{{.Image.ID}}/inbox" hx-target="#book-inbox" hx-swap="outerHTML">
           <button type="submit" id="book-inbox" class="btn-inbox{{if .Image.IsInbox}} active{{end}}">
             {{if .Image.IsInbox}}Archive{{else}}Back to inbox{{end}}

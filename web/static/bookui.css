@@ -1108,3 +1108,13 @@ dialog { color: var(--fg); }
   .book-convert-review { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
   .book-convert-cover { width: 120px; }
 }
+
+.book-delete-btn {
+  color: #ff9a9a;
+  border-color: rgba(220, 90, 100, .45);
+}
+.book-delete-btn:hover {
+  color: #fff;
+  background: #7f2430;
+  border-color: #a33b48;
+}
