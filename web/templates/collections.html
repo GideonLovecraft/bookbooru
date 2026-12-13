@@ -45,9 +45,8 @@
   <div class="shelf-grid">
     {{$gallery := .ActiveGallery}}
     {{range .Collections}}
-    {{$q := printf `shelf:"%s"` (qval .Name)}}
     <article class="shelf-card" data-name="{{.Name}}">
-      <a class="shelf-cover" href="/?q={{urlQ $q}}" title="Open {{.Name}}">
+      <a class="shelf-cover" href="{{shelfURL .Name}}" title="Open {{.Name}}">
         {{if .Samples}}
         <span class="shelf-mosaic">
           {{range .Samples}}<img src="/thumbnails/{{$gallery}}/{{.ID}}.jpg" alt="" loading="lazy">{{end}}
@@ -58,12 +57,12 @@
       </a>
       <div class="shelf-card-body">
         <div class="shelf-card-title">
-          <a href="/?q={{urlQ $q}}">{{.Name}}</a>
+          <a href="{{shelfURL .Name}}">{{.Name}}</a>
           <span class="shelf-book-count">{{.Count}}</span>
         </div>
         <p class="shelf-card-meta">{{.Count}} book{{if ne .Count 1}}s{{end}}</p>
         <div class="shelf-card-actions">
-          <a class="btn-small" href="/?q={{urlQ $q}}">Open</a>
+          <a class="btn-small" href="{{shelfURL .Name}}">Open</a>
           <button type="button" class="btn-link-accent btn-rename-collection" data-name="{{.Name}}">Rename</button>
           <button type="button" class="btn-link-accent btn-dissolve-collection" data-name="{{.Name}}">Delete</button>
         </div>

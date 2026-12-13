@@ -272,6 +272,12 @@ func CountCollections(database *db.DB, nameFilter string, ceiling RankCeiling) (
 // CollectionSamples keys by the lower-cased label: NOCASE labels may be
 // stored in several cases. A LIMITed query per name stops each index walk
 // early, where a ROW_NUMBER window would rank every member.
+func ShelfExists(database *db.DB, name string) (bool, error) {
+	var n int
+	err := database.Read.QueryRow(`SELECT COUNT(*) FROM shelves WHERE name = ?`, name).Scan(&n)
+	return n > 0, err
+}
+
 func ListShelfNames(database *db.DB) ([]string, error) {
 	return db.QueryStrings(database.Read, `SELECT name FROM shelves ORDER BY name COLLATE NOCASE`)
 }

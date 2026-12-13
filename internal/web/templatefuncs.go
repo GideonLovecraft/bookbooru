@@ -94,6 +94,9 @@ func templateFuncs() template.FuncMap {
 		"urlQ": func(s string) template.URL {
 			return template.URL(url.QueryEscape(s))
 		},
+		"shelfURL": func(name string) string {
+			return "/shelves/" + url.PathEscape(strings.TrimSpace(name))
+		},
 		"qval": search.QuoteValue,
 		"tagsHref": func(filter []queryParam, kv ...any) template.URL {
 			over := map[string]string{}

@@ -538,6 +538,10 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /tags/categories/order", s.reorderCategoriesPost)
 
 	rt.read("GET /collections", s.collectionsHandler)
+	rt.read("GET /shelves/{name}", s.shelfHandler)
+	rt.read("GET /shelves/{name}/manage", s.shelfManageList)
+	rt.read("POST /shelves/{name}/books/{id}/add", s.shelfAddBook)
+	rt.read("POST /shelves/{name}/books/{id}/remove", s.shelfRemoveBook)
 	rt.read("POST /collections/create", s.createShelfPost)
 	rt.read("POST /collections/delete", s.deleteShelfPost)
 	rt.read("POST /collections/rename", s.renameCollectionPost)

@@ -1,0 +1,87 @@
+{{define "shelf_page.html"}}
+{{template "layout_head" .}}
+<div id="sidebar-inner" class="shelf-sidebar">
+  <div class="sidebar-section">
+    <h3 class="tags-filter-heading">Shelves</h3>
+    <ul class="shelf-nav-list">
+      {{range .Shelves}}
+      <li><a href="{{.Path}}"{{if .Active}} class="active"{{end}}>{{.Name}}</a></li>
+      {{end}}
+    </ul>
+    <a class="shelf-nav-add" href="/collections">+ Manage shelves</a>
+  </div>
+</div>
+{{template "layout_mid" .}}
+
+<main id="shelf-page">
+  <div class="shelf-page-crumb"><a href="/collections">Shelves</a> <span>/</span> {{.Name}}</div>
+  <div class="shelf-page-head shelf-detail-head">
+    <div>
+      <h1>{{.Name}}</h1>
+      <p><span id="shelf-book-count">{{.Count}}</span> book{{if ne .Count 1}}s{{end}} · arranged by you</p>
+    </div>
+    <div class="shelf-detail-actions">
+      <button type="button" class="btn-primary" onclick="document.getElementById('shelf-manage-dialog').showModal()">Add or remove books</button>
+      <form method="post" action="/collections/delete" onsubmit="return confirm('Delete this shelf? Books stay in your library.');">
+        <input type="hidden" name="collection" value="{{.Name}}">
+        <button type="submit" class="btn-secondary">Delete shelf</button>
+      </form>
+    </div>
+  </div>
+
+  {{if .Books}}
+  <div class="thumb-grid shelf-book-grid">
+    {{$gallery := .ActiveGallery}}
+    {{$back := printf `shelf:"%s"` .Name}}
+    {{range .Books}}
+    <div class="thumb-card book-card" data-id="{{.ID}}">
+      <a href="/books/{{.ID}}?back_q={{urlQ $back}}&back_page=1" class="thumb-link">
+        <img src="/thumbnails/{{$gallery}}/{{.ID}}.jpg" alt="{{if .BookTitle}}{{.BookTitle}}{{else}}book {{.ID}}{{end}}" loading="lazy" class="thumb-img"
+             onerror="this.parentElement.innerHTML='<div class=thumb-placeholder title=&quot;preview unavailable&quot;>?</div>'">
+        <div class="thumb-overlay">
+          {{if .IsFavorited}}<span class="badge fav-heart" title="Favorited"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11 L1.2 6.4 a2.6 2.6 0 0 1 3.7 -3.7 L6 3.7 l1.1 -1 a2.6 2.6 0 0 1 3.7 3.7 Z"/></svg></span>{{end}}
+        </div>
+      </a>
+      <div class="thumb-caption">
+        <a class="book-title" href="/books/{{.ID}}">{{if .BookTitle}}{{.BookTitle}}{{else}}Book {{.ID}}{{end}}</a>
+        {{if .BookAuthor}}<div class="book-author">{{.BookAuthor}}</div>{{end}}
+        <div class="book-meta">
+          {{if .BookType}}<span class="book-type">{{bookTypeLabel .BookType}}</span>{{end}}
+          {{if .BookYear}}<span class="book-year">{{.BookYear}}</span>{{end}}
+          {{if .BookSeries}}<span class="book-series">{{.BookSeries}}{{if .BookSeriesIndex}} #{{.BookSeriesIndex}}{{end}}</span>{{end}}
+        </div>
+      </div>
+    </div>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="shelf-page-empty">
+    <h2>This shelf is ready for books</h2>
+    <p>Use Add or remove books to choose from your library. Removing a book only changes this shelf; the book file stays in your library.</p>
+    <button type="button" class="btn-primary" onclick="document.getElementById('shelf-manage-dialog').showModal()">Add books</button>
+  </div>
+  {{end}}
+</main>
+
+<dialog id="shelf-manage-dialog" class="shelf-manage-dialog">
+  <div class="shelf-manage-head">
+    <div>
+      <h2>Books on {{.Name}}</h2>
+      <p>Adding or removing books here only changes this shelf. Your files are not touched.</p>
+    </div>
+    <button type="button" class="dlg-x" aria-label="Close shelf books" onclick="document.getElementById('shelf-manage-dialog').close()"></button>
+  </div>
+  <form class="shelf-manage-search" hx-get="{{.ShelfPath}}/manage" hx-trigger="input changed delay:250ms" hx-target="#shelf-manage-list" hx-swap="outerHTML">
+    <input type="text" name="q" value="{{.Manage.Query}}" placeholder="Search your library…" autocomplete="off">
+  </form>
+  <div id="shelf-manage-list-wrap">
+    {{template "partials/shelf_manage_list.html" .Manage}}
+  </div>
+  <div class="shelf-manage-actions">
+    <button type="button" class="btn-secondary" onclick="document.getElementById('shelf-manage-dialog').close()">Cancel</button>
+    <button type="button" class="btn-primary" onclick="document.getElementById('shelf-manage-dialog').close(); location.reload()">Done</button>
+  </div>
+</dialog>
+
+{{template "layout_end" .}}
+{{end}}
