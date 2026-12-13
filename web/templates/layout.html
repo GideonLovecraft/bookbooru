@@ -74,7 +74,7 @@
 
 {{define "footer_hidden"}}<span id="footer-hidden" class="footer-hidden"{{if .OOB}} hx-swap-oob="true"{{end}}>{{with .N}}<span class="footer-sep-strong">::</span><span class="footer-hidden-n">{{.}} hidden<span class="footer-wide"> {{plural . "image" "images"}} in the current search</span></span>{{end}}</span>{{end}}
 
-{{define "footer_counts"}}<span id="footer-count-images" hx-swap-oob="true">{{.VisibleCount}} img</span>
+{{define "footer_counts"}}<span id="footer-count-images" hx-swap-oob="true">{{.VisibleCount}} books</span>
 <span id="footer-count-tags" hx-swap-oob="true">{{.TagCount}} tags</span>
 <span id="footer-count-collections" hx-swap-oob="true">{{.CollectionsCount}} shelf{{if ne .CollectionsCount 1}}s{{end}}</span>{{end}}
 
@@ -91,7 +91,7 @@
       {{end}}{{end}}
       <span class="footer-wide">
       <span class="footer-sep">·</span>
-      <span id="footer-count-images">{{.VisibleCount}} img</span>
+      <span id="footer-count-images">{{.VisibleCount}} books</span>
       <span class="footer-sep">·</span>
       <span id="footer-count-tags">{{.TagCount}} tags</span>
       <span class="footer-sep">·</span>
@@ -154,7 +154,6 @@
         <ul>
           <li data-when="#batch-bar.visible"><kbd>a</kbd><span>Add tags</span></li>
           <li data-when="#batch-bar.visible"><kbd>r</kbd><span>Remove tags</span></li>
-          <li data-when="#batch-bar.visible .btn-autotag:not([disabled])"><kbd>t</kbd><span>Auto-tag</span></li>
           <li data-when="#batch-bar.visible"><kbd>m</kbd><span>Rename / move</span></li>
           <li data-when="#batch-bar.visible"><kbd>i</kbd><span>Toggle archive</span></li>
           <li data-when="#batch-bar.visible"><kbd>f</kbd><span>Toggle favorite</span></li>
@@ -170,7 +169,7 @@
         </ul>
       </section>
       <section data-surface="detail">
-        <h4>Image detail</h4>
+        <h4>Book detail</h4>
         <ul>
           <li><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>h</kbd><kbd>l</kbd><kbd>j</kbd><kbd>k</kbd><span>Previous / next</span></li>
           <li data-when=".coll-nav-keyed .coll-step"><kbd>[</kbd><kbd>]</kbd><span>Previous / next in shelf</span></li>
@@ -180,7 +179,6 @@
           <li data-when=".tag-mode-toggle"><kbd>B</kbd><span>Group tags by...</span></li>
           <li><kbd>a</kbd><span>Focus tag input</span></li>
           <li><kbd>r</kbd><span>Tag-focus mode</span></li>
-          <li data-when=".btn-autotag:not([disabled])"><kbd>t</kbd><span>Auto-tag dialog</span></li>
           <li><kbd>f</kbd><kbd>i</kbd><span>Toggle fav / inbox</span></li>
           <li><kbd>m</kbd><span>Rename / move dialog</span></li>
           <li><kbd>Delete</kbd><span>Delete image</span></li>

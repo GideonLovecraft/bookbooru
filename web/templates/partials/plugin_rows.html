@@ -13,7 +13,7 @@
       {{if .Refused}}<span class="status-badge status-warn">refused - {{.Refused}}</span>{{end}}
     </div>
     {{if .Companion}}
-    <div class="peer-line field-hint">Downloads from boorus and other sites, and finds tags for your images.</div>
+    <div class="peer-line field-hint">Downloads from other sites, and finds tags for your books.</div>
     <form id="monloader-urls" hx-post="/settings/monloader" hx-target="#flash-plugins" hx-swap="innerHTML">
       <div class="field">
         <label for="monloader_api_url">API URL</label>

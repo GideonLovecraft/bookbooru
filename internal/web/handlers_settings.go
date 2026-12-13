@@ -345,12 +345,8 @@ type scheduleColumn struct {
 }
 
 var scheduleColumns = []scheduleColumn{
-	{Action: config.ActionSyncGallery, Label: "Sync", Title: "Sync gallery"},
-	{Action: config.ActionRemoveOrphans, Label: "Orphans", Title: "Remove orphaned thumbnails"},
-	{Action: config.ActionRunAutoTaggers, Label: "Auto-tag", Title: "Run enabled auto-taggers", Accent: "tagger-accent"},
-	{Action: config.ActionFindRelationPairs, Label: "Pairs", Title: "Find relation pairs"},
-	{Action: config.ActionLookupPTR, Label: "PTR", Title: "Look up unsourced images in the Public Tag Repository", Accent: "peer-accent"},
-	{Action: config.ActionLookupBooru, Label: "Boorus", Title: "Look up unsourced images on online boorus", Accent: "peer-accent"},
+	{Action: config.ActionSyncGallery, Label: "Sync", Title: "Sync library"},
+	{Action: config.ActionRemoveOrphans, Label: "Orphans", Title: "Remove orphaned covers"},
 }
 
 // Shown with one gallery too while a list is set, or that list would
