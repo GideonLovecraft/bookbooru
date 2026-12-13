@@ -32,6 +32,7 @@
       <button id="tts-btn" type="button" class="reader-icon-btn reader-speak-btn" title="Read aloud">Speak</button>
       {{end}}
       {{if eq .Image.FileType "pdf"}}
+      <button id="pdf-tts-btn" type="button" class="reader-icon-btn reader-speak-btn" title="Read aloud">Speak</button>
       <button id="ocr-btn" type="button" class="reader-icon-btn reader-ocr-btn" title="OCR this PDF">OCR</button>
       {{end}}
       <button id="display-btn" type="button" class="reader-icon-btn" title="Display settings"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
@@ -271,6 +272,36 @@
   </aside>
   {{end}}
 
+
+  {{if eq .Image.FileType "pdf"}}
+  <aside id="pdf-tts-panel" class="tts-panel pdf-tts-panel" hidden aria-label="Read aloud">
+    <div class="tts-head">
+      <strong>Read aloud</strong>
+      <button id="pdf-tts-close" type="button" title="Close">×</button>
+    </div>
+    <div class="tts-body">
+      <label class="field-label" for="pdf-tts-model">Model</label>
+      <select id="pdf-tts-model">
+        <option value="kokoro">Kokoro 82M · EN (GPU)</option>
+        <option value="kokoro-ru">Kokoro-ru · RU (GPU)</option>
+      </select>
+      <label class="field-label" for="pdf-tts-voice">Voice</label>
+      <select id="pdf-tts-voice"></select>
+      <label class="field-label" for="pdf-tts-speed">Speed <span id="pdf-tts-speed-value">1.00×</span></label>
+      <input id="pdf-tts-speed" type="range" min="0.6" max="1.6" step="0.05" value="1">
+      <label class="field-label" for="pdf-tts-volume">Volume <span id="pdf-tts-volume-value">100%</span></label>
+      <input id="pdf-tts-volume" type="range" min="0" max="1" step="0.05" value="1">
+      <p class="field-hint">Reads OCR text for the current page, then continues through OCR’d pages.</p>
+      <div class="tts-actions">
+        <button id="pdf-tts-play" type="button" class="primary">Play</button>
+        <button id="pdf-tts-stop" type="button">Stop</button>
+      </div>
+      <p id="pdf-tts-status" class="tts-status">Ready.</p>
+      <p id="pdf-tts-sentence" class="tts-sentence"></p>
+      <p id="pdf-tts-words" class="tts-meter">0 words</p>
+    </div>
+  </aside>
+  {{end}}
   {{if eq .Image.FileType "pdf"}}
   <aside id="ocr-panel" class="ocr-panel" hidden aria-label="OCR">
     <div class="tts-head">
@@ -290,7 +321,6 @@
       <button id="ocr-all" type="button">OCR all pages</button>
     </div>
     <button id="ocr-cancel" type="button" class="ocr-cancel" hidden>Stop OCR</button>
-    <button id="ocr-save-file" type="button" class="btn-secondary ocr-save-file">Save .ocr.json next to PDF</button>
     <div class="ocr-modes">
       <button id="ocr-mode-layer" type="button" class="btn-secondary">Text layer</button>
       <button id="ocr-mode-text" type="button" class="btn-secondary">Text view</button>
@@ -319,7 +349,7 @@
         bookmarks: "/read/{{.Image.ID}}/bookmarks",
         annotations: "/read/{{.Image.ID}}/annotations",
         ocr: "/read/{{.Image.ID}}/ocr",
-        ocrSave: "/read/{{.Image.ID}}/ocr/save"
+
       }
     };
   </script>
@@ -327,6 +357,7 @@
   <script src="{{static "/static/vendor/pdf.min.js"}}"></script>
   <script src="{{static "/static/reader_pdf.js"}}"></script>
   <script type="module" src="{{static "/static/reader_ocr.js"}}"></script>
+  <script type="module" src="{{static "/static/reader_pdf_tts.js"}}"></script>
   {{else if eq .Image.FileType "epub"}}
   <script type="module" src="{{static "/static/vendor/foliate/view.js"}}"></script>
   <script type="module" src="{{static "/static/reader_epub.js"}}"></script>

@@ -3,7 +3,6 @@ package web
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 	"strings"
 )
 
@@ -13,22 +12,6 @@ type pdfOCRPage struct {
 	Text      string `json:"text"`
 	Boxes     string `json:"boxes"`
 	UpdatedAt string `json:"updated_at"`
-}
-
-type pdfOCRFilePage struct {
-	Page      int             `json:"page"`
-	Lang      string          `json:"lang"`
-	Text      string          `json:"text"`
-	Boxes     json.RawMessage `json:"boxes"`
-	UpdatedAt string          `json:"updated_at"`
-}
-
-type pdfOCRFile struct {
-	Version   int              `json:"version"`
-	Generator string           `json:"generator"`
-	ImageID   int64            `json:"image_id"`
-	Source    string           `json:"source"`
-	Pages     []pdfOCRFilePage `json:"pages"`
 }
 
 func (s *Server) pdfOCRGet(w http.ResponseWriter, r *http.Request) {
@@ -90,57 +73,6 @@ func (s *Server) pdfOCRPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// pdfOCRSave writes a sidecar JSON file next to the PDF. This is the
-// file-level export of the OCR cache, not a modification of the PDF bytes.
-func (s *Server) pdfOCRSave(w http.ResponseWriter, r *http.Request) {
-	img, ok := s.loadBookImage(w, r)
-	if !ok {
-		return
-	}
-	if img.FileType != "pdf" {
-		http.NotFound(w, r)
-		return
-	}
-	pages, err := s.pdfOCRPages(img.ID)
-	if err != nil {
-		http.Error(w, "Could not load OCR.", http.StatusInternalServerError)
-		return
-	}
-	if len(pages) == 0 {
-		http.Error(w, "No OCR text to save.", http.StatusConflict)
-		return
-	}
-	exported := make([]pdfOCRFilePage, 0, len(pages))
-	for _, p := range pages {
-		boxes := json.RawMessage(p.Boxes)
-		if len(boxes) == 0 {
-			boxes = json.RawMessage("[]")
-		}
-		exported = append(exported, pdfOCRFilePage{
-			Page: p.Page, Lang: p.Lang, Text: p.Text, Boxes: boxes, UpdatedAt: p.UpdatedAt,
-		})
-	}
-	out := pdfOCRFile{
-		Version:   1,
-		Generator: "bookbooru / PaddleOCR",
-		ImageID:   img.ID,
-		Source:    img.CanonicalPath,
-		Pages:     exported,
-	}
-	data, err := json.MarshalIndent(out, "", "  ")
-	if err != nil {
-		http.Error(w, "Could not encode OCR.", http.StatusInternalServerError)
-		return
-	}
-	path := img.CanonicalPath + ".ocr.json"
-	if err := os.WriteFile(path, data, 0o644); err != nil {
-		http.Error(w, "Could not write "+path+": "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"path": path})
 }
 
 func (s *Server) pdfOCRPages(imageID int64) ([]pdfOCRPage, error) {
