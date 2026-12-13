@@ -297,6 +297,7 @@ func runningJobName(jobType string) string { return cmp.Or(runningJobNames[jobTy
 var jobLabels = map[string]string{
 	"autotag":         "auto-tag",
 	"tag":             "tagging",
+	"convert":         "converting",
 	"rebuild-thumbs":  "thumbnails",
 	"prune-thumbs":    "orphaned thumbnails",
 	"prune-dirs":      "empty folders",

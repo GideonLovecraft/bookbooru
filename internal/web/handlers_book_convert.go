@@ -53,11 +53,11 @@ func (s *Server) renderConvertPage(w http.ResponseWriter, r *http.Request, img *
 	}
 	s.renderTemplate(w, "book_convert.html", bookConvertData{
 		baseData: s.base(r, "gallery", "Convert to EPUB 3 - "+s.booruName()),
-		Image:     *img,
-		Book:      *bm,
-		Size:      size,
+		Image:    *img,
+		Book:     *bm,
+		Size:     size,
 		SizeLabel: sizeLabel(size),
-		Error:     msg,
+		Error:    msg,
 	})
 }
 
@@ -119,16 +119,29 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 		s.renderConvertPage(w, r, img, bm, "Converted file expired. Run the conversion again.", http.StatusBadRequest)
 		return
 	}
+	removed, err := s.finalizeConversion(img, bm, stage)
+	if err != nil {
+		s.renderConvertPage(w, r, img, bm, err.Error(), http.StatusBadRequest)
+		return
+	}
+	status := "1"
+	if !removed {
+		status = "partial"
+	}
+	http.Redirect(w, r, fmt.Sprintf("/books/%d?converted=%s", img.ID, status), http.StatusSeeOther)
+}
+
+// finalizeConversion replaces the FB2 with the staged EPUB only after the new
+// file, sidecar and database row are all in place.
+func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, stage string) (removed bool, err error) {
 	cx := s.active()
 	if cx == nil {
-		s.renderConvertPage(w, r, img, bm, "No active library.", http.StatusBadRequest)
-		return
+		return false, fmt.Errorf("no active library")
 	}
 	original := img.CanonicalPath
 	target := convertedTargetPath(original)
 	if !gallery.NamedInside(cx.GalleryPath, target) {
-		s.renderConvertPage(w, r, img, bm, "The converted file would leave the library folder.", http.StatusBadRequest)
-		return
+		return false, fmt.Errorf("the converted file would leave the library folder")
 	}
 	// Write the sidecar before the EPUB appears so the watcher never imports
 	// fbc's generated metadata over the operator's metadata.
@@ -138,22 +151,19 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 	newImg.CanonicalPath = target
 	newImg.FileType = "epub"
 	s.writeBookSidecar(&newImg, *bm)
-	if _, err := os.Stat(sidecar); err != nil {
-		s.renderConvertPage(w, r, img, bm, "Could not write the metadata sidecar.", http.StatusInternalServerError)
-		return
+	if _, statErr := os.Stat(sidecar); statErr != nil {
+		return false, fmt.Errorf("could not write the metadata sidecar")
 	}
 	sum, md5sum, size, err := copyConvertedAtomic(stage, target)
 	if err != nil {
 		_ = os.Remove(sidecar)
-		s.renderConvertPage(w, r, img, bm, "Could not save the EPUB: "+err.Error(), http.StatusInternalServerError)
-		return
+		return false, fmt.Errorf("could not save the EPUB: %w", err)
 	}
 	var other int64
 	if err := s.db().Read.QueryRow(`SELECT id FROM images WHERE sha256 = ? AND id <> ?`, sum, img.ID).Scan(&other); err == nil {
 		_ = os.Remove(target)
 		_ = os.Remove(sidecar)
-		s.renderConvertPage(w, r, img, bm, fmt.Sprintf("That EPUB already exists as book #%d.", other), http.StatusConflict)
-		return
+		return false, fmt.Errorf("that EPUB already exists as book #%d", other)
 	}
 	folder := ""
 	if rel, err := filepath.Rel(cx.GalleryPath, filepath.Dir(target)); err == nil && rel != "." {
@@ -163,15 +173,13 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		_ = os.Remove(target)
 		_ = os.Remove(sidecar)
-		s.renderConvertPage(w, r, img, bm, "Could not stat the EPUB.", http.StatusInternalServerError)
-		return
+		return false, fmt.Errorf("could not stat the EPUB")
 	}
 	tx, err := s.db().Write.Begin()
 	if err != nil {
 		_ = os.Remove(target)
 		_ = os.Remove(sidecar)
-		s.renderConvertPage(w, r, img, bm, "Could not start the database update.", http.StatusInternalServerError)
-		return
+		return false, fmt.Errorf("could not start the database update")
 	}
 	rollback := func() { _ = tx.Rollback() }
 	if _, err = tx.Exec(
@@ -181,15 +189,13 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 		rollback()
 		_ = os.Remove(target)
 		_ = os.Remove(sidecar)
-		s.renderConvertPage(w, r, img, bm, "Could not update the book row: "+err.Error(), http.StatusInternalServerError)
-		return
+		return false, fmt.Errorf("could not update the book row: %w", err)
 	}
 	if _, err = tx.Exec(`DELETE FROM image_paths WHERE image_id = ?`, img.ID); err != nil {
 		rollback()
 		_ = os.Remove(target)
 		_ = os.Remove(sidecar)
-		s.renderConvertPage(w, r, img, bm, "Could not update image paths: "+err.Error(), http.StatusInternalServerError)
-		return
+		return false, fmt.Errorf("could not update image paths: %w", err)
 	}
 	if _, err = tx.Exec(
 		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 1, ?, ?)`,
@@ -197,8 +203,7 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 		rollback()
 		_ = os.Remove(target)
 		_ = os.Remove(sidecar)
-		s.renderConvertPage(w, r, img, bm, "Could not record the new path: "+err.Error(), http.StatusInternalServerError)
-		return
+		return false, fmt.Errorf("could not record the new path: %w", err)
 	}
 	if sc, statErr := os.Stat(sidecar); statErr == nil {
 		_, _ = tx.Exec(`UPDATE images SET meta_mtime = ? WHERE id = ?`,
@@ -207,8 +212,7 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 	if err = tx.Commit(); err != nil {
 		_ = os.Remove(target)
 		_ = os.Remove(sidecar)
-		s.renderConvertPage(w, r, img, bm, "Could not commit the conversion: "+err.Error(), http.StatusInternalServerError)
-		return
+		return false, fmt.Errorf("could not commit the conversion: %w", err)
 	}
 	if oldSidecar != sidecar {
 		_ = os.Remove(oldSidecar)
@@ -216,15 +220,10 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 	_ = gallery.Rebuild(target, s.thumbnailsPath(), img.ID, "epub")
 	_, _ = gallery.RecomputeAndStorePhash(context.Background(), s.db(), img.ID, s.thumbnailsPath())
 	_ = os.Remove(stage)
-	removed := true
 	if err := os.Remove(original); err != nil {
-		removed = false
+		return false, nil
 	}
-	status := "1"
-	if !removed {
-		status = "partial"
-	}
-	http.Redirect(w, r, fmt.Sprintf("/books/%d?converted=%s", img.ID, status), http.StatusSeeOther)
+	return true, nil
 }
 
 func convertedTargetPath(source string) string {
@@ -275,4 +274,77 @@ func copyConvertedAtomic(src, dst string) (sha, md5sum string, size int64, err e
 	}
 	cleanup = false
 	return hex.EncodeToString(sh.Sum(nil)), hex.EncodeToString(mh.Sum(nil)), n, nil
+}
+
+// batchConvert converts the selected FB2 books in the background.
+func (s *Server) batchConvert(w http.ResponseWriter, r *http.Request) {
+	ids, ok := s.resolveBatchScope(w, r, "convert", false)
+	if !ok {
+		return
+	}
+	var fb2 []int64
+	for _, id := range ids {
+		var fileType string
+		if err := s.db().Read.QueryRow(`SELECT file_type FROM images WHERE id = ?`, id).Scan(&fileType); err == nil && fileType == "fb2" {
+			fb2 = append(fb2, id)
+		}
+	}
+	if len(fb2) == 0 {
+		flashStatus(w, http.StatusBadRequest, "No FB2 books in the selection.")
+		return
+	}
+	s.startIDsJob(w, models.JobTypeConvert, fb2, s.runBulkConvert)
+}
+
+func (s *Server) runBulkConvert(ids []int64) {
+	total := len(ids)
+	s.jobs.Update(0, total, "converting FB2…")
+	converted, failed, partial := 0, 0, 0
+	var firstErr error
+	for i, id := range ids {
+		if s.jobs.Context().Err() != nil {
+			break
+		}
+		img, err := loadImage(s.jobs.Context(), s.db(), id)
+		if err != nil {
+			failed++
+			if firstErr == nil {
+				firstErr = fmt.Errorf("book %d: %w", id, err)
+			}
+			s.jobs.Update(i+1, total, "converting FB2…")
+			continue
+		}
+		bm, err := gallery.LoadBookMeta(s.db().Read, id)
+		if err == nil {
+			stage := s.convertStagingPath(id)
+			_ = os.Remove(stage)
+			err = fb2convert.Convert(s.jobs.Context(), img.CanonicalPath, stage, filepath.Join(s.dataPath(), "tools"))
+			if err == nil {
+				removed, ferr := s.finalizeConversion(img, bm, stage)
+				err = ferr
+				if ferr == nil && !removed {
+					partial++
+				}
+			}
+			_ = os.Remove(stage)
+		}
+		if err != nil {
+			failed++
+			if firstErr == nil {
+				firstErr = fmt.Errorf("book %d: %w", id, err)
+			}
+		} else {
+			converted++
+		}
+		s.jobs.Update(i+1, total, "converting FB2…")
+	}
+	done := fmt.Sprintf("Converted %d of %d FB2 book%s.", converted, total, plural(total))
+	if partial > 0 {
+		done += fmt.Sprintf(" %d original file%s could not be removed.", partial, plural(partial))
+	}
+	if failed > 0 {
+		done += fmt.Sprintf(" %d failed.", failed)
+	}
+	cancelled := s.jobs.Context().Err() != nil
+	s.jobs.Finish(firstErr, cancelled, fmt.Sprintf("conversion cancelled (%d/%d converted)", converted, total), done)
 }

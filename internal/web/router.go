@@ -590,6 +590,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /internal/job/dismiss", s.jobDismissPost)
 	rt.read("POST /internal/job/cancel", s.jobCancelPost)
 	rt.read("POST /internal/sync", s.syncTrigger)
+	rt.read("POST /internal/batch-convert", s.batchConvert)
 	rt.read("POST /internal/batch-delete", s.batchDelete)
 	rt.read("POST /internal/batch-place", s.batchPlace)
 	rt.read("POST /internal/batch-transfer", s.batchTransfer)

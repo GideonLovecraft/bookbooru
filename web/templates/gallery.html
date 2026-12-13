@@ -91,6 +91,7 @@
     <span class="batch-ramp">
       <button type="button" onclick="openBatchCollectionDialog('selection')" title="Set collection">Collection</button>
       <button type="button" id="batch-download" onclick="openBatchDownloadDialog('selection')">Download</button>
+      <button type="button" id="batch-convert" onclick="openBatchDialog('batch-convert','selection')" title="Convert selected FB2 books to EPUB 3">Convert FB2</button>
       {{if gt (len .Galleries) 1}}<button type="button" id="batch-transfer" onclick="openBatchTransferDialog('selection')">Transfer</button>{{end}}
       <button type="button" onclick="openBatchPlaceDialog('selection')">Rename / move</button>
     </span>
@@ -254,6 +255,17 @@
     <div id="batch-transfer-flash"></div>
     {{template "webui/dialog_actions" dict "ID" "batch-transfer-dialog" "Submit" "Transfer"}}
   </form>
+</dialog>
+
+<dialog id="batch-convert-dialog">
+  <input type="hidden" id="batch-convert-scope">
+  <p class="dlg-title">Convert {{template "batch_count" "batch-convert"}} to EPUB 3?{{template "webui/dialog_x"}}</p>
+  <p class="field-hint">Only selected FB2 books are converted. Each EPUB is written into the source folder next to the FB2; the original FB2 is deleted only after the EPUB, sidecar and database row are updated. Metadata, tags, reviews and progress stay on the same book.</p>
+  <div id="batch-convert-flash"></div>
+  <div class="dialog-actions">
+    <button type="button" class="btn-primary" onclick="confirmBatchSimple('batch-convert','/internal/batch-convert',null,'Conversion request failed.',true)">Convert</button>
+    <button type="button" onclick="document.getElementById('batch-convert-dialog').close()">Cancel</button>
+  </div>
 </dialog>
 
 <dialog id="batch-download-dialog">
