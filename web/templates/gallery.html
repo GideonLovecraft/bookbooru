@@ -132,7 +132,7 @@
 <dialog id="batch-delete-dialog">
   <input type="hidden" id="batch-delete-scope">
   <p class="dlg-title">Delete {{template "batch_count" "batch-delete"}}?{{template "webui/dialog_x"}}</p>
-  <p style="color:var(--error);font-size:12px">Files are permanently deleted from disk. This cannot be undone.</p>
+  <p style="color:var(--error);font-size:12px">Books are removed from the library and moved to recoverable trash. They are not permanently deleted.</p>
   <div id="batch-delete-flash"></div>
   <div class="dialog-actions">
     <button type="button" class="btn-danger" onclick="confirmBatchDelete()">Delete</button>

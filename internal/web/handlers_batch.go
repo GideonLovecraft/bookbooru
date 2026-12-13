@@ -86,13 +86,46 @@ func (s *Server) deleteSearchPost(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) runBulkDelete(ids []int64) {
 	total := len(ids)
-	s.jobs.Update(0, total, "deleting…")
-	res, err := s.active().DeleteImages(s.jobs.Context(), ids, library.DeleteOptions{}, func(done, total int) {
-		s.jobs.Update(done, total, "deleting…")
+	s.jobs.Update(0, total, "moving books to recoverable trash…")
+	parked := make(map[int64][]parkedBookFile, len(ids))
+	remove := make([]int64, 0, len(ids))
+	failed := 0
+	for _, id := range ids {
+		files, err := s.parkBookFiles(&models.Image{ID: id})
+		if err != nil {
+			logx.Warnf("bulk delete %d: park files: %v", id, err)
+			failed++
+			continue
+		}
+		parked[id] = files
+		remove = append(remove, id)
+	}
+	if len(remove) == 0 {
+		s.jobs.Finish(nil, false, "", fmt.Sprintf("Nothing moved to trash (%d failed).", failed))
+		return
+	}
+	res, err := s.active().DeleteImages(s.jobs.Context(), remove, library.DeleteOptions{}, func(done, total int) {
+		s.jobs.Update(done, total, "removing catalog entries…")
 	})
-	deleted := len(res.Deleted)
-	summary := fmt.Sprintf("Deleted %d image%s%s.", deleted, plural(deleted), keptChanged(res.Changed))
-	s.jobs.Finish(err, res.Cancelled, fmt.Sprintf("delete cancelled (%d/%d deleted)", deleted, total), summary)
+	deleted := make(map[int64]bool, len(res.Deleted))
+	for _, img := range res.Deleted {
+		deleted[img.ID] = true
+	}
+	for id, files := range parked {
+		if !deleted[id] {
+			restoreParkedFiles(files)
+		}
+	}
+	if err != nil {
+		s.jobs.Finish(err, res.Cancelled, fmt.Sprintf("delete cancelled (%d/%d removed)", len(res.Deleted), total),
+			"Could not remove every book from the catalog.")
+		return
+	}
+	summary := fmt.Sprintf("Moved %d book%s to recoverable trash.", len(res.Deleted), plural(len(res.Deleted)))
+	if failed > 0 {
+		summary += fmt.Sprintf(" %d could not be moved.", failed)
+	}
+	s.jobs.Finish(nil, res.Cancelled, fmt.Sprintf("delete cancelled (%d/%d removed)", len(res.Deleted), total), summary)
 }
 
 // keptChanged is the clause a delete adds for the files it left on disk.
