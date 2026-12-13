@@ -926,18 +926,30 @@ dialog { color: var(--fg); }
 }
 
 .book-cover { position: relative; }
-.book-cover-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.book-cover-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+.book-cover-actions form {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+}
 .cover-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 28px;
-  padding: 0 9px;
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: #171c26;
   color: var(--fg);
   font-size: 11px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .cover-action:hover { background: var(--bg-hover); }
