@@ -349,10 +349,13 @@ a { color: var(--link); }
 .result-count { color: var(--fg); font-weight: 600; }
 
 .thumb-grid {
-  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  --thumb-max: 172px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--thumb-max), 1fr));
   gap: 28px 22px;
   padding: 22px 0 10px;
 }
+.thumb-grid.thumb-sm { --thumb-max: 130px; }
+.thumb-grid.thumb-lg { --thumb-max: 270px; }
 .thumb-card, .thumb-card.book-card {
   background: transparent !important;
   border: 0 !important;
