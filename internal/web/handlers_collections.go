@@ -79,7 +79,7 @@ func (s *Server) collectionsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.renderTemplate(w, "collections.html", collectionsPageData{
-		baseData:    s.base(r, "collections", "Collections - "+s.booruName()),
+		baseData:    s.base(r, "collections", "Shelves - "+s.booruName()),
 		Collections: list,
 		Total:       total,
 		Page:        page,
@@ -229,6 +229,40 @@ func (s *Server) startCollectionJob(w http.ResponseWriter, name string, run func
 	s.startIDsJob(w, models.JobTypeTag, ids, run)
 }
 
+func (s *Server) createShelfPost(w http.ResponseWriter, r *http.Request) {
+	if !parseFormOK(w, r) {
+		return
+	}
+	name, ok := requiredFormFlash(w, r, "name", "Shelf name required.")
+	if !ok {
+		return
+	}
+	if utf8.RuneCountInString(name) > contract.MaxCollection {
+		flashStatus(w, http.StatusBadRequest, "Shelf name too long.")
+		return
+	}
+	if err := gallery.CreateShelf(s.db(), name); err != nil {
+		flashStatus(w, http.StatusBadRequest, "A shelf with that name already exists.")
+		return
+	}
+	http.Redirect(w, r, "/collections", http.StatusSeeOther)
+}
+
+func (s *Server) deleteShelfPost(w http.ResponseWriter, r *http.Request) {
+	if !parseFormOK(w, r) {
+		return
+	}
+	name, ok := requiredFormFlash(w, r, "collection", "Shelf required.")
+	if !ok {
+		return
+	}
+	if err := gallery.DeleteShelf(s.db(), name); err != nil {
+		flashStatus(w, http.StatusInternalServerError, "Could not delete the shelf.")
+		return
+	}
+	http.Redirect(w, r, "/collections", http.StatusSeeOther)
+}
+
 func (s *Server) dissolveCollectionPost(w http.ResponseWriter, r *http.Request) {
 	if !parseFormOK(w, r) {
 		return
@@ -237,7 +271,11 @@ func (s *Server) dissolveCollectionPost(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	s.startCollectionJob(w, name, func(ids []int64) { s.runBatchCollection(ids, name, "remove", true) })
+	if err := gallery.DeleteShelf(s.db(), name); err != nil {
+		flashStatus(w, http.StatusInternalServerError, "Could not delete the shelf.")
+		return
+	}
+	w.WriteHeader(http.StatusAccepted)
 }
 
 func (s *Server) runRenameCollection(ids []int64, oldName, newName string) {
@@ -272,6 +310,9 @@ func (s *Server) runRenameCollection(ids []int64, oldName, newName string) {
 	if err == nil && !cancelled {
 		if e := cx.Edit(func(d *db.DB) error { return gallery.RenameCollectionFindRelations(d, oldName, newName, merging) }); e != nil {
 			logx.Debugf("rename collection find-relations flag: %v", e)
+		}
+		if e := cx.Edit(func(d *db.DB) error { return gallery.RenameShelf(d, oldName, newName) }); e != nil {
+			logx.Debugf("rename shelf: %v", e)
 		}
 	}
 	s.jobs.Finish(err, cancelled, fmt.Sprintf("rename cancelled (%d/%d processed)", processed, total), fmt.Sprintf("Renamed collection across %d image%s.", processed, plural(processed)))

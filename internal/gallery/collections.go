@@ -50,6 +50,9 @@ func addMembershipTx(tx *sql.Tx, imageID int64, name string, order *int) (string
 	if err != nil {
 		return "", err
 	}
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO shelves (name) VALUES (?)`, name); err != nil {
+		return "", err
+	}
 	if _, err := tx.Exec(
 		`INSERT INTO image_collections (image_id, name, position) VALUES (?, ?, ?)
 		 ON CONFLICT(image_id, name) DO UPDATE SET position = excluded.position`,
@@ -214,36 +217,33 @@ func collectionFilterWhere(col, nameFilter string) (string, []any) {
 }
 
 func ListCollections(database *db.DB, nameFilter, sort string, limit, offset int, ceiling RankCeiling) ([]CollectionSummary, error) {
-	where, filterArgs := collectionFilterWhere("c.name", nameFilter)
+	where, filterArgs := collectionFilterWhere("s.name", nameFilter)
 	var query string
 	var args []any
 	if !ceiling.Active {
-		// The trigger-maintained counts read one row per label instead of
-		// walking every membership.
-		orderBy := "c.visible_count DESC, c.name ASC"
+		orderBy := "COALESCE(cc.visible_count, 0) DESC, s.name ASC"
 		if sort == "name" {
-			orderBy = "c.name ASC"
+			orderBy = "s.name ASC"
 		}
-		query = `SELECT c.name, c.visible_count,
-		        EXISTS (SELECT 1 FROM collection_find_relations f WHERE f.name = c.name)
-		 FROM collection_counts c
-		 WHERE c.visible_count > 0` + where + `
+		query = `SELECT s.name, COALESCE(cc.visible_count, 0),
+		        EXISTS (SELECT 1 FROM collection_find_relations f WHERE f.name = s.name)
+		 FROM shelves s LEFT JOIN collection_counts cc ON cc.name = s.name
+		 WHERE 1 = 1` + where + `
 		 ORDER BY ` + orderBy + ` LIMIT ? OFFSET ?`
 		args = append(filterArgs, limit, offset)
 	} else {
-		// The stored counts are ceiling-blind. EXISTS rather than a join
-		// lets the GROUP BY stream off idx_image_collections_name instead
-		// of temp-sorting every member.
 		under, underArgs := ceiling.and("i")
-		orderBy := "cnt DESC, c.name ASC"
+		orderBy := "cnt DESC, s.name ASC"
 		if sort == "name" {
-			orderBy = "c.name ASC"
+			orderBy = "s.name ASC"
 		}
-		query = `SELECT c.name, COUNT(*) cnt,
-		        EXISTS (SELECT 1 FROM collection_find_relations f WHERE f.name = c.name)
-		 FROM image_collections c
-		 WHERE EXISTS (SELECT 1 FROM images i WHERE i.id = c.image_id AND i.is_missing = 0` + under + `)` + where + `
-		 GROUP BY c.name ORDER BY ` + orderBy + ` LIMIT ? OFFSET ?`
+		query = `SELECT s.name, SUM(CASE WHEN i.id IS NULL THEN 0 ELSE 1 END) cnt,
+		        EXISTS (SELECT 1 FROM collection_find_relations f WHERE f.name = s.name)
+		 FROM shelves s
+		 LEFT JOIN image_collections c ON c.name = s.name
+		 LEFT JOIN images i ON i.id = c.image_id AND i.is_missing = 0` + under + `
+		 WHERE 1 = 1` + where + `
+		 GROUP BY s.name ORDER BY ` + orderBy + ` LIMIT ? OFFSET ?`
 		args = append(append(underArgs, filterArgs...), limit, offset)
 	}
 	return db.QueryAll(database.Read, db.ScanRow(func(c *CollectionSummary) []any {
@@ -263,28 +263,49 @@ func SetCollectionFindRelations(database *db.DB, name string, enabled bool) erro
 }
 
 func CountCollections(database *db.DB, nameFilter string, ceiling RankCeiling) (int, error) {
+	where, args := collectionFilterWhere("s.name", nameFilter)
 	var n int
-	if !ceiling.Active {
-		where, args := collectionFilterWhere("name", nameFilter)
-		err := database.Read.QueryRow(
-			`SELECT COUNT(*) FROM collection_counts WHERE visible_count > 0`+where, args...).Scan(&n)
-		return n, err
-	}
-	// The per-label EXISTS stops at the first visible member, so the cost
-	// tracks labels, not memberships.
-	under, args := ceiling.and("i")
-	where, filterArgs := collectionFilterWhere("d.name", nameFilter)
-	args = append(args, filterArgs...)
-	err := database.Read.QueryRow(
-		`SELECT COUNT(*) FROM (SELECT DISTINCT name FROM image_collections) d
-		 WHERE EXISTS (SELECT 1 FROM image_collections c CROSS JOIN images i ON i.id = c.image_id
-		   WHERE c.name = d.name AND i.is_missing = 0`+under+`)`+where, args...).Scan(&n)
+	err := database.Read.QueryRow(`SELECT COUNT(*) FROM shelves s WHERE 1 = 1`+where, args...).Scan(&n)
 	return n, err
 }
 
 // CollectionSamples keys by the lower-cased label: NOCASE labels may be
 // stored in several cases. A LIMITed query per name stops each index walk
 // early, where a ROW_NUMBER window would rank every member.
+func ListShelfNames(database *db.DB) ([]string, error) {
+	return db.QueryStrings(database.Read, `SELECT name FROM shelves ORDER BY name COLLATE NOCASE`)
+}
+
+func CreateShelf(database *db.DB, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return errors.New("shelf name required")
+	}
+	_, err := database.Write.Exec(`INSERT INTO shelves (name) VALUES (?)`, name)
+	return err
+}
+
+func DeleteShelf(database *db.DB, name string) error {
+	return db.InWriteTx(database.Write, func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM image_collections WHERE name = ?`, name); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM collection_find_relations WHERE name = ?`, name); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`DELETE FROM shelves WHERE name = ?`, name)
+		return err
+	})
+}
+
+func RenameShelf(database *db.DB, oldName, newName string) error {
+	return db.InWriteTx(database.Write, func(tx *sql.Tx) error {
+		_, _ = tx.Exec(`DELETE FROM shelves WHERE name = ? AND EXISTS (SELECT 1 FROM shelves WHERE name = ?)`, oldName, newName)
+		_, err := tx.Exec(`UPDATE OR IGNORE shelves SET name = ? WHERE name = ?`, newName, oldName)
+		return err
+	})
+}
+
 func CollectionSamples(database *db.DB, names []string, per int, ceiling RankCeiling) (map[string][]CollectionSample, error) {
 	out := make(map[string][]CollectionSample, len(names))
 	if len(names) == 0 || per <= 0 {
@@ -551,6 +572,9 @@ func AddCollectionToImages(database *db.DB, ids []int64, name string) error {
 	return db.InWriteTx(database.Write, func(tx *sql.Tx) error {
 		name, err := ExistingLabelTx(tx, name)
 		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT OR IGNORE INTO shelves (name) VALUES (?)`, name); err != nil {
 			return err
 		}
 		labelArgs := append([]any{name}, args...)

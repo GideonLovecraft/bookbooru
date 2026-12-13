@@ -6,9 +6,9 @@
   <div class="sidebar-section"
        hx-boost="true" hx-target="#collections-page" hx-select="#collections-page" hx-swap="outerHTML"
        hx-select-oob="#sidebar-inner" hx-push-url="true">
-    <h3 class="tags-filter-heading">Filter</h3>
+    <h3 class="tags-filter-heading">Shelves</h3>
     <form action="/collections" method="get" class="tags-filter-row">
-      <input type="text" name="q" id="collections-q-input" value="{{$prefix}}" placeholder="Search…"
+      <input type="text" name="q" id="collections-q-input" value="{{$prefix}}" placeholder="Search shelves…"
              hx-get="/collections"
              hx-trigger="input changed delay:300ms"
              hx-include="closest form"
@@ -21,7 +21,7 @@
 
     <div class="filter-group">
       <span class="filter-label">Sort</span>
-      <a class="filter-btn{{if eq $sort "size"}} active{{end}}" href="/collections?q={{$prefix}}&sort=size">By size</a>
+      <a class="filter-btn{{if eq $sort "size"}} active{{end}}" href="/collections?q={{$prefix}}&sort=size">By books</a>
       <a class="filter-btn{{if eq $sort "name"}} active{{end}}" href="/collections?q={{$prefix}}&sort=name">By name</a>
     </div>
   </div>
@@ -29,45 +29,52 @@
 {{template "layout_mid" .}}
 
 <div id="collections-page">
-  <h2 id="collections-page-header">
-    <span>Collections <span class="count-badge">{{.Total}}</span></span>
-  </h2>
+  <div class="shelf-page-head">
+    <div>
+      <h1>Shelves</h1>
+      <p>{{.Total}} shelf{{if ne .Total 1}}s{{end}} · arrange books without moving files.</p>
+    </div>
+    <form class="shelf-create" method="post" action="/collections/create">
+      <input type="text" name="name" placeholder="New shelf name" maxlength="120" required>
+      <button type="submit" class="btn-primary">Create shelf</button>
+    </form>
+  </div>
 
   <div id="collection-flash" data-action-flash role="status"></div>
 
-  <ul class="relations-cards">
+  <div class="shelf-grid">
     {{$gallery := .ActiveGallery}}
     {{range .Collections}}
     {{$q := printf `collection:"%s"` (qval .Name)}}
-    <li class="relations-card" data-name="{{.Name}}">
-      <div class="collection-card-head">
-        <a href="/?q={{urlQ $q}}" title="Browse {{.Name}}"><strong>{{.Name}}</strong></a>
-        <span class="field-hint">{{.Count}} image{{if ne .Count 1}}s{{end}}</span>
-        <button type="button" class="btn-link-accent btn-rename-collection" data-name="{{.Name}}">[rename]</button>
-        <button type="button" class="btn-link-accent btn-reorder-collection" data-name="{{.Name}}">[reorder]</button>
-        <button type="button" class="btn-link-accent btn-dissolve-collection" data-name="{{.Name}}">[dissolve]</button>
-        <button type="button" class="btn-link-accent btn-generate-cbz" data-name="{{.Name}}" title="Pack this collection's images into a new .cbz item in the gallery">[generate cbz]</button>
-        {{template "partials/collection_find_relations.html" (dict "Name" .Name "FindRelations" .FindRelations)}}
-      </div>
-      <div class="collection-preview">
-        {{range .Samples}}
-        <a href="/images/{{.ID}}" class="relations-card-thumb" title="Image {{.ID}}">
-          <img src="/thumbnails/{{$gallery}}/{{.ID}}.jpg" alt="image {{.ID}}" loading="lazy">
-          {{with .Order}}<span class="relations-card-id">#{{.}}</span>{{end}}
-        </a>
+    <article class="shelf-card" data-name="{{.Name}}">
+      <a class="shelf-cover" href="/?q={{urlQ $q}}" title="Open {{.Name}}">
+        {{if .Samples}}
+        <span class="shelf-mosaic">
+          {{range .Samples}}<img src="/thumbnails/{{$gallery}}/{{.ID}}.jpg" alt="" loading="lazy">{{end}}
+        </span>
         {{else}}
-        <span class="field-hint">No previewable images.</span>
+        <span class="shelf-cover-empty"><span>▤</span></span>
         {{end}}
+      </a>
+      <div class="shelf-card-body">
+        <div class="shelf-card-title">
+          <a href="/?q={{urlQ $q}}">{{.Name}}</a>
+          <span class="shelf-book-count">{{.Count}}</span>
+        </div>
+        <p class="shelf-card-meta">{{.Count}} book{{if ne .Count 1}}s{{end}}</p>
+        <div class="shelf-card-actions">
+          <a class="btn-small" href="/?q={{urlQ $q}}">Open</a>
+          <button type="button" class="btn-link-accent btn-rename-collection" data-name="{{.Name}}">Rename</button>
+          <button type="button" class="btn-link-accent btn-dissolve-collection" data-name="{{.Name}}">Delete</button>
+        </div>
       </div>
-    </li>
+    </article>
     {{else}}
-    {{if $prefix}}
-    <li class="no-results">No collections match "{{$prefix}}".</li>
-    {{else}}
-    <li class="no-results">No collections yet. Use [+ add] next to Collections on an image, or the Collection button in Select mode.</li>
+    <div class="shelf-empty">
+      {{if $prefix}}No shelves match "{{$prefix}}".{{else}}No shelves yet. Create one above, then add books from a book page.{{end}}
+    </div>
     {{end}}
-    {{end}}
-  </ul>
+  </div>
 
   {{$base := printf "/collections?q=%s&sort=%s&page=" (urlQ .Prefix) (urlQ .Sort)}}
   <div hx-boost="true" hx-target="#collections-page" hx-select="#collections-page" hx-swap="outerHTML" hx-select-oob="#sidebar-inner" hx-push-url="true">
@@ -80,7 +87,7 @@
     <input type="hidden" id="collection-rename-prev" name="prev" value="">
     <p class="dlg-title">Rename <strong id="collection-rename-src"></strong>{{template "webui/dialog_x"}}</p>
     <div class="field">
-      <label>New name (renaming onto an existing collection merges them)</label>
+      <label>New name (renaming onto an existing shelf merges them)</label>
       {{template "suggest_input" dict "Name" "name" "InputID" "collection-rename-input" "Endpoint" "/internal/collection/suggest" "SuggestID" "collection-rename-suggest" "Required" true}}
     </div>
     <div id="collection-rename-error"></div>
@@ -357,15 +364,15 @@ document.getElementById('collection-order-form').addEventListener('submit', func
 
 function confirmDissolveCollection(btn) {
   var name = btn.dataset.name;
-  showConfirm('Dissolve "' + name + '"?', function() {
+  showConfirm('Delete shelf "' + name + '"?', function() {
     postForm('/collections/dissolve', {collection: name}, {
       okStatus: 202,
       flashId: 'collection-flash',
-      failMsg: 'Dissolve failed.',
-      catchMsg: 'Dissolve request failed.',
+      failMsg: 'Delete failed.',
+      catchMsg: 'Delete request failed.',
       onOK: armGalleryReload
     });
-  }, 'Its images leave the collection. No image or file is deleted.', 'Dissolve');
+  }, 'Books are removed from the shelf. No book or file is deleted.', 'Delete shelf');
 }
 
 function confirmGenerateCBZ(btn) {

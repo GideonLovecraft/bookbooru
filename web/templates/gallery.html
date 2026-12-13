@@ -89,7 +89,7 @@
       <button type="button" onclick="openBatchDialog('batch-fav', 'selection')" title="Toggle favorite">Favorite</button>
     </span></span>
     <span class="batch-ramp">
-      <button type="button" onclick="openBatchCollectionDialog('selection')" title="Set collection">Collection</button>
+      <button type="button" onclick="openBatchCollectionDialog('selection')" title="Set shelf">Shelf</button>
       <button type="button" id="batch-download" onclick="openBatchDownloadDialog('selection')">Download</button>
       <button type="button" id="batch-convert" onclick="openBatchConvertDialog()" title="Convert selected FB2 books to EPUB 3">Convert FB2</button>
       {{if gt (len .Galleries) 1}}<button type="button" id="batch-transfer" onclick="openBatchTransferDialog('selection')">Transfer</button>{{end}}
@@ -292,18 +292,19 @@
 {{template "batch_toggle_dialog" dict "Prefix" "batch-fav" "Lead" "Toggle favorite for" "Hint" "Favorited images become unfavorited; unfavorited become favorited." "Endpoint" "/internal/batch-favorite" "FailMsg" "Favorite update failed."}}
 
 <dialog id="batch-collection-dialog">
-  <p class="dlg-title">Set collection for {{template "batch_count" "batch-collection"}}{{template "webui/dialog_x"}}</p>
+  <p class="dlg-title">Set shelf for {{template "batch_count" "batch-collection"}}{{template "webui/dialog_x"}}</p>
   <form id="batch-collection-form" onsubmit="event.preventDefault(); confirmBatchCollection();">
     <input type="hidden" id="batch-collection-scope">
     <div class="field">
       <div class="radio-row">
-        <label><input type="radio" name="mode" value="add" checked> Add to collection</label>
-        <label><input type="radio" name="mode" value="remove"> Remove from collection</label>
+        <label><input type="radio" name="mode" value="add" checked> Add to shelf</label>
+        <label><input type="radio" name="mode" value="remove"> Remove from shelf</label>
       </div>
     </div>
     <div class="field">
-      <label for="batch-collection-input">Collection name</label>
+      <label for="batch-collection-input">Shelf name</label>
 {{template "suggest_input" dict "Name" "collection" "InputID" "batch-collection-input" "Endpoint" "/internal/collection/suggest" "SuggestID" "batch-collection-suggest"}}
+      <p class="field-hint">Pick an existing shelf or type a new name to create it.</p>
     </div>
     <div id="batch-collection-flash"></div>
     {{template "webui/dialog_actions" dict "ID" "batch-collection-dialog" "Submit" "Apply"}}

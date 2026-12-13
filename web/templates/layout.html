@@ -20,7 +20,7 @@
       <a href="/series" class="nav-series{{if eq .ActiveNav "series"}} active{{end}}">Series</a>
       <a href="/categories" class="nav-categories{{if eq .ActiveNav "categories"}} active{{end}}">Categories</a>
       <a href="/tags" class="nav-tags{{if eq .ActiveNav "tags"}} active{{end}}">Tags</a>
-      <a href="/collections" class="nav-collections{{if eq .ActiveNav "collections"}} active{{end}}">Collections</a>
+      <a href="/collections" class="nav-collections{{if eq .ActiveNav "collections"}} active{{end}}">Shelves</a>
       <a href="/relations" class="nav-relations{{if eq .ActiveNav "relations"}} active{{end}}">Relations</a>
       <a href="/settings" class="nav-settings{{if eq .ActiveNav "settings"}} active{{end}}">Settings</a>
       {{template "webui/pair_notice" .PairNotice}}
@@ -75,7 +75,7 @@
 
 {{define "footer_counts"}}<span id="footer-count-images" hx-swap-oob="true">{{.VisibleCount}} img</span>
 <span id="footer-count-tags" hx-swap-oob="true">{{.TagCount}} tags</span>
-<span id="footer-count-collections" hx-swap-oob="true">{{.CollectionsCount}} collections</span>{{end}}
+<span id="footer-count-collections" hx-swap-oob="true">{{.CollectionsCount}} shelf{{if ne .CollectionsCount 1}}s{{end}}</span>{{end}}
 
 {{define "layout_end"}}
     </main>
@@ -94,7 +94,7 @@
       <span class="footer-sep">·</span>
       <span id="footer-count-tags">{{.TagCount}} tags</span>
       <span class="footer-sep">·</span>
-      <span id="footer-count-collections">{{.CollectionsCount}} collections</span>
+      <span id="footer-count-collections">{{.CollectionsCount}} shelf{{if ne .CollectionsCount 1}}s{{end}}</span>
       </span>
       {{if .Degraded}}<span class="footer-sep">·</span><span class="footer-degraded">degraded</span>{{end}}
     </div>
@@ -116,7 +116,7 @@
           <li><kbd>g</kbd><kbd>g</kbd><span>Library</span></li>
           <li><kbd>g</kbd><kbd>i</kbd><span>Inbox</span></li>
           <li><kbd>g</kbd><kbd>c</kbd><kbd>a</kbd><span>Categories</span></li>
-          <li><kbd>g</kbd><kbd>c</kbd><kbd>o</kbd><span>Collections</span></li>
+          <li><kbd>g</kbd><kbd>c</kbd><kbd>o</kbd><span>Shelves</span></li>
           <li><kbd>g</kbd><kbd>t</kbd><span>Tags</span></li>
           <li><kbd>g</kbd><kbd>r</kbd><span>Relations</span></li>
           <li><kbd>g</kbd><kbd>s</kbd><span>Settings</span></li>
@@ -158,7 +158,7 @@
           <li data-when="#batch-bar.visible"><kbd>m</kbd><span>Rename / move</span></li>
           <li data-when="#batch-bar.visible"><kbd>i</kbd><span>Toggle archive</span></li>
           <li data-when="#batch-bar.visible"><kbd>f</kbd><span>Toggle favorite</span></li>
-          <li data-when="#batch-bar.visible"><kbd>c</kbd><span>Set collection</span></li>
+          <li data-when="#batch-bar.visible"><kbd>c</kbd><span>Set shelf</span></li>
           <li data-when="#batch-bar.visible"><kbd>d</kbd><span>Download as a zip</span></li>
           <li data-when="#batch-bar.visible #batch-transfer"><kbd>T</kbd><span>Transfer</span></li>
           <li data-when="#batch-invert"><kbd>I</kbd><span>Invert</span></li>
@@ -173,7 +173,7 @@
         <h4>Image detail</h4>
         <ul>
           <li><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>h</kbd><kbd>l</kbd><kbd>j</kbd><kbd>k</kbd><span>Previous / next</span></li>
-          <li data-when=".coll-nav-keyed .coll-step"><kbd>[</kbd><kbd>]</kbd><span>Previous / next in collection</span></li>
+          <li data-when=".coll-nav-keyed .coll-step"><kbd>[</kbd><kbd>]</kbd><span>Previous / next in shelf</span></li>
           <li><kbd>Esc</kbd><kbd>Backspace</kbd><span>Back to gallery</span></li>
           <li data-when="#detail-open"><kbd>o</kbd><span>Open in a new tab</span></li>
           <li data-when=".detail-actions a[download]"><kbd>d</kbd><span>Download</span></li>
@@ -186,7 +186,7 @@
           <li><kbd>Delete</kbd><span>Delete image</span></li>
           <li data-when=".detail-video"><kbd>Space</kbd><span>Play / pause</span></li>
           <li><kbd>e</kbd><kbd>s</kbd><span>Edit Source</span></li>
-          <li><kbd>e</kbd><kbd>c</kbd><span>Add to collection</span></li>
+          <li><kbd>e</kbd><kbd>c</kbd><span>Add to shelf</span></li>
           <li><kbd>e</kbd><kbd>n</kbd><span>Edit Note</span></li>
           <li data-when=".btn-add-annotation"><kbd>e</kbd><kbd>a</kbd><span>Add annotation</span></li>
           <li data-when="[data-relations-add]"><kbd>e</kbd><kbd>r</kbd><span>Add a relation</span></li>
@@ -196,7 +196,7 @@
           <li data-when=".add-tag-form .btn-hash-lookup:not([disabled])"><kbd>L</kbd><span>Lookup online boorus</span></li>
           <li data-when=".btn-manga-action.btn-read"><kbd>R</kbd><span>Open in reader</span></li>
           <li data-when=".btn-manga-action.btn-pages"><kbd>P</kbd><span>See all pages</span></li>
-          <li data-when=".btn-manga-action.btn-generate-collection"><kbd>C</kbd><span>Generate collection</span></li>
+          <li data-when=".btn-manga-action.btn-generate-collection"><kbd>C</kbd><span>Generate shelf</span></li>
           <li data-when=".plugin-card .plugin-btn, #plugin-batch-bar.visible .plugin-btn"><kbd>x</kbd><kbd>1-9</kbd><span>Run Nth plugin</span></li>
           <li data-when="#viewer-btn"><kbd>v</kbd><span>View, play the search from here</span></li>
         </ul>
@@ -349,3 +349,5 @@
 </body>
 </html>
 {{end}}
+
+

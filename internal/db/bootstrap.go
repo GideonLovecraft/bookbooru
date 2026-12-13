@@ -269,6 +269,12 @@ func Bootstrap(db *DB) error {
 		)`,
 		collectionCountsFill,
 		"backfill collection_counts")
+	b.exec("create shelves table", `CREATE TABLE IF NOT EXISTS shelves (
+		name       TEXT PRIMARY KEY COLLATE NOCASE,
+		created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+	)`)
+	b.exec("backfill shelves", `INSERT OR IGNORE INTO shelves (name)
+		SELECT DISTINCT name FROM image_collections`)
 	b.exec("create trg_image_collections_count_ai", `CREATE TRIGGER IF NOT EXISTS trg_image_collections_count_ai
 		AFTER INSERT ON image_collections
 		WHEN EXISTS (SELECT 1 FROM images i WHERE i.id = NEW.image_id AND i.is_missing = 0)

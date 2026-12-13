@@ -538,6 +538,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /tags/categories/order", s.reorderCategoriesPost)
 
 	rt.read("GET /collections", s.collectionsHandler)
+	rt.read("POST /collections/create", s.createShelfPost)
+	rt.read("POST /collections/delete", s.deleteShelfPost)
 	rt.read("POST /collections/rename", s.renameCollectionPost)
 	rt.read("POST /collections/dissolve", s.dissolveCollectionPost)
 	rt.read("GET /collections/order", s.collectionOrderDialog)
@@ -830,6 +832,7 @@ func (s *Server) base(r *http.Request, nav, title string) baseData {
 		inbox, _ = cx.InboxCountUnder(resolveCeiling(r, cx))
 		tagCount, _ = cx.TagCount()
 		collectionsCount, _ = cx.CollectionsCount()
+		_ = cx.DB.Read.QueryRow(`SELECT COUNT(*) FROM shelves`).Scan(&collectionsCount)
 	}
 	inboxNavActive := inboxFilterActive(search.Parse(r.URL.Query().Get("q")))
 	galleries := s.galleries()

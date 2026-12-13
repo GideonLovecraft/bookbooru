@@ -116,6 +116,11 @@ CREATE TABLE IF NOT EXISTS image_collections (
 );
 
 -- Opt-ins: other collections' internal pairs stay hidden from find-relations.
+CREATE TABLE IF NOT EXISTS shelves (
+    name       TEXT PRIMARY KEY COLLATE NOCASE,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
 CREATE TABLE IF NOT EXISTS collection_find_relations (
     name TEXT PRIMARY KEY COLLATE NOCASE
 );

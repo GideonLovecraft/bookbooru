@@ -539,6 +539,7 @@ type bookPageData struct {
 	Book        models.BookMetadata
 	Tags        []models.ImageTag
 	Collections []models.Collection
+	AllShelves  []string
 	Reviews     []models.BookReview
 	Bookmarks   []bookBookmark
 	SameAuthor  []relatedBook
@@ -569,6 +570,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	if year == "" && len(book.Published) >= 4 && book.Published[:4] >= "1000" && book.Published[:4] <= "2999" {
 		year = book.Published[:4]
 	}
+	shelfNames, _ := gallery.ListShelfNames(s.db())
 	coverNotice := ""
 	switch r.URL.Query().Get("cover") {
 	case "updated":
@@ -593,6 +595,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		Book:        *book,
 		Tags:        imageTags,
 		Collections: collections,
+		AllShelves:  shelfNames,
 		Reviews:     s.bookReviews(img.ID),
 		Bookmarks:   s.bookBookmarks(img.ID),
 		SameAuthor:  s.relatedBooks("author", book.Author, img.ID),

@@ -130,14 +130,31 @@
   </section>
   {{end}}
 
-  {{if .Collections}}
-  <section class="book-section">
+  <section class="book-section book-shelves-section">
     <h2>Shelves</h2>
-    <div class="book-tags">
-      {{range .Collections}}<span class="book-tag">{{.Name}}</span>{{end}}
+    {{if .Collections}}
+    <div class="book-shelf-chips">
+      {{range .Collections}}
+      <span class="book-shelf-chip">
+        <a href="/?q={{urlQ (printf `collection:"%s"` .Name)}}">{{.Name}}</a>
+        <form method="post" action="/images/{{$.Image.ID}}/collections/remove">
+          <input type="hidden" name="collection" value="{{.Name}}">
+          <button type="submit" title="Remove from shelf" aria-label="Remove from {{.Name}}">×</button>
+        </form>
+      </span>
+      {{end}}
     </div>
+    {{else}}
+    <p class="field-hint">Not on a shelf yet.</p>
+    {{end}}
+    <form method="post" action="/images/{{.Image.ID}}/collections/set" class="book-shelf-add">
+      <select name="collection" aria-label="Shelf">
+        {{range .AllShelves}}<option value="{{.}}">{{.}}</option>{{end}}
+      </select>
+      <button type="submit" class="btn-secondary">Add to shelf</button>
+      <a class="btn-secondary" href="/collections">Manage shelves</a>
+    </form>
   </section>
-  {{end}}
 
   {{if or .SameAuthor .SameSeries .SameYear}}
   <section class="book-section" id="book-relations">
