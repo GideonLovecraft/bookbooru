@@ -290,13 +290,9 @@ function init() {
       setStatus("Loading Kokoro 82M on GPU…");
       await import("/static/tts/kokoro.js");
       if (!window.KokoroTTS) throw new Error("Kokoro bundle did not load");
-      let modelID = "onnx-community/Kokoro-82M-v1.0-ONNX";
-      try {
-        const local = "/models/kokoro-en/onnx/model.onnx";
-        const r = await fetch(local, { method: "HEAD" });
-        if (r.ok) modelID = location.origin + "/models/kokoro-en";
-      } catch (e) {}
-      const loadOpts = {
+      state.kokoro = await window.KokoroTTS.from_pretrained(
+        "onnx-community/Kokoro-82M-v1.0-ONNX",
+        {
           dtype: "fp32",
           device: "webgpu",
           progress_callback: (p) => {
@@ -304,16 +300,7 @@ function init() {
               setStatus("Loading Kokoro GPU… " + Math.round(p.progress) + "%");
             }
           },
-      };
-      try {
-        state.kokoro = await window.KokoroTTS.from_pretrained(modelID, loadOpts);
-      } catch (e) {
-        if (modelID !== "onnx-community/Kokoro-82M-v1.0-ONNX") {
-          state.kokoro = await window.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", loadOpts);
-        } else {
-          throw e;
-        }
-      }
+        });
       state.kokoroDevice = "webgpu";
       state.kokoroInfo = { voice: settings.voice, loadedAt: Date.now() };
       setStatus("Kokoro ready on GPU (WebGPU).");
