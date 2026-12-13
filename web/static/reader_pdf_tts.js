@@ -30,6 +30,23 @@ function init() {
 
   function setStatus(text) { statusEl.textContent = text; }
 
+  function words(text) { return (text.match(/[A-Za-zА-Яа-яЁё0-9’'\-]+/g) || []).length; }
+  function updateMeter(extra, sentence) {
+    wordsEl.textContent = (state.wordsDone + extra).toLocaleString("en-US") + " words";
+    sentenceEl.textContent = sentence || "";
+  }
+  function currentPage() { return (window.__bbPdf && window.__bbPdf.page) || 1; }
+  function sentencesOf(text) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    return clean.match(/[^.!?…]+[.!?…]+[»”')\]]?/g)?.map((s) => s.trim()).filter(Boolean) || [clean];
+  }
+  function delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
+  function audioContext() {
+    if (!state.audio) state.audio = new (window.AudioContext || window.webkitAudioContext)();
+    return state.audio;
+  }
+
   function persist() {
     settings.model = modelSel.value;
     settings.voice = voiceSel.value;
@@ -74,7 +91,7 @@ function init() {
     });
   }
 
-  function playAudio(audio, rate) {
+  function playAudio(audio, rate, onStart = null) {
     return new Promise((resolve) => {
       const ctx = audioContext();
       const buffer = ctx.createBuffer(1, audio.length, rate);
@@ -88,6 +105,7 @@ function init() {
       state.source = src;
       src.onended = () => { if (state.source === src) state.source = null; resolve(); };
       src.start();
+      if (onStart) onStart();
     });
   }
 
@@ -168,15 +186,22 @@ function init() {
         break;
       }
       const sentences = sentencesOf(text);
-      for (const sentence of sentences) {
+      let prepared = null;
+      for (let si = 0; si < sentences.length; si++) {
+        const sentence = sentences[si];
         if (run !== state.run) return;
         while (state.paused && run === state.run) await delay(120);
         if (run !== state.run) return;
         setStatus("Speaking page " + page + "…");
         updateMeter(0, sentence);
-        const result = await synthesize(sentence);
+        const result = await (prepared || synthesize(sentence));
+        prepared = null;
         if (!result || run !== state.run) return;
-        await playAudio(result.audio, result.rate);
+        let nextPromise = null;
+        await playAudio(result.audio, result.rate, () => {
+          if (si + 1 < sentences.length) nextPromise = synthesize(sentences[si + 1]);
+        });
+        if (nextPromise) prepared = await nextPromise;
         state.wordsDone += words(sentence);
         updateMeter(0, sentence);
       }

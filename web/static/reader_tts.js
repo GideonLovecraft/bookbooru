@@ -356,7 +356,7 @@ function init() {
     state.lastCfi = "";
   }
 
-  async function playAudio(audio, words, run, rate = state.sampleRate) {
+  async function playAudio(audio, words, run, rate = state.sampleRate, onStart = null) {
     const ctx = audioContext();
     if (ctx.state === "suspended") await ctx.resume();
     const buffer = ctx.createBuffer(1, audio.length, rate);
@@ -380,6 +380,7 @@ function init() {
     };
     state.timer = setInterval(tick, 100);
     src.start();
+    if (onStart) onStart();
     await new Promise((resolve) => { src.onended = resolve; });
     clearInterval(state.timer);
     state.timer = null;
@@ -422,7 +423,7 @@ function init() {
       : synthesizeKokoro(sentence.text);
   }
 
-  async function speakSentence(sentence, run, prepared) {
+  async function speakSentence(sentence, run, prepared, onStart = null) {
     if (run !== state.runId) return false;
     setSentence(sentence.text);
     updateMeter(0, "");
@@ -430,9 +431,9 @@ function init() {
     if (run !== state.runId) return false;
     await highlight(sentence.cfi);
     setStatus("Speaking…");
-    const result = prepared || await synthesizeSentence(sentence);
+    const result = await (prepared || synthesizeSentence(sentence));
     if (!result || !result.audio || run !== state.runId) return false;
-    await playAudio(result.audio, sentence.words, run, result.rate);
+    await playAudio(result.audio, sentence.words, run, result.rate, onStart);
     return run === state.runId;
   }
 
@@ -448,12 +449,19 @@ function init() {
         setStatus("Preparing Russian phonemes…");
         await state.kokoroRu.phonemizeBatch(sentences.map((s) => s.text));
       }
+      let prepared = null;
       for (let i = start; i < sentences.length; i++) {
         if (run !== state.runId) return;
         while (state.paused && run === state.runId) await new Promise((r) => setTimeout(r, 120));
         if (run !== state.runId) return;
-        const ok = await speakSentence(sentences[i], run);
+        const current = prepared || synthesizeSentence(sentences[i]);
+        prepared = null;
+        let nextPromise = null;
+        const ok = await speakSentence(sentences[i], run, current, () => {
+          if (i + 1 < sentences.length) nextPromise = synthesizeSentence(sentences[i + 1]);
+        });
         if (!ok) return;
+        if (nextPromise) prepared = await nextPromise;
       }
       const nextIndex = entry.index + 1;
       if (!view.book || nextIndex >= view.book.sections.length) break;
