@@ -54,6 +54,7 @@ export class KokoroRu {
     this.styles = null;
     this.ready = false;
     this.espeak = null;
+    this.ipaCache = new Map();
   }
 
   async init(progress = () => {}) {
@@ -74,6 +75,8 @@ export class KokoroRu {
       executionProviders: [this.device || "webgpu"],
     });
     this.ready = true;
+    progress("Warming up Russian Kokoro…");
+    try { await this.speak("Проверка.", 1); } catch (e) {}
     progress("Russian Kokoro ready.");
   }
 
@@ -85,9 +88,28 @@ export class KokoroRu {
     return normalizeIpa(raw);
   }
 
+  // One eSpeak instance for a whole section: its output is one line per
+  // sentence, so the per-sentence WASM startup disappears.
+  async phonemizeBatch(texts) {
+    try {
+      const joined = texts.join(" ");
+      const instance = await ESpeakNg({
+        arguments: ["--phonout", "ipa.txt", "--ipa=3", "-q", "-v", "ru", JSON.stringify(joined)],
+      });
+      const lines = instance.FS.readFile("ipa.txt", { encoding: "utf8" })
+        .split(/\n+/).map((s) => s.trim()).filter(Boolean);
+      if (lines.length === texts.length) {
+        texts.forEach((text, i) => this.ipaCache.set(text, normalizeIpa(lines[i])));
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   async speak(text, speed = 1) {
     if (!this.ready) throw new Error("Kokoro-ru is not loaded");
-    const ipa = await this.phonemize(text);
+    const ipa = this.ipaCache.get(text) || await this.phonemize(text);
+    this.ipaCache.set(text, ipa);
     const chars = [...ipa];
     const ids = chars.map((c) => this.vocab[c]).filter((n) => Number.isInteger(n));
     if (!ids.length) return null;

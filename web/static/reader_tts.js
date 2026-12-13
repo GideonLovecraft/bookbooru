@@ -369,7 +369,13 @@ function init() {
     }
   }
 
-  async function speakSentence(sentence, run) {
+  async function synthesizeSentence(sentence) {
+    return modelSel.value === "kokoro-ru"
+      ? synthesizeKokoroRu(sentence.text)
+      : synthesizeKokoro(sentence.text);
+  }
+
+  async function speakSentence(sentence, run, prepared) {
     if (run !== state.runId) return false;
     setSentence(sentence.text);
     updateMeter(0, "");
@@ -377,9 +383,7 @@ function init() {
     if (run !== state.runId) return false;
     await highlight(sentence.cfi);
     setStatus("Speaking…");
-    const result = modelSel.value === "kokoro-ru"
-      ? await synthesizeKokoroRu(sentence.text)
-      : await synthesizeKokoro(sentence.text);
+    const result = prepared || await synthesizeSentence(sentence);
     if (!result || !result.audio || run !== state.runId) return false;
     await playAudio(result.audio, sentence.words, run, result.rate);
     return run === state.runId;
@@ -393,6 +397,10 @@ function init() {
       if (!sentences.length) break;
       let start = first && entry.index === state.startSection ? firstVisible(sentences) : 0;
       first = false;
+      if (modelSel.value === "kokoro-ru" && state.kokoroRu) {
+        setStatus("Preparing Russian phonemes…");
+        await state.kokoroRu.phonemizeBatch(sentences.map((s) => s.text));
+      }
       for (let i = start; i < sentences.length; i++) {
         if (run !== state.runId) return;
         while (state.paused && run === state.runId) await new Promise((r) => setTimeout(r, 120));
@@ -483,9 +491,18 @@ function init() {
     panel.hidden = false;
     document.body.classList.add("tts-open");
     configure();
+    if (settings.model === "kokoro-ru") {
+      ensureKokoroRu().catch((e) => setStatus("Could not load Kokoro-ru: " + e.message));
+    }
   });
   closeBtn.addEventListener("click", () => { stop("Closed."); panel.hidden = true; document.body.classList.remove("tts-open"); });
-  modelSel.addEventListener("change", () => { settings.model = modelSel.value; configure(); });
+  modelSel.addEventListener("change", () => {
+    settings.model = modelSel.value;
+    configure();
+    if (settings.model === "kokoro-ru") {
+      ensureKokoroRu().catch((e) => setStatus("Could not load Kokoro-ru: " + e.message));
+    }
+  });
   voiceSel.addEventListener("change", saveSettings);
 
   speedInput.addEventListener("input", () => {
