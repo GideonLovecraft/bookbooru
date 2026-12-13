@@ -188,6 +188,25 @@ function init() {
     });
   }
 
+  const nativeTextCache = new Map();
+
+  async function nativeText(pageNo) {
+    if (nativeTextCache.has(pageNo)) return nativeTextCache.get(pageNo);
+    const pdf = window.__bbPdf;
+    if (!pdf || !pdf.doc) return "";
+    try {
+      const page = await pdf.doc.getPage(pageNo);
+      const content = await page.getTextContent();
+      const text = (content.items || []).map((item) => item.str || "").join(" ")
+        .replace(/\s+/g, " ").trim();
+      nativeTextCache.set(pageNo, text);
+      return text;
+    } catch (e) {
+      nativeTextCache.set(pageNo, "");
+      return "";
+    }
+  }
+
   async function loadOCR() {
     const res = await fetch(cfg.endpoints.ocr);
     if (!res.ok) throw new Error("cannot read OCR");
@@ -200,6 +219,16 @@ function init() {
   async function detectModelFromOCR() {
     if (savedSettings) return;
     try {
+      const native = await nativeText(currentPage());
+      const cyr = (native.match(/[А-Яа-яЁё]/g) || []).length;
+      const lat = (native.match(/[A-Za-z]/g) || []).length;
+      if (cyr > 20 && cyr > lat) {
+        settings.model = "kokoro-ru";
+        settings.voice = "sveta";
+        modelSel.value = "kokoro-ru";
+        fillVoices();
+        return;
+      }
       const ocr = await loadOCR();
       const entry = ocr.get(currentPage());
       if (entry && String(entry.lang).toLowerCase().startsWith("rus")) {
@@ -217,6 +246,7 @@ function init() {
     while (run === state.run) {
       let entry = ocr.get(page);
       let text = entry && entry.text;
+      if (!text) text = await nativeText(page);
       if (!text && window.__bbOCR) {
         try {
           setStatus("No OCR text on page " + page + " — running OCR…");
@@ -224,7 +254,7 @@ function init() {
           await window.__bbOCR.ensurePage(page, lang);
           ocr = await loadOCR();
           entry = ocr.get(page);
-          text = entry && entry.text;
+          text = (entry && entry.text) || await nativeText(page);
         } catch (e) {
           setStatus("OCR for page " + page + " failed: " + e.message);
           break;
@@ -250,8 +280,9 @@ function init() {
       const total = (window.__bbPdf && window.__bbPdf.pages) || 0;
       if (page >= total || run !== state.run) break;
       const next = page + 1;
-      if (!ocr.get(next) || !ocr.get(next).text) {
-        setStatus("Finished page " + page + ". Next page has no OCR.");
+      const nextText = (ocr.get(next) && ocr.get(next).text) || await nativeText(next);
+      if (!nextText) {
+        setStatus("Finished page " + page + ". Next page has no text layer or OCR.");
         break;
       }
       window.__bbPdf.render(next);

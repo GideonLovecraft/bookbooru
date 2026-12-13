@@ -291,7 +291,7 @@
       <input id="pdf-tts-speed" type="range" min="0.6" max="1.6" step="0.05" value="1">
       <label class="field-label" for="pdf-tts-volume">Volume <span id="pdf-tts-volume-value">100%</span></label>
       <input id="pdf-tts-volume" type="range" min="0" max="1" step="0.05" value="1">
-      <p class="field-hint">Reads OCR text for the current page, then continues through OCR’d pages.</p>
+      <p class="field-hint">Reads the PDF’s own text layer when present; otherwise OCRs the page, then continues.</p>
       <div class="tts-actions">
         <button id="pdf-tts-play" type="button" class="primary">Play</button>
         <button id="pdf-tts-stop" type="button">Stop</button>
