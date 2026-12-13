@@ -355,7 +355,7 @@ button.footer-rating-link { color: var(--fg-dim); }
   padding: 0 10px;
   line-height: 1;
 }
-#gallery-header #search-input { padding-left: 26px; }
+#gallery-header #search-input { padding-left: 10px; }
 #search-form > .search-input-wrap { flex: 1 1 240px; min-width: 0; }
 .search-controls { display: flex; gap: 6px; align-items: center; flex: 0 1 auto; min-width: 0; }
 #search-sort { flex: 0 1 auto; min-width: 0; }
