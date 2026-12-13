@@ -245,8 +245,8 @@ function init() {
     let page = currentPage();
     while (run === state.run) {
       let entry = ocr.get(page);
-      let text = entry && entry.text;
-      if (!text) text = await nativeText(page);
+      let text = await nativeText(page);
+      if (!text) text = entry && entry.text;
       if (!text && window.__bbOCR) {
         try {
           setStatus("No OCR text on page " + page + " — running OCR…");
@@ -280,7 +280,7 @@ function init() {
       const total = (window.__bbPdf && window.__bbPdf.pages) || 0;
       if (page >= total || run !== state.run) break;
       const next = page + 1;
-      const nextText = (ocr.get(next) && ocr.get(next).text) || await nativeText(next);
+      const nextText = (await nativeText(next)) || (ocr.get(next) && ocr.get(next).text);
       if (!nextText) {
         setStatus("Finished page " + page + ". Next page has no text layer or OCR.");
         break;
