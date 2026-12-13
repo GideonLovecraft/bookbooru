@@ -31,36 +31,43 @@ function init() {
     const layer = wrap.querySelector(".pdf-ocr-layer");
     if (!layer) return;
     layer.innerHTML = "";
-    layer.classList.toggle("ocr-layer-mode", mode === "layer");
-    if (!entry) {
+    const hasText = !!(entry && entry.text);
+    const textMode = mode === "text" && hasText;
+    const layerMode = mode === "layer" && hasText;
+    wrap.classList.toggle("ocr-text-mode", textMode);
+    layer.classList.toggle("ocr-layer-mode", layerMode);
+    if (!hasText || mode === "hide") {
       layer.hidden = true;
       return;
     }
-    const lines = Array.isArray(entry.boxes) ? entry.boxes : [];
-    if (mode === "layer" && lines.length) {
-      for (const line of lines) {
-        const b = line.box || {};
-        const el = document.createElement("span");
-        el.className = "ocr-line";
-        el.textContent = line.text || "";
-        el.style.left = (b.x || 0) + "%";
-        el.style.top = (b.y || 0) + "%";
-        el.style.width = (b.width || 0) + "%";
-        el.style.height = (b.height || 0) + "%";
-        el.style.fontSize = Math.max(5, ((b.height || 0) / 100) * (layer.clientHeight || 800)) + "px";
-        layer.append(el);
+    if (layerMode) {
+      const lines = Array.isArray(entry.boxes) ? entry.boxes : [];
+      if (lines.length) {
+        for (const line of lines) {
+          const b = line.box || {};
+          const el = document.createElement("span");
+          el.className = "ocr-line";
+          el.textContent = line.text || "";
+          el.style.left = (b.x || 0) + "%";
+          el.style.top = (b.y || 0) + "%";
+          el.style.width = (b.width || 0) + "%";
+          el.style.height = (b.height || 0) + "%";
+          el.style.fontSize = Math.max(5, ((b.height || 0) / 100) * (layer.clientHeight || 800)) + "px";
+          layer.append(el);
+        }
+        layer.hidden = false;
+        return;
       }
-      layer.hidden = false;
-    } else {
-      layer.textContent = entry.text || "";
-      layer.hidden = mode === "hide" || !entry.text;
     }
-    layer.hidden = mode === "hide" ? true : layer.hidden;
+    layer.textContent = entry.text;
+    layer.hidden = false;
   }
 
   function refreshCurrent() {
     const pages = visiblePages();
     const list = wraps();
+    // Clear stale replacement state before applying the new page's text.
+    for (const wrap of list) wrap.classList.remove("ocr-text-mode");
     list.forEach((wrap, idx) => {
       const page = pages[idx];
       fillLayer(wrap, page, page ? saved.get(page) : null);
@@ -211,4 +218,5 @@ function init() {
   pageBtn.addEventListener("click", ocrCurrent);
   allBtn.addEventListener("click", ocrAll);
   document.addEventListener("bb-pdf-page", refreshCurrent);
+  window.addEventListener("bb-pdf-page", refreshCurrent);
 }
