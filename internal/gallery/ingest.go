@@ -12,6 +12,7 @@ import (
 	_ "image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "golang.org/x/image/webp"
@@ -469,10 +470,24 @@ func deriveFileFacts(path, fileType, logCtx string) (fileFacts, error) {
 		}
 		f.bookMeta = bookMetaFromResult(path, res)
 		f.bookTags = res.Meta.Tags
+		if strings.EqualFold(fileType, "fb2") {
+			f.bookTags = appendFormatTag(f.bookTags, "fb2")
+		}
 	default:
 		f.width, f.height = stillDimensions(path, fileType)
 	}
 	return f, nil
+}
+
+// appendFormatTag marks a book with its source format without duplicating a
+// booktype tag the file's own metadata already carries.
+func appendFormatTag(tags []book.Tag, format string) []book.Tag {
+	for _, t := range tags {
+		if strings.EqualFold(t.Category, "booktype") && strings.EqualFold(t.Name, format) {
+			return tags
+		}
+	}
+	return append(tags, book.Tag{Name: format, Category: "booktype"})
 }
 
 // ExtractGenerationMeta reads a video's recipe from its container tags,
