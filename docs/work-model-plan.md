@@ -52,13 +52,27 @@ manifestation/file), simplified. Each concern gets one owner:
 - File owns bytes, format, hashes, paths, cover candidate, OCR cache, annotations and exact
   reading locator.
 
-Why keep `images` as the File row instead of building a new file table:
+### Why reuse the existing file pipeline, but rename it
 
-- The existing pipeline already works on image rows: watcher, sync, SHA uniqueness, sidecars,
-  cover/thumbnail generation, PDF OCR cache, EPUB/PDF/FB2/HTML readers, TTS/OCR, conversion,
-  export/import, API. Reusing it avoids rewriting all of that at once.
-- Existing IDs stay valid for `/read/{id}`, API consumers, and file paths.
-- `images` becomes the implementation of File; the UI stops calling it "image".
+There is no book-domain reason for the name "image". It is a fork leftover from monbooru, and
+keeping it would keep leaking into types, SQL, routes and documentation. In this task the
+file table and its types are renamed:
+
+- `images` → `files`; `models.Image` → `models.File`; `ImageID` → `FileID`.
+- `image_paths` → `file_paths`.
+- `book_progress` → `file_progress`, `book_bookmarks` → `file_bookmarks`,
+  `book_annotations` → `file_annotations`, `book_history` → `file_history`; their `image_id`
+  columns become `file_id`.
+- Legacy image-only tables (`image_sources`, SD/Comfy metadata, image notes, lookups, relations)
+  are not part of the book model and are removed with the legacy cleanup.
+- The public API keeps `/api/v1/images*` as a compatibility alias for the loader/export
+  contract; new docs and a `/api/v1/files*` alias describe them as files. The UI never says
+  "image". OpenAPI cleanup remains last.
+
+Why reuse the rows instead of a completely new file table: the pipeline already works on them —
+watcher, sync, SHA uniqueness, sidecars, covers/thumbnails, OCR cache, readers, TTS/OCR,
+conversion, export/import. This is a rename plus the work/edition link, not a rewrite of the file
+pipeline. Existing IDs stay valid for `/read/{id}` and API consumers.
 
 ## 3. Data model
 
@@ -104,9 +118,9 @@ annotated, revised). The label distinguishes them.
 
 ### 3.3 `work_files`
 
-The link table and file facts. `images` stays the file table.
+The link table and file facts. `files` is the renamed `images` table.
 
-- `image_id` primary key → `images(id)` on delete cascade
+- `file_id` primary key → `files(id)` on delete cascade
 - `work_id` → `works(id)`
 - `edition_id` → `editions(id)`
 - `is_primary` — default file for the work (cover, "Read")
@@ -118,20 +132,20 @@ The link table and file facts. `images` stays the file table.
 Partial unique indexes:
 
 - one `is_primary = 1` per `work_id`;
-- one `is_format_primary = 1` per `(edition_id, images.file_type)`.
+- one `is_format_primary = 1` per `(edition_id, files.file_type)`.
 
 Invariants:
 
-- every non-legacy book/image row belongs to exactly one work and one edition;
+- every file row belongs to exactly one work and one edition;
 - a file row belongs to at most one work;
 - one file can be primary for its work and/or its format;
-- ghost books remain image rows with `is_ghost = 1`; they are placeholder files in an edition.
+- ghost books remain file rows with `is_ghost = 1`; they are placeholder files in an edition.
   Attaching a real file fills that row, preserving the ID. This keeps existing ghost workflows.
 
 ### 3.4 Tags
 
-- Move tag ownership from `image_tags` to `work_tags` (same columns: source, auto, implied,
-  stale, confidence).
+- Move tag ownership from the old file tags (`image_tags`, replaced by `work_tags`) to the work
+  (same columns: source, auto, implied, stale, confidence).
 - Work tags are the single user-facing tag set for the book. Merging works unions the tag sets.
 - **Format tags** (`epub`, `pdf`, `fb2`, `html`) are derived: the work has the union of formats
   of its files. They are not stored in sidecars and not permanently trusted from old rows.
@@ -141,30 +155,30 @@ Invariants:
   normalized by the same sync; a work with another PDF keeps `pdf`.
 - `bookGenerateTags` becomes work-level: author, series, booktype, status, rating, year,
   language(s), format(s). It removes stale known format/language tags and adds the current set.
-- Migration: copy every `image_tags` row to `work_tags`; deduplicate collisions.
+- Migration: copy every old file-tag row to `work_tags`; deduplicate collisions.
 
 Why work-level tags: one library entry must not show different tags per format. Derived
 format/language tags preserve filtering without letting them drift.
 
 ### 3.5 Shelves, collections, reviews
 
-- `image_collections` → `work_shelves` (or `work_collections`); same shelf names.
+- `image_collections` → `work_shelves`; same shelf names.
 - `collection_items` → `collection_works`; collection covers point at a work/file as today.
 - `book_reviews` → `work_reviews`; reviews from merged works are combined.
 - `shelves` name table stays.
-- `images.series` mirror logic moves to the work; remove image-level duplicate membership.
+- `files.series` mirror logic moves to the work; remove file-level duplicate membership.
 
 ### 3.6 Reading state
 
 Keep exact locators per file, because CFI/page/scroll positions cannot be translated between
 formats:
 
-- `book_progress` — stays keyed by `image_id` (file).
-- `book_bookmarks`, `book_annotations` — stay keyed by file; annotations are format-specific.
-- `book_history` — stays keyed by file; `opened_at`.
+- `file_progress` (renamed from `book_progress`) — keyed by `file_id`.
+- `file_bookmarks`, `file_annotations` — keyed by file; annotations are format-specific.
+- `file_history` (renamed from `book_history`) — keyed by file; `opened_at`.
 - New `edition_progress`:
   - `edition_id` primary key
-  - `last_image_id`, `percent`, `finished`, `updated_at`
+  - `last_file_id`, `percent`, `finished`, `updated_at`
 
 The work page shows progress **per edition/language**, using the last read file's percent; the
 format list shows each file's own percent. "Continue" opens the last-read file; if none, the
@@ -197,9 +211,10 @@ session. Its UI routes are already gone; the service, handlers and tables are do
 ### 4.2 Disposition
 
 - **Delete** the old image relation stack: `internal/relations`, relation handlers/templates,
-  relation API routes, and its tables (`dup_groups*`, `alt_groups*`, `version_edges`,
-  `derivative_edges`, `not_related_pairs`, `relation_session`, `potential_relation_pairs`,
-  relation/tag-pair queue tables).
+  relation API routes, the old `/duplicates` page (`handlers_duplicates*`, `duplicates.html`),
+  and its tables (`dup_groups*`, `alt_groups*`, `version_edges`, `derivative_edges`,
+  `not_related_pairs`, `relation_session`, `potential_relation_pairs`, relation/tag-pair queue
+  tables). Duplicate handling becomes Merge works + exact-hash dedupe.
 - **Do not migrate** old relation edges. They describe image pairs and have no reliable
   work-level meaning; the routes are already unreachable. Back up the DB first; drop the tables
   in the final cleanup step of this task, after the work model is stable.
@@ -263,7 +278,7 @@ rebuild, loader import or export can regroup files without guessing by title.
 
 FB2 → EPUB now happens inside an edition:
 
-- replace the file's bytes/type/path in the same `images` row/work_file;
+- replace the file's bytes/type/path in the same `files` row/work_file;
 - preserve work, edition, tags, shelves, reviews, progress and bookings;
 - recompute derived format tags as the **union** of all files in the work;
 - rewrite the sidecar with work/edition UIDs and the EPUB format;
@@ -281,9 +296,10 @@ file in the work is still FB2. This is the multiformat-correct version of the cu
 - Sidecar-first loader contract: `bookloader` can emit multiple files with the same `work_uid`
   (formats) or different editions with the same `work_uid` and distinct `edition_uid`
   (translations). Importer groups them.
-- Public API: existing `/api/v1/images*` stays file-level and gains work/edition fields so
-  existing consumers do not break. Add work endpoints only when the loader/dashboard needs
-  them; do not force a big API rewrite into this task.
+- Public API: existing `/api/v1/images*` stays a file-level compatibility alias and gains
+  work/edition fields so existing consumers do not break; add `/api/v1/files*` as the clear
+  name. Add work endpoints only when the loader/dashboard needs them; do not force a big API
+  rewrite into this task.
 
 ## 6. UI and routes
 
@@ -336,6 +352,83 @@ Out of scope in this task: side-by-side parallel text, sentence alignment, autom
 translation, synchronized scrolling. Those need a separate design and are not required to
 "keep books together".
 
+### 6.5 Daily use: open, delete, language, duplicates
+
+**Opening the right file and language**
+
+- A library card opens the **Work page**; it does not guess a format.
+- The work page shows:
+  - language/edition selector: `English (original)`, `Русский`, plus edition labels when there
+    are two same-language versions;
+  - under the selected edition, one row per format: `EPUB · 42% · Read`, `PDF · Read`,
+    `FB2 · Read`;
+  - the primary button is labelled with what it will open, e.g.
+    `Continue · Russian EPUB · 42%`; if nothing was read yet:
+    `Read · English EPUB`.
+- Each format row has its own **Read** button. Clicking it opens exactly that file.
+  The work remembers the last language/format you opened; the reader header shows
+  `Work title · Русский · EPUB`; closing the reader returns to the work page with that language
+  selected.
+- Per edition, the preferred format is the primary file (usually EPUB, then PDF, then FB2, then
+  HTML; configurable with "Set primary"). "Continue" uses the last-read file, not a guess.
+- Same-language editions: if two Russian editions exist (different translator/annotated), the
+  edition selector shows their labels; newest/last-read is remembered, not arbitrarily merged.
+
+**Deleting one unneeded file**
+
+- On the work page, each file row has **Remove file**. Confirmation names the file and says
+  what remains, e.g. `Remove The Blade Itself (PDF)? The work keeps EPUB.`
+- Removing a file removes only that file's row and bytes from the library; the work, its other
+  formats, tags, shelves, reviews and progress stay. Format/language tags re-derive; if the
+  removed file was the primary/cover, the next file becomes primary.
+- If it is the **last file** in the work, the dialog offers:
+  - **Keep work as ghost** (recommended default) — metadata/tags/reviews remain; attach a file
+    later;
+  - **Delete work** — removes the work and all its files.
+- **Delete work** always removes all editions/files after confirmation.
+- Recommended bytes handling: move removed files to `data/trash/removed/<fileID>/` (the same
+  recoverable mechanism conversion already uses), so a misclick does not destroy the only PDF.
+  If you want Remove to be an immediate permanent unlink like today's Delete, say so.
+- Removing one file is not a "duplicate cleanup" operation; duplicates are handled by merge
+  (below) or by simply removing the unneeded copy.
+
+**Language at ingest**
+
+- Language is an **Edition** field, not a hand-maintained tag.
+- At ingest the parser extracts what the file actually says:
+  - EPUB: `dc:language` from the OPF;
+  - FB2: `<lang>`;
+  - HTML: `<html lang>` / language meta;
+  - PDF: usually nothing; use sidecar `language` if present, otherwise empty and editable.
+- New work: the first file's language seeds the edition language and `original_language`.
+- Adding a file to an existing work: if the edition language is empty, fill it from the file;
+  if it is already set and the file disagrees, ask whether to attach to the current edition or
+  create a new edition for that language. Never silently overwrite a set language.
+- Language tags (`language:en`, etc.) are derived from editions; you never add them by hand.
+  You can correct an edition's language manually on the work page (especially PDFs).
+- **Same book in another language is linked manually.** There is no reliable automatic
+  translation matcher: title and author change with translation/transliteration. The flow is:
+  import the translation as its own book; on the work page use **Add edition** or select both
+  works in the library and **Merge works**; different languages become separate editions under
+  one work. Suggestions by author/series/ISBN may be shown, but nothing merges without
+  confirmation. Since there are few translations, manual is the correct default.
+
+**Duplicates**
+
+- Exact same bytes: `sha256` stays unique. Re-ingesting the same file resolves to the existing
+  file; the UI offers to move/attach it, not create a second copy.
+- Same book, different files: **Merge works** is the duplicates UI. Select the rows in the
+  library (or open the merge picker on a work) and merge:
+  - same language → formats under one edition;
+  - different language → editions under one work.
+- The merge dialog shows normalized title/author, series/index, ISBN, file hashes, languages
+  and formats side by side, with the resulting editions/formats preview. Nothing is automatic.
+- The old `/duplicates` page and its relation handlers are removed with the image relation
+  stack; there will not be a second "duplicates" surface. The merge picker optionally shows
+  suggestions from title+author+ISBN, but the user confirms each merge.
+- If two copies of the same format are genuinely wanted (e.g., original scan and cleaned copy),
+  keep both files in the edition, one marked primary; otherwise remove the unneeded file.
+
 ## 7. Migration
 
 Migration is one-time, transactional, and backed up. It runs in `internal/db` before the
@@ -344,15 +437,19 @@ watcher starts.
 ### 7.1 Steps
 
 1. Back up the SQLite DB and record schema version. Take a copy of sidecars if desired.
-2. Create new tables and indexes.
-3. For every existing book/ghost image row (`MediaKind == "book"` or `is_ghost = 1`):
+2. Rename the file tables/columns and update code/SQL: `images` → `files`, `image_paths` →
+   `file_paths`, `book_progress` → `file_progress`, `book_bookmarks` → `file_bookmarks`,
+   `book_annotations` → `file_annotations`, `book_history` → `file_history`; `image_id` →
+   `file_id`. Keep the HTTP `/api/v1/images` alias. Create the new work tables and indexes.
+3. For every existing book/ghost file row (`MediaKind == "book"` or `is_ghost = 1`):
    - create one work (UUID, metadata from `book_metadata`; fallback filename/title);
    - create one original edition (language from metadata; UID);
    - insert work_file (`is_primary = 1`, `is_format_primary = 1`; words/chars/chapters moved);
-   - copy tags → `work_tags`;
-   - copy `image_collections` → work shelves; `collection_items` → collection works;
+   - copy old file tags → `work_tags`;
+   - copy `image_collections` → `work_shelves`; `collection_items` → `collection_works`;
    - copy `book_reviews` → `work_reviews`;
-   - leave `book_progress`, `book_bookmarks`, `book_annotations`, `book_history` on the image;
+   - leave progress/bookmarks/annotations/history on the file (`file_progress`,
+     `file_bookmarks`, `file_annotations`, `file_history`);
    - seed `edition_progress` from existing progress.
 4. Rewrite sidecars for book files with work/edition UIDs, edition fields, normalized tags
    (no derived format/language tags). Do this transactionally or via a resumable startup pass;
@@ -396,6 +493,8 @@ not regress.
 
 ### Phase 1 — schema, migration, read-only work page
 
+- Rename `images`/`Image`/file-scoped tables to the file vocabulary; keep `/api/v1/images` as
+  an alias; update SQL and tests.
 - New tables, migration, sidecar identity.
 - New `internal/works` (or `internal/catalog`) package: types, reads, work page data, tag sync,
   edition progress.
@@ -479,6 +578,8 @@ Reader:
 1. **Work / Edition / File model** — approve. Alternative "just add `work_id` to images and
    keep tags on canonical image" rejected: tags/search/shelves/reviews still split and every
    query needs special cases.
+   Also **rename the file layer**: `images` → `files`, `Image` → `File`; "image" is fork
+   vocabulary with no book meaning. Legacy `/api/v1/images` stays as an alias only.
 2. **Work-level tags**, with format and language tags derived and reserved. Recommended.
 3. **Per-file exact progress + per-edition summary**; no cross-format mapping. Recommended.
 4. **One Merge works primitive** for both formats and translations, with preview. Recommended.
@@ -491,13 +592,20 @@ Reader:
    reliable sync/import.
 10. **Canonical `/works/{id}` + redirects from `/books/{fileID}`**; `/read/{fileID}` untouched.
     Recommended.
+11. **Remove file → recoverable trash**; last file prompts Keep as ghost (default) or Delete
+    work. Recommended; permanent unlink available only via Delete work/empty trash.
+12. **Language from file metadata; manual translation linking**; manual Merge works replaces the
+    old duplicates page. Recommended.
 
 Open questions for you before Phase 1:
 
 - Does "books in both languages together" mean only catalog/reading-together (this plan), or
   do you expect parallel side-by-side reading in the same task?
 - Are same-language multiple editions (different translator/annotated/revised) needed now, or
-  only one edition per language?
-- Is it acceptable to drop the dormant image relation data after backup, with no migration?
+  only one edition per language? (Plan supports them with an edition label; UI can hide the
+  label until needed.)
+- Remove file: recoverable trash (recommended) or permanent delete like today?
+- Is it acceptable to drop the dormant image relation data and `/duplicates` page after backup,
+  with no migration?
 - Should the work page route be `/works/{id}` with redirects, or do you want to keep
   `/books/{id}` as the visible canonical URL?
