@@ -1584,3 +1584,13 @@ dialog { color: var(--fg); }
 .work-file-meta { flex: 1 1 auto; min-width: 0; color: var(--fg-dim); font-size: 11px; }
 .work-read { flex: 0 0 auto; padding: 3px 10px; border-radius: 6px; background: #1d2740; color: #cbd8ff; text-decoration: none; font-size: 11px; }
 .work-read:hover { background: #263558; color: #fff; }
+
+.work-formats h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.work-add-btn { font-size: 11px; padding: 3px 9px; }
+#merge-preview-dialog, #add-to-work-dialog { max-width: min(680px, 100% - 2em); }
+.dialog-x { float: right; border: 0; background: none; color: var(--muted, #999); font-size: 18px; line-height: 1; cursor: pointer; }
+.merge-target-list, .merge-candidates { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; margin: 10px 0; }
+.merge-target-option, .merge-candidate { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 7px 9px; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; cursor: pointer; }
+.merge-target-option:has(input:checked), .merge-candidate:has(input:checked) { border-color: var(--accent, #6ea8fe); background: rgba(110,168,254,.08); }
+.merge-target-option input, .merge-candidate input { margin: 0; }
+.merge-actions { margin: 8px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.55; }

@@ -101,6 +101,17 @@
   </span>
 </div>
 
+<dialog id="merge-preview-dialog">
+  <p class="dlg-title">Merge works <button type="button" class="dialog-x" onclick="document.getElementById('merge-preview-dialog').close()">×</button></p>
+  <p class="field-hint">Choose the target work. Same language becomes formats/copies; a different language becomes an edition. Tags, shelves and reviews move to the target; files and reading progress stay. This cannot be undone except by removing files or merging again.</p>
+  <div id="merge-preview-body"></div>
+  <div id="merge-preview-flash"></div>
+  <div class="dialog-actions">
+    <button type="button" class="btn-danger" onclick="confirmMergePreview()">Merge into selected target</button>
+    <button type="button" onclick="document.getElementById('merge-preview-dialog').close()">Cancel</button>
+  </div>
+</dialog>
+
 {{if .PluginSlot.Any}}
 <div id="plugin-batch-bar" hidden>
   {{template "partials/plugin_buttons.html" .PluginSlot}}

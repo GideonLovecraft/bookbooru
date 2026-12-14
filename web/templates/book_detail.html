@@ -97,7 +97,9 @@
 
   {{if .Work}}
   <section class="book-section work-formats" id="formats">
-    <h2>Editions &amp; formats</h2>
+    <h2>Editions &amp; formats
+      <button type="button" class="btn-sm work-add-btn" onclick="openAddToWork({{.Work.ID}})" title="Attach another existing book as a format/copy of this edition or as another language edition">Add format / edition…</button>
+    </h2>
     <div class="work-editions">
       {{range .Work.Editions}}
       <div class="work-edition{{if .IsSelected}} selected{{end}}">
@@ -149,6 +151,21 @@
       {{end}}
     </div>
   </section>
+  <dialog id="add-to-work-dialog">
+    <p class="dlg-title">Add format / edition <button type="button" class="dialog-x" onclick="document.getElementById('add-to-work-dialog').close()">×</button></p>
+    <p class="field-hint">Pick another book. Same language joins its edition as a format or copy; a different language becomes a new edition. You can see the result before confirming.</p>
+    <div class="field">
+      <label for="add-to-work-search">Find a book</label>
+      <input id="add-to-work-search" type="search" placeholder="Title or author…" autocomplete="off">
+    </div>
+    <div id="add-to-work-results" class="merge-candidates"></div>
+    <div id="add-to-work-preview"></div>
+    <div id="add-to-work-flash"></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn-danger" onclick="confirmAddToWork()">Add to this work</button>
+      <button type="button" onclick="document.getElementById('add-to-work-dialog').close()">Cancel</button>
+    </div>
+  </dialog>
   {{end}}
 
   <section class="book-section book-tag-add-section">

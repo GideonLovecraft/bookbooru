@@ -3372,6 +3372,48 @@ function batchGenerateBookTags() {
   });
 }
 
+var mergePreviewState = null;
+var addToWorkState = {workID: 0, selected: {}, timer: 0};
+
+function mergeEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+  });
+}
+
+function fetchMergePreview(ids, targetWork) {
+  var qs = new URLSearchParams({ids: ids.join(','), target_work: targetWork ? String(targetWork) : ''});
+  return fetch('/internal/merge-preview?' + qs.toString(), {headers: pageHeaders()}).then(function(res) {
+    return res.text().then(function(text) {
+      if (!res.ok) throw new Error((text || '').trim() || 'Could not preview the merge.');
+      return JSON.parse(text);
+    });
+  });
+}
+
+function mergePreviewHTML(data, radioName) {
+  var h = '<div class="merge-target-list">';
+  data.works.forEach(function(w) {
+    var checked = w.work_id === data.target_work_id ? ' checked' : '';
+    h += '<label class="merge-target-option"><input type="radio" name="' + radioName + '" value="' + w.work_id + '"' + checked + '>' +
+      ' <strong>' + mergeEsc(w.title || ('Work #' + w.work_id)) + '</strong>' +
+      ' <span class="field-hint">' + mergeEsc(w.author || '') + '</span>' +
+      ' <span class="field-hint">' + mergeEsc(w.formats.join(' / ')) + ' · ' + mergeEsc(w.languages.map(function(l) { return l || 'unknown'; }).join(' / ')) + ' · ' + w.file_count + ' file' + (w.file_count === 1 ? '' : 's') + '</span></label>';
+  });
+  h += '</div>';
+  if (data.actions && data.actions.length) {
+    h += '<ul class="merge-actions">';
+    data.actions.forEach(function(a) {
+      var what = a.kind === 'format'
+        ? 'joins the ' + mergeEsc(a.language || 'unknown') + ' edition as a format/copy'
+        : 'becomes a new ' + mergeEsc(a.language || 'unknown') + ' edition';
+      h += '<li><strong>' + mergeEsc(a.title || ('Work #' + a.work_id)) + '</strong>: ' + what + '</li>';
+    });
+    h += '</ul>';
+  }
+  return h;
+}
+
 function mergeSelectedWorks() {
   var scope = selectAllMatching ? 'search' : 'selection';
   if (scope !== 'selection') {
@@ -3380,11 +3422,125 @@ function mergeSelectedWorks() {
   }
   var scoped = selectionScopeIds();
   if (!scoped) return;
-  if (!confirm('Merge the selected books into the first selected book\'s work?\n\nSame language -> formats/copies. Different language -> editions. Tags, shelves and reviews move to the target; files and reading progress stay.\n\nThis cannot be undone except by removing files or merging again.')) return;
-  var parts = ['scope=selection'].concat(scoped);
-  postForm('/internal/batch-merge-works', new URLSearchParams(parts.join('&')), {
+  var ids = decodeURIComponent(scoped[0].slice(4)).split(',').map(Number).filter(Boolean);
+  var dlg = document.getElementById('merge-preview-dialog');
+  var body = document.getElementById('merge-preview-body');
+  var flash = document.getElementById('merge-preview-flash');
+  if (!dlg || !body) return;
+  if (flash) flash.textContent = '';
+  fetchMergePreview(ids, 0).then(function(data) {
+    mergePreviewState = {ids: ids, target: data.target_work_id};
+    body.innerHTML = mergePreviewHTML(data, 'merge-target-work');
+    body.onchange = function(e) {
+      if (!e.target || e.target.name !== 'merge-target-work') return;
+      var target = Number(e.target.value);
+      var state = mergePreviewState;
+      fetchMergePreview(state.ids, target).then(function(next) {
+        state.target = next.target_work_id;
+        body.innerHTML = mergePreviewHTML(next, 'merge-target-work');
+      }).catch(function(err) {
+        if (flash) flash.textContent = err.message || 'Could not preview that target.';
+      });
+    };
+    dlg.showModal();
+  }).catch(function(err) {
+    showUnansweredNotice(err.message || 'Could not preview the merge.');
+  });
+}
+
+function confirmMergePreview() {
+  var state = mergePreviewState;
+  if (!state) return;
+  var flash = document.getElementById('merge-preview-flash');
+  var params = new URLSearchParams({scope: 'selection', ids: state.ids.join(','), target_work: String(state.target)});
+  postForm('/internal/batch-merge-works', params, {
+    dialogId: 'merge-preview-dialog',
+    flashId: 'merge-preview-flash',
     failMsg: 'Merge failed.',
-    onOK: function() { armGalleryReload(); clearSelection(); }
+    catchMsg: 'Merge request failed.',
+    onOK: function() { armGalleryReload(); clearSelection(); },
+    onErr: function(t) { if (flash) flash.textContent = t || 'Merge failed.'; }
+  });
+}
+
+function openAddToWork(workID) {
+  var dlg = document.getElementById('add-to-work-dialog');
+  if (!dlg) return;
+  addToWorkState = {workID: workID, selected: {}, timer: 0};
+  document.getElementById('add-to-work-search').value = '';
+  document.getElementById('add-to-work-results').innerHTML = '';
+  document.getElementById('add-to-work-preview').innerHTML = '';
+  document.getElementById('add-to-work-flash').textContent = '';
+  dlg.showModal();
+  var search = document.getElementById('add-to-work-search');
+  search.oninput = function() {
+    clearTimeout(addToWorkState.timer);
+    addToWorkState.timer = setTimeout(loadMergeCandidates, 180);
+  };
+  document.getElementById('add-to-work-results').onchange = function(e) {
+    if (!e.target || e.target.type !== 'checkbox') return;
+    var fid = Number(e.target.value);
+    if (e.target.checked) addToWorkState.selected[fid] = true;
+    else delete addToWorkState.selected[fid];
+    updateAddToWorkPreview();
+  };
+  loadMergeCandidates();
+  search.focus();
+}
+
+function loadMergeCandidates() {
+  var search = document.getElementById('add-to-work-search');
+  var results = document.getElementById('add-to-work-results');
+  var qs = new URLSearchParams({exclude_work: String(addToWorkState.workID), q: search ? search.value.trim() : ''});
+  fetch('/internal/merge-candidates?' + qs.toString(), {headers: pageHeaders()}).then(function(res) {
+    return res.json();
+  }).then(function(data) {
+    var works = data.works || [];
+    if (!works.length) {
+      results.innerHTML = '<p class="field-hint">No other books match.</p>';
+      return;
+    }
+    results.innerHTML = works.map(function(w) {
+      var checked = addToWorkState.selected[w.file_id] ? ' checked' : '';
+      return '<label class="merge-candidate"><input type="checkbox" value="' + w.file_id + '"' + checked + '>' +
+        ' <strong>' + mergeEsc(w.title || ('Work #' + w.work_id)) + '</strong>' +
+        ' <span class="field-hint">' + mergeEsc(w.author || '') + ' · ' + mergeEsc(w.formats.join(' / ')) + ' · ' +
+        mergeEsc(w.languages.map(function(l) { return l || 'unknown'; }).join(' / ')) + '</span></label>';
+    }).join('');
+  }).catch(function() {
+    results.innerHTML = '<p class="field-hint">Could not search the library.</p>';
+  });
+}
+
+function updateAddToWorkPreview() {
+  var ids = Object.keys(addToWorkState.selected).map(Number);
+  var preview = document.getElementById('add-to-work-preview');
+  if (!ids.length) {
+    preview.innerHTML = '';
+    return;
+  }
+  fetchMergePreview(ids, addToWorkState.workID).then(function(data) {
+    preview.innerHTML = mergePreviewHTML(data, 'add-target-preview');
+  }).catch(function(err) {
+    preview.innerHTML = '<p class="field-hint">' + mergeEsc(err.message || 'Could not preview.') + '</p>';
+  });
+}
+
+function confirmAddToWork() {
+  var ids = Object.keys(addToWorkState.selected).map(Number);
+  var flash = document.getElementById('add-to-work-flash');
+  if (!ids.length) {
+    if (flash) flash.textContent = 'Choose at least one book to add.';
+    return;
+  }
+  var workID = addToWorkState.workID;
+  postForm('/works/' + workID + '/add', new URLSearchParams({ids: ids.join(',')}), {
+    dialogId: 'add-to-work-dialog',
+    flashId: 'add-to-work-flash',
+    failMsg: 'Could not add the selected books.',
+    catchMsg: 'Add request failed.',
+    onOK: function() { window.location = '/works/' + workID; },
+    onErr: function(t) { if (flash) flash.textContent = t || 'Could not add the selected books.'; }
   });
 }
 
