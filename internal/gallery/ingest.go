@@ -22,6 +22,7 @@ import (
 	"bookbooru/internal/metadata"
 	"bookbooru/internal/models"
 	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/works"
 )
 
 // FolderPath returns "" for the root and outside it; the value is stored,
@@ -347,6 +348,9 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.File, ing
 	if err := ApplyBookTags(h, imgID, facts.bookTags); err != nil {
 		logx.Warnf("ingest: book tags for %q: %v", path, err)
 	}
+	if err := works.AttachBySidecar(h.DB, imgID, facts.workUID, facts.editionUID); err != nil {
+		logx.Warnf("ingest: attach work by sidecar %q: %v", path, err)
+	}
 
 	img := &models.File{
 		Phash:         phash,
@@ -424,6 +428,8 @@ type fileFacts struct {
 	manga         *models.MangaMetadata
 	bookMeta      *models.BookMetadata
 	bookTags      []book.Tag
+	workUID       string
+	editionUID    string
 	sd            *models.SDMetadata
 	comfy         *models.ComfyUIMetadata
 	sourceType    string
@@ -478,6 +484,8 @@ func deriveFileFacts(path, fileType, logCtx string) (fileFacts, error) {
 		}
 		f.bookTags = res.Meta.Tags
 		f.bookTags = appendFormatTag(f.bookTags, strings.ToLower(fileType))
+		f.workUID = res.Meta.WorkUID
+		f.editionUID = res.Meta.EditionUID
 	default:
 		f.width, f.height = stillDimensions(path, fileType)
 	}

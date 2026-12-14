@@ -287,3 +287,44 @@ func TestDetachFileAndEdition(t *testing.T) {
 		t.Fatalf("old work editions = %+v", old.Editions)
 	}
 }
+
+func TestAttachBySidecar(t *testing.T) {
+	database := newTestDB(t)
+	a := addBook(t, database, "epub", "Book", "Author", "ru")
+	b := addBook(t, database, "epub", "Book", "Author", "ru")
+	c := addBook(t, database, "epub", "Book EN", "Author", "en")
+	d := addBook(t, database, "epub", "Adopted", "Author", "fr")
+	wa, _ := ByFile(database, a)
+
+	// Same work+edition UID: group the second file under the first work.
+	if err := AttachBySidecar(database, b, wa.UID, wa.Editions[0].UID); err != nil {
+		t.Fatal(err)
+	}
+	wb, _ := ByFile(database, b)
+	if wb.ID != wa.ID {
+		t.Fatalf("b work = %d, want %d", wb.ID, wa.ID)
+	}
+	if len(wb.Files) != 2 || len(wb.Editions) != 1 {
+		t.Fatalf("after format attach: %+v", wb)
+	}
+	// Same work, new edition UID + language: translation edition keeps UID.
+	if err := AttachBySidecar(database, c, wa.UID, "edition-en"); err != nil {
+		t.Fatal(err)
+	}
+	wc, _ := ByFile(database, c)
+	if len(wc.Editions) != 2 {
+		t.Fatalf("editions after translation: %+v", wc.Editions)
+	}
+	en := wc.EditionForFile(c)
+	if en == nil || en.Language != "en" || en.UID != "edition-en" {
+		t.Fatalf("translation edition = %+v", en)
+	}
+	// Unknown work UID: adopt it on the current work.
+	if err := AttachBySidecar(database, d, "work-adopted", "edition-adopted"); err != nil {
+		t.Fatal(err)
+	}
+	wd, _ := ByFile(database, d)
+	if wd.UID != "work-adopted" || wd.Editions[0].UID != "edition-adopted" {
+		t.Fatalf("adopted work = %+v", wd)
+	}
+}

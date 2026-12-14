@@ -13,6 +13,7 @@ import (
 	"bookbooru/internal/db"
 	"bookbooru/internal/models"
 	"bookbooru/internal/shared/logx"
+	"bookbooru/internal/works"
 )
 
 type SyncResult struct {
@@ -782,6 +783,9 @@ func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeN
 	}
 	if err := ApplyBookTags(h, fileID, facts.bookTags); err != nil {
 		logx.Warnf("%s: book tags for %q: %v", logCtx, path, err)
+	}
+	if err := works.AttachBySidecar(h.DB, fileID, facts.workUID, facts.editionUID); err != nil {
+		logx.Warnf("%s: attach work by sidecar %q: %v", logCtx, path, err)
 	}
 	if oldSHA == newSHA {
 		logx.Infof("placeholder read: image id=%d at %q read from its file (%d bytes)", fileID, path, newSize)
