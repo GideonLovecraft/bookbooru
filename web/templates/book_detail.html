@@ -59,7 +59,9 @@
         <a class="btn-secondary" href="/books/{{.Image.ID}}/attach">Attach file</a>
         <span class="book-ghost-note">Not in library</span>
         {{else}}
-        <a class="btn-primary" href="/read/{{.Image.ID}}">{{if gt .ProgressPercent 0}}Continue reading{{else}}Start reading{{end}}</a>
+        <a class="btn-primary" href="/read/{{if .ReadFileID}}{{.ReadFileID}}{{else}}{{.Image.ID}}{{end}}">
+          {{if gt .ReadProgress 0}}Continue{{if .ReadLabel}} · {{.ReadLabel}}{{end}}{{else if .ReadLabel}}Read · {{.ReadLabel}}{{else}}Start reading{{end}}
+        </a>
         <a class="btn-secondary" href="/books/{{.Image.ID}}/edit">Edit metadata</a>
         <button type="button" class="btn-secondary" onclick="document.getElementById('book-place-dialog').showModal()">Rename / move</button>
         <a class="btn-secondary" target="_blank" rel="noopener"

@@ -18,6 +18,13 @@ func SetPrimary(database *db.DB, workID, fileID int64) error {
 		if exists == 0 {
 			return errors.New("file is not in this work")
 		}
+		var oldPrimary int64
+		_ = tx.QueryRow(`SELECT COALESCE(primary_file_id, 0) FROM works WHERE id = ?`, workID).Scan(&oldPrimary)
+		if oldPrimary != 0 && oldPrimary != fileID {
+			if err := carryCatalogTx(tx, oldPrimary, fileID); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(`UPDATE work_files SET is_primary = 0 WHERE work_id = ?`, workID); err != nil {
 			return err
 		}
@@ -85,6 +92,13 @@ func PrepareRemove(database *db.DB, workID, fileID int64) (int64, error) {
 			if err := moveBookAttachments(tx, target, fileID); err != nil {
 				return err
 			}
+			var oldPrimary int64
+			_ = tx.QueryRow(`SELECT COALESCE(primary_file_id, 0) FROM works WHERE id = ?`, workID).Scan(&oldPrimary)
+			if oldPrimary == fileID {
+				if err := copyBookMetadataTx(tx, fileID, target); err != nil {
+					return err
+				}
+			}
 		}
 		// Clear the removed file's flags first so partial unique indexes are
 		// free to promote a successor.
@@ -134,6 +148,32 @@ func PrepareRemove(database *db.DB, workID, fileID int64) (int64, error) {
 		return err
 	})
 	return target, err
+}
+
+// carryCatalogTx moves the work's tags, shelves, reviews and metadata row to
+// a new primary file. Attachments are unioned; the metadata row is copied so
+// the old primary keeps its own copy for a later detach.
+func carryCatalogTx(tx *sql.Tx, from, to int64) error {
+	if from == to {
+		return nil
+	}
+	if err := moveBookAttachments(tx, to, from); err != nil {
+		return err
+	}
+	return copyBookMetadataTx(tx, from, to)
+}
+
+func copyBookMetadataTx(tx *sql.Tx, from, to int64) error {
+	_, err := tx.Exec(
+		`INSERT OR REPLACE INTO book_metadata
+		 (image_id, title, author, book_type, series, series_index, language, summary,
+		  rating, warnings, category, status, words, chapters, kudos, hits, bookmarks,
+		  comments, published, updated, source, extra, year, characters)
+		 SELECT ?, title, author, book_type, series, series_index, language, summary,
+		        rating, warnings, category, status, words, chapters, kudos, hits, bookmarks,
+		        comments, published, updated, source, extra, year, characters
+		 FROM book_metadata WHERE image_id = ?`, to, from)
+	return err
 }
 
 // Verify a work file belongs to the given work.

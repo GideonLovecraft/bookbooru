@@ -267,6 +267,9 @@ type bookPageData struct {
 	Notice      string
 	SidebarURL  string
 	Work        *workPageView
+	ReadFileID  int64
+	ReadProgress int
+	ReadLabel   string
 }
 
 func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.Image, imageTags []models.ImageTag, collections []models.Collection, current ...*works.Work) {
@@ -307,11 +310,16 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	case "partial":
 		notice = "Converted to EPUB 3, but the original FB2 could not be removed."
 	}
+	wk := workOrNil(current)
+	readFileID, readProgress, readLabel := s.continueRead(wk, img.ID)
 	s.renderTemplate(w, "book_detail.html", bookPageData{
 		baseData:    s.base(r, "gallery", book.Title+" - "+s.booruName()),
 		Image:       *img,
 		Book:        *book,
-		Work:        s.buildWorkPageView(workOrNil(current)),
+		Work:        s.buildWorkPageView(wk),
+		ReadFileID:  readFileID,
+		ReadProgress: readProgress,
+		ReadLabel:   readLabel,
 		Tags:        imageTags,
 		Collections: collections,
 		AllShelves:  shelfNames,

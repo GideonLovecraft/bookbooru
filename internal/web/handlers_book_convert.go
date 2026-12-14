@@ -225,6 +225,10 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 	trashErr := s.trashOriginal(img, original)
 	if err := s.syncFileWorkTags(img.ID); err != nil {
 		logx.Warnf("converted book %d: format tag: %v", img.ID, err)
+	} else {
+		// Refresh the sidecar after the work's format/language tags are
+		// re-derived, so it never keeps a stale fb2 format tag.
+		s.writeBookSidecar(&newImg, *bm)
 	}
 	if trashErr != nil {
 		return false, nil

@@ -17,6 +17,7 @@ import (
 	"bookbooru/internal/models"
 	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/tags"
+	"bookbooru/internal/works"
 )
 
 type bookFormData struct {
@@ -250,6 +251,19 @@ func (s *Server) writeBookSidecar(img *models.Image, bm models.BookMetadata, for
 		Published:   bm.Published,
 		Updated:     bm.Updated,
 		Source:      bm.Source,
+	}
+	if wk, err := works.ByFile(s.db(), img.ID); err == nil && wk != nil {
+		meta.WorkUID = wk.UID
+		if e := wk.EditionForFile(img.ID); e != nil {
+			meta.EditionUID = e.UID
+			meta.IsOriginal = e.IsOriginal
+			meta.Translator = e.Translator
+			meta.Publisher = e.Publisher
+			meta.ISBN = e.ISBN
+			if e.Language != "" {
+				meta.Language = e.Language
+			}
+		}
 	}
 	override := ""
 	if len(formatOverride) > 0 {

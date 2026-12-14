@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
+	"bookbooru/internal/book"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/works"
 )
@@ -69,7 +71,33 @@ func (s *Server) workHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	_, imageTags, _ := s.tagSvc().GetImageTags(pf.FileID)
 	collections, _ := gallery.CollectionsForImage(s.db(), pf.FileID)
+	s.ensureWorkSidecars(wk)
 	s.renderBookPage(w, r, &pf.Image, imageTags, collections, wk)
+}
+
+// ensureWorkSidecars writes the work/edition UIDs and normalized tags to each
+// file's sidecar when it is missing or stale. It is a cheap no-op once the
+// sidecar already names the current work/edition.
+func (s *Server) ensureWorkSidecars(wk *works.Work) {
+	if wk == nil {
+		return
+	}
+	for i := range wk.Files {
+		f := &wk.Files[i]
+		if f.Image.IsGhost || f.Image.IsMissing || f.Image.CanonicalPath == "" {
+			continue
+		}
+		e := wk.EditionForFile(f.FileID)
+		side, _ := book.ReadSidecar(f.Image.CanonicalPath)
+		if e != nil && side.WorkUID == wk.UID && side.EditionUID == e.UID {
+			continue
+		}
+		bm, err := gallery.LoadBookMeta(s.db().Read, f.FileID)
+		if err != nil {
+			continue
+		}
+		s.writeBookSidecar(&f.Image, *bm)
+	}
 }
 
 func (s *Server) buildWorkPageView(wk *works.Work) *workPageView {
@@ -138,4 +166,36 @@ func (s *Server) workIDForFile(fileID int64) int64 {
 		return 0
 	}
 	return id
+}
+
+// continueRead picks the file "Continue" opens: the last-read non-ghost file
+// of the work, then the work default, then the fallback file.
+func (s *Server) continueRead(wk *works.Work, fallback int64) (fileID int64, percent int, label string) {
+	if wk == nil {
+		return fallback, 0, ""
+	}
+	var format, lang string
+	var pct float64
+	err := s.db().Read.QueryRow(
+		`SELECT wf.file_id, wf.format, e.language, COALESCE(bp.percent, 0)
+		 FROM work_files wf
+		 JOIN images i ON i.id = wf.file_id AND i.is_ghost = 0
+		 JOIN editions e ON e.id = wf.edition_id
+		 LEFT JOIN book_history bh ON bh.image_id = wf.file_id
+		 LEFT JOIN book_progress bp ON bp.image_id = wf.file_id
+		 WHERE wf.work_id = ?
+		 ORDER BY bh.opened_at IS NULL, bh.opened_at DESC, wf.is_primary DESC, wf.file_id
+		 LIMIT 1`, wk.ID,
+	).Scan(&fileID, &format, &lang, &pct)
+	if err != nil || fileID == 0 {
+		return fallback, 0, ""
+	}
+	parts := make([]string, 0, 2)
+	if lang != "" {
+		parts = append(parts, bookLanguageLabel(lang))
+	}
+	if format != "" {
+		parts = append(parts, strings.ToUpper(format))
+	}
+	return fileID, int(pct*100 + 0.5), strings.Join(parts, " · ")
 }

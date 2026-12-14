@@ -43,6 +43,14 @@ func (t *Tag) UnmarshalJSON(b []byte) error {
 // Metadata is the format-independent book record.
 type Metadata struct {
 	ID          int64          `json:"id,omitempty"`
+	// Work/Edition identity for the Work/Edition/File model. A sidecar with
+	// UIDs lets export/import and the loader regroup formats and translations.
+	WorkUID     string         `json:"work_uid,omitempty"`
+	EditionUID  string         `json:"edition_uid,omitempty"`
+	IsOriginal  bool           `json:"is_original,omitempty"`
+	Translator  string         `json:"translator,omitempty"`
+	Publisher   string         `json:"publisher,omitempty"`
+	ISBN        string         `json:"isbn,omitempty"`
 	Title       string         `json:"title,omitempty"`
 	Author      string         `json:"author,omitempty"`
 	Type        string         `json:"type,omitempty"`
@@ -136,6 +144,14 @@ func Merge(base, over Metadata) Metadata {
 		}
 	}
 	setString(&out.Title, over.Title)
+	setString(&out.WorkUID, over.WorkUID)
+	setString(&out.EditionUID, over.EditionUID)
+	setString(&out.Translator, over.Translator)
+	setString(&out.Publisher, over.Publisher)
+	setString(&out.ISBN, over.ISBN)
+	if over.IsOriginal {
+		out.IsOriginal = true
+	}
 	setString(&out.Author, over.Author)
 	setString(&out.Type, over.Type)
 	setString(&out.Series, over.Series)
