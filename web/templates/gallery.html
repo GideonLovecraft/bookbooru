@@ -93,6 +93,7 @@
       <button type="button" onclick="openBatchCollectionDialog('selection')" title="Set shelf">Shelf</button>
       <button type="button" id="batch-download" onclick="openBatchDownloadDialog('selection')">Download</button>
       <button type="button" id="batch-convert" onclick="openBatchConvertDialog()" title="Convert selected FB2 books to EPUB 3">Convert FB2</button>
+      <button type="button" id="batch-merge" onclick="mergeSelectedWorks()" title="Merge selected books into one work: first selected is the target; same language becomes formats/copies, different language becomes editions">Merge works</button>
       {{if gt (len .Galleries) 1}}<button type="button" id="batch-transfer" onclick="openBatchTransferDialog('selection')">Transfer</button>{{end}}
       <button type="button" onclick="openBatchPlaceDialog('selection')">Rename / move</button>
     </span>

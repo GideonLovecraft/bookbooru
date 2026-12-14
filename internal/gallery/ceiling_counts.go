@@ -25,7 +25,8 @@ func scalarCountUnder(database *db.DB, baseWhere string, ceiling RankCeiling) (i
 	where, args := ceiling.and("i")
 	var n int
 	if err := database.Read.QueryRow(
-		`SELECT COUNT(*) FROM images i WHERE `+baseWhere+where, args...,
+		`SELECT COUNT(*) FROM images i WHERE `+baseWhere+where+
+			` AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`, args...,
 	).Scan(&n); err != nil {
 		return 0, err
 	}

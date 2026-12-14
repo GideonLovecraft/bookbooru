@@ -133,7 +133,8 @@ func (s *Server) tagDetailHandler(w http.ResponseWriter, r *http.Request) {
 		// would temp-sort. CROSS JOIN keeps images from driving the plan.
 		recentQ := `SELECT it.image_id FROM image_tags it INDEXED BY idx_image_tags_tag_image
 			 CROSS JOIN images i ON i.id = it.image_id
-			 WHERE it.tag_id = ? AND i.is_missing = 0`
+			 WHERE it.tag_id = ? AND i.is_missing = 0
+			   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`
 		recentArgs := []any{id}
 		if where, wargs := resolveCeiling(r, s.active()).WhereOne("i.id"); where != "" {
 			recentQ += ` AND ` + where

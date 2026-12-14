@@ -16,6 +16,13 @@ import (
 // fastTagTotal answers exactly or with an upper bound, never under: an
 // over-count only leaves empty trailing pages.
 func fastTagTotal(src Source, expr Expr) (int, bool) {
+	// Fast totals count image rows. Once a work has more than one file, those
+	// counts would include secondary formats/copies; fall back to the exact
+	// primary-filtered query instead of patching every fast path.
+	var secondary bool
+	if err := src.DB.Read.QueryRow(`SELECT EXISTS (SELECT 1 FROM work_files WHERE is_primary = 0)`).Scan(&secondary); err != nil || secondary {
+		return 0, false
+	}
 	if n, ok := fastCountCeiling(src, expr); ok {
 		return n, true
 	}

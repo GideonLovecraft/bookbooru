@@ -35,3 +35,9 @@ coverage.out
 
 # Windows locked-build backup
 *.exe~
+
+# Local test/demo console builds
+/bookbooru-test.exe
+/bookbooru.new.exe
+/bookbooru-demo*.exe
+

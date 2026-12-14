@@ -41,6 +41,7 @@ func (s *Server) taxonomyPage(field, kind, heading, active string) (taxonomyPage
 	query := `SELECT bm.` + field + `, COUNT(*)
 	          FROM book_metadata bm JOIN images i ON i.id = bm.image_id
 	          WHERE TRIM(bm.` + field + `) <> '' AND i.is_missing = 0
+	            AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 	          GROUP BY bm.` + field + ` COLLATE NOCASE
 	          ORDER BY COUNT(*) DESC, bm.` + field + ` COLLATE NOCASE
 	          LIMIT 1000`
@@ -103,6 +104,7 @@ func (s *Server) taxonomyBooks(w http.ResponseWriter, r *http.Request, field, ki
 	query := `SELECT ` + models.ImageRowColumns + `
 	          FROM book_metadata bm JOIN images i ON i.id = bm.image_id
 	          WHERE bm.` + field + ` = ? COLLATE NOCASE AND i.is_missing = 0
+	            AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 	          ORDER BY ` + order + ` LIMIT 1000`
 	books, err := db.QueryAll(cx.DB.Read, func(rows *sql.Rows) (models.Image, error) {
 		return models.ScanImageRow(rows)

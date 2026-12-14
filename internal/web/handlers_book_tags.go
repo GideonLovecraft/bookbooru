@@ -10,6 +10,7 @@ import (
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/models"
 	"bookbooru/internal/tags"
+	"bookbooru/internal/works"
 )
 
 var yearRe = regexp.MustCompile(`(?:^|\D)((?:19|20)\d{2})(?:\D|$)`)
@@ -28,47 +29,96 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 
 var bookFormatTags = []string{"epub", "pdf", "fb2", "html"}
 
-// setBookFormatTag keeps exactly one format tag on a book: it drops the other
-// known format tags and ensures the current one is present.
-func (s *Server) setBookFormatTag(id int64, format string) error {
-	_, imageTags, err := s.tagSvc().GetImageTags(id)
+// syncWorkDerivedTags derives the work's format and language tags from its
+// files/editions. They are real booru tags on the work's primary file: the
+// union of every format and every language.
+func (s *Server) syncWorkDerivedTags(workID int64) error {
+	if workID == 0 {
+		return nil
+	}
+	wk, err := works.ByID(s.db(), workID)
 	if err != nil {
 		return err
 	}
-	format = strings.ToLower(strings.TrimSpace(format))
-	var remove []int64
-	for _, t := range imageTags {
-		if !strings.EqualFold(t.Category, "general") {
+	pf := wk.PrimaryFile()
+	if pf == nil {
+		return nil
+	}
+	formats := map[string]string{}
+	for _, f := range wk.Files {
+		if f.Format == "" {
 			continue
 		}
-		for _, f := range bookFormatTags {
-			if strings.EqualFold(t.TagName, f) && !strings.EqualFold(f, format) {
+		v := strings.ToLower(strings.TrimSpace(f.Format))
+		formats[v] = v
+	}
+	languages := map[string]string{}
+	for _, e := range wk.Editions {
+		v := strings.ToLower(strings.TrimSpace(e.Language))
+		if v != "" {
+			languages[v] = v
+		}
+	}
+	_, imageTags, err := s.tagSvc().GetImageTags(pf.FileID)
+	if err != nil {
+		return err
+	}
+	var remove []int64
+	for _, t := range imageTags {
+		if strings.EqualFold(t.Category, "general") {
+			for _, f := range bookFormatTags {
+				if strings.EqualFold(t.TagName, f) {
+					if _, ok := formats[strings.ToLower(f)]; !ok {
+						remove = append(remove, t.TagID)
+					}
+					break
+				}
+			}
+		}
+		if strings.EqualFold(t.Category, "language") {
+			if _, ok := languages[strings.ToLower(strings.TrimSpace(t.TagName))]; !ok {
 				remove = append(remove, t.TagID)
-				break
 			}
 		}
 	}
 	if len(remove) > 0 {
-		if err := s.tagSvc().RemoveTagsFromOneImage(id, remove); err != nil {
+		if err := s.tagSvc().RemoveTagsFromOneImage(pf.FileID, remove); err != nil {
 			return err
 		}
 	}
-	if format == "" {
+	add := func(catName string, names map[string]string) error {
+		if len(names) == 0 {
+			return nil
+		}
+		var catID int64
+		if err := s.db().Read.QueryRow(`SELECT id FROM tag_categories WHERE name = ?`, catName).Scan(&catID); err != nil {
+			return err
+		}
+		var ids []int64
+		for _, name := range names {
+			tag, err := s.tagSvc().GetOrCreateTagFrom(name, catID, models.TagSourceBook)
+			if err != nil {
+				return err
+			}
+			if tag != nil {
+				ids = append(ids, tag.ID)
+			}
+		}
+		if len(ids) > 0 {
+			_, err := s.tagSvc().AddTagsToOneImage(pf.FileID, ids, models.TagSourceBook)
+			return err
+		}
 		return nil
 	}
-	var catID int64
-	if err := s.db().Read.QueryRow(`SELECT id FROM tag_categories WHERE name = 'general'`).Scan(&catID); err != nil {
+	if err := add("general", formats); err != nil {
 		return err
 	}
-	tag, err := s.tagSvc().GetOrCreateTagFrom(format, catID, models.TagSourceBook)
-	if err != nil {
-		return err
-	}
-	if tag == nil {
-		return nil
-	}
-	_, err = s.tagSvc().AddTagsToOneImage(id, []int64{tag.ID}, models.TagSourceBook)
-	return err
+	return add("language", languages)
+}
+
+// syncFileWorkTags resolves a file to its work and refreshes derived tags.
+func (s *Server) syncFileWorkTags(fileID int64) error {
+	return s.syncWorkDerivedTags(s.workIDForFile(fileID))
 }
 
 func (s *Server) generateBookTags(id int64) error {
@@ -105,9 +155,6 @@ func (s *Server) generateBookTags(id int64) error {
 	if bm.Rating != "" {
 		add(bm.Rating, "rating")
 	}
-	if bm.Language != "" {
-		add(bm.Language, "language")
-	}
 	year := strings.TrimSpace(bm.Year)
 	if year == "" {
 		if m := yearRe.FindStringSubmatch(bm.Published); m != nil {
@@ -134,7 +181,8 @@ func (s *Server) generateBookTags(id int64) error {
 			_, _ = s.tagSvc().AddTagsToOneImage(id, []int64{tag.ID}, "")
 		}
 	}
-	return s.setBookFormatTag(id, img.FileType)
+	_ = img
+	return s.syncFileWorkTags(id)
 }
 
 func (s *Server) batchBookGenerateTags(w http.ResponseWriter, r *http.Request) {

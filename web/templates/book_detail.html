@@ -79,8 +79,8 @@
             {{if .Image.IsFavorited}}♥ Favorited{{else}}♡ Favorite{{end}}
           </button>
         </form>
-        <form method="post" action="/books/{{.Image.ID}}/delete"
-              onsubmit="return confirm('Delete this book from the library and permanently delete its file? This cannot be undone.')">
+        <form method="post" action="{{if .Work}}/works/{{.Work.ID}}/delete{{else}}/books/{{.Image.ID}}/delete{{end}}"
+              onsubmit="return confirm('Delete this book from the library and permanently delete its files? This cannot be undone.')">
           <button type="submit" class="btn-secondary book-delete-btn">{{if .Image.IsGhost}}Delete ghost{{else}}Delete book{{end}}</button>
         </form>
         <form hx-post="/books/{{.Image.ID}}/inbox" hx-target="#book-inbox" hx-swap="outerHTML">
@@ -92,6 +92,56 @@
 
     </div>
   </div>
+
+  {{if .Work}}
+  <section class="book-section work-formats" id="formats">
+    <h2>Editions &amp; formats</h2>
+    <div class="work-editions">
+      {{range .Work.Editions}}
+      <div class="work-edition{{if .IsSelected}} selected{{end}}">
+        <div class="work-edition-head">
+          <strong>{{if .Language}}{{bookLanguageLabel .Language}}{{else}}Unknown language{{end}}</strong>
+          {{if .IsOriginal}}<span class="work-badge">original</span>{{end}}
+          {{if .Translator}}<span class="work-edition-meta">translated by {{.Translator}}</span>{{end}}
+          {{if .Publisher}}<span class="work-edition-meta">{{.Publisher}}{{if .Year}} · {{.Year}}{{end}}</span>{{else if .Year}}<span class="work-edition-meta">{{.Year}}</span>{{end}}
+          {{if .Progress}}<span class="work-edition-meta">{{.Progress}}% read</span>{{end}}
+        </div>
+        <div class="work-file-list">
+          {{range .Files}}
+          <div class="work-file-row">
+            <span class="work-format">{{if .Format}}{{.Format}}{{else}}Ghost{{end}}</span>
+            {{if .IsPrimary}}<span class="work-badge">default</span>{{end}}
+            {{if and (not .IsFormatPrimary) .Format}}<span class="work-badge work-badge-copy">copy</span>{{end}}
+            <span class="work-file-meta">{{if .Words}}{{wordCount .Words}}{{else}}{{humanBytes .FileSize}}{{end}}{{if .Progress}} · {{.Progress}}%{{end}}{{if .IsMissing}} · missing{{end}}</span>
+            {{if not .IsGhost}}<a class="work-read" href="/read/{{.FileID}}">Read</a>{{end}}
+            {{if not .IsPrimary}}
+            <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/primary" class="work-file-action">
+              <button type="submit" title="Make this the work's default file">Set default</button>
+            </form>
+            {{end}}
+            {{if and (not .IsFormatPrimary) .Format}}
+            <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/format-main" class="work-file-action">
+              <button type="submit" title="Make this the main file for its format">Set main</button>
+            </form>
+            {{end}}
+            <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/remove" class="work-file-action"
+                  onsubmit="return confirm('Permanently remove this file?{{if eq $.Work.FileCount 1}} It is the last file, so the work will be deleted too.{{end}}')">
+              <button type="submit" class="btn-link-danger" title="Permanently delete this file">Remove</button>
+            </form>
+            {{if eq $.Work.FileCount 1}}
+            <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/remove" class="work-file-action">
+              <input type="hidden" name="keep_ghost" value="1">
+              <button type="submit" title="Delete the bytes but keep metadata/tags/reviews as a ghost book">Keep ghost</button>
+            </form>
+            {{end}}
+          </div>
+          {{end}}
+        </div>
+      </div>
+      {{end}}
+    </div>
+  </section>
+  {{end}}
 
   <section class="book-section book-tag-add-section">
     <h2>Tags</h2>

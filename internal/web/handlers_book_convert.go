@@ -223,7 +223,7 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 	_, _ = gallery.RecomputeAndStorePhash(context.Background(), s.db(), img.ID, s.thumbnailsPath())
 	_ = os.Remove(stage)
 	trashErr := s.trashOriginal(img, original)
-	if err := s.setBookFormatTag(img.ID, "epub"); err != nil {
+	if err := s.syncFileWorkTags(img.ID); err != nil {
 		logx.Warnf("converted book %d: format tag: %v", img.ID, err)
 	}
 	if trashErr != nil {

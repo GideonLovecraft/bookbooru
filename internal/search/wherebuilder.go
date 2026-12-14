@@ -25,14 +25,22 @@ import (
 	"bookbooru/internal/upgrade"
 )
 
+// primaryBook restricts catalog/search/tag lists to the file that carries the
+// Work's metadata and tags. Secondary format/copy rows stay reachable through
+// their work page, never as duplicate library entries.
+const primaryBook = "EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)"
+
 func andDefaultVisible(where string, hasMissingFilter bool) string {
 	if hasMissingFilter {
-		return where
+		if where == "" {
+			return primaryBook
+		}
+		return where + " AND " + primaryBook
 	}
 	if where == "" {
-		return "i.is_missing = 0"
+		return "i.is_missing = 0 AND " + primaryBook
 	}
-	return where + " AND i.is_missing = 0"
+	return where + " AND i.is_missing = 0 AND " + primaryBook
 }
 
 // '0' sorts right after '/', so [val+"/", val+"0") holds exactly the

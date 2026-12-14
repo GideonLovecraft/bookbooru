@@ -541,6 +541,7 @@ func Bootstrap(db *DB) error {
 		b.exec("analyze images", `ANALYZE images`)
 	}
 	b.exec("pragma optimize", `PRAGMA optimize`)
+	ensureWorkModel(b)
 	return b.err
 }
 
@@ -810,4 +811,3 @@ func (b *bootstrapper) backfillIfFreshTable(table, createSQL, backfillSQL, backf
 		b.execTx(backfillLabel, createSQL+";\n"+backfillSQL)
 	}
 }
-

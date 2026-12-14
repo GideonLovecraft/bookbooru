@@ -3387,6 +3387,22 @@ function batchGenerateBookTags() {
   });
 }
 
+function mergeSelectedWorks() {
+  var scope = selectAllMatching ? 'search' : 'selection';
+  if (scope !== 'selection') {
+    showUnansweredNotice('Merge works needs selected books, not a search scope.');
+    return;
+  }
+  var scoped = selectionScopeIds();
+  if (!scoped) return;
+  if (!confirm('Merge the selected books into the first selected book\'s work?\n\nSame language -> formats/copies. Different language -> editions. Tags, shelves and reviews move to the target; files and reading progress stay.\n\nThis cannot be undone except by removing files or merging again.')) return;
+  var parts = ['scope=selection'].concat(scoped);
+  postForm('/internal/batch-merge-works', new URLSearchParams(parts.join('&')), {
+    failMsg: 'Merge failed.',
+    onOK: function() { armGalleryReload(); clearSelection(); }
+  });
+}
+
 function confirmBatchSimple(prefix, endpoint, extraParams, failMsg, consumesScope) {
   var scope = document.getElementById(prefix + '-scope').value;
   var flashId = prefix + '-flash';

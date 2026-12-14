@@ -70,6 +70,7 @@ func (s *Server) batchDelete(w http.ResponseWriter, r *http.Request) {
 		flashStatus(w, http.StatusInternalServerError, "Could not load the selected images.")
 		return
 	}
+	known = s.expandToWorkFiles(known)
 	s.startIDsJob(w, models.JobTypeDelete, known, s.runBulkDelete)
 }
 
@@ -81,7 +82,43 @@ func (s *Server) deleteSearchPost(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	ids = s.expandToWorkFiles(ids)
 	s.startIDsJob(w, models.JobTypeDelete, ids, s.runBulkDelete)
+}
+
+// expandToWorkFiles turns selected library cards (primary files) into every
+// file of their works, so deleting a book never leaves a format/copy behind as
+// a stray work.
+func (s *Server) expandToWorkFiles(ids []int64) []int64 {
+	seen := map[int64]bool{}
+	out := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		var workID int64
+		if err := s.db().Read.QueryRow(`SELECT work_id FROM work_files WHERE file_id = ?`, id).Scan(&workID); err != nil {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+			continue
+		}
+		rows, err := s.db().Read.Query(`SELECT file_id FROM work_files WHERE work_id = ?`, workID)
+		if err != nil {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+			continue
+		}
+		for rows.Next() {
+			var fid int64
+			if rows.Scan(&fid) == nil && !seen[fid] {
+				seen[fid] = true
+				out = append(out, fid)
+			}
+		}
+		_ = rows.Close()
+	}
+	return out
 }
 
 func (s *Server) runBulkDelete(ids []int64) {

@@ -21,6 +21,7 @@ import (
 	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/shared/webui"
 	"bookbooru/internal/tagger"
+	"bookbooru/internal/works"
 )
 
 // The render waits on Back's page; past this it keeps the page in the URL.
@@ -214,9 +215,18 @@ func (s *Server) detailHandler(w http.ResponseWriter, r *http.Request) {
 		s.notFoundHandler(w, r)
 		return
 	}
-	_, imageTags, _ := s.tagSvc().GetImageTags(id)
-	collections, _ := gallery.CollectionsForImage(s.db(), id)
-	s.renderBookPage(w, r, img, imageTags, collections)
+	workID := s.workIDForFile(id)
+	if workID == 0 {
+		// Legacy rows cannot exist for long in a book-only library; keep the
+		// old page usable until the migration has run.
+		s.notFoundHandler(w, r)
+		return
+	}
+	target := fmt.Sprintf("/works/%d", workID)
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 type relatedBook struct {
@@ -256,9 +266,10 @@ type bookPageData struct {
 	CoverNotice     string
 	Notice      string
 	SidebarURL  string
+	Work        *workPageView
 }
 
-func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.Image, imageTags []models.ImageTag, collections []models.Collection) {
+func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.Image, imageTags []models.ImageTag, collections []models.Collection, current ...*works.Work) {
 	book, err := gallery.LoadBookMeta(s.db().Read, img.ID)
 	if err != nil {
 		book = &models.BookMetadata{
@@ -300,6 +311,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		baseData:    s.base(r, "gallery", book.Title+" - "+s.booruName()),
 		Image:       *img,
 		Book:        *book,
+		Work:        s.buildWorkPageView(workOrNil(current)),
 		Tags:        imageTags,
 		Collections: collections,
 		AllShelves:  shelfNames,
@@ -316,6 +328,13 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		Notice:      notice,
 		SidebarURL:  buildSidebarURL("", []int64{img.ID}) + "&book=1",
 	})
+}
+
+func workOrNil(current []*works.Work) *works.Work {
+	if len(current) > 0 {
+		return current[0]
+	}
+	return nil
 }
 
 func (s *Server) bookBookmarks(id int64) []bookBookmark {
@@ -360,18 +379,21 @@ func (s *Server) relatedBooks(field, value string, exclude int64) []relatedBook 
 		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
 		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
 		         WHERE bm.image_id <> ? AND i.is_missing = 0 AND bm.author = ? COLLATE NOCASE
+		           AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 		         ORDER BY bm.series_index, bm.title LIMIT 6`
 	case "series":
 		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type,
 		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
 		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
 		         WHERE bm.image_id <> ? AND i.is_missing = 0 AND bm.series = ? COLLATE NOCASE
+		           AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 		         ORDER BY bm.series_index, bm.title LIMIT 6`
 	case "year":
 		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type,
 		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
 		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
 		         WHERE bm.image_id <> ? AND i.is_missing = 0
+		           AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 		           AND COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4)) = ?
 		         ORDER BY bm.title LIMIT 6`
 	default:

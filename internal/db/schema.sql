@@ -538,5 +538,63 @@ CREATE INDEX IF NOT EXISTS idx_book_annotations_image ON book_annotations(image_
 CREATE INDEX IF NOT EXISTS idx_book_reviews_image     ON book_reviews(image_id);
 CREATE INDEX IF NOT EXISTS idx_collection_items_image ON collection_items(image_id);
 
+-- Work / Edition / File model. A Work is the book object; an Edition is one
+-- language of it; a File is one concrete format/copy (an images row). The
+-- primary file carries work metadata and tags for now.
+CREATE TABLE IF NOT EXISTS works (
+    id                INTEGER PRIMARY KEY,
+    uid               TEXT    NOT NULL UNIQUE,
+    -- NULL only while a deletion promotes another file.
+    primary_file_id   INTEGER UNIQUE REFERENCES images(id) ON DELETE SET NULL,
+    original_language TEXT    NOT NULL DEFAULT '',
+    created_at        TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    updated_at        TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+CREATE TABLE IF NOT EXISTS editions (
+    id            INTEGER PRIMARY KEY,
+    uid           TEXT    NOT NULL UNIQUE,
+    work_id       INTEGER NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+    language      TEXT    NOT NULL DEFAULT '',
+    title_override TEXT   NOT NULL DEFAULT '',
+    author_override TEXT  NOT NULL DEFAULT '',
+    translator    TEXT    NOT NULL DEFAULT '',
+    publisher     TEXT    NOT NULL DEFAULT '',
+    year          TEXT    NOT NULL DEFAULT '',
+    isbn          TEXT    NOT NULL DEFAULT '',
+    is_original   INTEGER NOT NULL DEFAULT 0,
+    position      INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    updated_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    UNIQUE(work_id, language)
+);
+
+CREATE TABLE IF NOT EXISTS work_files (
+    file_id           INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    work_id           INTEGER NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+    edition_id        INTEGER NOT NULL REFERENCES editions(id) ON DELETE CASCADE,
+    is_primary        INTEGER NOT NULL DEFAULT 0,
+    is_format_primary INTEGER NOT NULL DEFAULT 0,
+    format            TEXT    NOT NULL DEFAULT '',
+    words             INTEGER NOT NULL DEFAULT 0,
+    characters        INTEGER NOT NULL DEFAULT 0,
+    chapters          TEXT    NOT NULL DEFAULT '',
+    created_at        TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_work_files_one_primary
+    ON work_files(work_id) WHERE is_primary = 1;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_work_files_one_format_primary
+    ON work_files(edition_id, format) WHERE is_format_primary = 1;
+CREATE INDEX IF NOT EXISTS idx_work_files_work    ON work_files(work_id);
+CREATE INDEX IF NOT EXISTS idx_work_files_edition ON work_files(edition_id);
+CREATE INDEX IF NOT EXISTS idx_editions_work      ON editions(work_id);
+
+CREATE TABLE IF NOT EXISTS edition_progress (
+    edition_id   INTEGER PRIMARY KEY REFERENCES editions(id) ON DELETE CASCADE,
+    last_file_id INTEGER REFERENCES images(id) ON DELETE SET NULL,
+    percent      REAL    NOT NULL DEFAULT 0,
+    finished     INTEGER NOT NULL DEFAULT 0,
+    updated_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
 
 

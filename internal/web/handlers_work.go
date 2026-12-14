@@ -1,0 +1,141 @@
+package web
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"bookbooru/internal/gallery"
+	"bookbooru/internal/works"
+)
+
+// Work page views. The Work is the book object; its editions are languages
+// and its files are formats/copies.
+type workPageView struct {
+	ID               int64
+	OriginalLanguage string
+	FileCount        int
+	Editions         []workEditionView
+}
+
+type workEditionView struct {
+	ID          int64
+	Language    string
+	Label       string
+	IsOriginal  bool
+	IsSelected  bool
+	Translator  string
+	Publisher   string
+	Year        string
+	ISBN        string
+	Progress    int
+	Files       []workFileView
+}
+
+type workFileView struct {
+	FileID          int64
+	Format          string
+	IsPrimary       bool
+	IsFormatPrimary bool
+	IsGhost         bool
+	IsMissing       bool
+	Words           int64
+	Characters      int64
+	FileSize        int64
+	Progress        int
+	IsCurrent       bool
+}
+
+func (s *Server) workHandler(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.notFoundHandler(w, r)
+		return
+	}
+	wk, err := works.ByID(s.db(), id)
+	if errors.Is(err, works.ErrNotFound) {
+		s.notFoundHandler(w, r)
+		return
+	}
+	if err != nil {
+		s.notFoundHandler(w, r)
+		return
+	}
+	pf := wk.PrimaryFile()
+	if pf == nil || pf.FileID == 0 {
+		s.notFoundHandler(w, r)
+		return
+	}
+	_, imageTags, _ := s.tagSvc().GetImageTags(pf.FileID)
+	collections, _ := gallery.CollectionsForImage(s.db(), pf.FileID)
+	s.renderBookPage(w, r, &pf.Image, imageTags, collections, wk)
+}
+
+func (s *Server) buildWorkPageView(wk *works.Work) *workPageView {
+	if wk == nil {
+		return nil
+	}
+	v := &workPageView{ID: wk.ID, OriginalLanguage: wk.OriginalLanguage}
+	v.FileCount = len(wk.Files)
+	progress := map[int64]int{}
+	rows, err := s.db().Read.Query(`SELECT edition_id, percent FROM edition_progress`)
+	if err == nil {
+		for rows.Next() {
+			var id int64
+			var pct float64
+			if rows.Scan(&id, &pct) == nil {
+				progress[id] = int(pct*100 + 0.5)
+			}
+		}
+		_ = rows.Close()
+	}
+	fileProgress := map[int64]int{}
+	frows, err := s.db().Read.Query(`SELECT image_id, percent FROM book_progress`)
+	if err == nil {
+		for frows.Next() {
+			var id int64
+			var pct float64
+			if frows.Scan(&id, &pct) == nil {
+				fileProgress[id] = int(pct*100 + 0.5)
+			}
+		}
+		_ = frows.Close()
+	}
+	primaryEdition := int64(0)
+	if pf := wk.PrimaryFile(); pf != nil {
+		primaryEdition = pf.EditionID
+	}
+	for _, e := range wk.Editions {
+		ev := workEditionView{
+			ID: e.ID, Language: e.Language, IsOriginal: e.IsOriginal,
+			IsSelected: e.ID == primaryEdition,
+			Translator: e.Translator, Publisher: e.Publisher, Year: e.Year, ISBN: e.ISBN,
+			Progress: progress[e.ID],
+		}
+		for _, f := range wk.Files {
+			if f.EditionID != e.ID {
+				continue
+			}
+			ev.Files = append(ev.Files, workFileView{
+				FileID: f.FileID, Format: f.Format, IsPrimary: f.IsPrimary,
+				IsFormatPrimary: f.IsFormatPrimary, IsGhost: f.Image.IsGhost,
+				IsMissing: f.Image.IsMissing, Words: f.Words, Characters: f.Characters,
+				FileSize: f.Image.FileSize,
+				Progress: fileProgress[f.FileID], IsCurrent: f.FileID == wk.PrimaryFileID,
+			})
+		}
+		v.Editions = append(v.Editions, ev)
+	}
+	return v
+}
+
+// workIDForFile maps a book file to its work ID; 0 means no work row (legacy).
+func (s *Server) workIDForFile(fileID int64) int64 {
+	var id int64
+	err := s.db().Read.QueryRow(`SELECT work_id FROM work_files WHERE file_id = ?`, fileID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) || err != nil {
+		return 0
+	}
+	return id
+}

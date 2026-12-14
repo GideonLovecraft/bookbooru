@@ -62,6 +62,7 @@ func (c *Tallies) UntaggedVisibleCount() (int, bool) {
 	return c.cachedCount(&c.untaggedVisible, &c.gen,
 		`SELECT COUNT(*) FROM images i
 		 WHERE is_missing = 0 AND `+UntaggedBound+`
+		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 		   AND NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.image_id = i.id
 		                    AND it.tagger_name IS NOT '`+models.TagSourceBookbooru+`')`)
 }
@@ -82,7 +83,9 @@ func (c *Tallies) heldCount(slot *atomic.Pointer[stampedCount]) (int, bool) {
 }
 
 func (c *Tallies) VisibleCount() (int, bool) {
-	return c.cachedCount(&c.visibleCount, &c.gen, `SELECT COUNT(*) FROM images WHERE is_missing = 0`)
+	return c.cachedCount(&c.visibleCount, &c.gen,
+		`SELECT COUNT(*) FROM images i WHERE i.is_missing = 0
+		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`)
 }
 
 const AutoTagged = `(EXISTS (SELECT 1 FROM image_tags it WHERE it.image_id = i.id AND it.is_auto = 1)
@@ -92,11 +95,14 @@ const AutoTagged = `(EXISTS (SELECT 1 FROM image_tags it WHERE it.image_id = i.i
 
 func (c *Tallies) AutoUntaggedVisibleCount() (int, bool) {
 	return c.cachedCount(&c.autoUntaggedVisible, &c.gen,
-		`SELECT COUNT(*) FROM images i WHERE is_missing = 0 AND NOT `+AutoTagged)
+		`SELECT COUNT(*) FROM images i WHERE is_missing = 0
+		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id) AND NOT `+AutoTagged)
 }
 
 func (c *Tallies) InboxCount() (int, bool) {
-	return c.cachedCount(&c.inboxCount, &c.gen, `SELECT COUNT(*) FROM images WHERE is_missing = 0 AND is_inbox = 1`)
+	return c.cachedCount(&c.inboxCount, &c.gen,
+		`SELECT COUNT(*) FROM images i WHERE i.is_missing = 0 AND i.is_inbox = 1
+		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`)
 }
 
 // TagCount is stamped with tags_version, read before the count, so a tag
@@ -122,7 +128,9 @@ func (c *Tallies) CollectionsCount() (int, bool) {
 }
 
 func (c *Tallies) PhashMissing() (int, bool) {
-	return c.cachedCount(&c.phashMissing, &c.phashGen, `SELECT COUNT(*) FROM images WHERE phash IS NULL AND is_missing = 0`)
+	return c.cachedCount(&c.phashMissing, &c.phashGen,
+		`SELECT COUNT(*) FROM images i WHERE i.phash IS NULL AND i.is_missing = 0
+		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`)
 }
 
 // InvalidatePhashMissing is for phash writes that leave image membership
