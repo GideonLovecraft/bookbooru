@@ -142,23 +142,57 @@ Invariants:
 - ghost books remain file rows with `is_ghost = 1`; they are placeholder files in an edition.
   Attaching a real file fills that row, preserving the ID. This keeps existing ghost workflows.
 
-### 3.4 Tags
+### 3.4 Tag system — first-class, not simplified
 
-- Move tag ownership from the old file tags (`image_tags`, replaced by `work_tags`) to the work
-  (same columns: source, auto, implied, stale, confidence).
-- Work tags are the single user-facing tag set for the book. Merging works unions the tag sets.
-- **Format tags** (`epub`, `pdf`, `fb2`, `html`) are derived: the work has the union of formats
-  of its files. They are not stored in sidecars and not permanently trusted from old rows.
-- **Language tags** are derived from the editions' languages (plus the work's original
-  language); they are not stored in sidecars.
-- The names `epub`, `pdf`, `fb2`, `html` are reserved as format tags. Manual additions are
-  normalized by the same sync; a work with another PDF keeps `pdf`.
-- `bookGenerateTags` becomes work-level: author, series, booktype, status, rating, year,
-  language(s), format(s). It removes stale known format/language tags and adds the current set.
-- Migration: copy every old file-tag row to `work_tags`; deduplicate collisions.
+Bookbooru is a booru; the tag system is the main way to browse and filter books. It is not
+being replaced by metadata fields. The item that carries tags changes from File to **Work**;
+the tag machinery stays.
 
-Why work-level tags: one library entry must not show different tags per format. Derived
-format/language tags preserve filtering without letting them drift.
+The tag object is unchanged: tags, categories/colors, aliases, implications, tag notes,
+distinct pairs, source/auto/stale flags, global tags, tag rules, reject lists, merge/rename,
+batch category/alias/imply/clean/distinct, tag detail and usage pages, suggestions, and
+recalc/unused/reset maintenance. All of it operates on works.
+
+- **Ownership:** file tags (`image_tags`) move to `work_tags` (same columns: source, auto,
+  implied, stale, confidence). `image_tag_sources` becomes `work_tag_sources`.
+- **Work tags are the single user-facing tag set.** Every file of a work shares it. Merging
+  works unions tags (same tag IDs and categories; conflicts cannot duplicate a tag).
+- **All tag-facing routes operate on works:**
+  - `/books/{id}/tags` and `/images/{id}/tags` (alias) resolve file → work;
+  - add/remove user/auto/source/stale/category tags affect the work;
+  - batch tag/strip/autotag on selected library items applies to the selected works;
+  - tag detail, tag usage, tag sidebar/facets and search counts count works, not files;
+  - tag rename/merge/alias/implication/notes/reject/global-tag operations keep their current
+    behavior, now with work memberships.
+- **Format tags** (`epub`, `pdf`, `fb2`, `html`, general category) and **language tags**
+  (language category) are still real, visible, clickable tags in the booru system:
+  - the work has the union of its files' formats and its editions' languages;
+  - clicking `pdf` finds every work that has a PDF, even if the work also has EPUB;
+  - clicking `language:ru` finds works with a Russian edition;
+  - they are derived on every file/edition change; a work with another PDF keeps `pdf`;
+  - they are not stored in sidecars and old `fb2`-style rows are never trusted over the files;
+  - they are system-managed names: manual adds of a stale format tag are removed by sync;
+    rename/delete/merge of a reserved format/language tag is blocked or immediately re-derived
+    so the index cannot drift. Aliases and implications elsewhere still go through the normal
+    tag service.
+- **`bookGenerateTags` becomes work-level:** author, series, booktype, status, rating, year,
+  original/language set, and format set. It removes stale known format/language tags and adds
+  the current set. Bulk Generate tags on selected works does the same for every selected work.
+- **Tagger / Phase 2 auto-tagger:** works are the tagged items. Derived format/language tags are
+  system-owned and are not overwritten by tagger results.
+- **Migration:** copy old file-tag rows into `work_tags`; preserve tag IDs, categories, aliases,
+  implications, notes, rules, and source attributions; recompute usage counts per work;
+  deduplicate collisions. Tag edits before migration are never lost.
+
+Why work-level tags: a booru tag index only works if one item has one tag set. If each format
+were tagged separately, `pdf` and `epub` copies of the same book would split tag counts, tag
+detail pages, sidebar facets, saved searches and autotag results; the same book would appear
+multiple times under every tag. Deriving format/language tags at work level keeps the booru
+filtering power while keeping "one book = one entry".
+
+If you later want file-specific tags (e.g., a tag that applies only to the scanned PDF), that is
+a separate **file tag** layer on top of work tags; it is not in this task. Say now if you need
+it, because it changes search semantics.
 
 ### 3.5 Shelves, collections, reviews
 
@@ -334,7 +368,10 @@ file in the work is still FB2. This is the multiformat-correct version of the cu
 ### 6.3 Library and batch bar
 
 - Library cards are works; a card shows badges such as "3 formats · 2 languages".
-- Selection is over works.
+- Selection is over works. Tag sidebar facets, tag pages and tag search all count works.
+- Tags remain the primary browse/filter tool: tag chips, tag sidebar, tag detail, aliases,
+  implications, tag rules, saved searches, tag categories and batch tag operations all target
+  works. A work tagged `pdf` appears once under `pdf`.
 - Batch bar gains **Merge works** (the single grouping primitive) and bulk **Generate tags**
   acts on works.
 - Search/filter:
@@ -445,7 +482,8 @@ watcher starts.
    - create one work (UUID, metadata from `book_metadata`; fallback filename/title);
    - create one original edition (language from metadata; UID);
    - insert work_file (`is_primary = 1`, `is_format_primary = 1`; words/chars/chapters moved);
-   - copy old file tags → `work_tags`;
+   - copy old file tags → `work_tags`; move source attributions to `work_tag_sources`;
+     preserve tag IDs, aliases, implications, notes, rules, distinct pairs, global-tag state;
    - copy `image_collections` → `work_shelves`; `collection_items` → `collection_works`;
    - copy `book_reviews` → `work_reviews`;
    - leave progress/bookmarks/annotations/history on the file (`file_progress`,
@@ -498,6 +536,8 @@ not regress.
 - New tables, migration, sidecar identity.
 - New `internal/works` (or `internal/catalog`) package: types, reads, work page data, tag sync,
   edition progress.
+- Tag service moves to work IDs; rewrite tag routes/handlers and search/tag-sidebar/tag-detail
+  queries to work membership; keep the full tag feature set and its tests.
 - Single-file works render on `/works/{id}`; `/books/{id}` redirects; reader return path fixed.
 - Library/search/tags/shelves/reviews read works; tags/shelves/reviews migrated.
 - No merge UI yet; every work has one edition/file. Verify parity with today.
@@ -558,6 +598,20 @@ Sync/loader/export:
 - import two formats with same `work_uid` → one work; old export → separate works;
 - conversion/transfer/ghost attach preserve grouping and sidecar UIDs.
 
+Tag system:
+- existing tag IDs, categories, aliases, implications, notes, rules, reject lists and global
+  tags survive migration;
+- tag search, `tag:` filters, negated tags, sidebar facets, saved searches and tag detail pages
+  return each work once;
+- adding/removing/renaming/merging tags, batch tag/strip/category/alias/imply/clean/distinct,
+  tag rules, tag notes, tag suggestions and tag maintenance all operate on works;
+- `pdf`/`epub`/language filters match works with that format/edition; tag counts equal work
+  counts; derived format/language tags cannot be manually removed while a matching file/edition
+  exists;
+- batch Generate tags on works removes stale format/language tags and keeps formats present on
+  other files;
+- Phase 2 tagger, when enabled, applies to works and does not overwrite system-derived tags.
+
 Reader:
 - existing TOC, zoom, footnote Backspace, TTS, OCR, PDF native text, bookmarks and annotations
   tests still pass; annotations remain per file and are not expected to move formats.
@@ -580,6 +634,9 @@ Reader:
    query needs special cases.
    Also **rename the file layer**: `images` → `files`, `Image` → `File`; "image" is fork
    vocabulary with no book meaning. Legacy `/api/v1/images` stays as an alias only.
+   **Tag system stays first-class**: the tagged item is the Work; all tag features (categories,
+   aliases, implications, notes, rules, global tags, batch ops, tag detail/sidebar/search,
+   autotag) remain. Format/language tags are real derived work tags, not hidden metadata.
 2. **Work-level tags**, with format and language tags derived and reserved. Recommended.
 3. **Per-file exact progress + per-edition summary**; no cross-format mapping. Recommended.
 4. **One Merge works primitive** for both formats and translations, with preview. Recommended.
@@ -605,6 +662,8 @@ Open questions for you before Phase 1:
   only one edition per language? (Plan supports them with an edition label; UI can hide the
   label until needed.)
 - Remove file: recoverable trash (recommended) or permanent delete like today?
+- Do you need file-specific tags (e.g. a tag that applies only to the scanned PDF), or is
+  work-level tagging with derived format/language tags enough? Plan default: work-level only.
 - Is it acceptable to drop the dormant image relation data and `/duplicates` page after backup,
   with no migration?
 - Should the work page route be `/works/{id}` with redirects, or do you want to keep
