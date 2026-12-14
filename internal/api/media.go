@@ -90,7 +90,7 @@ func SetGalleryScopedCache(w http.ResponseWriter, gallery, id, path string) {
 
 func containedCanonical(w http.ResponseWriter, g *library.Gallery, id int64) (canonPath, fileType string, ok bool) {
 	err := g.DB.Read.QueryRow(
-		`SELECT canonical_path, file_type FROM images WHERE id = ?`, id,
+		`SELECT canonical_path, file_type FROM files WHERE id = ?`, id,
 	).Scan(&canonPath, &fileType)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && !gallery.NamedInside(g.GalleryPath, canonPath) {
 		contract.WriteError(w, http.StatusNotFound, "not_found", "image not found")
@@ -139,7 +139,7 @@ func (h *Handler) serveMangaPageThumb(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) serveMangaPagePath(
 	w http.ResponseWriter, r *http.Request,
-	ensure func(thumbnailsPath, canonPath string, imageID int64, n int) (string, error),
+	ensure func(thumbnailsPath, canonPath string, fileID int64, n int) (string, error),
 ) {
 	g, id, ok := h.galleryAndID(w, r)
 	if !ok {

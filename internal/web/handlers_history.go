@@ -29,9 +29,9 @@ func (s *Server) historyHandler(w http.ResponseWriter, r *http.Request) {
 		`SELECT i.id, COALESCE(bm.title, ''), COALESCE(bm.author, ''),
 		        COALESCE(p.percent, 0), h.opened_at
 		 FROM book_history h
-		 JOIN images i ON i.id = h.image_id
-		 LEFT JOIN book_metadata bm ON bm.image_id = i.id
-		 LEFT JOIN book_progress p ON p.image_id = i.id
+		 JOIN files i ON i.id = h.file_id
+		 LEFT JOIN book_metadata bm ON bm.file_id = i.id
+		 LEFT JOIN book_progress p ON p.file_id = i.id
 		 ORDER BY h.opened_at DESC
 		 LIMIT 20`)
 	if err != nil {
@@ -60,8 +60,8 @@ func (s *Server) historyHandler(w http.ResponseWriter, r *http.Request) {
 	stats, err := s.db().Read.Query(
 		`SELECT COALESCE(p.percent, 0), COALESCE(bm.characters, 0), COALESCE(bm.words, 0)
 		 FROM book_progress p
-		 JOIN images i ON i.id = p.image_id
-		 LEFT JOIN book_metadata bm ON bm.image_id = i.id`)
+		 JOIN files i ON i.id = p.file_id
+		 LEFT JOIN book_metadata bm ON bm.file_id = i.id`)
 	if err == nil {
 		defer stats.Close()
 		for stats.Next() {

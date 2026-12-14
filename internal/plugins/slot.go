@@ -24,7 +24,7 @@ type SlotPeer struct {
 
 // The peers offering a button in slot, in name order, with each open
 // button's href through mount.
-func (p *Peers) Slot(c *config.Config, slot string, imageID int64, fileType, gallery, back string, mount func(name string) string) []SlotPeer {
+func (p *Peers) Slot(c *config.Config, slot string, fileID int64, fileType, gallery, back string, mount func(name string) string) []SlotPeer {
 	blocks := slices.Clone(c.Plugins)
 	slices.SortFunc(blocks, func(a, b config.PluginConfig) int { return strings.Compare(a.Name, b.Name) })
 	var out []SlotPeer
@@ -49,7 +49,7 @@ func (p *Peers) Slot(c *config.Config, slot string, imageID int64, fileType, gal
 			if b.Mode == config.ModeOpen {
 				// Through bookbooru's mount, not the paired address: that
 				// one is reachable from the server, not the browser.
-				v.Href = SubstituteVars(mount(pc.Name)+b.Path, imageID, gallery, back)
+				v.Href = SubstituteVars(mount(pc.Name)+b.Path, fileID, gallery, back)
 			}
 			sp.Buttons = append(sp.Buttons, v)
 		}
@@ -62,9 +62,9 @@ func (p *Peers) Slot(c *config.Config, slot string, imageID int64, fileType, gal
 
 // Walks config.PluginVars, the list a button's path is validated
 // against, so no declared variable reaches the browser unsubstituted.
-func SubstituteVars(target string, imageID int64, gallery, backURL string) string {
+func SubstituteVars(target string, fileID int64, gallery, backURL string) string {
 	values := map[string]string{
-		config.PluginVarImageID: strconv.FormatInt(imageID, 10),
+		config.PluginVarFileID:  strconv.FormatInt(fileID, 10),
 		config.PluginVarGallery: gallery,
 		config.PluginVarBackURL: backURL,
 	}

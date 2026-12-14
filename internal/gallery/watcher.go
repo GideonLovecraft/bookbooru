@@ -279,7 +279,7 @@ func (w *Watcher) linkWorthFollowing(dir string) bool {
 }
 
 // SuppressesIngest names the jobs the watcher pauses for. They write
-// image_paths and image_tags in their own transactions; an ingest beside them
+// file_paths and image_tags in their own transactions; an ingest beside them
 // would race their UNIQUE constraints. prune-dirs: every directory it unlinks
 // fires a Remove with no row behind it.
 func SuppressesIngest(jobType string) bool {
@@ -568,7 +568,7 @@ func indexedUnchanged(database *db.DB, path string, info os.FileInfo) bool {
 	var missing int
 	var metaMtime float64
 	err := database.Read.QueryRow(
-		`SELECT i.file_size, ip.mtime_unix, ip.mtime_nsec, i.is_missing, i.meta_mtime FROM image_paths ip JOIN images i ON i.id = ip.image_id WHERE ip.path = ?`, path,
+		`SELECT i.file_size, ip.mtime_unix, ip.mtime_nsec, i.is_missing, i.meta_mtime FROM file_paths ip JOIN files i ON i.id = ip.file_id WHERE ip.path = ?`, path,
 	).Scan(&k.size, &k.mtime, &k.mtimeNano, &missing, &metaMtime)
 	if err != nil || missing != 0 || !k.unchanged(info.Size(), info.ModTime().Unix(), info.ModTime().UnixNano()) {
 		return false
@@ -655,14 +655,14 @@ func (w *Watcher) markFolderMissing(dir string) {
 		return
 	}
 	type entry struct {
-		pathID, imageID int64
-		path            string
-		canonical       bool
+		pathID, fileID int64
+		path           string
+		canonical      bool
 	}
 	entries, err := db.QueryAll(w.db.Read, db.ScanRow(func(e *entry) []any {
-		return []any{&e.pathID, &e.imageID, &e.path, &e.canonical}
-	}), `SELECT ip.id, ip.image_id, ip.path, ip.is_canonical
-		FROM image_paths ip JOIN images i ON i.id = ip.image_id
+		return []any{&e.pathID, &e.fileID, &e.path, &e.canonical}
+	}), `SELECT ip.id, ip.file_id, ip.path, ip.is_canonical
+		FROM file_paths ip JOIN files i ON i.id = ip.file_id
 		WHERE ip.path >= ? AND ip.path < ? AND (ip.is_canonical = 0 OR i.is_missing = 0)`,
 		dir+string(filepath.Separator), dir+string(filepath.Separator+1))
 	if err != nil {
@@ -683,7 +683,7 @@ func (w *Watcher) markFolderMissing(dir string) {
 	}
 	if err := db.Chunked(stalePaths, 500, func(chunk []int64) error {
 		in, args := db.InPlaceholders(chunk)
-		_, err := w.db.Write.Exec(`DELETE FROM image_paths WHERE id IN (`+in+`)`, args...)
+		_, err := w.db.Write.Exec(`DELETE FROM file_paths WHERE id IN (`+in+`)`, args...)
 		return err
 	}); err != nil {
 		logx.Warnf("watcher: drop paths under %q: %v", dir, err)
@@ -691,8 +691,8 @@ func (w *Watcher) markFolderMissing(dir string) {
 	}
 	var gone []int64
 	for _, e := range goneCanonicals {
-		if !w.promoteSurvivingCopy(e.imageID, e.path) {
-			gone = append(gone, e.imageID)
+		if !w.promoteSurvivingCopy(e.fileID, e.path) {
+			gone = append(gone, e.fileID)
 		}
 	}
 	if len(gone) == 0 && len(stalePaths) == 0 {
@@ -721,12 +721,12 @@ func (w *Watcher) markFileMissing(path string) {
 
 	var imgID int64
 	err := w.db.Read.QueryRow(
-		`SELECT id FROM images WHERE canonical_path = ? AND is_missing = 0`, path,
+		`SELECT id FROM files WHERE canonical_path = ? AND is_missing = 0`, path,
 	).Scan(&imgID)
 	if err != nil {
 		err2 := w.db.Read.QueryRow(
-			`SELECT ip.image_id FROM image_paths ip
-			 JOIN images i ON i.id = ip.image_id
+			`SELECT ip.file_id FROM file_paths ip
+			 JOIN files i ON i.id = ip.file_id
 			 WHERE ip.path = ? AND ip.is_canonical = 1 AND i.is_missing = 0`, path,
 		).Scan(&imgID)
 		if err2 != nil {

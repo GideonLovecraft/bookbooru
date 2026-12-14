@@ -56,12 +56,12 @@ func (spec StripSpec) predicate() (string, []any, error) {
 // StripTags takes 500 images per transaction and keeps usage_count in step
 // as it goes, so a run that stops early leaves the counts right for what
 // it took.
-func (s *Service) StripTags(ctx context.Context, imageIDs []int64, spec StripSpec, progress func(done, total int)) (StripResult, error) {
+func (s *Service) StripTags(ctx context.Context, fileIDs []int64, spec StripSpec, progress func(done, total int)) (StripResult, error) {
 	pred, extra, err := spec.predicate()
 	if err != nil {
 		return StripResult{}, err
 	}
-	res, err := s.batchChunks(ctx, imageIDs, 500, progress, func(tx *sql.Tx, chunk []int64) (BatchResult, error) {
+	res, err := s.batchChunks(ctx, fileIDs, 500, progress, func(tx *sql.Tx, chunk []int64) (BatchResult, error) {
 		removed, touched, demoted, err := stripChunkTx(tx, chunk, pred, extra)
 		return BatchResult{Touched: touched, Changed: removed, Kept: demoted}, err
 	})
@@ -77,29 +77,29 @@ func stripChunkTx(tx *sql.Tx, chunk []int64, pred string, extra []any) (removed,
 	if pred != "" {
 		demotedRows, err = db.QueryAll(tx, db.ScanRow(func(r *[2]int64) []any { return []any{&r[0], &r[1]} }),
 			`UPDATE image_tags SET is_implied = 1, confidence = NULL, tagger_name = NULL, stale = 0
-			 WHERE image_id IN (`+in+`)`+pred+` AND is_implied = 0 AND `+parentOnImage+`
-			 RETURNING image_id, tag_id`, args...)
+			 WHERE file_id IN (`+in+`)`+pred+` AND is_implied = 0 AND `+parentOnImage+`
+			 RETURNING file_id, tag_id`, args...)
 		if err != nil {
 			return 0, 0, 0, fmt.Errorf("demote implied: %w", err)
 		}
 		for _, r := range demotedRows {
-			if _, err := tx.Exec(`DELETE FROM image_tag_sources WHERE image_id = ? AND tag_id = ?`, r[0], r[1]); err != nil {
+			if _, err := tx.Exec(`DELETE FROM image_tag_sources WHERE file_id = ? AND tag_id = ?`, r[0], r[1]); err != nil {
 				return 0, 0, 0, fmt.Errorf("drop tag sources: %w", err)
 			}
 		}
 	}
-	if err := tx.QueryRow(`SELECT COUNT(DISTINCT image_id) FROM image_tags WHERE image_id IN (`+in+`)`+pred, args...).Scan(&touched); err != nil {
+	if err := tx.QueryRow(`SELECT COUNT(DISTINCT file_id) FROM image_tags WHERE file_id IN (`+in+`)`+pred, args...).Scan(&touched); err != nil {
 		return 0, 0, 0, fmt.Errorf("count images: %w", err)
 	}
 	if _, err := tx.Exec(`UPDATE tags SET usage_count = MAX(0, usage_count - d.n)
 		FROM (SELECT tag_id, COUNT(*) AS n FROM image_tags
-		      WHERE image_id IN (`+in+`)`+pred+`
-		        AND EXISTS (SELECT 1 FROM images i WHERE i.id = image_tags.image_id AND i.is_missing = 0)
+		      WHERE file_id IN (`+in+`)`+pred+`
+		        AND EXISTS (SELECT 1 FROM files i WHERE i.id = image_tags.file_id AND i.is_missing = 0)
 		      GROUP BY tag_id) d
 		WHERE tags.id = d.tag_id`, args...); err != nil {
 		return 0, 0, 0, fmt.Errorf("drop usage: %w", err)
 	}
-	res, err := tx.Exec(`DELETE FROM image_tags WHERE image_id IN (`+in+`)`+pred, args...)
+	res, err := tx.Exec(`DELETE FROM image_tags WHERE file_id IN (`+in+`)`+pred, args...)
 	if err != nil {
 		return 0, 0, 0, fmt.Errorf("strip image_tags: %w", err)
 	}
@@ -111,7 +111,7 @@ func stripChunkTx(tx *sql.Tx, chunk []int64, pred string, extra []any) (removed,
 	// A demoted row whose parent the strip also took went with the sweep.
 	for _, r := range demotedRows {
 		var kept bool
-		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM image_tags WHERE image_id = ? AND tag_id = ?)`, r[0], r[1]).Scan(&kept); err != nil {
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM image_tags WHERE file_id = ? AND tag_id = ?)`, r[0], r[1]).Scan(&kept); err != nil {
 			return 0, 0, 0, err
 		}
 		if kept {

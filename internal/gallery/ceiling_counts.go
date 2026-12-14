@@ -25,7 +25,7 @@ func scalarCountUnder(database *db.DB, baseWhere string, ceiling RankCeiling) (i
 	where, args := ceiling.and("i")
 	var n int
 	if err := database.Read.QueryRow(
-		`SELECT COUNT(*) FROM images i WHERE `+baseWhere+where+
+		`SELECT COUNT(*) FROM files i WHERE `+baseWhere+where+
 			` AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`, args...,
 	).Scan(&n); err != nil {
 		return 0, err
@@ -45,8 +45,8 @@ func SourceLabelCountsUnderQuery(database *db.DB, limit int, ceiling RankCeiling
 	return db.QueryAll(database.Read, db.ScanRow(func(c *SourceLabelCount) []any {
 		return []any{&c.Source, &c.Count}
 	}),
-		`SELECT s.site, COUNT(DISTINCT s.image_id) c FROM image_sources s
-		 WHERE s.site != '' AND EXISTS (SELECT 1 FROM images i WHERE i.id = s.image_id AND i.is_missing = 0`+under+`)
+		`SELECT s.site, COUNT(DISTINCT s.file_id) c FROM image_sources s
+		 WHERE s.site != '' AND EXISTS (SELECT 1 FROM files i WHERE i.id = s.file_id AND i.is_missing = 0`+under+`)
 		 GROUP BY s.site ORDER BY c DESC, s.site ASC LIMIT ?`,
 		args...)
 }
@@ -219,7 +219,7 @@ func FolderTreeUnder(database *db.DB, ceiling RankCeiling) ([]FolderNode, error)
 	flat, err := db.QueryAll(database.Read, db.ScanRow(func(fc *folderCount) []any {
 		return []any{&fc.path, &fc.count}
 	}),
-		`SELECT COALESCE(i.folder_path, ''), COUNT(*) FROM images i
+		`SELECT COALESCE(i.folder_path, ''), COUNT(*) FROM files i
 		 WHERE i.is_missing = 0`+where+`
 		 GROUP BY i.folder_path ORDER BY i.folder_path`,
 		args...)

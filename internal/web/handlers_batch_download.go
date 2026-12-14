@@ -154,7 +154,7 @@ func downloadRows(database *db.DB, ids []int64) (map[int64]downloadRow, error) {
 		placeholders, args := db.InPlaceholders(chunk)
 		got, err := db.QueryAll(database.Read, scanDownloadRow,
 			`SELECT id, canonical_path, file_size, is_missing
-			 FROM images WHERE id IN (`+placeholders+`)`, args...)
+			 FROM files WHERE id IN (`+placeholders+`)`, args...)
 		for _, row := range got {
 			rows[row.id] = row
 		}

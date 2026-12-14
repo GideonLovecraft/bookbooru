@@ -43,9 +43,9 @@ func (s *Server) pdfOCRPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Page  int             `json:"page"`
-		Lang  string          `json:"lang"`
-		Text  string          `json:"text"`
+		Page   int             `json:"page"`
+		Lang   string          `json:"lang"`
+		Text   string          `json:"text"`
 		Boxes  json.RawMessage `json:"boxes"`
 		Blocks json.RawMessage `json:"blocks"`
 	}
@@ -68,9 +68,9 @@ func (s *Server) pdfOCRPost(w http.ResponseWriter, r *http.Request) {
 		lang = lang[:32]
 	}
 	_, err := s.db().Write.Exec(
-		`INSERT INTO pdf_ocr_pages (image_id, page, lang, text, boxes, blocks, updated_at)
+		`INSERT INTO pdf_ocr_pages (file_id, page, lang, text, boxes, blocks, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-		 ON CONFLICT(image_id, page) DO UPDATE SET
+		 ON CONFLICT(file_id, page) DO UPDATE SET
 		   lang = excluded.lang, text = excluded.text, boxes = excluded.boxes,
 		   blocks = excluded.blocks, updated_at = excluded.updated_at`,
 		img.ID, body.Page, lang, body.Text, string(body.Boxes), string(body.Blocks))
@@ -81,9 +81,9 @@ func (s *Server) pdfOCRPost(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) pdfOCRPages(imageID int64) ([]pdfOCRPage, error) {
+func (s *Server) pdfOCRPages(fileID int64) ([]pdfOCRPage, error) {
 	rows, err := s.db().Read.Query(
-		`SELECT page, lang, text, boxes, blocks, updated_at FROM pdf_ocr_pages WHERE image_id = ? ORDER BY page`, imageID)
+		`SELECT page, lang, text, boxes, blocks, updated_at FROM pdf_ocr_pages WHERE file_id = ? ORDER BY page`, fileID)
 	if err != nil {
 		return nil, err
 	}

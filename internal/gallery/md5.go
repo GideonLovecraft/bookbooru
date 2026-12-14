@@ -12,10 +12,10 @@ type MD5BackfillProgress func(processed, total int, message string)
 
 // ComputeAndStoreMD5 hashes the local bytes: the digest a booru is
 // queried with must never come from what a source claims.
-func ComputeAndStoreMD5(ctx context.Context, database *db.DB, imageID int64) (string, error) {
+func ComputeAndStoreMD5(ctx context.Context, database *db.DB, fileID int64) (string, error) {
 	var canonPath string
 	if err := database.Read.QueryRowContext(ctx,
-		`SELECT canonical_path FROM images WHERE id = ?`, imageID,
+		`SELECT canonical_path FROM files WHERE id = ?`, fileID,
 	).Scan(&canonPath); err != nil {
 		return "", err
 	}
@@ -24,7 +24,7 @@ func ComputeAndStoreMD5(ctx context.Context, database *db.DB, imageID int64) (st
 		return "", err
 	}
 	if _, err := database.Write.ExecContext(ctx,
-		`UPDATE images SET md5 = ? WHERE id = ?`, sum, imageID,
+		`UPDATE files SET md5 = ? WHERE id = ?`, sum, fileID,
 	); err != nil {
 		return "", err
 	}
@@ -35,7 +35,7 @@ func ComputeAndStoreMD5(ctx context.Context, database *db.DB, imageID int64) (st
 // through a walk over every original byte.
 func BackfillMD5s(ctx context.Context, database *db.DB, progress MD5BackfillProgress) (processed, updated int, err error) {
 	ids, err := db.QueryIDs(database.Read,
-		`SELECT id FROM images WHERE md5 = '' AND is_missing = 0 ORDER BY id`)
+		`SELECT id FROM files WHERE md5 = '' AND is_missing = 0 ORDER BY id`)
 	if err != nil {
 		return 0, 0, err
 	}

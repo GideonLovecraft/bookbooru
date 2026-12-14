@@ -215,7 +215,7 @@ func sourceBookMeta(tx *sql.Tx, primary *File) (title, author, year string) {
 		return "", "", ""
 	}
 	_ = tx.QueryRow(
-		`SELECT title, author, year FROM book_metadata WHERE image_id = ?`, primary.FileID,
+		`SELECT title, author, year FROM book_metadata WHERE file_id = ?`, primary.FileID,
 	).Scan(&title, &author, &year)
 	return title, author, year
 }
@@ -239,37 +239,37 @@ func insertEdition(tx *sql.Tx, workID int64, se Edition, titleOverride, authorOv
 func moveBookAttachments(tx *sql.Tx, target, source int64) error {
 	if _, err := tx.Exec(
 		`INSERT OR IGNORE INTO image_tags
-		 (image_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
+		 (file_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
 		 SELECT ?, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale
-		 FROM image_tags WHERE image_id = ?`, target, source); err != nil {
+		 FROM image_tags WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_tag_sources (image_id, tag_id, source, created_at)
-		 SELECT ?, tag_id, source, created_at FROM image_tag_sources WHERE image_id = ?`,
+		`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source, created_at)
+		 SELECT ?, tag_id, source, created_at FROM image_tag_sources WHERE file_id = ?`,
 		target, source); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM image_tags WHERE image_id = ?`, source); err != nil {
+	if _, err := tx.Exec(`DELETE FROM image_tags WHERE file_id = ?`, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_collections (image_id, name, position)
-		 SELECT ?, name, position FROM image_collections WHERE image_id = ?`, target, source); err != nil {
+		`INSERT OR IGNORE INTO image_collections (file_id, name, position)
+		 SELECT ?, name, position FROM image_collections WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM image_collections WHERE image_id = ?`, source); err != nil {
+	if _, err := tx.Exec(`DELETE FROM image_collections WHERE file_id = ?`, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO collection_items (collection_id, image_id, position)
-		 SELECT collection_id, ?, position FROM collection_items WHERE image_id = ?`, target, source); err != nil {
+		`INSERT OR IGNORE INTO collection_items (collection_id, file_id, position)
+		 SELECT collection_id, ?, position FROM collection_items WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM collection_items WHERE image_id = ?`, source); err != nil {
+	if _, err := tx.Exec(`DELETE FROM collection_items WHERE file_id = ?`, source); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE book_reviews SET image_id = ? WHERE image_id = ?`, target, source); err != nil {
+	if _, err := tx.Exec(`UPDATE book_reviews SET file_id = ? WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	return nil

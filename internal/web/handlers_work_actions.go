@@ -226,14 +226,14 @@ func (s *Server) ghostWorkFile(wk *works.Work, fileID int64) error {
 		}
 	}
 	_, err = s.db().Write.Exec(
-		`UPDATE images SET sha256 = ?, md5 = '', canonical_path = '', folder_path = '',
+		`UPDATE files SET sha256 = ?, md5 = '', canonical_path = '', folder_path = '',
 		 file_type = ?, file_size = 0, width = NULL, height = NULL, page_count = NULL,
 		 is_ghost = 1, is_missing = 0, phash = NULL WHERE id = ?`,
 		ghostSHA(), models.FileTypeGhost, fileID)
 	if err != nil {
 		return err
 	}
-	if _, err := s.db().Write.Exec(`DELETE FROM image_paths WHERE image_id = ?`, fileID); err != nil {
+	if _, err := s.db().Write.Exec(`DELETE FROM file_paths WHERE file_id = ?`, fileID); err != nil {
 		return err
 	}
 	if err := s.syncWorkDerivedTags(wk.ID); err != nil {

@@ -20,17 +20,17 @@ func respellRelativeRows(database *db.DB, root string) error {
 		return nil
 	}
 	type pathRow struct {
-		id, imageID int64
-		path        string
-		canonical   bool
+		id, fileID int64
+		path       string
+		canonical  bool
 	}
 	sep := filepath.Separator
 	rows, err := db.QueryAll(database.Write, db.ScanRow(func(r *pathRow) []any {
-		return []any{&r.id, &r.imageID, &r.path, &r.canonical}
+		return []any{&r.id, &r.fileID, &r.path, &r.canonical}
 	}),
-		`SELECT id, image_id, path, is_canonical FROM image_paths WHERE path < ? AND path NOT GLOB '[A-Za-z]:[\/]*'
+		`SELECT id, file_id, path, is_canonical FROM file_paths WHERE path < ? AND path NOT GLOB '[A-Za-z]:[\/]*'
 		 UNION ALL
-		 SELECT id, image_id, path, is_canonical FROM image_paths WHERE path >= ? AND path NOT GLOB '[A-Za-z]:[\/]*'`,
+		 SELECT id, file_id, path, is_canonical FROM file_paths WHERE path >= ? AND path NOT GLOB '[A-Za-z]:[\/]*'`,
 		string(sep), string(sep+1))
 	if err != nil {
 		return err
@@ -47,29 +47,29 @@ func respellRelativeRows(database *db.DB, root string) error {
 			}
 			var twinID int64
 			var twinCanonical bool
-			err = tx.QueryRow(`SELECT id, is_canonical FROM image_paths WHERE path = ?`, abs).Scan(&twinID, &twinCanonical)
+			err = tx.QueryRow(`SELECT id, is_canonical FROM file_paths WHERE path = ?`, abs).Scan(&twinID, &twinCanonical)
 			switch {
 			case errors.Is(err, sql.ErrNoRows):
 			case err != nil:
 				return err
 			case !r.canonical:
-				if _, err := tx.Exec(`DELETE FROM image_paths WHERE id = ?`, r.id); err != nil {
+				if _, err := tx.Exec(`DELETE FROM file_paths WHERE id = ?`, r.id); err != nil {
 					return err
 				}
 				continue
 			case twinCanonical:
-				logx.Warnf("image %d: %q is also the file of another image; left for the next sync", r.imageID, abs)
+				logx.Warnf("image %d: %q is also the file of another image; left for the next sync", r.fileID, abs)
 				continue
 			default:
-				if _, err := tx.Exec(`DELETE FROM image_paths WHERE id = ?`, twinID); err != nil {
+				if _, err := tx.Exec(`DELETE FROM file_paths WHERE id = ?`, twinID); err != nil {
 					return err
 				}
 			}
-			if _, err := tx.Exec(`UPDATE image_paths SET path = ? WHERE id = ?`, abs, r.id); err != nil {
+			if _, err := tx.Exec(`UPDATE file_paths SET path = ? WHERE id = ?`, abs, r.id); err != nil {
 				return err
 			}
 			if r.canonical {
-				if _, err := tx.Exec(`UPDATE images SET canonical_path = ? WHERE id = ?`, abs, r.imageID); err != nil {
+				if _, err := tx.Exec(`UPDATE files SET canonical_path = ? WHERE id = ?`, abs, r.fileID); err != nil {
 					return err
 				}
 			}
@@ -87,14 +87,14 @@ func refileRootRows(tx *sql.Tx, root string) error {
 	}
 	sep := filepath.Separator
 	rows, err := db.QueryAll(tx, db.ScanRow(func(r *imageRow) []any { return []any{&r.id, &r.path} }),
-		`SELECT id, canonical_path FROM images WHERE folder_path = '' AND canonical_path >= ? AND canonical_path < ?`,
+		`SELECT id, canonical_path FROM files WHERE folder_path = '' AND canonical_path >= ? AND canonical_path < ?`,
 		root+string(sep), root+string(sep+1))
 	if err != nil {
 		return err
 	}
 	for _, r := range rows {
 		if folder := gallery.FolderPath(root, r.path); folder != "" {
-			if _, err := tx.Exec(`UPDATE images SET folder_path = ? WHERE id = ?`, folder, r.id); err != nil {
+			if _, err := tx.Exec(`UPDATE files SET folder_path = ? WHERE id = ?`, folder, r.id); err != nil {
 				return err
 			}
 		}

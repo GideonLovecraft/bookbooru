@@ -115,7 +115,7 @@ func (s *Server) ptrContribPanel(w http.ResponseWriter, r *http.Request) {
 	canContribute, contribHint := s.ml.ContribHint()
 	unattributed := s.ml.PTRUnattributed(r.Context(), s.tagSvc, id, preview)
 	s.renderTemplate(w, "partials/ptr_contrib_panel.html", map[string]any{
-		"ImageID":           id,
+		"FileID":            id,
 		"NewCount":          len(newTags),
 		"PetitionCount":     len(petitionTags),
 		"AllKnown":          hasKnown,
@@ -170,7 +170,7 @@ func (s *Server) ptrContribDialog(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.renderTemplate(w, "partials/ptr_contrib_dialog.html", map[string]any{
-		"ImageID":      id,
+		"FileID":       id,
 		"SHA256":       sha,
 		"Actionable":   actionable,
 		"Known":        known,

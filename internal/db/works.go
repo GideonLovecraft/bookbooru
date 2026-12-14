@@ -16,28 +16,28 @@ DROP TRIGGER IF EXISTS trg_edition_progress_after_insert;
 DROP TRIGGER IF EXISTS trg_edition_progress_after_update;
 
 CREATE TRIGGER IF NOT EXISTS trg_work_after_image_insert
-AFTER INSERT ON images
+AFTER INSERT ON files
 WHEN NEW.is_ghost = 1 OR NEW.file_type IN ('epub', 'pdf', 'fb2', 'html')
 BEGIN
     INSERT INTO works (uid, primary_file_id, original_language)
     VALUES (lower(hex(randomblob(16))), NEW.id, '');
     INSERT INTO editions (uid, work_id, language, is_original)
     SELECT lower(hex(randomblob(16))), w.id,
-           COALESCE((SELECT language FROM book_metadata WHERE image_id = NEW.id), ''), 1
+           COALESCE((SELECT language FROM book_metadata WHERE file_id = NEW.id), ''), 1
     FROM works w WHERE w.primary_file_id = NEW.id;
     INSERT INTO work_files (file_id, work_id, edition_id, is_primary, is_format_primary,
                             format, words, characters, chapters)
     SELECT NEW.id, w.id, e.id, 1, 1,
            CASE WHEN NEW.is_ghost = 1 THEN '' ELSE NEW.file_type END,
-           COALESCE((SELECT words FROM book_metadata WHERE image_id = NEW.id), 0),
-           COALESCE((SELECT characters FROM book_metadata WHERE image_id = NEW.id), 0),
-           COALESCE((SELECT chapters FROM book_metadata WHERE image_id = NEW.id), '')
+           COALESCE((SELECT words FROM book_metadata WHERE file_id = NEW.id), 0),
+           COALESCE((SELECT characters FROM book_metadata WHERE file_id = NEW.id), 0),
+           COALESCE((SELECT chapters FROM book_metadata WHERE file_id = NEW.id), '')
     FROM works w JOIN editions e ON e.work_id = w.id
     WHERE w.primary_file_id = NEW.id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_work_after_image_type_update
-AFTER UPDATE OF file_type, is_ghost ON images
+AFTER UPDATE OF file_type, is_ghost ON files
 BEGIN
     UPDATE work_files
     SET is_format_primary = 0
@@ -51,7 +51,7 @@ BEGIN
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_work_after_image_delete
-AFTER DELETE ON images
+AFTER DELETE ON files
 BEGIN
     UPDATE works
     SET primary_file_id = (
@@ -84,16 +84,16 @@ AFTER INSERT ON book_metadata
 BEGIN
     UPDATE work_files
     SET words = NEW.words, characters = NEW.characters, chapters = NEW.chapters
-    WHERE file_id = NEW.image_id;
+    WHERE file_id = NEW.file_id;
     UPDATE editions
     SET language = NEW.language
     WHERE language = ''
       AND id = (SELECT edition_id FROM work_files
-                WHERE file_id = NEW.image_id
-                  AND work_id = (SELECT work_id FROM work_files WHERE file_id = NEW.image_id));
+                WHERE file_id = NEW.file_id
+                  AND work_id = (SELECT work_id FROM work_files WHERE file_id = NEW.file_id));
     UPDATE works
     SET original_language = NEW.language
-    WHERE primary_file_id = NEW.image_id AND original_language = '' AND NEW.language != '';
+    WHERE primary_file_id = NEW.file_id AND original_language = '' AND NEW.language != '';
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_work_after_bookmeta_update
@@ -101,27 +101,27 @@ AFTER UPDATE OF language, words, characters, chapters ON book_metadata
 BEGIN
     UPDATE work_files
     SET words = NEW.words, characters = NEW.characters, chapters = NEW.chapters
-    WHERE file_id = NEW.image_id;
+    WHERE file_id = NEW.file_id;
     UPDATE editions
     SET language = NEW.language
     WHERE id = (SELECT wf.edition_id FROM work_files wf
                 JOIN works w ON w.id = wf.work_id
-                WHERE wf.file_id = NEW.image_id AND w.primary_file_id = NEW.image_id)
+                WHERE wf.file_id = NEW.file_id AND w.primary_file_id = NEW.file_id)
       AND NOT EXISTS (
           SELECT 1 FROM editions e2
           WHERE e2.work_id = editions.work_id AND e2.id != editions.id
             AND lower(e2.language) = lower(NEW.language));
     UPDATE works
     SET original_language = NEW.language
-    WHERE primary_file_id = NEW.image_id;
+    WHERE primary_file_id = NEW.file_id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_edition_progress_after_insert
 AFTER INSERT ON book_progress
 BEGIN
     INSERT INTO edition_progress (edition_id, last_file_id, percent, finished, updated_at)
-    SELECT wf.edition_id, NEW.image_id, NEW.percent, 0, NEW.updated_at
-    FROM work_files wf WHERE wf.file_id = NEW.image_id
+    SELECT wf.edition_id, NEW.file_id, NEW.percent, 0, NEW.updated_at
+    FROM work_files wf WHERE wf.file_id = NEW.file_id
     ON CONFLICT(edition_id) DO UPDATE SET
         last_file_id = excluded.last_file_id,
         percent = excluded.percent,
@@ -132,8 +132,8 @@ CREATE TRIGGER IF NOT EXISTS trg_edition_progress_after_update
 AFTER UPDATE ON book_progress
 BEGIN
     INSERT INTO edition_progress (edition_id, last_file_id, percent, finished, updated_at)
-    SELECT wf.edition_id, NEW.image_id, NEW.percent, 0, NEW.updated_at
-    FROM work_files wf WHERE wf.file_id = NEW.image_id
+    SELECT wf.edition_id, NEW.file_id, NEW.percent, 0, NEW.updated_at
+    FROM work_files wf WHERE wf.file_id = NEW.file_id
     ON CONFLICT(edition_id) DO UPDATE SET
         last_file_id = excluded.last_file_id,
         percent = excluded.percent,
@@ -147,17 +147,17 @@ END;
 	const backfill = `
 INSERT INTO works (uid, primary_file_id, original_language, created_at, updated_at)
 SELECT lower(hex(randomblob(16))), i.id,
-       COALESCE((SELECT language FROM book_metadata WHERE image_id = i.id), ''),
+       COALESCE((SELECT language FROM book_metadata WHERE file_id = i.id), ''),
        COALESCE(i.ingested_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
        strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-FROM images i
+FROM files i
 WHERE (i.is_ghost = 1 OR i.file_type IN ('epub', 'pdf', 'fb2', 'html'))
   AND NOT EXISTS (SELECT 1 FROM work_files wf WHERE wf.file_id = i.id)
   AND NOT EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id);
 
 INSERT INTO editions (uid, work_id, language, is_original)
 SELECT lower(hex(randomblob(16))), w.id,
-       COALESCE((SELECT language FROM book_metadata WHERE image_id = w.primary_file_id), ''), 1
+       COALESCE((SELECT language FROM book_metadata WHERE file_id = w.primary_file_id), ''), 1
 FROM works w
 WHERE NOT EXISTS (SELECT 1 FROM editions e WHERE e.work_id = w.id);
 
@@ -166,10 +166,10 @@ INSERT INTO work_files (file_id, work_id, edition_id, is_primary, is_format_prim
 SELECT i.id, w.id, e.id, 1, 1,
        CASE WHEN i.is_ghost = 1 THEN '' ELSE i.file_type END,
        COALESCE(bm.words, 0), COALESCE(bm.characters, 0), COALESCE(bm.chapters, '')
-FROM images i
+FROM files i
 JOIN works w ON w.primary_file_id = i.id
 JOIN editions e ON e.work_id = w.id
-LEFT JOIN book_metadata bm ON bm.image_id = i.id
+LEFT JOIN book_metadata bm ON bm.file_id = i.id
 WHERE (i.is_ghost = 1 OR i.file_type IN ('epub', 'pdf', 'fb2', 'html'))
   AND NOT EXISTS (SELECT 1 FROM work_files wf WHERE wf.file_id = i.id);
 
@@ -178,7 +178,7 @@ SELECT wf.edition_id, wf.file_id, COALESCE(bp.percent, 0),
        CASE WHEN COALESCE(bp.percent, 0) >= 0.995 THEN 1 ELSE 0 END,
        COALESCE(bp.updated_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 FROM work_files wf
-JOIN book_progress bp ON bp.image_id = wf.file_id
+JOIN book_progress bp ON bp.file_id = wf.file_id
 WHERE wf.is_primary = 1;
 
 -- A merge or interrupted migration can leave a work with no files. It has no

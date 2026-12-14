@@ -89,7 +89,7 @@ type LandSpec struct {
 }
 
 type LandResult struct {
-	Image *models.Image
+	Image *models.File
 	// Duplicate: the gallery already held these bytes; Dropped: the landed
 	// copy was removed for it.
 	Duplicate bool

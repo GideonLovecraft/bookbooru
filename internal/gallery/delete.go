@@ -25,7 +25,7 @@ type AliasCopy struct {
 	Indexed
 }
 
-// AliasPathsFor must run before the rows go: image_paths cascades with images.
+// AliasPathsFor must run before the rows go: file_paths cascades with files.
 func AliasPathsFor(q db.Querier, ids []int64) (map[int64][]AliasCopy, error) {
 	placeholders, args := db.InPlaceholders(ids)
 	if placeholders == "" {
@@ -37,10 +37,10 @@ func AliasPathsFor(q db.Querier, ids []int64) (map[int64][]AliasCopy, error) {
 	}
 	rows, err := db.QueryAll(q, db.ScanRow(func(r *copyRow) []any {
 		return []any{&r.id, &r.Path, &r.Size, &r.SHA256, &r.Mtime, &r.MtimeNano}
-	}), `SELECT ip.image_id, ip.path, i.file_size, i.sha256, ip.mtime_unix, ip.mtime_nsec
-		   FROM image_paths ip
-		   JOIN images i ON i.id = ip.image_id
-		  WHERE ip.is_canonical = 0 AND ip.image_id IN (`+placeholders+`)`, args...)
+	}), `SELECT ip.file_id, ip.path, i.file_size, i.sha256, ip.mtime_unix, ip.mtime_nsec
+		   FROM file_paths ip
+		   JOIN files i ON i.id = ip.file_id
+		  WHERE ip.is_canonical = 0 AND ip.file_id IN (`+placeholders+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +97,7 @@ func RewrittenBy(q db.RowQuerier, id int64) int64 {
 	var rec Indexed
 	if err := q.QueryRow(
 		`SELECT i.canonical_path, i.file_size, i.sha256, COALESCE(ip.mtime_unix, 0), COALESCE(ip.mtime_nsec, 0)
-		   FROM images i LEFT JOIN image_paths ip ON ip.image_id = i.id AND ip.is_canonical = 1
+		   FROM files i LEFT JOIN file_paths ip ON ip.file_id = i.id AND ip.is_canonical = 1
 		  WHERE i.id = ? AND i.is_missing = 0`, id,
 	).Scan(&path, &rec.Size, &rec.SHA256, &rec.Mtime, &rec.MtimeNano); err != nil {
 		return 0
@@ -111,7 +111,7 @@ func RewrittenBy(q db.RowQuerier, id int64) int64 {
 	if err != nil || sha == rec.SHA256 {
 		return 0
 	}
-	other, err := ImageIDBySHA(q, sha)
+	other, err := FileIDBySHA(q, sha)
 	if err != nil {
 		return 0
 	}

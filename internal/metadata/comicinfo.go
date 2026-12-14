@@ -12,7 +12,7 @@ import (
 
 const ComicInfoMaxRawXML = 64 * 1024
 
-// No Pages element: images.page_count, counted from the archive, is the
+// No Pages element: files.page_count, counted from the archive, is the
 // authority. The numbers are strings: encoding/xml stops at the first one
 // that does not parse, dropping every element after it.
 type comicInfoXML struct {

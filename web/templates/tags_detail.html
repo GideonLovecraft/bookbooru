@@ -152,9 +152,9 @@
     </section>
     <section class="tag-detail-section">
       <h3>Recent images</h3>
-      {{if .RecentImageIDs}}
+      {{if .RecentFileIDs}}
       <div class="tag-recent-strip">
-        {{range .RecentImageIDs}}
+        {{range .RecentFileIDs}}
         <a href="/images/{{.}}"><img src="/thumbnails/{{$.ActiveGallery}}/{{.}}.jpg" alt="image {{.}}" loading="lazy"></a>
         {{end}}
       </div>

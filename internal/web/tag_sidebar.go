@@ -63,7 +63,7 @@ const (
 const impliedModeCookieName = "bookbooru_implied_mode"
 
 type tagSidebar struct {
-	ImageID    int64
+	FileID     int64
 	Sections   []tagSidebarSection
 	StaleCount int
 	Mode       string
@@ -105,14 +105,14 @@ func (p viewPref) resolve(w http.ResponseWriter, r *http.Request, param string) 
 	return mode
 }
 
-func (s *Server) buildTagSidebar(imageID int64, mode, impliedMode string, imageTags []models.ImageTag) tagSidebar {
-	sb := tagSidebar{ImageID: imageID, Mode: mode, Implied: impliedMode}
+func (s *Server) buildTagSidebar(fileID int64, mode, impliedMode string, imageTags []models.ImageTag) tagSidebar {
+	sb := tagSidebar{FileID: fileID, Mode: mode, Implied: impliedMode}
 	if len(imageTags) == 0 {
 		return sb
 	}
-	ledger, err := s.tagSvc().TagSourcesForImage(imageID)
+	ledger, err := s.tagSvc().TagSourcesForImage(fileID)
 	if err != nil {
-		logx.Warnf("TagSourcesForImage(%d): %v", imageID, err)
+		logx.Warnf("TagSourcesForImage(%d): %v", fileID, err)
 	}
 	taggerNames := distinctTaggerNames(imageTags, true)
 	aliases := s.aliasNames(imageTags)
@@ -123,7 +123,7 @@ func (s *Server) buildTagSidebar(imageID int64, mode, impliedMode string, imageT
 			ImageTag:  t,
 			NameHint:  nameHint(t.TagName, aliases[t.TagID]),
 			Source:    rowSource(t),
-			RemoveURL: fmt.Sprintf("/images/%d/tags/%d", imageID, t.TagID),
+			RemoveURL: fmt.Sprintf("/images/%d/tags/%d", fileID, t.TagID),
 		}
 		annotateTagRow(&r, ledger[t.TagID], taggerNames)
 		if t.Stale {
@@ -134,15 +134,15 @@ func (s *Server) buildTagSidebar(imageID int64, mode, impliedMode string, imageT
 	}
 	implied := s.impliedUnder(imageTags)
 	if mode == tagModeSource {
-		sb.Sections = groupTagRowsBySource(imageID, imageTags, rows, implied, ledger, taggerNames)
+		sb.Sections = groupTagRowsBySource(fileID, imageTags, rows, implied, ledger, taggerNames)
 	} else {
-		sb.Sections = groupTagRowsByCategory(imageID, imageTags, rows, implied, impliedMode == impliedOwn)
+		sb.Sections = groupTagRowsByCategory(fileID, imageTags, rows, implied, impliedMode == impliedOwn)
 	}
 	return sb
 }
 
 // A tag several sources vouch for lists under each, so its xN marker goes.
-func groupTagRowsBySource(imageID int64, imageTags []models.ImageTag,
+func groupTagRowsBySource(fileID int64, imageTags []models.ImageTag,
 	rows map[int64]tagSidebarRow, implied map[int64][]int64,
 	ledger map[int64][]tags.TagSource, taggerNames []string) []tagSidebarSection {
 
@@ -189,12 +189,12 @@ func groupTagRowsBySource(imageID int64, imageTags []models.ImageTag,
 				row.Marker, row.MarkerKind = "", ""
 			}
 			row.RemoveURL = fmt.Sprintf("/images/%d/source-contribution?source=%s&tag=%d",
-				imageID, url.QueryEscape(name), t.TagID)
+				fileID, url.QueryEscape(name), t.TagID)
 			section.Rows = append(section.Rows, row)
 			section.Rows = append(section.Rows, nestImplied(nil, t.TagID, 1, rows, implied, map[int64]bool{})...)
 		}
 		if section.DeleteCount > 0 {
-			section.DeleteURL = fmt.Sprintf("/images/%d/source-contribution?source=%s", imageID, url.QueryEscape(name))
+			section.DeleteURL = fmt.Sprintf("/images/%d/source-contribution?source=%s", fileID, url.QueryEscape(name))
 		}
 		out = append(out, section)
 	}
@@ -276,7 +276,7 @@ func sourceHint(sources []tags.TagSource, taggerName string, confidence *float64
 
 // own lists each implied row in its own category, naming the parents that
 // imply it, instead of nesting it under them.
-func groupTagRowsByCategory(imageID int64, imageTags []models.ImageTag,
+func groupTagRowsByCategory(fileID int64, imageTags []models.ImageTag,
 	rows map[int64]tagSidebarRow, implied map[int64][]int64, own bool) []tagSidebarSection {
 
 	tops := make([]models.ImageTag, 0, len(imageTags))
@@ -329,7 +329,7 @@ func groupTagRowsByCategory(imageID int64, imageTags []models.ImageTag,
 	}
 	for i := range out {
 		if out[i].DeleteCount > 0 {
-			out[i].DeleteURL = fmt.Sprintf("/images/%d/category-tags?cat=%s", imageID, url.QueryEscape(out[i].Name))
+			out[i].DeleteURL = fmt.Sprintf("/images/%d/category-tags?cat=%s", fileID, url.QueryEscape(out[i].Name))
 		}
 	}
 	return out

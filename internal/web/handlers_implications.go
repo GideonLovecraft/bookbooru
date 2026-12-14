@@ -164,7 +164,7 @@ func (s *Server) removeImplicationDelete(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	// Reserved before the edge goes: without its sweep the implied rows
-	// would stay on the images. A refusal then leaves the job state alone.
+	// would stay on the files. A refusal then leaves the job state alone.
 	res := s.reserveJob(w)
 	if res == nil {
 		return

@@ -115,7 +115,7 @@ func MediaKind(fileType string) string {
 	return ft.Kind
 }
 
-type Image struct {
+type File struct {
 	ID             int64
 	SHA256         string
 	MD5            string // "" until computed
@@ -195,10 +195,10 @@ type Annotation struct {
 	Manual bool
 }
 
-// MangaMetadata is parsed from ComicInfo.xml; Image.PageCount, not
+// MangaMetadata is parsed from ComicInfo.xml; File.PageCount, not
 // XMLPageCount, is the page count to trust.
 type MangaMetadata struct {
-	ImageID         int64
+	FileID          int64
 	Title           string
 	Series          string
 	Number          string
@@ -231,7 +231,7 @@ type MangaMetadata struct {
 
 // BookMetadata is the 1:1 book side table; the images row keeps file facts.
 type BookMetadata struct {
-	ImageID     int64
+	FileID      int64
 	Title       string
 	Author      string
 	BookType    string
@@ -259,16 +259,16 @@ type BookMetadata struct {
 
 type BookReview struct {
 	ID        int64
-	ImageID   int64
+	FileID    int64
 	Rating    int
 	Body      string
 	CreatedAt string
 	UpdatedAt string
 }
 
-type ImagePath struct {
+type FilePath struct {
 	ID          int64
-	ImageID     int64
+	FileID      int64
 	Path        string
 	IsCanonical bool
 }
@@ -306,7 +306,7 @@ type TagCategory struct {
 }
 
 type ImageTag struct {
-	ImageID          int64
+	FileID           int64
 	TagID            int64
 	TagName          string
 	Category         string
@@ -342,7 +342,7 @@ type SDParam struct {
 }
 
 type SDMetadata struct {
-	ImageID        int64
+	FileID         int64
 	Prompt         string
 	NegativePrompt string
 	Model          string
@@ -356,7 +356,7 @@ type SDMetadata struct {
 }
 
 type ComfyUIMetadata struct {
-	ImageID         int64
+	FileID          int64
 	Prompt          string
 	ModelCheckpoint string
 	Seed            *int64
@@ -460,22 +460,22 @@ type SearchResult struct {
 	Limit        int
 	Total        int
 	TotalUnknown bool
-	Results      []Image
+	Results      []File
 }
 
 type RowScanner interface {
 	Scan(dest ...any) error
 }
 
-// Callers alias images as i, and the order must match ScanImageRow's
+// Callers alias images as i, and the order must match ScanFileRow's
 // positional Scan.
-const ImageRowColumns = `i.id, i.sha256, i.md5, i.canonical_path, i.folder_path, i.file_type,
+const FileRowColumns = `i.id, i.sha256, i.md5, i.canonical_path, i.folder_path, i.file_type,
 	        i.width, i.height, i.file_size, i.is_missing, i.is_favorited,
 	        i.is_inbox, i.auto_tagged_at, i.source_type, i.origin, i.source, i.url, i.note, i.original_source,
 	        i.page_count, i.last_read_page, i.duration_seconds, i.series, i.series_order, i.phash, i.ingested_at, i.upload_batch, i.is_ghost`
 
-func ScanImageRow(row RowScanner) (Image, error) {
-	var img Image
+func ScanFileRow(row RowScanner) (File, error) {
+	var img File
 	var isMissing, isFav, isInbox, isGhost int
 	var autoTaggedAt *string
 	var ingestedAt string
@@ -485,7 +485,7 @@ func ScanImageRow(row RowScanner) (Image, error) {
 		&isInbox, &autoTaggedAt, &img.SourceType, &img.Origin, &img.Source, &img.URL, &img.Note, &img.OriginalSource,
 		&img.PageCount, &img.LastReadPage, &img.DurationSec, &img.Series, &img.SeriesOrder, &img.Phash, &ingestedAt, &img.UploadBatch, &isGhost,
 	); err != nil {
-		return Image{}, err
+		return File{}, err
 	}
 	img.IsMissing = isMissing == 1
 	img.IsFavorited = isFav == 1

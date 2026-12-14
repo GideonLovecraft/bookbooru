@@ -19,7 +19,7 @@ import (
 
 type bookReaderData struct {
 	baseData
-	Image               models.Image
+	Image               models.File
 	Book                models.BookMetadata
 	Content             template.HTML
 	ProgressLocator     string
@@ -50,7 +50,7 @@ type bookBookmarkPayload struct {
 	Note        string `json:"note"`
 }
 
-func (s *Server) loadBookImage(w http.ResponseWriter, r *http.Request) (*models.Image, bool) {
+func (s *Server) loadBookImage(w http.ResponseWriter, r *http.Request) (*models.File, bool) {
 	img, ok := s.loadBookRecord(w, r)
 	if !ok {
 		return nil, false
@@ -68,27 +68,27 @@ func (s *Server) bookReaderHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = s.db().Write.Exec(
-		`INSERT INTO book_history (image_id, opened_at) VALUES (?, datetime('now'))
-		 ON CONFLICT(image_id) DO UPDATE SET opened_at = datetime('now')`,
+		`INSERT INTO book_history (file_id, opened_at) VALUES (?, datetime('now'))
+		 ON CONFLICT(file_id) DO UPDATE SET opened_at = datetime('now')`,
 		img.ID,
 	)
 	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
 	if err != nil {
 		bm = &models.BookMetadata{
-			ImageID: img.ID,
-			Title:   strings.TrimSuffix(filepath.Base(img.CanonicalPath), filepath.Ext(img.CanonicalPath)),
+			FileID: img.ID,
+			Title:  strings.TrimSuffix(filepath.Base(img.CanonicalPath), filepath.Ext(img.CanonicalPath)),
 		}
 	}
 	s.ensureBookStats(img, bm)
 	var locator, locatorType string
 	var percent float64
 	_ = s.db().Read.QueryRow(
-		`SELECT locator_type, locator, percent FROM book_progress WHERE image_id = ?`, img.ID,
+		`SELECT locator_type, locator, percent FROM book_progress WHERE file_id = ?`, img.ID,
 	).Scan(&locatorType, &locator, &percent)
 	if bookmarkID, err := strconv.ParseInt(r.URL.Query().Get("bookmark"), 10, 64); err == nil && bookmarkID > 0 {
 		var bType, bLocator string
 		if err := s.db().Read.QueryRow(
-			`SELECT locator_type, locator FROM book_bookmarks WHERE id = ? AND image_id = ?`,
+			`SELECT locator_type, locator FROM book_bookmarks WHERE id = ? AND file_id = ?`,
 			bookmarkID, img.ID,
 		).Scan(&bType, &bLocator); err == nil {
 			locatorType, locator = bType, bLocator
@@ -102,7 +102,7 @@ func (s *Server) bookReaderHandler(w http.ResponseWriter, r *http.Request) {
 
 	bookmarks := []map[string]any{}
 	rows, err := s.db().Read.Query(
-		`SELECT id, locator_type, locator, note, created_at FROM book_bookmarks WHERE image_id = ? ORDER BY created_at`, img.ID)
+		`SELECT id, locator_type, locator, note, created_at FROM book_bookmarks WHERE file_id = ? ORDER BY created_at`, img.ID)
 	if err == nil {
 		defer func() { _ = rows.Close() }()
 		for rows.Next() {
@@ -120,7 +120,7 @@ func (s *Server) bookReaderHandler(w http.ResponseWriter, r *http.Request) {
 	annotations := []map[string]any{}
 	annRows, annErr := s.db().Read.Query(
 		`SELECT id, locator_type, locator, quote, note, color, created_at
-		 FROM book_annotations WHERE image_id = ? ORDER BY created_at`, img.ID)
+		 FROM book_annotations WHERE file_id = ? ORDER BY created_at`, img.ID)
 	if annErr == nil {
 		defer func() { _ = annRows.Close() }()
 		for annRows.Next() {
@@ -214,9 +214,9 @@ func (s *Server) bookProgressPost(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Percent = min(max(p.Percent, 0), 1)
 	if _, err := s.db().Write.Exec(
-		`INSERT INTO book_progress (image_id, locator_type, locator, percent, updated_at)
+		`INSERT INTO book_progress (file_id, locator_type, locator, percent, updated_at)
 		 VALUES (?, ?, ?, ?, datetime('now'))
-		 ON CONFLICT(image_id) DO UPDATE SET
+		 ON CONFLICT(file_id) DO UPDATE SET
 		   locator_type = excluded.locator_type,
 		   locator = excluded.locator,
 		   percent = excluded.percent,
@@ -230,7 +230,7 @@ func (s *Server) bookProgressPost(w http.ResponseWriter, r *http.Request) {
 	if p.Percent >= 0.98 {
 		state = "read"
 	}
-	_, _ = s.db().Write.Exec(`UPDATE images SET read_state = ? WHERE id = ?`, state, img.ID)
+	_, _ = s.db().Write.Exec(`UPDATE files SET read_state = ? WHERE id = ?`, state, img.ID)
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write([]byte(`{"ok":true}`))
 }
@@ -241,7 +241,7 @@ func (s *Server) bookBookmarksGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := s.db().Read.Query(
-		`SELECT id, locator_type, locator, note, created_at FROM book_bookmarks WHERE image_id = ? ORDER BY created_at`, img.ID)
+		`SELECT id, locator_type, locator, note, created_at FROM book_bookmarks WHERE file_id = ? ORDER BY created_at`, img.ID)
 	if err != nil {
 		http.Error(w, "could not read bookmarks", http.StatusInternalServerError)
 		return
@@ -281,7 +281,7 @@ func (s *Server) bookBookmarksPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := s.db().Write.Exec(
-		`INSERT INTO book_bookmarks (image_id, locator_type, locator, note) VALUES (?, ?, ?, ?)`,
+		`INSERT INTO book_bookmarks (file_id, locator_type, locator, note) VALUES (?, ?, ?, ?)`,
 		img.ID, p.LocatorType, p.Locator, p.Note)
 	if err != nil {
 		http.Error(w, "could not save bookmark", http.StatusInternalServerError)
@@ -299,7 +299,7 @@ func (s *Server) bookAnnotationsGet(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.db().Read.Query(
 		`SELECT id, locator_type, locator, quote, note, color, created_at
-		 FROM book_annotations WHERE image_id = ? ORDER BY created_at`, img.ID)
+		 FROM book_annotations WHERE file_id = ? ORDER BY created_at`, img.ID)
 	if err != nil {
 		http.Error(w, "could not read annotations", http.StatusInternalServerError)
 		return
@@ -346,7 +346,7 @@ func (s *Server) bookAnnotationsPost(w http.ResponseWriter, r *http.Request) {
 		color = "#ffd54f"
 	}
 	res, err := s.db().Write.Exec(
-		`INSERT INTO book_annotations (image_id, locator_type, locator, quote, note, color)
+		`INSERT INTO book_annotations (file_id, locator_type, locator, quote, note, color)
 		 VALUES (?, ?, ?, ?, ?, ?)`,
 		img.ID, p.LocatorType, p.Locator, p.Quote, p.Note, color)
 	if err != nil {
@@ -369,7 +369,7 @@ func (s *Server) bookAnnotationDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.db().Write.Exec(
-		`DELETE FROM book_annotations WHERE id = ? AND image_id = ?`, id, img.ID); err != nil {
+		`DELETE FROM book_annotations WHERE id = ? AND file_id = ?`, id, img.ID); err != nil {
 		http.Error(w, "could not delete annotation", http.StatusInternalServerError)
 		return
 	}
@@ -387,7 +387,7 @@ func (s *Server) bookBookmarkDelete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad bookmark", http.StatusBadRequest)
 		return
 	}
-	if _, err := s.db().Write.Exec(`DELETE FROM book_bookmarks WHERE id = ? AND image_id = ?`, id, img.ID); err != nil {
+	if _, err := s.db().Write.Exec(`DELETE FROM book_bookmarks WHERE id = ? AND file_id = ?`, id, img.ID); err != nil {
 		http.Error(w, "could not delete bookmark", http.StatusInternalServerError)
 		return
 	}

@@ -25,13 +25,13 @@ import (
 )
 
 func (s *Server) pruneMissingImagesPost(w http.ResponseWriter, r *http.Request) {
-	missing, err := db.QueryIDs(s.db().Read, `SELECT id FROM images WHERE is_missing = 1`)
+	missing, err := db.QueryIDs(s.db().Read, `SELECT id FROM files WHERE is_missing = 1`)
 	if err != nil {
 		writeInlineFlash(w, "err", "Error: "+err.Error())
 		return
 	}
 	if len(missing) == 0 {
-		writeInlineFlash(w, "ok", "Removed 0 missing images.")
+		writeInlineFlash(w, "ok", "Removed 0 missing files.")
 		return
 	}
 
@@ -276,8 +276,8 @@ func (s *Server) removeDuplicatesPost(w http.ResponseWriter, r *http.Request) {
 	// cannot see.
 	query := `
 		SELECT ip.id
-		FROM image_paths ip
-		JOIN images i ON i.id = ip.image_id
+		FROM file_paths ip
+		JOIN files i ON i.id = ip.file_id
 		WHERE ip.is_canonical = 0`
 	var args []any
 	if where, wargs := resolveCeiling(r, s.active()).WhereOne("i.id"); where != "" {
@@ -390,7 +390,7 @@ func rebuildThumbs(ctx context.Context, cx *library.Gallery, progress func(proce
 	}
 	imgs, err := db.QueryAll(cx.DB.Read, db.ScanRow(func(img *imgRow) []any {
 		return []any{&img.ID, &img.Path, &img.FileType, &img.Width, &img.Height}
-	}), `SELECT id, canonical_path, file_type, width, height FROM images WHERE is_missing = 0`)
+	}), `SELECT id, canonical_path, file_type, width, height FROM files WHERE is_missing = 0`)
 	if err != nil {
 		return thumbsRebuilt{}, err
 	}
@@ -467,7 +467,7 @@ func (s *Server) turnUpgradedThumbs() {
 			}
 			imgs, err := db.QueryAll(cx.DB.Read, db.ScanRow(func(img *imgRow) []any {
 				return []any{&img.ID, &img.Path, &img.FileType}
-			}), `SELECT id, canonical_path, file_type FROM images WHERE is_missing = 0 AND file_type IN (?, ?, ?) ORDER BY id`,
+			}), `SELECT id, canonical_path, file_type FROM files WHERE is_missing = 0 AND file_type IN (?, ?, ?) ORDER BY id`,
 				models.FileTypeJPEG, models.FileTypeWEBP, models.FileTypeCBZ)
 			if err != nil {
 				s.jobs.Fail(fmt.Sprintf("[%s] turning thumbnails: %v", cx.Name, err))
@@ -647,9 +647,9 @@ func (s *Server) reExtractMetadataPost(w http.ResponseWriter, r *http.Request) {
 			       COALESCE(sm.generation_hash, ''),
 			       COALESCE(cm.generation_hash, ''),
 			       sm.seed, cm.seed
-			FROM images i
-			LEFT JOIN sd_metadata sm ON sm.image_id = i.id
-			LEFT JOIN comfyui_metadata cm ON cm.image_id = i.id
+			FROM files i
+			LEFT JOIN sd_metadata sm ON sm.file_id = i.id
+			LEFT JOIN comfyui_metadata cm ON cm.file_id = i.id
 			WHERE i.is_missing = 0
 		`)
 		if err != nil {

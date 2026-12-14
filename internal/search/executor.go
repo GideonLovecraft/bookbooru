@@ -111,7 +111,7 @@ func Execute(ctx context.Context, src Source, q Query) (*models.SearchResult, er
 				targetOffset := (page * limit) * driverIDBoundMargin
 				var bound int64
 				err := database.Read.QueryRowContext(ctx,
-					`SELECT id FROM images INDEXED BY idx_images_ingested_visible
+					`SELECT id FROM files INDEXED BY idx_images_ingested_visible
 					 WHERE is_missing = 0
 					 ORDER BY ingested_at DESC, id DESC
 					 LIMIT 1 OFFSET ?`, targetOffset,
@@ -205,10 +205,10 @@ func Execute(ctx context.Context, src Source, q Query) (*models.SearchResult, er
 		dataHint = ""
 	}
 
-	readPage := func() ([]models.Image, error) {
+	readPage := func() ([]models.File, error) {
 		dataSQL := fmt.Sprintf(
-			"SELECT "+models.ImageRowColumns+`
-			 FROM images i%s
+			"SELECT "+models.FileRowColumns+`
+			 FROM files i%s
 			 WHERE %s
 			 %s
 			 LIMIT ? OFFSET ?`,
@@ -221,8 +221,8 @@ func Execute(ctx context.Context, src Source, q Query) (*models.SearchResult, er
 				cmpSQL, sort, cursorArgs = cursor.prevCmp, cursor.prevSort, cursor.prevArgs
 			}
 			dataSQL = fmt.Sprintf(
-				"SELECT "+models.ImageRowColumns+`
-				 FROM images i%s
+				"SELECT "+models.FileRowColumns+`
+				 FROM files i%s
 				 WHERE %s AND %s
 				 %s
 				 LIMIT ?`,
@@ -240,7 +240,7 @@ func Execute(ctx context.Context, src Source, q Query) (*models.SearchResult, er
 		return images, nil
 	}
 
-	var images []models.Image
+	var images []models.File
 	var err error
 	walked := false
 	if walking {
@@ -339,7 +339,7 @@ func fastTotal(src Source, expr Expr, hasMissingFilter bool) (total int, bound, 
 func exactTotal(ctx context.Context, src Source, expr Expr) (int, error) {
 	where, args := exactCountWhere(src, expr)
 	var total int
-	if err := src.DB.Read.QueryRowContext(ctx, "SELECT COUNT(*) FROM images i WHERE "+where, args...).Scan(&total); err != nil {
+	if err := src.DB.Read.QueryRowContext(ctx, "SELECT COUNT(*) FROM files i WHERE "+where, args...).Scan(&total); err != nil {
 		return 0, fmt.Errorf("count query: %w", err)
 	}
 	return total, nil
@@ -394,7 +394,7 @@ func Count(ctx context.Context, src Source, q Query) (int, error) {
 	return n, err
 }
 
-func scanImageRow(rows *sql.Rows) (models.Image, error) { return models.ScanImageRow(rows) }
+func scanImageRow(rows *sql.Rows) (models.File, error) { return models.ScanFileRow(rows) }
 
 func executeFromCachedIDs(ctx context.Context, database *db.DB, ids []int64, page, limit, offset int) (*models.SearchResult, error) {
 	total := len(ids)
@@ -406,17 +406,17 @@ func executeFromCachedIDs(ctx context.Context, database *db.DB, ids []int64, pag
 
 	placeholders, args := db.InPlaceholders(pageIDs)
 	sql := fmt.Sprintf(
-		"SELECT "+models.ImageRowColumns+" FROM images i WHERE i.id IN (%s)", placeholders,
+		"SELECT "+models.FileRowColumns+" FROM files i WHERE i.id IN (%s)", placeholders,
 	)
 	images, err := db.QueryAllContext(ctx, database.Read, scanImageRow, sql, args...)
 	if err != nil {
 		return nil, fmt.Errorf("cached id fetch: %w", err)
 	}
-	byID := make(map[int64]models.Image, len(images))
+	byID := make(map[int64]models.File, len(images))
 	for _, img := range images {
 		byID[img.ID] = img
 	}
-	out := make([]models.Image, 0, len(pageIDs))
+	out := make([]models.File, 0, len(pageIDs))
 	for _, id := range pageIDs {
 		if img, ok := byID[id]; ok {
 			out = append(out, img)
@@ -449,7 +449,7 @@ func finishFan(src Source, key string, gen uint64, indexHint, where string, args
 func fetchSortedMatchIDs(ctx context.Context, database *db.DB, indexHint, where string, args []any, orderClause string, orderArgs []any, total int) []int64 {
 	n := min(total, adjacencyCacheMaxIDs+1)
 	sql := fmt.Sprintf(
-		`SELECT i.id FROM images i%s WHERE %s %s LIMIT ?`,
+		`SELECT i.id FROM files i%s WHERE %s %s LIMIT ?`,
 		indexHint, where, orderClause,
 	)
 	qargs := append(slices.Concat(args, orderArgs), n)
@@ -512,7 +512,7 @@ type collectionLeg struct {
 
 const (
 	positionedGroup = "(pc.position IS NULL) = 0"
-	// The second term pins the position column, so the reading index seeks pc.image_id.
+	// The second term pins the position column, so the reading index seeks pc.file_id.
 	unpositionedGroup = "(pc.position IS NULL) = 1 AND pc.position IS NULL"
 )
 
@@ -523,22 +523,22 @@ func collectionCursor(pos sql.NullInt64, id int64, desc bool) (prev, next []coll
 	if desc {
 		fwd, rev, after, before = rev, fwd, before, after
 	}
-	byPosition := func(dir string) string { return "ORDER BY pc.position " + dir + ", pc.image_id " + dir }
-	byID := func(dir string) string { return "ORDER BY pc.image_id " + dir }
+	byPosition := func(dir string) string { return "ORDER BY pc.position " + dir + ", pc.file_id " + dir }
+	byID := func(dir string) string { return "ORDER BY pc.file_id " + dir }
 	if pos.Valid {
 		args := []any{pos.Int64, id}
-		prev = []collectionLeg{{positionedGroup + " AND (pc.position, pc.image_id) " + before + " (?, ?)", byPosition(rev), args}}
+		prev = []collectionLeg{{positionedGroup + " AND (pc.position, pc.file_id) " + before + " (?, ?)", byPosition(rev), args}}
 		next = []collectionLeg{
-			{positionedGroup + " AND (pc.position, pc.image_id) " + after + " (?, ?)", byPosition(fwd), args},
+			{positionedGroup + " AND (pc.position, pc.file_id) " + after + " (?, ?)", byPosition(fwd), args},
 			{unpositionedGroup, byID(fwd), nil},
 		}
 		return prev, next
 	}
 	prev = []collectionLeg{
-		{unpositionedGroup + " AND pc.image_id " + before + " ?", byID(rev), []any{id}},
+		{unpositionedGroup + " AND pc.file_id " + before + " ?", byID(rev), []any{id}},
 		{positionedGroup, byPosition(rev), nil},
 	}
-	next = []collectionLeg{{unpositionedGroup + " AND pc.image_id " + after + " ?", byID(fwd), []any{id}}}
+	next = []collectionLeg{{unpositionedGroup + " AND pc.file_id " + after + " ?", byID(fwd), []any{id}}}
 	return prev, next
 }
 
@@ -565,7 +565,7 @@ type cursorRow struct {
 func readCursorRow(ctx context.Context, database *db.DB, id int64) (cursorRow, error) {
 	r := cursorRow{id: id}
 	err := database.Read.QueryRowContext(ctx,
-		`SELECT ingested_at, file_size, series, series_order FROM images WHERE id = ?`, id,
+		`SELECT ingested_at, file_size, series, series_order FROM files WHERE id = ?`, id,
 	).Scan(&r.ingestedAt, &r.fileSize, &r.series, &r.seriesOrder)
 	return r, err
 }
@@ -675,7 +675,7 @@ func buildAdjacencyPlan(ctx context.Context, src Source, q Query, currentID int6
 		// No membership reads as a NULL position, which sorts in the
 		// trailing group.
 		_ = database.Read.QueryRowContext(ctx,
-			`SELECT position FROM image_collections WHERE image_id = ? AND name = ?`,
+			`SELECT position FROM image_collections WHERE file_id = ? AND name = ?`,
 			currentID, q.OrderCollection).Scan(&pcPos)
 	}
 
@@ -698,7 +698,7 @@ func buildAdjacencyPlan(ctx context.Context, src Source, q Query, currentID int6
 
 // CROSS JOIN drives from the membership, so the walk rides the label's reading index.
 func (p adjacencyPlan) collectionRows(sel string, leg collectionLeg, tail string) (string, []any) {
-	query := "SELECT " + sel + " FROM image_collections pc CROSS JOIN images i ON i.id = pc.image_id WHERE pc.name = ? AND " +
+	query := "SELECT " + sel + " FROM image_collections pc CROSS JOIN files i ON i.id = pc.file_id WHERE pc.name = ? AND " +
 		p.where + " AND " + leg.cmp + tail
 	return query, slices.Concat([]any{p.collName}, p.args, leg.args)
 }
@@ -814,7 +814,7 @@ func ExecuteAdjacent(ctx context.Context, src Source, q Query, currentID int64) 
 			// the OR of the equality and the range as a full index scan
 			// plus a temp sort.
 			outer := strings.ReplaceAll(strings.ReplaceAll(sort, p.keyCol, "k"), "i.id", "id")
-			legSQL := "SELECT i.id AS id, " + p.keyCol + " AS k FROM images i INDEXED BY idx_images_folder_nocase_visible WHERE %s AND " + p.where + " AND " + cursorCmp + " " + sort + " LIMIT 1"
+			legSQL := "SELECT i.id AS id, " + p.keyCol + " AS k FROM files i INDEXED BY idx_images_folder_nocase_visible WHERE %s AND " + p.where + " AND " + cursorCmp + " " + sort + " LIMIT 1"
 			sql = "SELECT id FROM (SELECT * FROM (" + fmt.Sprintf(legSQL, "i.folder_path = ? COLLATE NOCASE") +
 				") UNION ALL SELECT * FROM (" + fmt.Sprintf(legSQL, "i.folder_path >= ? COLLATE NOCASE AND i.folder_path < ? COLLATE NOCASE") +
 				")) " + outer + " LIMIT 1"
@@ -824,7 +824,7 @@ func ExecuteAdjacent(ctx context.Context, src Source, q Query, currentID int64) 
 			)
 		} else {
 			qargs = slices.Concat(p.args, cursorArgs)
-			sql = fmt.Sprintf("SELECT i.id FROM images i%s WHERE %s AND %s %s LIMIT 1",
+			sql = fmt.Sprintf("SELECT i.id FROM files i%s WHERE %s AND %s %s LIMIT 1",
 				p.indexHint, p.where, cursorCmp, sort)
 		}
 		var id int64
@@ -910,7 +910,7 @@ func RankInQuery(ctx context.Context, src Source, q Query, currentID int64) (int
 	if p.collOrder {
 		rows, qargs = p.collectionPreceding()
 	} else if p.folderActive {
-		legSQL := "SELECT 1 FROM images i INDEXED BY idx_images_folder_nocase_visible WHERE %s AND " + p.where + " AND " + p.prevCmp
+		legSQL := "SELECT 1 FROM files i INDEXED BY idx_images_folder_nocase_visible WHERE %s AND " + p.where + " AND " + p.prevCmp
 		rows = fmt.Sprintf(legSQL, "i.folder_path = ? COLLATE NOCASE") +
 			" UNION ALL " +
 			fmt.Sprintf(legSQL, "i.folder_path >= ? COLLATE NOCASE AND i.folder_path < ? COLLATE NOCASE")
@@ -920,7 +920,7 @@ func RankInQuery(ctx context.Context, src Source, q Query, currentID int64) (int
 		)
 	} else {
 		rows = fmt.Sprintf(
-			"SELECT 1 FROM images i%s WHERE %s AND %s",
+			"SELECT 1 FROM files i%s WHERE %s AND %s",
 			p.indexHint, p.where, p.prevCmp,
 		)
 		qargs = slices.Concat(p.args, p.prevArgs)
@@ -1034,7 +1034,7 @@ func streamScope(src Source, expr Expr, among, orderBy string, orderArgs []any, 
 	}
 
 	rows, err := database.Read.Query(
-		"SELECT i.id FROM images i WHERE "+where+" "+orderBy,
+		"SELECT i.id FROM files i WHERE "+where+" "+orderBy,
 		append(args, orderArgs...)...,
 	)
 	if err != nil {
@@ -1058,24 +1058,24 @@ const sidebarMaxPerCategory = 25
 
 // SidebarTagsWithGlobalCount ranks by count on the page but reports the
 // library-wide usage_count.
-func SidebarTagsWithGlobalCount(src Source, imageIDs []int64) ([]models.Tag, error) {
+func SidebarTagsWithGlobalCount(src Source, fileIDs []int64) ([]models.Tag, error) {
 	database := src.DB
-	if len(imageIDs) == 0 {
+	if len(fileIDs) == 0 {
 		return nil, nil
 	}
 
-	placeholders, args := db.InPlaceholders(imageIDs)
+	placeholders, args := db.InPlaceholders(fileIDs)
 
 	return db.QueryAll(database.Read, tags.ScanTag,
 		fmt.Sprintf(
 			`WITH tag_counts AS (
 			     SELECT t.id AS tag_id, t.name AS tag_name, tc.name AS cat_name,
 			            tc.color AS cat_color, tc.position AS cat_pos, t.usage_count,
-			            COUNT(DISTINCT it.image_id) AS page_count
+			            COUNT(DISTINCT it.file_id) AS page_count
 			     FROM image_tags it INDEXED BY idx_image_tags_image
 			     JOIN tags t ON t.id = it.tag_id
 			     JOIN tag_categories tc ON tc.id = t.category_id
-			     WHERE it.image_id IN (%s) AND t.is_alias = 0
+			     WHERE it.file_id IN (%s) AND t.is_alias = 0
 			     GROUP BY t.id
 			 )
 			 SELECT tag_id, tag_name, cat_name, cat_color, usage_count
@@ -1118,12 +1118,12 @@ func SuggestTagsWithFilter(src Source, expr Expr, prefix, categoryName string, l
 	// at most cap images is tested image by image (CROSS JOIN keeps the walk
 	// on its rows); the sampled floors of more used candidates rank first.
 	baseSQL := `WITH ctx AS MATERIALIZED (
-	                SELECT i.id AS image_id FROM images i WHERE %[1]s LIMIT ?
+	                SELECT i.id AS file_id FROM files i WHERE %[1]s LIMIT ?
 	            ),
 	            cand AS (%[2]s),
 	            own AS (
 	                SELECT it.tag_id, COUNT(*) AS n
-	                FROM image_tags it CROSS JOIN images i ON i.id = it.image_id
+	                FROM image_tags it CROSS JOIN files i ON i.id = it.file_id
 	                WHERE (SELECT COUNT(*) FROM ctx) > ?
 	                  AND it.tag_id IN (SELECT id FROM cand WHERE usage_count <= ?)
 	                  AND %[3]s
@@ -1134,7 +1134,7 @@ func SuggestTagsWithFilter(src Source, expr Expr, prefix, categoryName string, l
 	                    c.usage_count > ? AND (SELECT COUNT(*) FROM ctx) > ? AS sampled, MAX(
 	                    COALESCE(own.n, 0),
 	                    (SELECT COUNT(*) FROM image_tags it
-	                      WHERE it.tag_id = c.id AND it.image_id IN (SELECT image_id FROM ctx))) AS combo
+	                      WHERE it.tag_id = c.id AND it.file_id IN (SELECT file_id FROM ctx))) AS combo
 	                FROM cand c
 	                JOIN tag_categories tc ON tc.id = c.category_id
 	                LEFT JOIN own ON own.tag_id = c.id
@@ -1167,7 +1167,7 @@ func sqlDir(order, def string) string {
 // pinned one's position, not its home order.
 func collectionOrderClause(name, order string) (string, []any) {
 	dir := sqlDir(order, "ASC")
-	sub := "(SELECT position FROM image_collections WHERE image_id = i.id AND name = ?)"
+	sub := "(SELECT position FROM image_collections WHERE file_id = i.id AND name = ?)"
 	clause := "ORDER BY " + sub + " IS NULL, " + sub + " " + dir + ", i.id " + dir
 	return clause, []any{name, name}
 }
@@ -1206,19 +1206,19 @@ func buildOrder(sort, order string, randomSeed int64) string {
 		return "ORDER BY i.file_size " + dir + ", i.id " + dir
 	case "filecreated":
 		dir := sqlDir(order, "DESC")
-		expr := `COALESCE((SELECT p.created_unix FROM image_paths p WHERE p.image_id = i.id AND p.is_canonical = 1), 0)`
+		expr := `COALESCE((SELECT p.created_unix FROM file_paths p WHERE p.file_id = i.id AND p.is_canonical = 1), 0)`
 		return "ORDER BY CASE WHEN " + expr + " = 0 THEN 1 ELSE 0 END, " + expr + " " + dir + ", i.id " + dir
 	case "title":
 		dir := sqlDir(order, "ASC")
-		expr := `COALESCE(NULLIF((SELECT bm.title FROM book_metadata bm WHERE bm.image_id = i.id), ''), i.basename_lower)`
+		expr := `COALESCE(NULLIF((SELECT bm.title FROM book_metadata bm WHERE bm.file_id = i.id), ''), i.basename_lower)`
 		return "ORDER BY CASE WHEN " + expr + " = '' THEN 1 ELSE 0 END, " + expr + " COLLATE NOCASE " + dir + ", i.id " + dir
 	case "year":
 		dir := sqlDir(order, "ASC")
-		expr := `COALESCE((SELECT bm.year FROM book_metadata bm WHERE bm.image_id = i.id), '')`
+		expr := `COALESCE((SELECT bm.year FROM book_metadata bm WHERE bm.file_id = i.id), '')`
 		return "ORDER BY CASE WHEN " + expr + " = '' THEN 1 ELSE 0 END, CAST(" + expr + " AS INTEGER) " + dir + ", " + expr + " " + dir + ", i.id " + dir
 	case "series":
 		dir := sqlDir(order, "ASC")
-		expr := `COALESCE(NULLIF((SELECT bm.series FROM book_metadata bm WHERE bm.image_id = i.id), ''), i.series)`
+		expr := `COALESCE(NULLIF((SELECT bm.series FROM book_metadata bm WHERE bm.file_id = i.id), ''), i.series)`
 		return "ORDER BY CASE WHEN " + expr + " = '' THEN 1 ELSE 0 END, " + expr + " COLLATE NOCASE " + dir +
 			", CASE WHEN i.series_order IS NULL THEN 1 ELSE 0 END, i.series_order " + dir + ", i.id " + dir
 	case "order":

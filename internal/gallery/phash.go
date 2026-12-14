@@ -159,13 +159,13 @@ func init() {
 	}
 }
 
-func RecomputeAndStorePhash(ctx context.Context, database *db.DB, imageID int64, thumbnailsPath string) (int64, error) {
-	thumb := ThumbnailPath(thumbnailsPath, imageID)
+func RecomputeAndStorePhash(ctx context.Context, database *db.DB, fileID int64, thumbnailsPath string) (int64, error) {
+	thumb := ThumbnailPath(thumbnailsPath, fileID)
 	h, err := computePhashFromThumb(thumb)
 	if err != nil {
 		return 0, err
 	}
-	if _, err := database.Write.ExecContext(ctx, `UPDATE images SET phash = ? WHERE id = ?`, h, imageID); err != nil {
+	if _, err := database.Write.ExecContext(ctx, `UPDATE files SET phash = ? WHERE id = ?`, h, fileID); err != nil {
 		return 0, fmt.Errorf("update phash: %w", err)
 	}
 	return h, nil

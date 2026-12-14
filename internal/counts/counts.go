@@ -58,10 +58,10 @@ var UntaggedBound = fmt.Sprintf("i.tag_count <= %d", models.MaxDerivedMetaTags)
 // the tagged: filter does, or the header count disagrees with the grid.
 func (c *Tallies) UntaggedVisibleCount() (int, bool) {
 	return c.cachedCount(&c.untaggedVisible, &c.gen,
-		`SELECT COUNT(*) FROM images i
+		`SELECT COUNT(*) FROM files i
 		 WHERE is_missing = 0 AND `+UntaggedBound+`
 		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
-		   AND NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.image_id = i.id
+		   AND NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.file_id = i.id
 		                    AND it.tagger_name IS NOT '`+models.TagSourceBookbooru+`')`)
 }
 
@@ -82,24 +82,24 @@ func (c *Tallies) heldCount(slot *atomic.Pointer[stampedCount]) (int, bool) {
 
 func (c *Tallies) VisibleCount() (int, bool) {
 	return c.cachedCount(&c.visibleCount, &c.gen,
-		`SELECT COUNT(*) FROM images i WHERE i.is_missing = 0
+		`SELECT COUNT(*) FROM files i WHERE i.is_missing = 0
 		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`)
 }
 
-const AutoTagged = `(EXISTS (SELECT 1 FROM image_tags it WHERE it.image_id = i.id AND it.is_auto = 1)
+const AutoTagged = `(EXISTS (SELECT 1 FROM image_tags it WHERE it.file_id = i.id AND it.is_auto = 1)
 	OR EXISTS (SELECT 1 FROM image_tagger_runs r
-	           JOIN image_tag_sources s ON s.image_id = r.image_id AND s.source = r.tagger_name
-	           WHERE r.image_id = i.id))`
+	           JOIN image_tag_sources s ON s.file_id = r.file_id AND s.source = r.tagger_name
+	           WHERE r.file_id = i.id))`
 
 func (c *Tallies) AutoUntaggedVisibleCount() (int, bool) {
 	return c.cachedCount(&c.autoUntaggedVisible, &c.gen,
-		`SELECT COUNT(*) FROM images i WHERE is_missing = 0
+		`SELECT COUNT(*) FROM files i WHERE is_missing = 0
 		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id) AND NOT `+AutoTagged)
 }
 
 func (c *Tallies) InboxCount() (int, bool) {
 	return c.cachedCount(&c.inboxCount, &c.gen,
-		`SELECT COUNT(*) FROM images i WHERE i.is_missing = 0 AND i.is_inbox = 1
+		`SELECT COUNT(*) FROM files i WHERE i.is_missing = 0 AND i.is_inbox = 1
 		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`)
 }
 
@@ -144,13 +144,13 @@ func (c *CountedTags) Total(id int64) int32 {
 
 // CROSS JOIN keeps image_tags leading in key order: started from the
 // categories, a large library sorts every row in a temp b-tree.
-const countedTagTotalsSQL = `SELECT it.image_id, count(*)
+const countedTagTotalsSQL = `SELECT it.file_id, count(*)
 	   FROM image_tags it
 	   CROSS JOIN tags t ON t.id = it.tag_id
 	   CROSS JOIN tag_categories tc ON tc.id = t.category_id
 	  WHERE tc.name != 'meta' AND t.usage_count <= ?
-	  GROUP BY it.image_id
-	  ORDER BY it.image_id`
+	  GROUP BY it.file_id
+	  ORDER BY it.file_id`
 
 const CountedTagsBudget = 2 * time.Minute
 

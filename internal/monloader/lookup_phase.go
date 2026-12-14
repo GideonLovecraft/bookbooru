@@ -16,11 +16,11 @@ import (
 	"bookbooru/internal/shared/logx"
 )
 
-func LookupMD5(ctx context.Context, cx *library.Gallery, imageID int64, stored string) (string, error) {
+func LookupMD5(ctx context.Context, cx *library.Gallery, fileID int64, stored string) (string, error) {
 	if stored != "" {
 		return stored, nil
 	}
-	return cx.StoreMD5(ctx, imageID)
+	return cx.StoreMD5(ctx, fileID)
 }
 
 const onlineLookupChunk = 100
@@ -49,7 +49,7 @@ func (l *Link) runPTRLookupPhase(ctx context.Context, cx *library.Gallery) (chec
 		}
 		images := make([]contract.PTRLookupImage, len(batch))
 		for i, c := range batch {
-			images[i] = contract.PTRLookupImage{ImageID: c.ImageID, SHA256: c.SHA256}
+			images[i] = contract.PTRLookupImage{FileID: c.FileID, SHA256: c.SHA256}
 		}
 		ans, lerr := l.ptrBatchLookup(ctx, cx.Name, true, images)
 		if lerr != nil {
@@ -61,7 +61,7 @@ func (l *Link) runPTRLookupPhase(ctx context.Context, cx *library.Gallery) (chec
 		}
 		byHash := make(map[string]int64, len(batch))
 		for _, c := range batch {
-			byHash[c.SHA256] = c.ImageID
+			byHash[c.SHA256] = c.FileID
 		}
 		hits, recorded, aerr := applyPTRResults(cx, byHash, ans, cursor)
 		matched += hits
@@ -136,13 +136,13 @@ func (l *Link) runOnlineLookupPhase(ctx context.Context, cx *library.Gallery) (o
 			if ctx.Err() != nil {
 				break
 			}
-			md5, herr := LookupMD5(ctx, cx, c.ImageID, c.MD5)
+			md5, herr := LookupMD5(ctx, cx, c.FileID, c.MD5)
 			if herr != nil {
 				// Skipped, never recorded as a miss: nothing was looked up.
 				res.skipped++
 				continue
 			}
-			eerr := l.EnqueueLookup(ctx, cx, c.ImageID, contract.LookupBooru, md5, c.SHA256, true, true)
+			eerr := l.EnqueueLookup(ctx, cx, c.FileID, contract.LookupBooru, md5, c.SHA256, true, true)
 			switch {
 			case errors.Is(eerr, errBudgetSpent):
 				res.budgetSpent = true

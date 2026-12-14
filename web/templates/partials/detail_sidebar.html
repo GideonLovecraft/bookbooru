@@ -1,6 +1,6 @@
 {{define "partials/detail_sidebar.html"}}
   {{with .TagSidebar}}{{$sb := .}}
-  {{if .ImageID}}
+  {{if .FileID}}
   <div id="tags-section" hx-target="#image-tags" hx-swap="outerHTML">
     <div class="sidebar-section-header">
       <span class="sidebar-section-title">Tags</span>
@@ -12,25 +12,25 @@
         <span class="tag-mode-sep">group by:</span>
         {{if eq .Mode "category"}}<span class="tag-mode-current">[category]</span>
         {{else}}<button type="button" class="tag-mode-toggle"
-                hx-get="/images/{{.ImageID}}/tags?tagmode=category"
+                hx-get="/images/{{.FileID}}/tags?tagmode=category"
                 title="Group by category">[category]</button>{{end}}
         <span class="tag-mode-sep">/</span>
         {{if eq .Mode "source"}}<span class="tag-mode-current">[source]</span>
         {{else}}<button type="button" class="tag-mode-toggle"
-                hx-get="/images/{{.ImageID}}/tags?tagmode=source"
+                hx-get="/images/{{.FileID}}/tags?tagmode=source"
                 title="Group by the sources that applied each tag">[source]</button>{{end}}
       </div>
       {{if and (eq .Mode "category") .HasImplied}}
       <div class="tag-mode-switch">
         <span class="tag-mode-sep">implied:</span>
         {{if eq .Implied "own"}}<button type="button" class="tag-mode-toggle"
-                hx-get="/images/{{.ImageID}}/tags?implied=nested"
+                hx-get="/images/{{.FileID}}/tags?implied=nested"
                 title="List implied tags under each tag that implies them">[nested]</button>
         {{else}}<span class="tag-mode-current">[nested]</span>{{end}}
         <span class="tag-mode-sep">/</span>
         {{if eq .Implied "own"}}<span class="tag-mode-current">[own category]</span>
         {{else}}<button type="button" class="tag-mode-toggle"
-                hx-get="/images/{{.ImageID}}/tags?implied=own"
+                hx-get="/images/{{.FileID}}/tags?implied=own"
                 title="List implied tags in their own category, after the tags that imply them">[own category]</button>{{end}}
       </div>
       {{end}}
@@ -79,7 +79,7 @@
     <div class="tag-stale-footer">
       <span>{{.StaleCount}} stale tag{{if ne .StaleCount 1}}s{{end}}</span>
       <button type="button" class="tag-group-delete"
-              hx-delete="/images/{{$sb.ImageID}}/stale-tags"
+              hx-delete="/images/{{$sb.FileID}}/stale-tags"
               hx-confirm="Remove the {{.StaleCount}} stale tag{{if ne .StaleCount 1}}s{{end}} on this image?"
               data-confirm-ok="Remove"
               title="Remove every tag the sources stopped carrying">[remove all]</button>

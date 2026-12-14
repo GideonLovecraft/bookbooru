@@ -16,11 +16,11 @@ type TagSource struct {
 // recordTagSourceTx adds a ledger row for each source that applies or
 // re-confirms a tag, where tagger_name keeps only the first. Implication
 // fan-out writes none.
-func recordTagSourceTx(tx *sql.Tx, imageID, tagID int64, source string) error {
+func recordTagSourceTx(tx *sql.Tx, fileID, tagID int64, source string) error {
 	source = cmp.Or(source, "user")
 	_, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_tag_sources (image_id, tag_id, source) VALUES (?, ?, ?)`,
-		imageID, tagID, source,
+		`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source) VALUES (?, ?, ?)`,
+		fileID, tagID, source,
 	)
 	return err
 }
@@ -74,10 +74,10 @@ func (s *Service) UsedByForTags(tagIDs []int64, labels []string) (map[int64][]st
 	return out, nil
 }
 
-func (s *Service) TagSourcesForImage(imageID int64) (map[int64][]TagSource, error) {
+func (s *Service) TagSourcesForImage(fileID int64) (map[int64][]TagSource, error) {
 	rows, err := s.db.Read.Query(
 		`SELECT tag_id, source, created_at FROM image_tag_sources
-		 WHERE image_id = ? ORDER BY tag_id, created_at, source`, imageID,
+		 WHERE file_id = ? ORDER BY tag_id, created_at, source`, fileID,
 	)
 	if err != nil {
 		return nil, err

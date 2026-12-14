@@ -30,7 +30,7 @@ type bookListPageData struct {
 	Kind          string
 	ActiveGallery string
 	Count         int
-	Books         []models.Image
+	Books         []models.File
 }
 
 func (s *Server) taxonomyPage(field, kind, heading, active string) (taxonomyPageData, bool) {
@@ -39,7 +39,7 @@ func (s *Server) taxonomyPage(field, kind, heading, active string) (taxonomyPage
 		return taxonomyPageData{}, false
 	}
 	query := `SELECT bm.` + field + `, COUNT(*)
-	          FROM book_metadata bm JOIN images i ON i.id = bm.image_id
+	          FROM book_metadata bm JOIN files i ON i.id = bm.file_id
 	          WHERE TRIM(bm.` + field + `) <> '' AND i.is_missing = 0
 	            AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 	          GROUP BY bm.` + field + ` COLLATE NOCASE
@@ -101,13 +101,13 @@ func (s *Server) taxonomyBooks(w http.ResponseWriter, r *http.Request, field, ki
 	if field == "series" {
 		order = "CAST(NULLIF(bm.series_index, '') AS INTEGER), bm.title COLLATE NOCASE"
 	}
-	query := `SELECT ` + models.ImageRowColumns + `
-	          FROM book_metadata bm JOIN images i ON i.id = bm.image_id
+	query := `SELECT ` + models.FileRowColumns + `
+	          FROM book_metadata bm JOIN files i ON i.id = bm.file_id
 	          WHERE bm.` + field + ` = ? COLLATE NOCASE AND i.is_missing = 0
 	            AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 	          ORDER BY ` + order + ` LIMIT 1000`
-	books, err := db.QueryAll(cx.DB.Read, func(rows *sql.Rows) (models.Image, error) {
-		return models.ScanImageRow(rows)
+	books, err := db.QueryAll(cx.DB.Read, func(rows *sql.Rows) (models.File, error) {
+		return models.ScanFileRow(rows)
 	}, query, name)
 	if err != nil {
 		s.notFoundHandler(w, r)

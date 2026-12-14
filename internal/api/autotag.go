@@ -53,7 +53,7 @@ func (h *Handler) autotagImages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	placeholders, args := db.InPlaceholders(ids)
-	found, err := db.QueryIDs(g.DB.Read, `SELECT id FROM images WHERE id IN (`+placeholders+`)`, args...)
+	found, err := db.QueryIDs(g.DB.Read, `SELECT id FROM files WHERE id IN (`+placeholders+`)`, args...)
 	if serverError(w, err) {
 		return
 	}

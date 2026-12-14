@@ -1,6 +1,6 @@
 {{define "partials/external_edit_dialog_head.html"}}
   <dialog id="{{.Stem}}-dialog">
-    <form id="{{.Stem}}-form" hx-post="/images/{{.ImageID}}/{{.Action}}"
+    <form id="{{.Stem}}-form" hx-post="/images/{{.FileID}}/{{.Action}}"
           hx-target="#{{.Stem}}-error"
           hx-on::after-request="onExternalEditResponse(event, '{{.Stem}}-dialog')">
 {{end}}

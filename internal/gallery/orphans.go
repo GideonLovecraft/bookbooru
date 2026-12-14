@@ -24,7 +24,7 @@ func PruneOrphanThumbnails(ctx context.Context, database *db.DB, thumbnailsPath 
 	mangaDir := MangaCacheDir(thumbnailsPath)
 	caches, _ := os.ReadDir(mangaDir)
 	total = len(entries) + len(caches)
-	ids, err := db.QueryIDsContext(ctx, database.Read, `SELECT id FROM images`)
+	ids, err := db.QueryIDsContext(ctx, database.Read, `SELECT id FROM files`)
 	if err != nil {
 		return 0, 0, total, err
 	}

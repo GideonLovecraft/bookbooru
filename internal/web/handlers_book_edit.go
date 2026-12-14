@@ -23,7 +23,7 @@ import (
 type bookFormData struct {
 	baseData
 	Editing   bool
-	ImageID   int64
+	FileID    int64
 	Book      models.BookMetadata
 	Languages []bookLanguage
 	Tags      string
@@ -104,7 +104,7 @@ func (s *Server) legacyBookRedirect(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, dst, http.StatusMovedPermanently)
 }
 
-func (s *Server) loadBookRecord(w http.ResponseWriter, r *http.Request) (*models.Image, bool) {
+func (s *Server) loadBookRecord(w http.ResponseWriter, r *http.Request) (*models.File, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		s.notFoundHandler(w, r)
@@ -151,7 +151,7 @@ func ghostSHA() string {
 
 func (s *Server) insertGhost(bm models.BookMetadata) (int64, error) {
 	res, err := s.db().Write.Exec(
-		`INSERT INTO images (sha256, canonical_path, folder_path, file_type, file_size, is_inbox, is_ghost, origin)
+		`INSERT INTO files (sha256, canonical_path, folder_path, file_type, file_size, is_inbox, is_ghost, origin)
 		 VALUES (?, '', '', ?, 0, 0, 1, ?)`,
 		ghostSHA(), models.FileTypeGhost, models.OriginManual)
 	if err != nil {
@@ -162,11 +162,11 @@ func (s *Server) insertGhost(bm models.BookMetadata) (int64, error) {
 		return 0, err
 	}
 	_, err = s.db().Write.Exec(
-		`INSERT INTO book_metadata (image_id, title, author, book_type, year, series, series_index, language, summary, rating, status)
+		`INSERT INTO book_metadata (file_id, title, author, book_type, year, series, series_index, language, summary, rating, status)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, bm.Title, bm.Author, bm.BookType, bm.Year, bm.Series, bm.SeriesIndex, bm.Language, bm.Summary, bm.Rating, bm.Status)
 	if err != nil {
-		_, _ = s.db().Write.Exec(`DELETE FROM images WHERE id = ?`, id)
+		_, _ = s.db().Write.Exec(`DELETE FROM files WHERE id = ?`, id)
 		return 0, err
 	}
 	return id, nil
@@ -175,7 +175,7 @@ func (s *Server) insertGhost(bm models.BookMetadata) (int64, error) {
 func (s *Server) updateGhost(id int64, bm models.BookMetadata) error {
 	_, err := s.db().Write.Exec(
 		`UPDATE book_metadata SET title = ?, author = ?, book_type = ?, year = ?, series = ?, series_index = ?,
-		 language = ?, summary = ?, rating = ?, status = ? WHERE image_id = ?`,
+		 language = ?, summary = ?, rating = ?, status = ? WHERE file_id = ?`,
 		bm.Title, bm.Author, bm.BookType, bm.Year, bm.Series, bm.SeriesIndex,
 		bm.Language, bm.Summary, bm.Rating, bm.Status, id)
 	return err
@@ -223,7 +223,7 @@ func (s *Server) setBookTags(id int64, raw string) {
 	}
 }
 
-func (s *Server) writeBookSidecar(img *models.Image, bm models.BookMetadata, formatOverride ...string) {
+func (s *Server) writeBookSidecar(img *models.File, bm models.BookMetadata, formatOverride ...string) {
 	if img.IsGhost || img.CanonicalPath == "" {
 		return
 	}
@@ -358,7 +358,7 @@ func (s *Server) bookEditForm(w http.ResponseWriter, r *http.Request) {
 	s.renderTemplate(w, "book_form.html", bookFormData{
 		baseData:  s.base(r, "gallery", "Edit "+bm.Title+" - "+s.booruName()),
 		Editing:   true,
-		ImageID:   img.ID,
+		FileID:    img.ID,
 		Book:      *bm,
 		Languages: s.bookLanguageChoices(bm.Language),
 		Tags:      strings.Join(tags, ", "),
@@ -378,7 +378,7 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 		s.renderTemplate(w, "book_form.html", bookFormData{
 			baseData:  s.base(r, "gallery", "Edit book - "+s.booruName()),
 			Editing:   true,
-			ImageID:   img.ID,
+			FileID:    img.ID,
 			Book:      bm,
 			Languages: s.bookLanguageChoices(bm.Language),
 			Tags:      tags,
@@ -390,7 +390,7 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 		s.renderTemplate(w, "book_form.html", bookFormData{
 			baseData:  s.base(r, "gallery", "Edit book - "+s.booruName()),
 			Editing:   true,
-			ImageID:   img.ID,
+			FileID:    img.ID,
 			Book:      bm,
 			Languages: s.bookLanguageChoices(bm.Language),
 			Tags:      tags,
@@ -409,7 +409,7 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) bookReviews(id int64) []models.BookReview {
 	rows, err := s.db().Read.Query(
-		`SELECT id, image_id, rating, body, created_at, updated_at FROM book_reviews WHERE image_id = ? ORDER BY created_at DESC`, id)
+		`SELECT id, file_id, rating, body, created_at, updated_at FROM book_reviews WHERE file_id = ? ORDER BY created_at DESC`, id)
 	if err != nil {
 		return nil
 	}
@@ -417,7 +417,7 @@ func (s *Server) bookReviews(id int64) []models.BookReview {
 	out := []models.BookReview{}
 	for rows.Next() {
 		var rev models.BookReview
-		if err := rows.Scan(&rev.ID, &rev.ImageID, &rev.Rating, &rev.Body, &rev.CreatedAt, &rev.UpdatedAt); err != nil {
+		if err := rows.Scan(&rev.ID, &rev.FileID, &rev.Rating, &rev.Body, &rev.CreatedAt, &rev.UpdatedAt); err != nil {
 			break
 		}
 		out = append(out, rev)
@@ -441,7 +441,7 @@ func (s *Server) bookReviewPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = s.db().Write.Exec(
-		`INSERT INTO book_reviews (image_id, rating, body) VALUES (?, ?, ?)`, img.ID, rating, body)
+		`INSERT INTO book_reviews (file_id, rating, body) VALUES (?, ?, ?)`, img.ID, rating, body)
 	http.Redirect(w, r, fmt.Sprintf("/books/%d#reviews", img.ID), http.StatusSeeOther)
 }
 
@@ -455,6 +455,6 @@ func (s *Server) bookReviewDelete(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	_, _ = s.db().Write.Exec(`DELETE FROM book_reviews WHERE id = ? AND image_id = ?`, reviewID, img.ID)
+	_, _ = s.db().Write.Exec(`DELETE FROM book_reviews WHERE id = ? AND file_id = ?`, reviewID, img.ID)
 	http.Redirect(w, r, fmt.Sprintf("/books/%d#reviews", img.ID), http.StatusSeeOther)
 }

@@ -114,9 +114,9 @@ func (s *Server) renderNotFound(w http.ResponseWriter, r *http.Request) {
 	s.renderTemplate(w, "notfound.html", s.base(r, "", "Not found - "+s.booruName()))
 }
 
-func loadImage(ctx context.Context, database *db.DB, id int64) (*models.Image, error) {
-	img, err := models.ScanImageRow(database.Read.QueryRowContext(ctx,
-		`SELECT `+models.ImageRowColumns+` FROM images i WHERE i.id = ?`, id))
+func loadImage(ctx context.Context, database *db.DB, id int64) (*models.File, error) {
+	img, err := models.ScanFileRow(database.Read.QueryRowContext(ctx,
+		`SELECT `+models.FileRowColumns+` FROM files i WHERE i.id = ?`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -126,10 +126,10 @@ func loadImage(ctx context.Context, database *db.DB, id int64) (*models.Image, e
 func loadSDMeta(ctx context.Context, database *db.DB, id int64) *models.SDMetadata {
 	var m models.SDMetadata
 	err := database.Read.QueryRowContext(ctx,
-		`SELECT image_id, COALESCE(prompt, ''), COALESCE(negative_prompt, ''), COALESCE(model, ''), seed,
+		`SELECT file_id, COALESCE(prompt, ''), COALESCE(negative_prompt, ''), COALESCE(model, ''), seed,
 		        COALESCE(sampler, ''), steps, cfg_scale, COALESCE(raw_params, ''), COALESCE(generation_hash, '')
-		 FROM sd_metadata WHERE image_id = ?`, id,
-	).Scan(&m.ImageID, &m.Prompt, &m.NegativePrompt, &m.Model, &m.Seed, &m.Sampler, &m.Steps, &m.CFGScale, &m.RawParams, &m.GenerationHash)
+		 FROM sd_metadata WHERE file_id = ?`, id,
+	).Scan(&m.FileID, &m.Prompt, &m.NegativePrompt, &m.Model, &m.Seed, &m.Sampler, &m.Steps, &m.CFGScale, &m.RawParams, &m.GenerationHash)
 	if err != nil {
 		return nil
 	}
@@ -142,10 +142,10 @@ func loadSDMeta(ctx context.Context, database *db.DB, id int64) *models.SDMetada
 func loadComfyMeta(ctx context.Context, database *db.DB, id int64) *models.ComfyUIMetadata {
 	var m models.ComfyUIMetadata
 	err := database.Read.QueryRowContext(ctx,
-		`SELECT image_id, COALESCE(prompt, ''), COALESCE(model_checkpoint, ''), seed, COALESCE(sampler, ''),
+		`SELECT file_id, COALESCE(prompt, ''), COALESCE(model_checkpoint, ''), seed, COALESCE(sampler, ''),
 		        steps, cfg_scale, COALESCE(raw_workflow, ''), COALESCE(generation_hash, '')
-		 FROM comfyui_metadata WHERE image_id = ?`, id,
-	).Scan(&m.ImageID, &m.Prompt, &m.ModelCheckpoint, &m.Seed, &m.Sampler, &m.Steps, &m.CFGScale, &m.RawWorkflow, &m.GenerationHash)
+		 FROM comfyui_metadata WHERE file_id = ?`, id,
+	).Scan(&m.FileID, &m.Prompt, &m.ModelCheckpoint, &m.Seed, &m.Sampler, &m.Steps, &m.CFGScale, &m.RawWorkflow, &m.GenerationHash)
 	if err != nil {
 		return nil
 	}
@@ -167,20 +167,20 @@ func userAndStaleTags(imageTags []models.ImageTag) (hasUser, hasStale bool) {
 	return hasUser, hasStale
 }
 
-func extraImagePaths(paths []models.ImagePath) int {
+func extraFilePaths(paths []models.FilePath) int {
 	return max(len(paths)-1, 0)
 }
 
-func loadImagePaths(ctx context.Context, database *db.DB, b *gallery.Boundary, id int64) []models.ImagePath {
-	paths, err := db.QueryAllContext(ctx, database.Read, db.ScanRow(func(p *models.ImagePath) []any {
-		return []any{&p.ID, &p.ImageID, &p.Path, &p.IsCanonical}
-	}), `SELECT id, image_id, path, is_canonical FROM image_paths WHERE image_id = ? ORDER BY is_canonical DESC, id`, id)
+func loadFilePaths(ctx context.Context, database *db.DB, b *gallery.Boundary, id int64) []models.FilePath {
+	paths, err := db.QueryAllContext(ctx, database.Read, db.ScanRow(func(p *models.FilePath) []any {
+		return []any{&p.ID, &p.FileID, &p.Path, &p.IsCanonical}
+	}), `SELECT id, file_id, path, is_canonical FROM file_paths WHERE file_id = ? ORDER BY is_canonical DESC, id`, id)
 	if err != nil {
 		return nil
 	}
 	// A gone file is move history, and one outside the boundary is
 	// another gallery's; neither is a live duplicate.
-	return slices.DeleteFunc(paths, func(p models.ImagePath) bool {
+	return slices.DeleteFunc(paths, func(p models.FilePath) bool {
 		if p.IsCanonical {
 			return false
 		}

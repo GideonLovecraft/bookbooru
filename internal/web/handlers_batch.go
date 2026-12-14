@@ -80,13 +80,13 @@ func (s *Server) batchDelete(w http.ResponseWriter, r *http.Request) {
 	var known []int64
 	err := db.Chunked(ids, 500, func(chunk []int64) error {
 		placeholders, args := db.InPlaceholders(chunk)
-		part, err := db.QueryIDs(s.db().Read, `SELECT id FROM images WHERE id IN (`+placeholders+`)`, args...)
+		part, err := db.QueryIDs(s.db().Read, `SELECT id FROM files WHERE id IN (`+placeholders+`)`, args...)
 		known = append(known, part...)
 		return err
 	})
 	if err != nil {
 		logx.Warnf("batch delete: load targets: %v", err)
-		flashStatus(w, http.StatusInternalServerError, "Could not load the selected images.")
+		flashStatus(w, http.StatusInternalServerError, "Could not load the selected files.")
 		return
 	}
 	known = s.expandToWorkFiles(known)

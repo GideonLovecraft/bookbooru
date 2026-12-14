@@ -7,7 +7,7 @@
     {{if not .QueuedAt.IsZero}}queued {{localTime .QueuedAt}}, waiting on monloader.
     {{else if .Exhausted}}nothing found after {{.Attempts}} tries, last on {{localDate .LastAt}}.
     {{else}}{{lookupResultLabel .LastResult}} on {{localDate .LastAt}}{{if and $l.Candidate .Retrying}}, due again {{localDate .NextDueAt}}{{end}}.{{end}}
-    {{if and .Exhausted $l.Candidate}}<form hx-post="/images/{{$l.ImageID}}/scheduled-lookup/reset" hx-target="#scheduled-lookup" hx-swap="outerHTML"
+    {{if and .Exhausted $l.Candidate}}<form hx-post="/images/{{$l.FileID}}/scheduled-lookup/reset" hx-target="#scheduled-lookup" hx-swap="outerHTML"
           style="display:inline">
       <input type="hidden" name="backend" value="{{.Backend}}">
       <button type="submit" class="btn-link-accent" title="Put this image back in the schedule">[look again]</button>

@@ -22,10 +22,10 @@ type pluginGroup struct {
 	Buttons []pluginButtonView
 }
 
-// ImageID is 0 on the gallery, where a relay acts on the live selection.
+// FileID is 0 on the gallery, where a relay acts on the live selection.
 type pluginSlotView struct {
-	ImageID int64
-	Groups  []pluginGroup
+	FileID int64
+	Groups []pluginGroup
 }
 
 func (v pluginSlotView) Any() bool { return len(v.Groups) > 0 }
@@ -39,10 +39,10 @@ func (v pluginSlotView) AnyOpen() bool {
 	return false
 }
 
-func (s *Server) pluginSlot(r *http.Request, slot string, imageID int64, fileType string) pluginSlotView {
+func (s *Server) pluginSlot(r *http.Request, slot string, fileID int64, fileType string) pluginSlotView {
 	back, gallery := s.pageURL(r), s.activeGallery()
-	view := pluginSlotView{ImageID: imageID}
-	for _, sp := range s.peers.Slot(s.cfgSnapshot(), slot, imageID, fileType, gallery, back, pluginMountBase) {
+	view := pluginSlotView{FileID: fileID}
+	for _, sp := range s.peers.Slot(s.cfgSnapshot(), slot, fileID, fileType, gallery, back, pluginMountBase) {
 		g := pluginGroup{Peer: sp.Name}
 		for _, b := range sp.Buttons {
 			v := pluginButtonView{Label: b.Label, Mode: b.Mode, Href: b.Href, Index: b.Index, Off: sp.Off}

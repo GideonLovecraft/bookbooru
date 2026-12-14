@@ -183,7 +183,7 @@ func (s *Server) promoteCanonical(w http.ResponseWriter, r *http.Request) {
 	// Tracked aliases only: any other path lets serveImageFile serve that file.
 	var newCanonical string
 	err := s.db().Read.QueryRow(
-		`SELECT path FROM image_paths WHERE image_id = ? AND path = ?`,
+		`SELECT path FROM file_paths WHERE file_id = ? AND path = ?`,
 		id, requested,
 	).Scan(&newCanonical)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -328,7 +328,7 @@ func (s *Server) lookupImage(w http.ResponseWriter, r *http.Request) {
 	}
 	var sha, storedMD5 string
 	if err := cx.DB.Read.QueryRow(
-		`SELECT sha256, md5 FROM images WHERE id = ?`, id,
+		`SELECT sha256, md5 FROM files WHERE id = ?`, id,
 	).Scan(&sha, &storedMD5); err != nil {
 		externalErr(w, r, "image not found", http.StatusNotFound)
 		return
@@ -371,7 +371,7 @@ func (s *Server) replaceImage(w http.ResponseWriter, r *http.Request) {
 	postID := strings.TrimSpace(r.FormValue("post_id"))
 	src := models.ImageSource{Site: site, PostID: postID}
 	if err := cx.DB.Read.QueryRow(
-		`SELECT url, similarity, md5_match, upgrade_kept FROM image_sources WHERE image_id = ? AND site = ? AND post_id = ?`,
+		`SELECT url, similarity, md5_match, upgrade_kept FROM image_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
 		id, site, postID,
 	).Scan(&src.URL, &src.Similarity, &src.MD5Match, &src.UpgradeKept); err != nil {
 		externalErr(w, r, "source not found", http.StatusNotFound)
@@ -439,7 +439,7 @@ func imageEditStatus(err error) int {
 
 func (s *Server) imageExists(id int64) bool {
 	var one int
-	return s.db().Read.QueryRow(`SELECT 1 FROM images WHERE id = ?`, id).Scan(&one) == nil
+	return s.db().Read.QueryRow(`SELECT 1 FROM files WHERE id = ?`, id).Scan(&one) == nil
 }
 
 func (s *Server) setNote(w http.ResponseWriter, r *http.Request) {
@@ -518,7 +518,7 @@ func (s *Server) setAnnotation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var wImg, hImg sql.NullInt64
-	if err := s.db().Read.QueryRow(`SELECT width, height FROM images WHERE id = ?`, id).Scan(&wImg, &hImg); err != nil {
+	if err := s.db().Read.QueryRow(`SELECT width, height FROM files WHERE id = ?`, id).Scan(&wImg, &hImg); err != nil {
 		externalErr(w, r, "image not found", http.StatusNotFound)
 		return
 	}
@@ -656,7 +656,7 @@ func (s *Server) deleteAlias(w http.ResponseWriter, r *http.Request) {
 
 	var isCanon int
 	if err := s.db().Read.QueryRow(
-		`SELECT is_canonical FROM image_paths WHERE id = ? AND image_id = ?`, pathID, id,
+		`SELECT is_canonical FROM file_paths WHERE id = ? AND file_id = ?`, pathID, id,
 	).Scan(&isCanon); err != nil {
 		flashHeaderErr(w, http.StatusNotFound, "That copy is no longer listed.")
 		return

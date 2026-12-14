@@ -23,12 +23,12 @@ const (
 )
 
 type RelayRequest struct {
-	Payload  int     `json:"payload"`
+	Payload   int     `json:"payload"`
 	Bookbooru string  `json:"bookbooru"`
-	Gallery  string  `json:"gallery"`
-	Slot     string  `json:"slot"`
-	Button   string  `json:"button"`
-	ImageIDs []int64 `json:"image_ids"`
+	Gallery   string  `json:"gallery"`
+	Slot      string  `json:"slot"`
+	Button    string  `json:"button"`
+	FileIDs   []int64 `json:"image_ids"`
 }
 
 // The rows of ids whose media b names; fileTypes reads them.

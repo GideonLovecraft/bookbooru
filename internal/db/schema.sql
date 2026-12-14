@@ -50,7 +50,7 @@ INSERT OR IGNORE INTO tags (name, category_id) VALUES
     ('questionable', (SELECT id FROM tag_categories WHERE name = 'rating')),
     ('explicit',     (SELECT id FROM tag_categories WHERE name = 'rating'));
 
-CREATE TABLE IF NOT EXISTS images (
+CREATE TABLE IF NOT EXISTS files (
     id             INTEGER PRIMARY KEY,
     sha256         TEXT    NOT NULL UNIQUE,
     -- '' until computed. Never a dedup key, never copied from a source's claim.
@@ -84,9 +84,9 @@ CREATE TABLE IF NOT EXISTS images (
     upload_batch   INTEGER
 );
 
-CREATE TABLE IF NOT EXISTS image_paths (
+CREATE TABLE IF NOT EXISTS file_paths (
     id           INTEGER PRIMARY KEY,
-    image_id     INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id     INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     path         TEXT    NOT NULL UNIQUE,
     is_canonical INTEGER NOT NULL DEFAULT 0,
     -- Unix seconds and full Unix nanoseconds; 0 = not recorded.
@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS image_paths (
 );
 
 CREATE TABLE IF NOT EXISTS image_tags (
-    image_id    INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id    INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     tag_id      INTEGER NOT NULL REFERENCES tags(id)   ON DELETE CASCADE,
     is_auto     INTEGER NOT NULL DEFAULT 0,
     is_implied  INTEGER NOT NULL DEFAULT 0,
@@ -104,15 +104,15 @@ CREATE TABLE IF NOT EXISTS image_tags (
     created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     -- 1 = the attributed source's latest fetch no longer carried this tag.
     stale       INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (image_id, tag_id)
+    PRIMARY KEY (file_id, tag_id)
 );
 
--- images.series / series_order mirror one "home" membership per image.
+-- files.series / series_order mirror one "home" membership per image.
 CREATE TABLE IF NOT EXISTS image_collections (
-    image_id INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     name     TEXT    NOT NULL COLLATE NOCASE,
     position INTEGER,
-    PRIMARY KEY (image_id, name)
+    PRIMARY KEY (file_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS shelves (
@@ -120,9 +120,9 @@ CREATE TABLE IF NOT EXISTS shelves (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
--- images.source / url mirror each image's first origin.
+-- files.source / url mirror each image's first origin.
 CREATE TABLE IF NOT EXISTS image_sources (
-    image_id   INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id   INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     site       TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,
     post_id    TEXT    NOT NULL DEFAULT '',
     url        TEXT    NOT NULL DEFAULT '',
@@ -139,13 +139,13 @@ CREATE TABLE IF NOT EXISTS image_sources (
     post_size   INTEGER NOT NULL DEFAULT 0,
     post_ext    TEXT    NOT NULL DEFAULT '',
     fetched_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    PRIMARY KEY (image_id, site, post_id)
+    PRIMARY KEY (file_id, site, post_id)
 );
 
 -- Danbooru-style notes: x/y/w/h in original-image pixels.
 CREATE TABLE IF NOT EXISTS image_annotations (
     id         INTEGER PRIMARY KEY,
-    image_id   INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id   INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     site       TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,
     post_id    TEXT    NOT NULL DEFAULT '',
     x          INTEGER NOT NULL,
@@ -157,7 +157,7 @@ CREATE TABLE IF NOT EXISTS image_annotations (
     manual     INTEGER NOT NULL DEFAULT 0,
     fetched_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
-CREATE INDEX IF NOT EXISTS idx_image_annotations_image ON image_annotations(image_id);
+CREATE INDEX IF NOT EXISTS idx_image_annotations_image ON image_annotations(file_id);
 
 CREATE TABLE IF NOT EXISTS tag_implications (
     parent_tag_id  INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
@@ -197,7 +197,7 @@ CREATE TABLE IF NOT EXISTS tag_notes (
 );
 
 CREATE TABLE IF NOT EXISTS sd_metadata (
-    image_id        INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    file_id        INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
     prompt          TEXT,
     negative_prompt TEXT,
     model           TEXT,
@@ -210,7 +210,7 @@ CREATE TABLE IF NOT EXISTS sd_metadata (
 );
 
 CREATE TABLE IF NOT EXISTS comfyui_metadata (
-    image_id         INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    file_id         INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
     prompt           TEXT,
     model_checkpoint TEXT,
     seed             INTEGER,
@@ -224,13 +224,13 @@ CREATE TABLE IF NOT EXISTS comfyui_metadata (
 -- Workflow search terms: node classes, titles and scalar inputs as name=value.
 -- The FK targets comfyui_metadata so replacing that row clears its terms.
 CREATE TABLE IF NOT EXISTS comfyui_terms (
-    image_id INTEGER NOT NULL REFERENCES comfyui_metadata(image_id) ON DELETE CASCADE,
+    file_id INTEGER NOT NULL REFERENCES comfyui_metadata(file_id) ON DELETE CASCADE,
     term     TEXT    NOT NULL,
-    PRIMARY KEY (image_id, term)
+    PRIMARY KEY (file_id, term)
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS manga_metadata (
-    image_id         INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    file_id         INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
     title            TEXT,
     series           TEXT,
     number           TEXT,
@@ -294,7 +294,7 @@ CREATE TABLE IF NOT EXISTS folded_tag_pairs (
 -- monloader's id); attempts = consecutive misses; next_due_at NULL =
 -- nothing scheduled; ptr_cursor = monloader's index position at the miss.
 CREATE TABLE IF NOT EXISTS image_lookups (
-    image_id    INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id    INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     backend     TEXT    NOT NULL,
     attempts    INTEGER NOT NULL DEFAULT 0,
     queued_at   TEXT,
@@ -303,7 +303,7 @@ CREATE TABLE IF NOT EXISTS image_lookups (
     last_result TEXT    NOT NULL DEFAULT '',
     next_due_at TEXT,
     ptr_cursor  INTEGER,
-    PRIMARY KEY (image_id, backend)
+    PRIMARY KEY (file_id, backend)
 );
 
 CREATE INDEX IF NOT EXISTS idx_tags_name         ON tags(name);
@@ -313,45 +313,45 @@ CREATE INDEX IF NOT EXISTS idx_tags_active_usage ON tags(usage_count DESC, name)
 CREATE INDEX IF NOT EXISTS idx_tags_alias_canonical ON tags(canonical_tag_id, name) WHERE is_alias = 1;
 -- Not a duplicate of the alias index: every tag delete's self-FK check seeks it.
 CREATE INDEX IF NOT EXISTS idx_tags_canonical ON tags(canonical_tag_id) WHERE canonical_tag_id IS NOT NULL;
--- image_id makes tag seeks covering, and tag_id = ? AND image_id >= ? a range.
-CREATE INDEX IF NOT EXISTS idx_image_tags_tag_image ON image_tags(tag_id, image_id);
-CREATE INDEX IF NOT EXISTS idx_image_tags_image  ON image_tags(image_id);
-CREATE INDEX IF NOT EXISTS idx_image_collections_name ON image_collections(name, image_id, position);
-CREATE INDEX IF NOT EXISTS idx_image_sources_site ON image_sources(site, image_id);
+-- file_id makes tag seeks covering, and tag_id = ? AND file_id >= ? a range.
+CREATE INDEX IF NOT EXISTS idx_image_tags_tag_image ON image_tags(tag_id, file_id);
+CREATE INDEX IF NOT EXISTS idx_image_tags_image  ON image_tags(file_id);
+CREATE INDEX IF NOT EXISTS idx_image_collections_name ON image_collections(name, file_id, position);
+CREATE INDEX IF NOT EXISTS idx_image_sources_site ON image_sources(site, file_id);
 CREATE INDEX IF NOT EXISTS idx_image_sources_url ON image_sources(url) WHERE url != '';
 CREATE INDEX IF NOT EXISTS idx_tag_implications_implied ON tag_implications(implied_tag_id);
 CREATE INDEX IF NOT EXISTS idx_image_tags_user_tag ON image_tags(tag_id) WHERE is_auto = 0;
 CREATE INDEX IF NOT EXISTS idx_image_tags_auto_tagger ON image_tags(tagger_name)
     WHERE is_auto = 1 AND tagger_name IS NOT NULL AND tagger_name != '';
-CREATE INDEX IF NOT EXISTS idx_images_ingested   ON images(ingested_at DESC);
-CREATE INDEX IF NOT EXISTS idx_images_favorited  ON images(is_favorited);
-CREATE INDEX IF NOT EXISTS idx_images_source_type ON images(source_type);
-CREATE INDEX IF NOT EXISTS idx_images_missing    ON images(is_missing);
-CREATE INDEX IF NOT EXISTS idx_images_folder     ON images(folder_path);
-CREATE INDEX IF NOT EXISTS idx_images_folder_visible ON images(folder_path) WHERE is_missing = 0;
-CREATE INDEX IF NOT EXISTS idx_images_filesize_visible ON images(file_size DESC, id DESC) WHERE is_missing = 0;
-CREATE INDEX IF NOT EXISTS idx_images_ingested_visible ON images(ingested_at DESC, id DESC) WHERE is_missing = 0;
+CREATE INDEX IF NOT EXISTS idx_images_ingested   ON files(ingested_at DESC);
+CREATE INDEX IF NOT EXISTS idx_images_favorited  ON files(is_favorited);
+CREATE INDEX IF NOT EXISTS idx_images_source_type ON files(source_type);
+CREATE INDEX IF NOT EXISTS idx_images_missing    ON files(is_missing);
+CREATE INDEX IF NOT EXISTS idx_images_folder     ON files(folder_path);
+CREATE INDEX IF NOT EXISTS idx_images_folder_visible ON files(folder_path) WHERE is_missing = 0;
+CREATE INDEX IF NOT EXISTS idx_images_filesize_visible ON files(file_size DESC, id DESC) WHERE is_missing = 0;
+CREATE INDEX IF NOT EXISTS idx_images_ingested_visible ON files(ingested_at DESC, id DESC) WHERE is_missing = 0;
 -- Visible-only, so mime:, type: and ai: don't fall back on idx_images_missing.
-CREATE INDEX IF NOT EXISTS idx_images_file_type_visible   ON images(file_type)   WHERE is_missing = 0;
-CREATE INDEX IF NOT EXISTS idx_images_source_type_visible ON images(source_type) WHERE is_missing = 0;
-CREATE INDEX IF NOT EXISTS idx_image_paths_image ON image_paths(image_id);
--- Aliases are a small slice of image_paths; alias walks seek here, not scan.
-CREATE INDEX IF NOT EXISTS idx_image_paths_aliases ON image_paths(image_id) WHERE is_canonical = 0;
+CREATE INDEX IF NOT EXISTS idx_images_file_type_visible   ON files(file_type)   WHERE is_missing = 0;
+CREATE INDEX IF NOT EXISTS idx_images_source_type_visible ON files(source_type) WHERE is_missing = 0;
+CREATE INDEX IF NOT EXISTS idx_file_paths_image ON file_paths(file_id);
+-- Aliases are a small slice of file_paths; alias walks seek here, not scan.
+CREATE INDEX IF NOT EXISTS idx_file_paths_aliases ON file_paths(file_id) WHERE is_canonical = 0;
 CREATE INDEX IF NOT EXISTS idx_sd_metadata_genhash      ON sd_metadata(generation_hash)      WHERE generation_hash IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_comfyui_metadata_genhash ON comfyui_metadata(generation_hash) WHERE generation_hash IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_sd_metadata_seed         ON sd_metadata(seed)                 WHERE seed IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_comfyui_metadata_seed    ON comfyui_metadata(seed)            WHERE seed IS NOT NULL;
 -- NOCASE so a lowercase comfyui: query seeks the stored CamelCase term.
-CREATE INDEX IF NOT EXISTS idx_comfyui_terms_term ON comfyui_terms(term COLLATE NOCASE, image_id);
+CREATE INDEX IF NOT EXISTS idx_comfyui_terms_term ON comfyui_terms(term COLLATE NOCASE, file_id);
 CREATE INDEX IF NOT EXISTS idx_tag_distinct_pairs_b    ON tag_distinct_pairs(b_tag_id, a_tag_id);
 CREATE INDEX IF NOT EXISTS idx_image_lookups_due        ON image_lookups(backend, next_due_at);
 -- Keeps the reconcile sweep proportional to in-flight rows, not the table.
 CREATE INDEX IF NOT EXISTS idx_image_lookups_inflight   ON image_lookups(queued_at) WHERE queued_at IS NOT NULL;
 
--- Book side table: one row per book file, keyed by images.id. The images row
+-- Book side table: one row per book file, keyed by files.id. The images row
 -- keeps file facts (path, hash, size, type); this keeps bibliographic facts.
 CREATE TABLE IF NOT EXISTS book_metadata (
-    image_id     INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    file_id     INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
     title        TEXT NOT NULL DEFAULT '',
     author       TEXT NOT NULL DEFAULT '',
     book_type    TEXT NOT NULL DEFAULT '',
@@ -378,22 +378,22 @@ CREATE TABLE IF NOT EXISTS book_metadata (
 );
 
 CREATE TABLE IF NOT EXISTS pdf_ocr_pages (
-    image_id   INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id   INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     page       INTEGER NOT NULL,
     lang       TEXT NOT NULL DEFAULT '',
     text       TEXT NOT NULL DEFAULT '',
     boxes      TEXT NOT NULL DEFAULT '[]',
     blocks     TEXT NOT NULL DEFAULT '[]',
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
-    PRIMARY KEY (image_id, page)
+    PRIMARY KEY (file_id, page)
 );
 CREATE TABLE IF NOT EXISTS book_history (
-    image_id  INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
     opened_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
 CREATE TABLE IF NOT EXISTS book_progress (
-    image_id     INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    file_id     INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
     locator_type TEXT NOT NULL,
     locator      TEXT NOT NULL,
     percent      REAL NOT NULL DEFAULT 0,
@@ -402,7 +402,7 @@ CREATE TABLE IF NOT EXISTS book_progress (
 
 CREATE TABLE IF NOT EXISTS book_bookmarks (
     id           INTEGER PRIMARY KEY,
-    image_id     INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id     INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     locator_type TEXT NOT NULL,
     locator      TEXT NOT NULL,
     note         TEXT NOT NULL DEFAULT '',
@@ -413,21 +413,21 @@ CREATE TABLE IF NOT EXISTS collections (
     id             INTEGER PRIMARY KEY,
     name           TEXT NOT NULL UNIQUE COLLATE NOCASE,
     description    TEXT NOT NULL DEFAULT '',
-    cover_image_id INTEGER REFERENCES images(id) ON DELETE SET NULL,
+    cover_file_id INTEGER REFERENCES files(id) ON DELETE SET NULL,
     position       INTEGER NOT NULL DEFAULT 0,
     created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
 CREATE TABLE IF NOT EXISTS collection_items (
     collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
-    image_id      INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     position      INTEGER,
-    PRIMARY KEY (collection_id, image_id)
+    PRIMARY KEY (collection_id, file_id)
 );
 
 CREATE TABLE IF NOT EXISTS book_reviews (
     id           INTEGER PRIMARY KEY,
-    image_id     INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id     INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     rating       INTEGER NOT NULL DEFAULT 0,
     body         TEXT NOT NULL DEFAULT '',
     created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
@@ -435,11 +435,11 @@ CREATE TABLE IF NOT EXISTS book_reviews (
 );
 
 CREATE INDEX IF NOT EXISTS idx_book_metadata_title   ON book_metadata(title);
-CREATE INDEX IF NOT EXISTS idx_book_bookmarks_image  ON book_bookmarks(image_id);
+CREATE INDEX IF NOT EXISTS idx_book_bookmarks_image  ON book_bookmarks(file_id);
 
 CREATE TABLE IF NOT EXISTS book_annotations (
     id           INTEGER PRIMARY KEY,
-    image_id     INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    file_id     INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     locator_type TEXT NOT NULL,
     locator      TEXT NOT NULL,
     quote        TEXT NOT NULL DEFAULT '',
@@ -448,9 +448,9 @@ CREATE TABLE IF NOT EXISTS book_annotations (
     created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_book_annotations_image ON book_annotations(image_id);
-CREATE INDEX IF NOT EXISTS idx_book_reviews_image     ON book_reviews(image_id);
-CREATE INDEX IF NOT EXISTS idx_collection_items_image ON collection_items(image_id);
+CREATE INDEX IF NOT EXISTS idx_book_annotations_image ON book_annotations(file_id);
+CREATE INDEX IF NOT EXISTS idx_book_reviews_image     ON book_reviews(file_id);
+CREATE INDEX IF NOT EXISTS idx_collection_items_image ON collection_items(file_id);
 
 -- Work / Edition / File model. A Work is the book object; an Edition is one
 -- language of it; a File is one concrete format/copy (an images row). The
@@ -459,7 +459,7 @@ CREATE TABLE IF NOT EXISTS works (
     id                INTEGER PRIMARY KEY,
     uid               TEXT    NOT NULL UNIQUE,
     -- NULL only while a deletion promotes another file.
-    primary_file_id   INTEGER UNIQUE REFERENCES images(id) ON DELETE SET NULL,
+    primary_file_id   INTEGER UNIQUE REFERENCES files(id) ON DELETE SET NULL,
     original_language TEXT    NOT NULL DEFAULT '',
     created_at        TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     updated_at        TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
@@ -484,7 +484,7 @@ CREATE TABLE IF NOT EXISTS editions (
 );
 
 CREATE TABLE IF NOT EXISTS work_files (
-    file_id           INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    file_id           INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
     work_id           INTEGER NOT NULL REFERENCES works(id) ON DELETE CASCADE,
     edition_id        INTEGER NOT NULL REFERENCES editions(id) ON DELETE CASCADE,
     is_primary        INTEGER NOT NULL DEFAULT 0,
@@ -505,9 +505,8 @@ CREATE INDEX IF NOT EXISTS idx_editions_work      ON editions(work_id);
 
 CREATE TABLE IF NOT EXISTS edition_progress (
     edition_id   INTEGER PRIMARY KEY REFERENCES editions(id) ON DELETE CASCADE,
-    last_file_id INTEGER REFERENCES images(id) ON DELETE SET NULL,
+    last_file_id INTEGER REFERENCES files(id) ON DELETE SET NULL,
     percent      REAL    NOT NULL DEFAULT 0,
     finished     INTEGER NOT NULL DEFAULT 0,
     updated_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
-

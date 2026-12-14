@@ -13,7 +13,7 @@ func FileCreatedUnix(info os.FileInfo) int64 { return fileCreatedUnix(info) }
 // BackfillCreatedTimes fills the creation timestamp for rows ingested before
 // the column existed.
 func BackfillCreatedTimes(database *db.DB) {
-	rows, err := database.Read.Query(`SELECT id, path FROM image_paths WHERE created_unix = 0`)
+	rows, err := database.Read.Query(`SELECT id, path FROM file_paths WHERE created_unix = 0`)
 	if err != nil {
 		return
 	}
@@ -38,6 +38,6 @@ func BackfillCreatedTimes(database *db.DB) {
 		if p.created == 0 {
 			continue
 		}
-		_, _ = database.Write.Exec(`UPDATE image_paths SET created_unix = ? WHERE id = ?`, p.created, p.id)
+		_, _ = database.Write.Exec(`UPDATE file_paths SET created_unix = ? WHERE id = ?`, p.created, p.id)
 	}
 }

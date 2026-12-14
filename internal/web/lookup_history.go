@@ -13,7 +13,7 @@ import (
 )
 
 type lookupView struct {
-	ImageID int64
+	FileID int64
 	// Candidate excludes an archive: no booru or repository indexes its
 	// own hash, only its pages'.
 	Candidate bool
@@ -71,22 +71,22 @@ func (v lookupBackendView) Status() lookupStatus {
 	return lookupStatus{Text: "due now"}
 }
 
-func (s *Server) lookupViewFor(cx *library.Gallery, imageID int64) lookupView {
-	v := lookupView{ImageID: imageID}
+func (s *Server) lookupViewFor(cx *library.Gallery, fileID int64) lookupView {
+	v := lookupView{FileID: fileID}
 	s.cfgMu.RLock()
 	sched := s.cfg.Schedule
 	s.cfgMu.RUnlock()
 
-	st, err := lookup.StandingOf(cx.DB, imageID)
+	st, err := lookup.StandingOf(cx.DB, fileID)
 	if err != nil {
-		logx.Warnf("lookup view for image %d: %v", imageID, err)
+		logx.Warnf("lookup view for image %d: %v", fileID, err)
 		return v
 	}
 	v.Candidate = st.Candidate
 
-	rows, err := lookup.ForImage(cx.DB, imageID)
+	rows, err := lookup.ForImage(cx.DB, fileID)
 	if err != nil {
-		logx.Warnf("lookup view for image %d: %v", imageID, err)
+		logx.Warnf("lookup view for image %d: %v", fileID, err)
 		return v
 	}
 	for _, b := range []struct {

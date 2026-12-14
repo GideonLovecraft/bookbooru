@@ -166,13 +166,13 @@ func carryCatalogTx(tx *sql.Tx, from, to int64) error {
 func copyBookMetadataTx(tx *sql.Tx, from, to int64) error {
 	_, err := tx.Exec(
 		`INSERT OR REPLACE INTO book_metadata
-		 (image_id, title, author, book_type, series, series_index, language, summary,
+		 (file_id, title, author, book_type, series, series_index, language, summary,
 		  rating, warnings, category, status, words, chapters, kudos, hits, bookmarks,
 		  comments, published, updated, source, extra, year, characters)
 		 SELECT ?, title, author, book_type, series, series_index, language, summary,
 		        rating, warnings, category, status, words, chapters, kudos, hits, bookmarks,
 		        comments, published, updated, source, extra, year, characters
-		 FROM book_metadata WHERE image_id = ?`, to, from)
+		 FROM book_metadata WHERE file_id = ?`, to, from)
 	return err
 }
 
@@ -184,30 +184,30 @@ func copyBookAttachments(tx *sql.Tx, target, source int64) error {
 	}
 	if _, err := tx.Exec(
 		`INSERT OR IGNORE INTO image_tags
-		 (image_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
+		 (file_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
 		 SELECT ?, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale
-		 FROM image_tags WHERE image_id = ?`, target, source); err != nil {
+		 FROM image_tags WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_tag_sources (image_id, tag_id, source, created_at)
-		 SELECT ?, tag_id, source, created_at FROM image_tag_sources WHERE image_id = ?`,
+		`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source, created_at)
+		 SELECT ?, tag_id, source, created_at FROM image_tag_sources WHERE file_id = ?`,
 		target, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_collections (image_id, name, position)
-		 SELECT ?, name, position FROM image_collections WHERE image_id = ?`, target, source); err != nil {
+		`INSERT OR IGNORE INTO image_collections (file_id, name, position)
+		 SELECT ?, name, position FROM image_collections WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO collection_items (collection_id, image_id, position)
-		 SELECT collection_id, ?, position FROM collection_items WHERE image_id = ?`, target, source); err != nil {
+		`INSERT OR IGNORE INTO collection_items (collection_id, file_id, position)
+		 SELECT collection_id, ?, position FROM collection_items WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO book_reviews (image_id, rating, body, created_at, updated_at)
-		 SELECT ?, rating, body, created_at, updated_at FROM book_reviews WHERE image_id = ?`, target, source); err != nil {
+		`INSERT INTO book_reviews (file_id, rating, body, created_at, updated_at)
+		 SELECT ?, rating, body, created_at, updated_at FROM book_reviews WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	return nil
@@ -288,7 +288,7 @@ func DetachFile(database *db.DB, workID, fileID int64) (int64, error) {
 			if edition.TitleOverride != "" || edition.AuthorOverride != "" {
 				if _, err := tx.Exec(
 					`UPDATE book_metadata SET title = CASE WHEN ? != '' THEN ? ELSE title END,
-					 author = CASE WHEN ? != '' THEN ? ELSE author END WHERE image_id = ?`,
+					 author = CASE WHEN ? != '' THEN ? ELSE author END WHERE file_id = ?`,
 					edition.TitleOverride, edition.TitleOverride, edition.AuthorOverride, edition.AuthorOverride, fileID); err != nil {
 					return err
 				}
@@ -353,7 +353,7 @@ func DetachFile(database *db.DB, workID, fileID int64) (int64, error) {
 		// Seed the new edition summary from the detached file's progress.
 		_, _ = tx.Exec(
 			`INSERT OR IGNORE INTO edition_progress (edition_id, last_file_id, percent, finished, updated_at)
-			 SELECT ?, ?, percent, 0, updated_at FROM book_progress WHERE image_id = ?`,
+			 SELECT ?, ?, percent, 0, updated_at FROM book_progress WHERE file_id = ?`,
 			newEditionID, fileID, fileID)
 		return nil
 	})
@@ -445,7 +445,7 @@ func DetachEdition(database *db.DB, workID, editionID int64) (int64, error) {
 			if edition.TitleOverride != "" || edition.AuthorOverride != "" {
 				_, err := tx.Exec(
 					`UPDATE book_metadata SET title = CASE WHEN ? != '' THEN ? ELSE title END,
-					 author = CASE WHEN ? != '' THEN ? ELSE author END WHERE image_id = ?`,
+					 author = CASE WHEN ? != '' THEN ? ELSE author END WHERE file_id = ?`,
 					edition.TitleOverride, edition.TitleOverride, edition.AuthorOverride, edition.AuthorOverride, newPrimary)
 				if err != nil {
 					return err
@@ -493,7 +493,7 @@ func DetachEdition(database *db.DB, workID, editionID int64) (int64, error) {
 		}
 		_, _ = tx.Exec(
 			`INSERT OR IGNORE INTO edition_progress (edition_id, last_file_id, percent, finished, updated_at)
-			 SELECT ?, ?, percent, 0, updated_at FROM book_progress WHERE image_id = ?`,
+			 SELECT ?, ?, percent, 0, updated_at FROM book_progress WHERE file_id = ?`,
 			newEditionID, newPrimary, newPrimary)
 		return nil
 	})

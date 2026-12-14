@@ -44,20 +44,20 @@ const (
 
 var viewRenditionMu sync.Mutex
 
-func viewRenditionPath(dir string, imageID int64) string {
-	return filepath.Join(dir, fmt.Sprintf("%d_view.jpg", imageID))
+func viewRenditionPath(dir string, fileID int64) string {
+	return filepath.Join(dir, fmt.Sprintf("%d_view.jpg", fileID))
 }
 
-func midRenditionPath(dir string, imageID int64) string {
-	return filepath.Join(dir, fmt.Sprintf("%d_mid.jpg", imageID))
+func midRenditionPath(dir string, fileID int64) string {
+	return filepath.Join(dir, fmt.Sprintf("%d_mid.jpg", fileID))
 }
 
 func NeedsMidRendition(width, height int) bool { return width > MidMaxDim || height > MidMaxDim }
 
 func MidRenditionSize(width, height int) (int, int) { return ScaledSize(width, height, MidMaxDim) }
 
-func EnsureMidRendition(ctx context.Context, srcPath, dstDir string, imageID int64, fileType string) (string, error) {
-	return ensureRendition(ctx, midRenditionPath(dstDir, imageID), srcPath, dstDir, fileType, MidMaxDim)
+func EnsureMidRendition(ctx context.Context, srcPath, dstDir string, fileID int64, fileType string) (string, error) {
+	return ensureRendition(ctx, midRenditionPath(dstDir, fileID), srcPath, dstDir, fileType, MidMaxDim)
 }
 
 func NeedsViewRendition(width, height int) bool { return int64(width)*int64(height) > viewMaxPixels }
@@ -72,19 +72,19 @@ func ViewRenditionSize(width, height int) (int, int) {
 
 // ViewRenditionFor sizes the rendition from the image's dimensions: past the
 // pixel cap it is scaled to ViewMaxDim, otherwise it keeps the image's size.
-func ViewRenditionFor(ctx context.Context, srcPath, dstDir string, imageID int64, fileType string, width, height int) (string, error) {
+func ViewRenditionFor(ctx context.Context, srcPath, dstDir string, fileID int64, fileType string, width, height int) (string, error) {
 	maxDim := 0
 	if NeedsViewRendition(width, height) {
 		maxDim = ViewMaxDim
 	}
-	return EnsureViewRendition(ctx, srcPath, dstDir, imageID, fileType, maxDim)
+	return EnsureViewRendition(ctx, srcPath, dstDir, fileID, fileType, maxDim)
 }
 
 // EnsureViewRendition keeps the image's own size for maxDim 0. It is lazy:
 // only an oversized image, or an AVIF or JPEG XL the browser cannot show,
 // needs one.
-func EnsureViewRendition(ctx context.Context, srcPath, dstDir string, imageID int64, fileType string, maxDim int) (string, error) {
-	return ensureRendition(ctx, viewRenditionPath(dstDir, imageID), srcPath, dstDir, fileType, maxDim)
+func EnsureViewRendition(ctx context.Context, srcPath, dstDir string, fileID int64, fileType string, maxDim int) (string, error) {
+	return ensureRendition(ctx, viewRenditionPath(dstDir, fileID), srcPath, dstDir, fileType, maxDim)
 }
 
 // A request gone before its turn builds nothing: the builds queue one at a
@@ -386,34 +386,34 @@ func decodeANMF(frame []byte, cfg image.Config) (image.Image, error) {
 	return canvas, nil
 }
 
-func ThumbnailPath(dir string, imageID int64) string {
-	return filepath.Join(dir, fmt.Sprintf("%d.jpg", imageID))
+func ThumbnailPath(dir string, fileID int64) string {
+	return filepath.Join(dir, fmt.Sprintf("%d.jpg", fileID))
 }
 
-func hoverPath(dir string, imageID int64) string {
-	return filepath.Join(dir, fmt.Sprintf("%d_hover.webp", imageID))
+func hoverPath(dir string, fileID int64) string {
+	return filepath.Join(dir, fmt.Sprintf("%d_hover.webp", fileID))
 }
 
-func generate(srcPath, dstDir string, imageID int64, fileType string) error {
-	return writeThumbnails(srcPath, dstDir, imageID, fileType, false)
+func generate(srcPath, dstDir string, fileID int64, fileType string) error {
+	return writeThumbnails(srcPath, dstDir, fileID, fileType, false)
 }
 
 // Rebuild writes a manga's page thumbs before it returns: queued, an archive
 // past a full queue keeps its old ones.
-func Rebuild(srcPath, dstDir string, imageID int64, fileType string) error {
-	return writeThumbnails(srcPath, dstDir, imageID, fileType, true)
+func Rebuild(srcPath, dstDir string, fileID int64, fileType string) error {
+	return writeThumbnails(srcPath, dstDir, fileID, fileType, true)
 }
 
-func writeThumbnails(srcPath, dstDir string, imageID int64, fileType string, pagesInline bool) error {
+func writeThumbnails(srcPath, dstDir string, fileID int64, fileType string, pagesInline bool) error {
 	if err := os.MkdirAll(dstDir, 0755); err != nil {
 		return fmt.Errorf("creating thumbnail dir: %w", err)
 	}
 	// The display rendition would otherwise keep showing the old bytes
 	// after a replace or rebuild.
-	_ = os.Remove(viewRenditionPath(dstDir, imageID))
-	_ = os.Remove(midRenditionPath(dstDir, imageID))
+	_ = os.Remove(viewRenditionPath(dstDir, fileID))
+	_ = os.Remove(midRenditionPath(dstDir, fileID))
 
-	dstPath := ThumbnailPath(dstDir, imageID)
+	dstPath := ThumbnailPath(dstDir, fileID)
 
 	switch fileType {
 	case "epub", "pdf", "fb2", "html", "ghost":
@@ -425,7 +425,7 @@ func writeThumbnails(srcPath, dstDir string, imageID int64, fileType string, pag
 		if err := generateVideoThumb(srcPath, dstPath, offset); err != nil {
 			return err
 		}
-		hoverDst := hoverPath(dstDir, imageID)
+		hoverDst := hoverPath(dstDir, fileID)
 		if err := generateVideoHover(srcPath, hoverDst, offset); err != nil {
 			logx.Warnf("hover preview for %q: %v", srcPath, err)
 		}
@@ -435,13 +435,13 @@ func writeThumbnails(srcPath, dstDir string, imageID int64, fileType string, pag
 		return renderStill(srcPath, dstPath, thumbMaxDim)
 	}
 	if fileType == "cbz" {
-		return generateMangaThumbnails(srcPath, dstDir, imageID, pagesInline)
+		return generateMangaThumbnails(srcPath, dstDir, fileID, pagesInline)
 	}
 	if err := generateImageThumb(srcPath, dstPath, fileType); err != nil {
 		return err
 	}
 	if fileType == "gif" {
-		hoverDst := hoverPath(dstDir, imageID)
+		hoverDst := hoverPath(dstDir, fileID)
 		if err := generateGIFHover(srcPath, hoverDst); err != nil {
 			logx.Warnf("hover preview for %q: %v", srcPath, err)
 		}
@@ -451,18 +451,18 @@ func writeThumbnails(srcPath, dstDir string, imageID int64, fileType string, pag
 
 // The cover is the phash input, so it is written here; the pages can take
 // minutes and go to the background workers unless pagesInline.
-func generateMangaThumbnails(srcPath, dstDir string, imageID int64, pagesInline bool) error {
+func generateMangaThumbnails(srcPath, dstDir string, fileID int64, pagesInline bool) error {
 	archive, err := OpenManga(srcPath)
 	if err != nil {
 		return fmt.Errorf("open manga thumb: %w", err)
 	}
 	defer func() { _ = archive.Close() }()
 
-	if err := generateOneMangaPageThumb(archive, 0, ThumbnailPath(dstDir, imageID)); err != nil {
+	if err := generateOneMangaPageThumb(archive, 0, ThumbnailPath(dstDir, fileID)); err != nil {
 		return fmt.Errorf("manga cover: %w", err)
 	}
 
-	imageDir := mangaImageDir(dstDir, imageID)
+	imageDir := mangaImageDir(dstDir, fileID)
 	if err := os.MkdirAll(imageDir, 0o755); err != nil {
 		return fmt.Errorf("create manga thumb dir: %w", err)
 	}
@@ -677,12 +677,12 @@ func writeJPEGAtomic(img image.Image, path string, quality int) error {
 }
 
 // The row is updated here; the returned phash is for callers that use it.
-func regenerateDerived(database *db.DB, thumbnailsPath, path string, imageID int64, fileType, logCtx string) *int64 {
-	if err := generate(path, thumbnailsPath, imageID, fileType); err != nil {
+func regenerateDerived(database *db.DB, thumbnailsPath, path string, fileID int64, fileType, logCtx string) *int64 {
+	if err := generate(path, thumbnailsPath, fileID, fileType); err != nil {
 		logx.Warnf("%s: thumbnail for %q: %v", logCtx, path, err)
 		return nil
 	}
-	h, err := RecomputeAndStorePhash(context.Background(), database, imageID, thumbnailsPath)
+	h, err := RecomputeAndStorePhash(context.Background(), database, fileID, thumbnailsPath)
 	if err != nil {
 		logx.Warnf("%s: phash for %q: %v", logCtx, path, err)
 		return nil

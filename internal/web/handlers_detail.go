@@ -67,7 +67,7 @@ func buildOriginalLines(original string) []originalLine {
 	return out
 }
 
-func buildAnnotationViews(img *models.Image, anns []models.Annotation, refs markup.Refs) []annotationView {
+func buildAnnotationViews(img *models.File, anns []models.Annotation, refs markup.Refs) []annotationView {
 	if img.Width == nil || img.Height == nil || *img.Width <= 0 || *img.Height <= 0 || len(anns) == 0 {
 		return nil
 	}
@@ -100,7 +100,7 @@ func buildAnnotationEntries(anns []models.Annotation) []annotationEntry {
 
 type detailData struct {
 	baseData
-	Image             models.Image
+	Image             models.File
 	Filename          string
 	ImageTags         []models.ImageTag
 	SDMeta            *models.SDMetadata
@@ -166,7 +166,7 @@ type detailData struct {
 func (s *Server) imageByHashHandler(w http.ResponseWriter, r *http.Request) {
 	sha := r.PathValue("sha")
 	if d := s.db(); d != nil {
-		if id, err := gallery.ImageIDBySHA(d.Read, sha); err == nil {
+		if id, err := gallery.FileIDBySHA(d.Read, sha); err == nil {
 			http.Redirect(w, r, "/images/"+strconv.FormatInt(id, 10), http.StatusFound)
 			return
 		}
@@ -176,7 +176,7 @@ func (s *Server) imageByHashHandler(w http.ResponseWriter, r *http.Request) {
 		if cx.DB == nil {
 			continue
 		}
-		id, err := gallery.ImageIDBySHA(cx.DB.Read, sha)
+		id, err := gallery.FileIDBySHA(cx.DB.Read, sha)
 		if err != nil {
 			continue
 		}
@@ -248,7 +248,7 @@ type bookBookmark struct {
 
 type bookPageData struct {
 	baseData
-	Image           models.Image
+	Image           models.File
 	Book            models.BookMetadata
 	Tags            []models.ImageTag
 	Collections     []models.Collection
@@ -271,17 +271,17 @@ type bookPageData struct {
 	ReadLabel       string
 }
 
-func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.Image, imageTags []models.ImageTag, collections []models.Collection, current ...*works.Work) {
+func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.File, imageTags []models.ImageTag, collections []models.Collection, current ...*works.Work) {
 	book, err := gallery.LoadBookMeta(s.db().Read, img.ID)
 	if err != nil {
 		book = &models.BookMetadata{
-			ImageID: img.ID,
-			Title:   strings.TrimSuffix(filepath.Base(img.CanonicalPath), filepath.Ext(img.CanonicalPath)),
+			FileID: img.ID,
+			Title:  strings.TrimSuffix(filepath.Base(img.CanonicalPath), filepath.Ext(img.CanonicalPath)),
 		}
 	}
 	s.ensureBookStats(img, book)
 	var progress float64
-	_ = s.db().Read.QueryRow(`SELECT percent FROM book_progress WHERE image_id = ?`, img.ID).Scan(&progress)
+	_ = s.db().Read.QueryRow(`SELECT percent FROM book_progress WHERE file_id = ?`, img.ID).Scan(&progress)
 	filename := filepath.Base(img.CanonicalPath)
 	if img.IsGhost {
 		filename = ""
@@ -347,7 +347,7 @@ func workOrNil(current []*works.Work) *works.Work {
 func (s *Server) bookBookmarks(id int64) []bookBookmark {
 	rows, err := s.db().Read.Query(
 		`SELECT id, locator_type, locator, note, created_at FROM book_bookmarks
-		 WHERE image_id = ? ORDER BY created_at DESC`, id)
+		 WHERE file_id = ? ORDER BY created_at DESC`, id)
 	if err != nil {
 		return nil
 	}
@@ -382,24 +382,24 @@ func (s *Server) relatedBooks(field, value string, exclude int64) []relatedBook 
 	var query string
 	switch field {
 	case "author":
-		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type,
+		query = `SELECT bm.file_id, bm.title, bm.author, bm.series, bm.book_type,
 		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
-		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
-		         WHERE bm.image_id <> ? AND i.is_missing = 0 AND bm.author = ? COLLATE NOCASE
+		         FROM book_metadata bm JOIN files i ON i.id = bm.file_id
+		         WHERE bm.file_id <> ? AND i.is_missing = 0 AND bm.author = ? COLLATE NOCASE
 		           AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 		         ORDER BY bm.series_index, bm.title LIMIT 6`
 	case "series":
-		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type,
+		query = `SELECT bm.file_id, bm.title, bm.author, bm.series, bm.book_type,
 		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
-		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
-		         WHERE bm.image_id <> ? AND i.is_missing = 0 AND bm.series = ? COLLATE NOCASE
+		         FROM book_metadata bm JOIN files i ON i.id = bm.file_id
+		         WHERE bm.file_id <> ? AND i.is_missing = 0 AND bm.series = ? COLLATE NOCASE
 		           AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 		         ORDER BY bm.series_index, bm.title LIMIT 6`
 	case "year":
-		query = `SELECT bm.image_id, bm.title, bm.author, bm.series, bm.book_type,
+		query = `SELECT bm.file_id, bm.title, bm.author, bm.series, bm.book_type,
 		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
-		         FROM book_metadata bm JOIN images i ON i.id = bm.image_id
-		         WHERE bm.image_id <> ? AND i.is_missing = 0
+		         FROM book_metadata bm JOIN files i ON i.id = bm.file_id
+		         WHERE bm.file_id <> ? AND i.is_missing = 0
 		           AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
 		           AND COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4)) = ?
 		         ORDER BY bm.title LIMIT 6`
@@ -478,7 +478,7 @@ func (s *Server) pageHoldingMatch(ctx context.Context, sq search.Query, id int64
 		if err != nil {
 			return 0, false
 		}
-		if slices.ContainsFunc(res.Results, func(img models.Image) bool { return img.ID == id }) {
+		if slices.ContainsFunc(res.Results, func(img models.File) bool { return img.ID == id }) {
 			return page, true
 		}
 	}
@@ -533,7 +533,7 @@ func (s *Server) md5CellGet(w http.ResponseWriter, r *http.Request) {
 	}
 	if maxMB := s.maxFileSizeMB(); maxMB > 0 {
 		var size int64
-		if err := cx.DB.Read.QueryRow(`SELECT file_size FROM images WHERE id = ?`, id).Scan(&size); err == nil &&
+		if err := cx.DB.Read.QueryRow(`SELECT file_size FROM files WHERE id = ?`, id).Scan(&size); err == nil &&
 			size > int64(maxMB)*1024*1024 {
 			s.renderTemplate(w, "partials/md5_cell.html", map[string]any{"Deferred": true})
 			return

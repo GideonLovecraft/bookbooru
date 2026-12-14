@@ -22,35 +22,35 @@ type BatchResult struct {
 // BatchAddTags takes 100 images per transaction instead of 500 when a tag
 // implies others: the per-row fan-out of a full chunk holds the writer for
 // tens of seconds. Usage moves row by row, so no recount follows.
-func (s *Service) BatchAddTags(ctx context.Context, imageIDs, tagIDs []int64, progress func(done, total int)) (BatchResult, error) {
+func (s *Service) BatchAddTags(ctx context.Context, fileIDs, tagIDs []int64, progress func(done, total int)) (BatchResult, error) {
 	size := 500
 	if s.anyImplies(tagIDs) {
 		size = 100
 	}
-	return s.batchChunks(ctx, imageIDs, size, progress, func(tx *sql.Tx, chunk []int64) (BatchResult, error) {
+	return s.batchChunks(ctx, fileIDs, size, progress, func(tx *sql.Tx, chunk []int64) (BatchResult, error) {
 		added, touched, replaced, err := s.BatchAddTagsTx(tx, chunk, tagIDs)
 		return BatchResult{Touched: touched, Changed: added, Replaced: replaced}, err
 	})
 }
 
-func (s *Service) BatchRemoveTags(ctx context.Context, imageIDs, tagIDs []int64, progress func(done, total int)) (BatchResult, error) {
-	return s.batchChunks(ctx, imageIDs, 500, progress, func(tx *sql.Tx, chunk []int64) (BatchResult, error) {
+func (s *Service) BatchRemoveTags(ctx context.Context, fileIDs, tagIDs []int64, progress func(done, total int)) (BatchResult, error) {
+	return s.batchChunks(ctx, fileIDs, 500, progress, func(tx *sql.Tx, chunk []int64) (BatchResult, error) {
 		removed, touched, kept, err := batchRemoveTagsTx(tx, chunk, tagIDs)
 		return BatchResult{Touched: touched, Changed: removed, Kept: kept}, err
 	})
 }
 
-func (s *Service) batchChunks(ctx context.Context, imageIDs []int64, size int, progress func(done, total int),
+func (s *Service) batchChunks(ctx context.Context, fileIDs []int64, size int, progress func(done, total int),
 	apply func(tx *sql.Tx, chunk []int64) (BatchResult, error),
 ) (BatchResult, error) {
 	var res BatchResult
-	for start := 0; start < len(imageIDs); start += size {
+	for start := 0; start < len(fileIDs); start += size {
 		if ctx.Err() != nil {
 			res.Cancelled = true
 			break
 		}
-		end := min(start+size, len(imageIDs))
-		got, err := writeTx(s, func(tx *sql.Tx) (BatchResult, error) { return apply(tx, imageIDs[start:end]) })
+		end := min(start+size, len(fileIDs))
+		got, err := writeTx(s, func(tx *sql.Tx) (BatchResult, error) { return apply(tx, fileIDs[start:end]) })
 		if err != nil {
 			return res, err
 		}
@@ -60,7 +60,7 @@ func (s *Service) batchChunks(ctx context.Context, imageIDs []int64, size int, p
 		res.Replaced += got.Replaced
 		res.Kept += got.Kept
 		if progress != nil {
-			progress(end, len(imageIDs))
+			progress(end, len(fileIDs))
 		}
 	}
 	return res, nil

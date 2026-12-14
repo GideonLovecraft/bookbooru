@@ -11,20 +11,20 @@ import (
 
 // writeComfyTerms must run in every transaction that writes a
 // comfyui_metadata row, or the terms index lags the workflow.
-func writeComfyTerms(ctx context.Context, tx *sql.Tx, imageID int64, rawWorkflow string) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM comfyui_terms WHERE image_id = ?`, imageID); err != nil {
+func writeComfyTerms(ctx context.Context, tx *sql.Tx, fileID int64, rawWorkflow string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM comfyui_terms WHERE file_id = ?`, fileID); err != nil {
 		return fmt.Errorf("clear comfyui_terms: %w", err)
 	}
 	for _, term := range metadata.WorkflowTerms(rawWorkflow) {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO comfyui_terms (image_id, term) VALUES (?, ?)`, imageID, term,
+			`INSERT INTO comfyui_terms (file_id, term) VALUES (?, ?)`, fileID, term,
 		); err != nil {
 			return fmt.Errorf("insert comfyui_term: %w", err)
 		}
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE comfyui_metadata SET terms_version = ? WHERE image_id = ?`,
-		metadata.ComfyTermsVersion, imageID,
+		`UPDATE comfyui_metadata SET terms_version = ? WHERE file_id = ?`,
+		metadata.ComfyTermsVersion, fileID,
 	); err != nil {
 		return fmt.Errorf("stamp terms_version: %w", err)
 	}
@@ -87,7 +87,7 @@ func backfillComfyTermsChunk(ctx context.Context, database *db.DB) (int, error) 
 	}
 	rows, err := db.QueryAllContext(ctx, tx, db.ScanRow(func(p *pending) []any {
 		return []any{&p.id, &p.raw}
-	}), `SELECT image_id, COALESCE(raw_workflow, '') FROM comfyui_metadata WHERE terms_version < ? LIMIT ?`,
+	}), `SELECT file_id, COALESCE(raw_workflow, '') FROM comfyui_metadata WHERE terms_version < ? LIMIT ?`,
 		metadata.ComfyTermsVersion, comfyTermsChunk)
 	if err != nil {
 		return 0, err
@@ -96,7 +96,7 @@ func backfillComfyTermsChunk(ctx context.Context, database *db.DB) (int, error) 
 		if m := metadata.ReparseComfyWorkflow(p.raw); m != nil {
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE comfyui_metadata SET prompt = ?, model_checkpoint = ?, seed = ?, sampler = ?, steps = ?, cfg_scale = ?, generation_hash = ?
-				 WHERE image_id = ?`,
+				 WHERE file_id = ?`,
 				m.Prompt, m.ModelCheckpoint, m.Seed, m.Sampler, m.Steps, m.CFGScale, m.GenerationHash, p.id,
 			); err != nil {
 				return 0, fmt.Errorf("re-derive comfyui recipe: %w", err)

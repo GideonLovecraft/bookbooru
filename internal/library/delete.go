@@ -103,7 +103,7 @@ func (cx *Gallery) filesGone(ids []int64) (gone []int64, kept int, err error) {
 		in, args := db.InPlaceholders(chunk)
 		rows, err := db.QueryAll(cx.DB.Read, db.ScanRow(func(d *DeletedImage) []any {
 			return []any{&d.ID, &d.CanonicalPath}
-		}), `SELECT id, canonical_path FROM images WHERE id IN (`+in+`)`, args...)
+		}), `SELECT id, canonical_path FROM files WHERE id IN (`+in+`)`, args...)
 		for _, r := range rows {
 			if _, statErr := os.Stat(r.CanonicalPath); errors.Is(statErr, os.ErrNotExist) {
 				gone = append(gone, r.ID)
@@ -137,7 +137,7 @@ func (cx *Gallery) deleteChunk(chunk []int64, opts DeleteOptions) ([]DeletedImag
 			return d, err
 		}, `SELECT i.id, i.canonical_path, i.folder_path, i.is_missing, i.file_type,
 		           i.file_size, i.sha256, COALESCE(ip.mtime_unix, 0), COALESCE(ip.mtime_nsec, 0)
-		      FROM images i LEFT JOIN image_paths ip ON ip.image_id = i.id AND ip.is_canonical = 1
+		      FROM files i LEFT JOIN file_paths ip ON ip.file_id = i.id AND ip.is_canonical = 1
 		     WHERE i.id IN (`+in+`)`, args...)
 		if err != nil || len(rows) == 0 {
 			return err
@@ -153,12 +153,12 @@ func (cx *Gallery) deleteChunk(chunk []int64, opts DeleteOptions) ([]DeletedImag
 		if err := tags.ImagesVisibilityChangedTx(tx, visible, false); err != nil {
 			return err
 		}
-		// image_paths cascades with the rows.
+		// file_paths cascades with the rows.
 		if aliases, err = gallery.AliasPathsFor(tx, ids); err != nil {
 			return err
 		}
 		in, args = db.InPlaceholders(ids)
-		_, err = tx.Exec(`DELETE FROM images WHERE id IN (`+in+`)`, args...)
+		_, err = tx.Exec(`DELETE FROM files WHERE id IN (`+in+`)`, args...)
 		return err
 	})
 	if err != nil || len(rows) == 0 {
@@ -220,7 +220,7 @@ func (cx *Gallery) DeleteCopies(ctx context.Context, pathIDs []int64, progress f
 		rows, err := db.QueryAll(cx.DB.Read, db.ScanRow(func(c *copyRow) []any {
 			return []any{&c.id, &c.path, &c.canonical, &c.rec.Size, &c.rec.SHA256, &c.rec.Mtime, &c.rec.MtimeNano}
 		}), `SELECT ip.id, ip.path, i.canonical_path, i.file_size, i.sha256, ip.mtime_unix, ip.mtime_nsec
-		      FROM image_paths ip JOIN images i ON i.id = ip.image_id
+		      FROM file_paths ip JOIN files i ON i.id = ip.file_id
 		     WHERE ip.is_canonical = 0 AND ip.id IN (`+in+`)`, args...)
 		if err != nil {
 			return res, err

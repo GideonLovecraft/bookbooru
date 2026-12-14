@@ -20,42 +20,42 @@ type MergeSummary struct {
 	RejectedTags []string `json:"rejected_tags,omitempty"`
 }
 
-func writeSourceProvenance(database *db.DB, imageID int64, source, postID, url, md5, parentURL string, post PostFile) error {
-	if err := AddSourceMembership(database, imageID, source, postID, url); err != nil {
+func writeSourceProvenance(database *db.DB, fileID int64, source, postID, url, md5, parentURL string, post PostFile) error {
+	if err := AddSourceMembership(database, fileID, source, postID, url); err != nil {
 		return err
 	}
-	if err := setSourceFieldIfSet(database, imageID, source, postID, "md5", md5); err != nil {
+	if err := setSourceFieldIfSet(database, fileID, source, postID, "md5", md5); err != nil {
 		return err
 	}
-	if err := setSourcePostFile(database, imageID, source, postID, post); err != nil {
+	if err := setSourcePostFile(database, fileID, source, postID, post); err != nil {
 		return err
 	}
-	return setSourceFieldIfSet(database, imageID, source, postID, "parent_url", parentURL)
+	return setSourceFieldIfSet(database, fileID, source, postID, "parent_url", parentURL)
 }
 
 // ApplySourceProvenance skips empty values; on failure the string names
 // the step that failed.
-func ApplySourceProvenance(database *db.DB, imageID int64, source, postID, commentary, translated, original string, notes []models.Annotation) (string, error) {
+func ApplySourceProvenance(database *db.DB, fileID int64, source, postID, commentary, translated, original string, notes []models.Annotation) (string, error) {
 	if source == "" {
 		return "", nil
 	}
 	if commentary != "" {
-		if err := SetSourceCommentary(database, imageID, source, postID, commentary); err != nil {
+		if err := SetSourceCommentary(database, fileID, source, postID, commentary); err != nil {
 			return "commentary", err
 		}
 	}
 	if translated != "" {
-		if err := SetSourceCommentaryTranslated(database, imageID, source, postID, translated); err != nil {
+		if err := SetSourceCommentaryTranslated(database, fileID, source, postID, translated); err != nil {
 			return "the commentary translation", err
 		}
 	}
 	if original != "" {
-		if err := SetSourceOriginal(database, imageID, source, postID, original); err != nil {
+		if err := SetSourceOriginal(database, fileID, source, postID, original); err != nil {
 			return "the original source", err
 		}
 	}
 	if len(notes) > 0 {
-		if err := ReplaceSourceAnnotations(database, imageID, source, postID, notes); err != nil {
+		if err := ReplaceSourceAnnotations(database, fileID, source, postID, notes); err != nil {
 			return "notes", err
 		}
 	}
@@ -63,19 +63,19 @@ func ApplySourceProvenance(database *db.DB, imageID int64, source, postID, comme
 }
 
 // ApplyCreateProvenance expects fields the caller has validated.
-func ApplyCreateProvenance(database *db.DB, imageID int64, source, postID, url, md5, parentURL, collection, commentary, translated, original string, post PostFile, order *int) error {
+func ApplyCreateProvenance(database *db.DB, fileID int64, source, postID, url, md5, parentURL, collection, commentary, translated, original string, post PostFile, order *int) error {
 	if source != "" || url != "" {
-		if err := writeSourceProvenance(database, imageID, source, postID, url, md5, parentURL, post); err != nil {
+		if err := writeSourceProvenance(database, fileID, source, postID, url, md5, parentURL, post); err != nil {
 			return err
 		}
 	}
 	// Notes stay with the caller: a failed note write warns instead of
 	// failing a create whose row landed.
-	if _, err := ApplySourceProvenance(database, imageID, source, postID, commentary, translated, original, nil); err != nil {
+	if _, err := ApplySourceProvenance(database, fileID, source, postID, commentary, translated, original, nil); err != nil {
 		return err
 	}
 	if collection != "" {
-		return SetHomeCollection(database, imageID, collection, order)
+		return SetHomeCollection(database, fileID, collection, order)
 	}
 	return nil
 }
@@ -89,17 +89,17 @@ type Withheld struct {
 // MergeSource returns unresolvable tags as warnings. A booru origin takes
 // the primary over from the url-less ptr row, so a lookup that hit both
 // backends leads with the booru post.
-func MergeSource(database *db.DB, tagSvc *tags.Service, imageID int64, source, postID, url, md5, parentURL string, post PostFile, rawTags []string, withheld Withheld) (MergeSummary, []string, error) {
+func MergeSource(database *db.DB, tagSvc *tags.Service, fileID int64, source, postID, url, md5, parentURL string, post PostFile, rawTags []string, withheld Withheld) (MergeSummary, []string, error) {
 	var sum MergeSummary
 	if source != "" || url != "" {
-		if err := writeSourceProvenance(database, imageID, source, postID, url, md5, parentURL, post); err != nil {
+		if err := writeSourceProvenance(database, fileID, source, postID, url, md5, parentURL, post); err != nil {
 			return sum, nil, err
 		}
 		if source != "" && !strings.EqualFold(source, contract.SourcePTR) {
 			var primary string
-			if err := database.Read.QueryRow(`SELECT source FROM images WHERE id = ?`, imageID).Scan(&primary); err == nil &&
+			if err := database.Read.QueryRow(`SELECT source FROM files WHERE id = ?`, fileID).Scan(&primary); err == nil &&
 				strings.EqualFold(strings.TrimSpace(primary), contract.SourcePTR) {
-				if err := MakeSourcePrimary(database, imageID, source, postID); err != nil {
+				if err := MakeSourcePrimary(database, fileID, source, postID); err != nil {
 					return sum, nil, err
 				}
 			}
@@ -119,7 +119,7 @@ func MergeSource(database *db.DB, tagSvc *tags.Service, imageID int64, source, p
 		// post the merge is add-only.
 		var origins int
 		if err := database.Read.QueryRow(
-			`SELECT COUNT(*) FROM image_sources WHERE image_id = ? AND site = ?`, imageID, source,
+			`SELECT COUNT(*) FROM image_sources WHERE file_id = ? AND site = ?`, fileID, source,
 		).Scan(&origins); err != nil {
 			return sum, warnings, err
 		}
@@ -127,7 +127,7 @@ func MergeSource(database *db.DB, tagSvc *tags.Service, imageID int64, source, p
 		if err != nil {
 			return sum, warnings, err
 		}
-		r, err := tagSvc.SyncSourceTagsWithheld(imageID, tagIDs, source, origins <= 1,
+		r, err := tagSvc.SyncSourceTagsWithheld(fileID, tagIDs, source, origins <= 1,
 			tags.Withheld{Categories: withheld.Categories, TagIDs: withheldIDs})
 		if err != nil {
 			return sum, warnings, err
@@ -137,8 +137,8 @@ func MergeSource(database *db.DB, tagSvc *tags.Service, imageID int64, source, p
 	return sum, warnings, nil
 }
 
-func ApplyPTRTags(database *db.DB, tagSvc *tags.Service, imageID int64, tagNames []string, withheld Withheld) error {
-	_, _, err := MergeSource(database, tagSvc, imageID, contract.SourcePTR, "", "", "", "", PostFile{}, tagNames, withheld)
+func ApplyPTRTags(database *db.DB, tagSvc *tags.Service, fileID int64, tagNames []string, withheld Withheld) error {
+	_, _, err := MergeSource(database, tagSvc, fileID, contract.SourcePTR, "", "", "", "", PostFile{}, tagNames, withheld)
 	return err
 }
 

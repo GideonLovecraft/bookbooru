@@ -191,9 +191,9 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 
 		// Images that gain the canonical here need its implications
 		// fanned out below.
-		newCarriers, err := db.QueryAll(tx, db.ScanRow(func(c *carrier) []any { return []any{&c.imageID, &c.isAuto} }),
-			`SELECT image_id, is_auto FROM image_tags WHERE tag_id = ?
-			 AND image_id NOT IN (SELECT image_id FROM image_tags WHERE tag_id = ?)`,
+		newCarriers, err := db.QueryAll(tx, db.ScanRow(func(c *carrier) []any { return []any{&c.fileID, &c.isAuto} }),
+			`SELECT file_id, is_auto FROM image_tags WHERE tag_id = ?
+			 AND file_id NOT IN (SELECT file_id FROM image_tags WHERE tag_id = ?)`,
 			aliasID, canonicalID,
 		)
 		if err != nil {
@@ -201,8 +201,8 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 		}
 
 		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_tags (image_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
-			 SELECT image_id, ?, is_auto, is_implied, confidence, tagger_name, created_at, stale
+			`INSERT OR IGNORE INTO image_tags (file_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
+			 SELECT file_id, ?, is_auto, is_implied, confidence, tagger_name, created_at, stale
 			 FROM image_tags WHERE tag_id = ?`,
 			canonicalID, aliasID,
 		); err != nil {
@@ -215,7 +215,7 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 			`UPDATE image_tags AS c
 			 SET is_implied = 0, is_auto = a.is_auto, confidence = a.confidence, tagger_name = a.tagger_name, stale = a.stale
 			 FROM image_tags AS a
-			 WHERE c.image_id = a.image_id
+			 WHERE c.file_id = a.file_id
 			   AND c.tag_id = ?
 			   AND a.tag_id = ?
 			   AND c.is_implied = 1
@@ -226,8 +226,8 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 		}
 		// Before the delete below: its trigger drops the alias rows' ledger.
 		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_tag_sources (image_id, tag_id, source, created_at)
-			 SELECT image_id, ?, source, created_at FROM image_tag_sources WHERE tag_id = ?`,
+			`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source, created_at)
+			 SELECT file_id, ?, source, created_at FROM image_tag_sources WHERE tag_id = ?`,
 			canonicalID, aliasID,
 		); err != nil {
 			return fmt.Errorf("merge move tag sources: %w", err)
@@ -245,7 +245,7 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 		if _, err := tx.Exec(
 			`UPDATE tags SET usage_count = (
 				SELECT COUNT(*) FROM image_tags it
-				JOIN images i ON i.id = it.image_id
+				JOIN files i ON i.id = it.file_id
 				WHERE it.tag_id = ? AND i.is_missing = 0
 			) WHERE id = ?`,
 			canonicalID, canonicalID,
@@ -259,14 +259,14 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 				return fmt.Errorf("merge resolve canonical closure: %w", err)
 			}
 			for _, c := range newCarriers {
-				if err := applyImpliedClosureTx(tx, c.imageID, impliedClosure, s.ratingCatID, c.isAuto); err != nil {
-					return fmt.Errorf("merge fan out implications onto image %d: %w", c.imageID, err)
+				if err := applyImpliedClosureTx(tx, c.fileID, impliedClosure, s.ratingCatID, c.isAuto); err != nil {
+					return fmt.Errorf("merge fan out implications onto image %d: %w", c.fileID, err)
 				}
 				// Highest wins here: a merge must never lower a rating
 				// and expose an image the ceiling hides.
 				if ratingTarget {
-					if err := pruneLowerRatingsTx(tx, s.ratingCatID, c.imageID); err != nil {
-						return fmt.Errorf("merge prune ratings on image %d: %w", c.imageID, err)
+					if err := pruneLowerRatingsTx(tx, s.ratingCatID, c.fileID); err != nil {
+						return fmt.Errorf("merge prune ratings on image %d: %w", c.fileID, err)
 					}
 				}
 			}
@@ -336,8 +336,8 @@ func repointImplicationsToCanonicalTx(tx *sql.Tx, aliasID, canonicalID int64) (g
 }
 
 type carrier struct {
-	imageID int64
-	isAuto  int
+	fileID int64
+	isAuto int
 }
 
 // The graph was acyclic, so a new cycle runs through one alias edge.

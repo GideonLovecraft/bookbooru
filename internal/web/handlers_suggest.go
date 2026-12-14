@@ -151,7 +151,7 @@ func (s *Server) queryNameBasenames(prefix string, limit int) []string {
 	}
 	low := db.ASCIILower(prefix)
 	return s.suggestLabels(d.Read, "name",
-		`SELECT DISTINCT basename_lower FROM images INDEXED BY idx_images_basename_lower_visible
+		`SELECT DISTINCT basename_lower FROM files INDEXED BY idx_images_basename_lower_visible
 		 WHERE is_missing = 0 AND basename_lower != ''
 		   AND basename_lower >= ? AND basename_lower < ?
 		 ORDER BY basename_lower LIMIT ?`,

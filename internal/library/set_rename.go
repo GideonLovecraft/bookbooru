@@ -168,7 +168,7 @@ func (cx *Gallery) imagesUnder(inner string) int {
 		}
 		var n int
 		if err := cx.DB.Read.QueryRow(
-			`SELECT COUNT(*) FROM images WHERE is_missing = 0
+			`SELECT COUNT(*) FROM files WHERE is_missing = 0
 			   AND (folder_path = ? COLLATE NOCASE OR folder_path LIKE ? ESCAPE '\' COLLATE NOCASE)`,
 			e.Rel, db.EscapeLike(e.Rel)+"/%",
 		).Scan(&n); err != nil {
@@ -192,7 +192,7 @@ func (s *Set) LeftOutBy(ignore []string) int {
 }
 
 func (cx *Gallery) imagesExcludedBy(b *gallery.Boundary) int {
-	rows, err := cx.DB.Read.Query(`SELECT canonical_path FROM images WHERE is_missing = 0`)
+	rows, err := cx.DB.Read.Query(`SELECT canonical_path FROM files WHERE is_missing = 0`)
 	if err != nil {
 		logx.Warnf("gallery %q: count ignored images: %v", cx.Name, err)
 		return 0

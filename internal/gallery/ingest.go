@@ -38,7 +38,7 @@ func FolderPath(galleryPath, filePath string) string {
 
 // Ingest's bool reports a duplicate of an existing image; an empty origin
 // records OriginIngest.
-func Ingest(h Handle, path, origin string) (*models.Image, bool, error) {
+func Ingest(h Handle, path, origin string) (*models.File, bool, error) {
 	img, out, err := ingestPath(h, path, origin)
 	return img, out == ingestDuplicate, err
 }
@@ -53,7 +53,7 @@ const (
 	ingestEdited
 )
 
-func ingestPath(h Handle, path, origin string) (*models.Image, ingestOutcome, error) {
+func ingestPath(h Handle, path, origin string) (*models.File, ingestOutcome, error) {
 	fileType, err := DetectFileType(path)
 	if err != nil {
 		return nil, ingestCreated, fmt.Errorf("ingest %q: %w", path, err)
@@ -122,7 +122,7 @@ func DisplayDimensions(path, fileType string) (int, int, bool) {
 }
 
 // The caller supplies path's digests and claims its ownership.
-func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, ingestOutcome, error) {
+func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.File, ingestOutcome, error) {
 	database, galleryPath, thumbnailsPath := h.DB, h.GalleryPath, h.ThumbnailsPath
 	origin = cmp.Or(origin, models.OriginIngest)
 
@@ -132,17 +132,17 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 	var prevCanonical int
 	var prevSHA string
 	switch pathErr := database.Read.QueryRow(
-		`SELECT ip.image_id, ip.is_canonical, i.sha256 FROM image_paths ip JOIN images i ON i.id = ip.image_id WHERE ip.path = ?`, path,
+		`SELECT ip.file_id, ip.is_canonical, i.sha256 FROM file_paths ip JOIN files i ON i.id = ip.file_id WHERE ip.path = ?`, path,
 	).Scan(&prevID, &prevCanonical, &prevSHA); {
 	case pathErr == sql.ErrNoRows, pathErr == nil && prevSHA == hash:
 	case pathErr != nil:
-		return nil, ingestCreated, fmt.Errorf("checking image_paths: %w", pathErr)
+		return nil, ingestCreated, fmt.Errorf("checking file_paths: %w", pathErr)
 	case prevCanonical == 1:
 		return ingestInPlaceEdit(h, path, hash, sum, prevID)
 	default:
 		// A rewritten alias: the image keeps its own file, and this path
 		// is classified afresh.
-		if _, delErr := database.Write.Exec(`DELETE FROM image_paths WHERE path = ? AND is_canonical = 0`, path); delErr != nil {
+		if _, delErr := database.Write.Exec(`DELETE FROM file_paths WHERE path = ? AND is_canonical = 0`, path); delErr != nil {
 			return nil, ingestCreated, fmt.Errorf("dropping stale alias path: %w", delErr)
 		}
 	}
@@ -159,7 +159,7 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 		return img, ingestEdited, nil
 	}
 
-	existingID, err := ImageIDBySHA(database.Read, hash)
+	existingID, err := FileIDBySHA(database.Read, hash)
 
 	if err == nil {
 		img, scanErr := loadDuplicateRow(database.Read, existingID)
@@ -178,7 +178,7 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 				if err := repointCanonical(tx, existingID, path, newFolder, "", mtime, mtimeNano); err != nil {
 					return err
 				}
-				_, err := tx.Exec(`UPDATE images SET md5 = ? WHERE id = ?`, sum, existingID)
+				_, err := tx.Exec(`UPDATE files SET md5 = ? WHERE id = ?`, sum, existingID)
 				return err
 			}); err != nil {
 				return nil, ingestCreated, fmt.Errorf("reactivate image: %w", err)
@@ -214,7 +214,7 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 		}
 
 		_, aliasErr := database.Write.Exec(
-			`INSERT OR IGNORE INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 0, ?, ?)`,
+			`INSERT OR IGNORE INTO file_paths (file_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 0, ?, ?)`,
 			existingID, path, mtime, mtimeNano,
 		)
 		if aliasErr != nil {
@@ -269,7 +269,7 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 	}
 	var imgID int64
 	insertErr := tx.QueryRow(
-		`INSERT INTO images (sha256, md5, canonical_path, folder_path, file_type, width, height, file_size, source_type, origin, page_count, series, duration_seconds)
+		`INSERT INTO files (sha256, md5, canonical_path, folder_path, file_type, width, height, file_size, source_type, origin, page_count, series, duration_seconds)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(sha256) DO NOTHING
 		 RETURNING id`,
@@ -277,12 +277,12 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 	).Scan(&imgID)
 
 	if insertErr == sql.ErrNoRows {
-		existingID, err := ImageIDBySHA(tx, hash)
+		existingID, err := FileIDBySHA(tx, hash)
 		if err != nil {
 			return nil, ingestCreated, fmt.Errorf("race: fetch existing sha: %w", err)
 		}
 		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 0, ?, ?)`,
+			`INSERT OR IGNORE INTO file_paths (file_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 0, ?, ?)`,
 			existingID, path, fi.ModTime().Unix(), fi.ModTime().UnixNano(),
 		); err != nil {
 			return nil, ingestCreated, fmt.Errorf("race: insert alias path: %w", err)
@@ -301,13 +301,13 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 	}
 
 	if _, err := tx.Exec(
-		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)`,
+		`INSERT INTO file_paths (file_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)`,
 		imgID, path, fi.ModTime().Unix(), fi.ModTime().UnixNano(), fileCreatedUnix(fi),
 	); err != nil {
 		return nil, ingestCreated, fmt.Errorf("inserting image_path: %w", err)
 	}
 	if sc, err := os.Stat(book.SidecarPath(path)); err == nil {
-		_, _ = tx.Exec(`UPDATE images SET meta_mtime = ? WHERE id = ?`,
+		_, _ = tx.Exec(`UPDATE files SET meta_mtime = ? WHERE id = ?`,
 			float64(sc.ModTime().UnixNano())/1e9, imgID)
 	}
 
@@ -315,20 +315,20 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 		return nil, ingestCreated, err
 	}
 	if facts.bookMeta != nil {
-		facts.bookMeta.ImageID = imgID
+		facts.bookMeta.FileID = imgID
 		if err := insertBookMeta(tx, facts.bookMeta); err != nil {
 			return nil, ingestCreated, fmt.Errorf("inserting book_metadata: %w", err)
 		}
 	}
 	if facts.manga != nil {
-		facts.manga.ImageID = imgID
+		facts.manga.FileID = imgID
 		if err := insertMangaMeta(tx, facts.manga); err != nil {
 			return nil, ingestCreated, fmt.Errorf("inserting manga_metadata: %w", err)
 		}
 	}
 	if prefilledSeries != "" {
 		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_collections (image_id, name, position) VALUES (?, ?, NULL)`,
+			`INSERT OR IGNORE INTO image_collections (file_id, name, position) VALUES (?, ?, NULL)`,
 			imgID, prefilledSeries,
 		); err != nil {
 			return nil, ingestCreated, fmt.Errorf("inserting image_collection: %w", err)
@@ -348,7 +348,7 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 		logx.Warnf("ingest: book tags for %q: %v", path, err)
 	}
 
-	img := &models.Image{
+	img := &models.File{
 		Phash:         phash,
 		ID:            imgID,
 		SHA256:        hash,
@@ -370,13 +370,13 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 
 var ErrRewritten = errors.New("was rewritten with the bytes of image")
 
-// images.sha256 is UNIQUE, and which row the operator meant when a file
+// files.sha256 is UNIQUE, and which row the operator meant when a file
 // takes another image's bytes is not ours to guess.
-func ingestInPlaceEdit(h Handle, path, hash, sum string, id int64) (*models.Image, ingestOutcome, error) {
+func ingestInPlaceEdit(h Handle, path, hash, sum string, id int64) (*models.File, ingestOutcome, error) {
 	var otherID int64
 	var otherPath string
 	switch err := h.DB.Read.QueryRow(
-		`SELECT id, canonical_path FROM images WHERE sha256 = ?`, hash,
+		`SELECT id, canonical_path FROM files WHERE sha256 = ?`, hash,
 	).Scan(&otherID, &otherPath); {
 	case err == nil:
 		return nil, ingestCreated, fmt.Errorf("%q %w %d at %q; row left as it is", path, ErrRewritten, otherID, otherPath)
@@ -399,17 +399,17 @@ func ingestInPlaceEdit(h Handle, path, hash, sum string, id int64) (*models.Imag
 	if err != nil {
 		return nil, ingestCreated, err
 	}
-	return &models.Image{
+	return &models.File{
 		ID: id, SHA256: hash, MD5: sum, CanonicalPath: path, FolderPath: FolderPath(h.GalleryPath, path),
 		FileType: fileType, FileSize: fi.Size(), Phash: phash,
 	}, ingestEdited, nil
 }
 
-func loadDuplicateRow(q db.RowQuerier, id int64) (*models.Image, error) {
-	var img models.Image
+func loadDuplicateRow(q db.RowQuerier, id int64) (*models.File, error) {
+	var img models.File
 	var isMissing int
 	if err := q.QueryRow(
-		`SELECT id, sha256, canonical_path, folder_path, file_type, file_size, is_missing FROM images WHERE id = ?`, id,
+		`SELECT id, sha256, canonical_path, folder_path, file_type, file_size, is_missing FROM files WHERE id = ?`, id,
 	).Scan(&img.ID, &img.SHA256, &img.CanonicalPath, &img.FolderPath, &img.FileType, &img.FileSize, &isMissing); err != nil {
 		return nil, err
 	}
@@ -521,25 +521,25 @@ func generationSourceType(sd *models.SDMetadata, comfy *models.ComfyUIMetadata) 
 
 // replaceGenerationMetadata drops the old rows even when no new ones
 // arrive: a rewrite can strip a recipe.
-func replaceGenerationMetadata(ctx context.Context, tx *sql.Tx, imageID int64, sd *models.SDMetadata, comfy *models.ComfyUIMetadata) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM sd_metadata WHERE image_id = ?`, imageID); err != nil {
+func replaceGenerationMetadata(ctx context.Context, tx *sql.Tx, fileID int64, sd *models.SDMetadata, comfy *models.ComfyUIMetadata) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sd_metadata WHERE file_id = ?`, fileID); err != nil {
 		return fmt.Errorf("clear sd_metadata: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM comfyui_metadata WHERE image_id = ?`, imageID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM comfyui_metadata WHERE file_id = ?`, fileID); err != nil {
 		return fmt.Errorf("clear comfyui_metadata: %w", err)
 	}
-	return insertGenerationMetadata(ctx, tx, imageID, sd, comfy)
+	return insertGenerationMetadata(ctx, tx, fileID, sd, comfy)
 }
 
-func insertGenerationMetadata(ctx context.Context, tx *sql.Tx, imageID int64, sd *models.SDMetadata, comfy *models.ComfyUIMetadata) error {
+func insertGenerationMetadata(ctx context.Context, tx *sql.Tx, fileID int64, sd *models.SDMetadata, comfy *models.ComfyUIMetadata) error {
 	if sd != nil {
-		sd.ImageID = imageID
+		sd.FileID = fileID
 		if err := insertSDMeta(ctx, tx, sd); err != nil {
 			return fmt.Errorf("insert sd_metadata: %w", err)
 		}
 	}
 	if comfy != nil {
-		comfy.ImageID = imageID
+		comfy.FileID = fileID
 		if err := insertComfyMeta(ctx, tx, comfy); err != nil {
 			return fmt.Errorf("insert comfyui_metadata: %w", err)
 		}
@@ -549,33 +549,33 @@ func insertGenerationMetadata(ctx context.Context, tx *sql.Tx, imageID int64, sd
 
 func insertSDMeta(ctx context.Context, tx *sql.Tx, sd *models.SDMetadata) error {
 	_, err := tx.ExecContext(ctx,
-		`INSERT OR IGNORE INTO sd_metadata (image_id, prompt, negative_prompt, model, seed, sampler, steps, cfg_scale, raw_params, generation_hash)
+		`INSERT OR IGNORE INTO sd_metadata (file_id, prompt, negative_prompt, model, seed, sampler, steps, cfg_scale, raw_params, generation_hash)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		sd.ImageID, sd.Prompt, sd.NegativePrompt, sd.Model, sd.Seed, sd.Sampler, sd.Steps, sd.CFGScale, sd.RawParams, sd.GenerationHash,
+		sd.FileID, sd.Prompt, sd.NegativePrompt, sd.Model, sd.Seed, sd.Sampler, sd.Steps, sd.CFGScale, sd.RawParams, sd.GenerationHash,
 	)
 	return err
 }
 
 func insertComfyMeta(ctx context.Context, tx *sql.Tx, comfy *models.ComfyUIMetadata) error {
 	if _, err := tx.ExecContext(ctx,
-		`INSERT OR IGNORE INTO comfyui_metadata (image_id, prompt, model_checkpoint, seed, sampler, steps, cfg_scale, raw_workflow, generation_hash)
+		`INSERT OR IGNORE INTO comfyui_metadata (file_id, prompt, model_checkpoint, seed, sampler, steps, cfg_scale, raw_workflow, generation_hash)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		comfy.ImageID, comfy.Prompt, comfy.ModelCheckpoint, comfy.Seed, comfy.Sampler, comfy.Steps, comfy.CFGScale, comfy.RawWorkflow, comfy.GenerationHash,
+		comfy.FileID, comfy.Prompt, comfy.ModelCheckpoint, comfy.Seed, comfy.Sampler, comfy.Steps, comfy.CFGScale, comfy.RawWorkflow, comfy.GenerationHash,
 	); err != nil {
 		return err
 	}
-	return writeComfyTerms(ctx, tx, comfy.ImageID, comfy.RawWorkflow)
+	return writeComfyTerms(ctx, tx, comfy.FileID, comfy.RawWorkflow)
 }
 
 func insertMangaMeta(tx *sql.Tx, m *models.MangaMetadata) error {
 	_, err := tx.Exec(
-		`INSERT OR REPLACE INTO manga_metadata (image_id, title, series, number, volume, count, summary, notes,
+		`INSERT OR REPLACE INTO manga_metadata (file_id, title, series, number, volume, count, summary, notes,
 		     year, month, day, writer, penciller, inker, colorist, letterer, cover_artist, editor, publisher,
 		     imprint, genre, web, language_iso, format, manga, age_rating, community_rating, xml_page_count, raw_xml)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?,
 		         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ImageID, m.Title, m.Series, m.Number, m.Volume,
+		m.FileID, m.Title, m.Series, m.Number, m.Volume,
 		m.Count, m.Summary, m.Notes,
 		m.Year, m.Month, m.Day,
 		m.Writer, m.Penciller, m.Inker, m.Colorist, m.Letterer, m.CoverArtist, m.Editor, m.Publisher,
@@ -587,12 +587,12 @@ func insertMangaMeta(tx *sql.Tx, m *models.MangaMetadata) error {
 
 // DropDuplicateCopy leaves the canonical path alone: an ingest of bytes
 // rewritten there also reports a duplicate, and that file is the only copy.
-func DropDuplicateCopy(database *db.DB, imageID int64, path, logCtx string) {
+func DropDuplicateCopy(database *db.DB, fileID int64, path, logCtx string) {
 	var canonical string
 	if err := database.Read.QueryRow(
-		`SELECT canonical_path FROM images WHERE id = ?`, imageID,
+		`SELECT canonical_path FROM files WHERE id = ?`, fileID,
 	).Scan(&canonical); err != nil {
-		logx.Warnf("%s: canonical path for image %d: %v", logCtx, imageID, err)
+		logx.Warnf("%s: canonical path for image %d: %v", logCtx, fileID, err)
 		return
 	}
 	if canonical == path {
@@ -603,8 +603,8 @@ func DropDuplicateCopy(database *db.DB, imageID int64, path, logCtx string) {
 		return
 	}
 	if _, err := database.Write.Exec(
-		`DELETE FROM image_paths WHERE image_id = ? AND path = ? AND is_canonical = 0`,
-		imageID, path,
+		`DELETE FROM file_paths WHERE file_id = ? AND path = ? AND is_canonical = 0`,
+		fileID, path,
 	); err != nil {
 		logx.Warnf("%s: drop duplicate alias for %q: %v", logCtx, path, err)
 	}

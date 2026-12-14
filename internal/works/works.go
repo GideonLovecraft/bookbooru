@@ -50,7 +50,7 @@ type File struct {
 	Words           int64
 	Characters      int64
 	Chapters        string
-	Image           models.Image
+	Image           models.File
 }
 
 func (f File) IsCopy() bool {
@@ -136,12 +136,12 @@ func ByID(database *db.DB, id int64) (*Work, error) {
 	}
 	placeholders, args := db.InPlaceholders(ids)
 	irows, err := database.Read.Query(
-		`SELECT `+models.ImageRowColumns+` FROM images i WHERE i.id IN (`+placeholders+`)`, args...)
+		`SELECT `+models.FileRowColumns+` FROM files i WHERE i.id IN (`+placeholders+`)`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("load images of work %d: %w", id, err)
 	}
 	for irows.Next() {
-		img, err := models.ScanImageRow(irows)
+		img, err := models.ScanFileRow(irows)
 		if err != nil {
 			_ = irows.Close()
 			return nil, err

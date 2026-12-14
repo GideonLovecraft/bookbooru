@@ -8,7 +8,7 @@ import (
 
 // ensureBookStats fills word and character counts for books ingested before
 // the stats columns existed. It is a no-op once both counts are present.
-func (s *Server) ensureBookStats(img *models.Image, bm *models.BookMetadata) {
+func (s *Server) ensureBookStats(img *models.File, bm *models.BookMetadata) {
 	if img == nil || bm == nil || img.IsGhost || img.CanonicalPath == "" {
 		return
 	}
@@ -26,7 +26,7 @@ func (s *Server) ensureBookStats(img *models.Image, bm *models.BookMetadata) {
 		bm.Characters = int64(chars)
 	}
 	if _, err := s.db().Write.Exec(
-		`UPDATE book_metadata SET words = ?, characters = ? WHERE image_id = ?`,
+		`UPDATE book_metadata SET words = ?, characters = ? WHERE file_id = ?`,
 		bm.Words, bm.Characters, img.ID,
 	); err != nil {
 		logx.Warnf("book stats %d: %v", img.ID, err)

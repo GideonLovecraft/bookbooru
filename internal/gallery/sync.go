@@ -255,7 +255,7 @@ func loadKnownPaths(database *db.DB) (map[string]syncKnownEntry, error) {
 	known := map[string]syncKnownEntry{}
 	rows, err := database.Read.Query(
 		`SELECT ip.path, i.file_size, i.sha256, ip.mtime_unix, ip.mtime_nsec, ip.is_canonical
-		   FROM image_paths ip JOIN images i ON i.id = ip.image_id`,
+		   FROM file_paths ip JOIN files i ON i.id = ip.file_id`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("preloading known paths: %w", err)
@@ -360,7 +360,7 @@ func rehashIfMoved(fi syncFileInfo) (syncFileInfo, error) {
 func loadImagesBySHA(database *db.DB) (map[string]syncBySHARow, error) {
 	bySHA := map[string]syncBySHARow{}
 	rows, err := database.Read.Query(
-		`SELECT id, sha256, canonical_path, is_missing, file_size FROM images`,
+		`SELECT id, sha256, canonical_path, is_missing, file_size FROM files`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("preloading SHA index: %w", err)
@@ -387,14 +387,14 @@ func reconcileFile(h Handle, bound *Boundary, fi syncFileInfo, known map[string]
 	if k, knownPath := known[fi.path]; knownPath && k.sha256 != fi.sha256 && !k.canonical {
 		// A rewritten copy: its image keeps its own file, and the path is
 		// classified afresh, as the watcher's ingest does.
-		if _, err := database.Write.Exec(`DELETE FROM image_paths WHERE path = ? AND is_canonical = 0`, fi.path); err != nil {
+		if _, err := database.Write.Exec(`DELETE FROM file_paths WHERE path = ? AND is_canonical = 0`, fi.path); err != nil {
 			logx.Warnf("sync: drop the rewritten copy %q: %v", fi.path, err)
 			return 0
 		}
 		delete(known, fi.path)
 	}
 	if k, knownPath := known[fi.path]; knownPath && k.sha256 != fi.sha256 {
-		// images.sha256 is UNIQUE, so the UPDATE would fail on every
+		// files.sha256 is UNIQUE, so the UPDATE would fail on every
 		// sync; which row the operator wants is not ours to guess.
 		if other, held := bySHA[fi.sha256]; held {
 			logx.Warnf("sync: %q was rewritten with the bytes of image %d at %q; row left as it is",
@@ -411,7 +411,7 @@ func reconcileFile(h Handle, bound *Boundary, fi syncFileInfo, known map[string]
 			return 0
 		}
 		result.Edited++
-		if imgID, err := ImageIDBySHA(database.Read, fi.sha256); err == nil {
+		if imgID, err := FileIDBySHA(database.Read, fi.sha256); err == nil {
 			bySHA[fi.sha256] = syncBySHARow{id: imgID, canonicalPath: fi.path, isMissing: 0, fileSize: fi.size}
 		}
 		delete(bySHA, k.sha256)
@@ -488,7 +488,7 @@ func reconcileExistingSHA(database *db.DB, bound *Boundary, fi syncFileInfo, row
 	galleryPath := bound.Root()
 	if k, ok := known[fi.path]; ok && (k.mtime != fi.mtime || k.mtimeNano != fi.mtimeNano) {
 		if _, wErr := database.Write.Exec(
-			`UPDATE image_paths SET mtime_unix = ?, mtime_nsec = ? WHERE path = ?`, fi.mtime, fi.mtimeNano, fi.path,
+			`UPDATE file_paths SET mtime_unix = ?, mtime_nsec = ? WHERE path = ?`, fi.mtime, fi.mtimeNano, fi.path,
 		); wErr != nil {
 			logx.Warnf("sync: persist mtime for %q: %v", fi.path, wErr)
 		}
@@ -516,7 +516,7 @@ func reconcileExistingSHA(database *db.DB, bound *Boundary, fi syncFileInfo, row
 		return
 	}
 	if _, wErr := database.Write.Exec(
-		`INSERT OR IGNORE INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 0, ?, ?)`,
+		`INSERT OR IGNORE INTO file_paths (file_id, path, is_canonical, mtime_unix, mtime_nsec) VALUES (?, ?, 0, ?, ?)`,
 		row.id, fi.path, fi.mtime, fi.mtimeNano,
 	); wErr != nil {
 		logx.Warnf("sync: insert alias path %d: %v", row.id, wErr)
@@ -598,7 +598,7 @@ func selectImagesToMarkMissing(database *db.DB, bound *Boundary, foundPaths map[
 // syscalls.
 func unseenImages(database *db.DB, foundPaths map[string]struct{}, skips walkSkips) (map[int64]string, error) {
 	rows, err := database.Read.Query(
-		`SELECT id, canonical_path FROM images WHERE is_missing = 0 AND is_ghost = 0`,
+		`SELECT id, canonical_path FROM files WHERE is_missing = 0 AND is_ghost = 0`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("querying existing images: %w", err)
@@ -655,7 +655,7 @@ func pruneStaleAliasPaths(ctx context.Context, database *db.DB, bound *Boundary,
 	// across the syscalls.
 	aliases, err := db.QueryAll(database.Read, db.ScanRow(func(a *aliasPath) []any {
 		return []any{&a.id, &a.path, &a.canonical}
-	}), `SELECT ip.id, ip.path, i.canonical_path FROM image_paths ip JOIN images i ON i.id = ip.image_id WHERE ip.is_canonical = 0`)
+	}), `SELECT ip.id, ip.path, i.canonical_path FROM file_paths ip JOIN files i ON i.id = ip.file_id WHERE ip.is_canonical = 0`)
 	if err != nil {
 		return fmt.Errorf("listing alias paths: %w", err)
 	}
@@ -682,7 +682,7 @@ func pruneStaleAliasPaths(ctx context.Context, database *db.DB, bound *Boundary,
 		}
 		placeholders, args := db.InPlaceholders(chunk)
 		if _, wErr := database.Write.Exec(
-			`DELETE FROM image_paths WHERE id IN (`+placeholders+`)`, args...,
+			`DELETE FROM file_paths WHERE id IN (`+placeholders+`)`, args...,
 		); wErr != nil {
 			return fmt.Errorf("prune alias paths chunk: %w", wErr)
 		}
@@ -698,11 +698,11 @@ func SameFile(info os.FileInfo, path string) bool {
 // applyInPlaceEdit keeps the row's id, so its tags survive the rewrite.
 func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeNano, newSize int64) (*int64, error) {
 	database, thumbnailsPath := h.DB, h.ThumbnailsPath
-	var imageID int64
+	var fileID int64
 	var oldSHA string
 	if err := database.Read.QueryRow(
-		`SELECT ip.image_id, i.sha256 FROM image_paths ip JOIN images i ON i.id = ip.image_id WHERE ip.path = ?`, path,
-	).Scan(&imageID, &oldSHA); err != nil {
+		`SELECT ip.file_id, i.sha256 FROM file_paths ip JOIN files i ON i.id = ip.file_id WHERE ip.path = ?`, path,
+	).Scan(&fileID, &oldSHA); err != nil {
 		return nil, fmt.Errorf("locate image for path %q: %w", path, err)
 	}
 	// Unchanged bytes are an import placeholder's file, read for the first time.
@@ -728,39 +728,39 @@ func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeN
 			// duration_seconds is written for every type, or a former video
 			// keeps matching the duration: filter. A placeholder read keeps
 			// its auto-tag stamp: its bytes did not change.
-			`UPDATE images SET sha256 = ?, md5 = ?, file_size = ?, file_type = ?, width = ?, height = ?, page_count = ?, duration_seconds = ?, source_type = ?, phash = NULL,
+			`UPDATE files SET sha256 = ?, md5 = ?, file_size = ?, file_type = ?, width = ?, height = ?, page_count = ?, duration_seconds = ?, source_type = ?, phash = NULL,
 			        auto_tagged_at = CASE WHEN sha256 = ? THEN auto_tagged_at END WHERE id = ?`,
-			newSHA, newMD5, newSize, fileType, facts.width, facts.height, facts.pageCount, facts.durationSec, facts.sourceType, newSHA, imageID,
+			newSHA, newMD5, newSize, fileType, facts.width, facts.height, facts.pageCount, facts.durationSec, facts.sourceType, newSHA, fileID,
 		); err != nil {
-			return fmt.Errorf("update images row: %w", err)
+			return fmt.Errorf("update files row: %w", err)
 		}
 		// A placeholder read keeps its bytes, so its copies still match.
-		if err := rewroteBytesTx(tx, imageID, oldSHA != newSHA, facts.sd, facts.comfy); err != nil {
+		if err := rewroteBytesTx(tx, fileID, oldSHA != newSHA, facts.sd, facts.comfy); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(
-			`UPDATE image_paths SET mtime_unix = ?, mtime_nsec = ? WHERE path = ?`, newMtime, newMtimeNano, path,
+			`UPDATE file_paths SET mtime_unix = ?, mtime_nsec = ? WHERE path = ?`, newMtime, newMtimeNano, path,
 		); err != nil {
-			return fmt.Errorf("update image_paths mtime: %w", err)
+			return fmt.Errorf("update file_paths mtime: %w", err)
 		}
 		if sc, statErr := os.Stat(book.SidecarPath(path)); statErr == nil {
-			_, _ = tx.Exec(`UPDATE images SET meta_mtime = ? WHERE id = ?`,
-				float64(sc.ModTime().UnixNano())/1e9, imageID)
+			_, _ = tx.Exec(`UPDATE files SET meta_mtime = ? WHERE id = ?`,
+				float64(sc.ModTime().UnixNano())/1e9, fileID)
 		}
-		if _, err := tx.Exec(`DELETE FROM manga_metadata WHERE image_id = ?`, imageID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM manga_metadata WHERE file_id = ?`, fileID); err != nil {
 			return fmt.Errorf("clear manga_metadata: %w", err)
 		}
 		if facts.manga != nil {
-			facts.manga.ImageID = imageID
+			facts.manga.FileID = fileID
 			if err := insertMangaMeta(tx, facts.manga); err != nil {
 				return fmt.Errorf("insert manga_metadata: %w", err)
 			}
 		}
-		if _, err := tx.Exec(`DELETE FROM book_metadata WHERE image_id = ?`, imageID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM book_metadata WHERE file_id = ?`, fileID); err != nil {
 			return fmt.Errorf("clear book_metadata: %w", err)
 		}
 		if facts.bookMeta != nil {
-			facts.bookMeta.ImageID = imageID
+			facts.bookMeta.FileID = fileID
 			if err := insertBookMeta(tx, facts.bookMeta); err != nil {
 				return fmt.Errorf("insert book_metadata: %w", err)
 			}
@@ -773,20 +773,20 @@ func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeN
 	// The reader serves cached pages without revalidating them, so the
 	// old contents' cache must go.
 	if fileType == models.FileTypeCBZ {
-		removeMangaCache(thumbnailsPath, imageID)
+		removeMangaCache(thumbnailsPath, fileID)
 	}
 
-	phash := regenerateDerived(database, thumbnailsPath, path, imageID, fileType, logCtx)
-	if err := ApplyMetaTags(h, imageID); err != nil {
+	phash := regenerateDerived(database, thumbnailsPath, path, fileID, fileType, logCtx)
+	if err := ApplyMetaTags(h, fileID); err != nil {
 		logx.Warnf("%s: meta tags for %q: %v", logCtx, path, err)
 	}
-	if err := ApplyBookTags(h, imageID, facts.bookTags); err != nil {
+	if err := ApplyBookTags(h, fileID, facts.bookTags); err != nil {
 		logx.Warnf("%s: book tags for %q: %v", logCtx, path, err)
 	}
 	if oldSHA == newSHA {
-		logx.Infof("placeholder read: image id=%d at %q read from its file (%d bytes)", imageID, path, newSize)
+		logx.Infof("placeholder read: image id=%d at %q read from its file (%d bytes)", fileID, path, newSize)
 	} else {
-		logx.Infof("in-place edit: image id=%d at %q now carries sha %s", imageID, path, newSHA)
+		logx.Infof("in-place edit: image id=%d at %q now carries sha %s", fileID, path, newSHA)
 	}
 	return phash, nil
 }

@@ -19,7 +19,7 @@ type TaggerHit struct {
 
 // ApplyTaggerResults makes the image's auto rows what the run emitted:
 // only rows from the run's own taggers are dropped.
-func (s *Service) ApplyTaggerResults(ctx context.Context, imageID int64, hits []TaggerHit, taggers []string) error {
+func (s *Service) ApplyTaggerResults(ctx context.Context, fileID int64, hits []TaggerHit, taggers []string) error {
 	tx, err := s.db.Write.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -37,7 +37,7 @@ func (s *Service) ApplyTaggerResults(ctx context.Context, imageID int64, hits []
 	if s.ratingCatID != 0 {
 		if err := tx.QueryRowContext(ctx,
 			`SELECT EXISTS(SELECT 1 FROM image_tags it JOIN tags t ON t.id = it.tag_id
-			 WHERE it.image_id = ? AND t.category_id = ? AND it.is_auto = 0)`, imageID, s.ratingCatID).Scan(&manualRated); err != nil {
+			 WHERE it.file_id = ? AND t.category_id = ? AND it.is_auto = 0)`, fileID, s.ratingCatID).Scan(&manualRated); err != nil {
 			return err
 		}
 	}
@@ -101,7 +101,7 @@ func (s *Service) ApplyTaggerResults(ctx context.Context, imageID int64, hits []
 		err := rows.Scan(&r.id, &isAuto, &isImplied, &tname)
 		r.isAuto, r.isImplied, r.taggerName = isAuto == 1, isImplied == 1, tname.String
 		return r, err
-	}, `SELECT tag_id, is_auto, is_implied, tagger_name FROM image_tags WHERE image_id = ?`, imageID)
+	}, `SELECT tag_id, is_auto, is_implied, tagger_name FROM image_tags WHERE file_id = ?`, fileID)
 	if err != nil {
 		return err
 	}
@@ -139,11 +139,11 @@ func (s *Service) ApplyTaggerResults(ctx context.Context, imageID int64, hits []
 	for tid := range toRemove {
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE image_tags SET is_implied = 1, confidence = NULL, tagger_name = NULL
-			 WHERE image_id = ? AND tag_id = ? AND is_auto = 1`, imageID, tid); err != nil {
+			 WHERE file_id = ? AND tag_id = ? AND is_auto = 1`, fileID, tid); err != nil {
 			return fmt.Errorf("demote auto tag %d: %w", tid, err)
 		}
 		if _, err := tx.ExecContext(ctx,
-			`DELETE FROM image_tag_sources WHERE image_id = ? AND tag_id = ?`, imageID, tid); err != nil {
+			`DELETE FROM image_tag_sources WHERE file_id = ? AND tag_id = ?`, fileID, tid); err != nil {
 			return fmt.Errorf("drop tag sources for tag %d: %w", tid, err)
 		}
 	}
@@ -155,8 +155,8 @@ func (s *Service) ApplyTaggerResults(ctx context.Context, imageID int64, hits []
 		}
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE image_tags SET is_implied = 0, is_auto = 1, confidence = ?, tagger_name = NULLIF(?, '')
-			 WHERE image_id = ? AND tag_id = ? AND (is_auto = 1 OR is_implied = 1)`,
-			t.score, t.taggerName, imageID, tid); err != nil {
+			 WHERE file_id = ? AND tag_id = ? AND (is_auto = 1 OR is_implied = 1)`,
+			t.score, t.taggerName, fileID, tid); err != nil {
 			return fmt.Errorf("refresh attribution for tag %d: %w", tid, err)
 		}
 	}
@@ -164,7 +164,7 @@ func (s *Service) ApplyTaggerResults(ctx context.Context, imageID int64, hits []
 	// Existing rows are recorded too: the ledger captures a tagger
 	// re-confirming a tag.
 	for tid, t := range targets {
-		if err := recordTagSourceTx(tx, imageID, tid, t.taggerName); err != nil {
+		if err := recordTagSourceTx(tx, fileID, tid, t.taggerName); err != nil {
 			return fmt.Errorf("record tag source %d: %w", tid, err)
 		}
 	}
@@ -172,29 +172,29 @@ func (s *Service) ApplyTaggerResults(ctx context.Context, imageID int64, hits []
 	var inserted []int64
 	for tid, t := range toAdd {
 		res, err := tx.ExecContext(ctx,
-			`INSERT OR IGNORE INTO image_tags (image_id, tag_id, is_auto, is_implied, confidence, tagger_name) VALUES (?, ?, 1, 0, ?, NULLIF(?, ''))`,
-			imageID, tid, t.score, t.taggerName)
+			`INSERT OR IGNORE INTO image_tags (file_id, tag_id, is_auto, is_implied, confidence, tagger_name) VALUES (?, ?, 1, 0, ?, NULLIF(?, ''))`,
+			fileID, tid, t.score, t.taggerName)
 		if err != nil {
 			return fmt.Errorf("insert auto tag %d: %w", tid, err)
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
 			continue
 		}
-		if err := bumpTagUsageTx(tx, tid, imageID); err != nil {
+		if err := bumpTagUsageTx(tx, tid, fileID); err != nil {
 			return fmt.Errorf("increment usage for tag %d: %w", tid, err)
 		}
 		inserted = append(inserted, tid)
 	}
 	// After every insert: a parent fanned out first would leave its emitted child implied.
 	for _, tid := range inserted {
-		if err := fanOutImpliedTxImpl(tx, imageID, tid, s.ratingCatID, 1); err != nil {
+		if err := fanOutImpliedTxImpl(tx, fileID, tid, s.ratingCatID, 1); err != nil {
 			return fmt.Errorf("fan out implications for tag %d: %w", tid, err)
 		}
 	}
 
 	// Before the rating prune: a demoted rating would outrank the run's new one.
 	if len(toRemove) > 0 {
-		if _, err := pruneOrphanedImpliedTx(tx, []int64{imageID}, nil); err != nil {
+		if _, err := pruneOrphanedImpliedTx(tx, []int64{fileID}, nil); err != nil {
 			return fmt.Errorf("prune orphaned implied tags: %w", err)
 		}
 	}
@@ -202,19 +202,19 @@ func (s *Service) ApplyTaggerResults(ctx context.Context, imageID int64, hits []
 	// A tagger can emit several ratings in one pass; keep the highest, as
 	// search resolves it.
 	if hasRating {
-		if err := pruneLowerRatingsTx(tx, s.ratingCatID, imageID); err != nil {
+		if err := pruneLowerRatingsTx(tx, s.ratingCatID, fileID); err != nil {
 			return fmt.Errorf("prune lower ratings: %w", err)
 		}
 	}
 
 	stamp := time.Now().UTC().Format(time.RFC3339)
-	if _, err := tx.ExecContext(ctx, `UPDATE images SET auto_tagged_at = ? WHERE id = ?`, stamp, imageID); err != nil {
-		return fmt.Errorf("stamp auto_tagged_at on image %d: %w", imageID, err)
+	if _, err := tx.ExecContext(ctx, `UPDATE files SET auto_tagged_at = ? WHERE id = ?`, stamp, fileID); err != nil {
+		return fmt.Errorf("stamp auto_tagged_at on image %d: %w", fileID, err)
 	}
 	for _, name := range taggers {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO image_tagger_runs (image_id, tagger_name, tagged_at) VALUES (?, ?, ?)
-			ON CONFLICT (image_id, tagger_name) DO UPDATE SET tagged_at = excluded.tagged_at`, imageID, name, stamp); err != nil {
-			return fmt.Errorf("record the run of %s on image %d: %w", name, imageID, err)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO image_tagger_runs (file_id, tagger_name, tagged_at) VALUES (?, ?, ?)
+			ON CONFLICT (file_id, tagger_name) DO UPDATE SET tagged_at = excluded.tagged_at`, fileID, name, stamp); err != nil {
+			return fmt.Errorf("record the run of %s on image %d: %w", name, fileID, err)
 		}
 	}
 	if err := tx.Commit(); err != nil {

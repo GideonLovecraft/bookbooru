@@ -550,7 +550,7 @@ func (s booruSeconds) MarshalJSON() ([]byte, error) {
 	return []byte(out), nil
 }
 
-func booruPostsOf(base string, g *library.Gallery, images []models.Image) ([]booruPost, error) {
+func booruPostsOf(base string, g *library.Gallery, images []models.File) ([]booruPost, error) {
 	ids := make([]int64, len(images))
 	for i, img := range images {
 		ids[i] = img.ID
@@ -577,11 +577,11 @@ func notedImages(g *library.Gallery, ids []int64) (map[int64]bool, error) {
 	}
 	in, args := db.InPlaceholders(ids)
 	err := db.QueryIDsFunc(g.DB.Read, func(id int64) bool { out[id] = true; return true },
-		`SELECT DISTINCT image_id FROM image_annotations WHERE image_id IN (`+in+`)`, args...)
+		`SELECT DISTINCT file_id FROM image_annotations WHERE file_id IN (`+in+`)`, args...)
 	return out, err
 }
 
-func booruPostOf(base string, img models.Image, imageTags []imageTagJSON, noted bool) booruPost {
+func booruPostOf(base string, img models.File, imageTags []imageTagJSON, noted bool) booruPost {
 	created := img.IngestedAt.Format(booruTimeLayout)
 	id := strconv.FormatInt(img.ID, 10)
 	ext := booruExt(img.FileType)
@@ -679,7 +679,7 @@ func booruSampleOf(w http.ResponseWriter, g *library.Gallery, id int64) (booruMe
 		return booruMedia{path: page}, true
 	}
 	var width, height int
-	err := g.DB.Read.QueryRow(`SELECT COALESCE(width, 0), COALESCE(height, 0) FROM images WHERE id = ?`, id).Scan(&width, &height)
+	err := g.DB.Read.QueryRow(`SELECT COALESCE(width, 0), COALESCE(height, 0) FROM files WHERE id = ?`, id).Scan(&width, &height)
 	if serverError(w, err) {
 		return booruMedia{}, false
 	}
@@ -701,7 +701,7 @@ func booruMidOf(w http.ResponseWriter, g *library.Gallery, id int64) (booruMedia
 		return booruMedia{}, false
 	}
 	var width, height int
-	err := g.DB.Read.QueryRow(`SELECT COALESCE(width, 0), COALESCE(height, 0) FROM images WHERE id = ?`, id).Scan(&width, &height)
+	err := g.DB.Read.QueryRow(`SELECT COALESCE(width, 0), COALESCE(height, 0) FROM files WHERE id = ?`, id).Scan(&width, &height)
 	if serverError(w, err) {
 		return booruMedia{}, false
 	}

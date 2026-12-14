@@ -94,7 +94,7 @@ func metaTagsFor(f metaFacts) []string {
 	return out
 }
 
-func ApplyMetaTags(h Handle, imageID int64) error {
+func ApplyMetaTags(h Handle, fileID int64) error {
 	if !MetaTagsEnabled.Load() {
 		return nil
 	}
@@ -102,7 +102,7 @@ func ApplyMetaTags(h Handle, imageID int64) error {
 	if err != nil {
 		return err
 	}
-	_, err = applyMetaTags(h.DB, h.TagSvc, metaCat, h.ThumbnailsPath, imageID)
+	_, err = applyMetaTags(h.DB, h.TagSvc, metaCat, h.ThumbnailsPath, fileID)
 	return err
 }
 
@@ -111,7 +111,7 @@ func BackfillMetaTags(ctx context.Context, h Handle, progress func(processed, to
 	if err != nil {
 		return 0, 0, err
 	}
-	ids, err := db.QueryIDs(h.DB.Read, `SELECT id FROM images WHERE is_missing = 0 ORDER BY id`)
+	ids, err := db.QueryIDs(h.DB.Read, `SELECT id FROM files WHERE is_missing = 0 ORDER BY id`)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -128,7 +128,7 @@ func BackfillMetaTags(ctx context.Context, h Handle, progress func(processed, to
 
 func RemoveMetaTags(ctx context.Context, h Handle, progress func(processed, total int, message string)) (processed, removed int, err error) {
 	ids, err := db.QueryIDs(h.DB.Read,
-		`SELECT DISTINCT image_id FROM image_tag_sources WHERE source = ? ORDER BY image_id`, models.TagSourceBookbooru)
+		`SELECT DISTINCT file_id FROM image_tag_sources WHERE source = ? ORDER BY file_id`, models.TagSourceBookbooru)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -152,13 +152,13 @@ func metaCategoryID(database *db.DB) (int64, error) {
 	return id, nil
 }
 
-func applyMetaTags(database *db.DB, tagSvc *tags.Service, metaCatID int64, thumbnailsPath string, imageID int64) (bool, error) {
-	facts, err := metaFactsFor(database, thumbnailsPath, imageID)
+func applyMetaTags(database *db.DB, tagSvc *tags.Service, metaCatID int64, thumbnailsPath string, fileID int64) (bool, error) {
+	facts, err := metaFactsFor(database, thumbnailsPath, fileID)
 	if err != nil {
 		return false, err
 	}
 	want := metaTagsFor(facts)
-	held, err := heldMetaTags(database, imageID)
+	held, err := heldMetaTags(database, fileID)
 	if err != nil {
 		return false, err
 	}
@@ -200,12 +200,12 @@ func applyMetaTags(database *db.DB, tagSvc *tags.Service, metaCatID int64, thumb
 	if len(added) > 0 {
 		// Reconcile off: a derived tag is re-asserted or withdrawn, never
 		// left stale like a source's dropped tag.
-		if _, err := tagSvc.SyncSourceTags(imageID, added, models.TagSourceBookbooru, false); err != nil {
+		if _, err := tagSvc.SyncSourceTags(fileID, added, models.TagSourceBookbooru, false); err != nil {
 			return false, err
 		}
 	}
 	if len(drop) > 0 {
-		if _, _, err := tagSvc.DropSourceFromImageTags(imageID, models.TagSourceBookbooru, drop); err != nil {
+		if _, _, err := tagSvc.DropSourceFromImageTags(fileID, models.TagSourceBookbooru, drop); err != nil {
 			return false, err
 		}
 	}
@@ -214,9 +214,9 @@ func applyMetaTags(database *db.DB, tagSvc *tags.Service, metaCatID int64, thumb
 
 // Every claim this package writes has a ledger row, so the ledger alone
 // is the whole claim.
-func heldMetaTags(database *db.DB, imageID int64) (map[int64]bool, error) {
+func heldMetaTags(database *db.DB, fileID int64) (map[int64]bool, error) {
 	ids, err := db.QueryIDs(database.Read,
-		`SELECT tag_id FROM image_tag_sources WHERE image_id = ? AND source = ?`, imageID, models.TagSourceBookbooru)
+		`SELECT tag_id FROM image_tag_sources WHERE file_id = ? AND source = ?`, fileID, models.TagSourceBookbooru)
 	if err != nil {
 		return nil, err
 	}
@@ -250,8 +250,8 @@ func SilentVideos(database *db.DB, ids []int64) ([]int64, error) {
 	err = db.Chunked(ids, 500, func(chunk []int64) error {
 		in, args := db.InPlaceholders(chunk)
 		got, err := db.QueryIDs(database.Read,
-			`SELECT s.image_id FROM image_tag_sources s WHERE s.source = ? AND s.tag_id = ? AND s.image_id IN (`+in+`)
-			 AND NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.tag_id = ? AND it.image_id = s.image_id)`,
+			`SELECT s.file_id FROM image_tag_sources s WHERE s.source = ? AND s.tag_id = ? AND s.file_id IN (`+in+`)
+			 AND NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.tag_id = ? AND it.file_id = s.file_id)`,
 			append([]any{models.TagSourceBookbooru, video}, append(args, resolved["sound"])...)...)
 		out = append(out, got...)
 		return err
@@ -282,18 +282,18 @@ func resolveMetaNames(database *db.DB, metaCatID int64, names []string) (map[str
 	return out, nil
 }
 
-func metaFactsFor(database *db.DB, thumbnailsPath string, imageID int64) (metaFacts, error) {
+func metaFactsFor(database *db.DB, thumbnailsPath string, fileID int64) (metaFacts, error) {
 	var f metaFacts
 	var w, h sql.NullInt64
 	var path, sourceType string
 	if err := database.Read.QueryRow(
-		`SELECT canonical_path, file_type, source_type, width, height FROM images WHERE id = ?`, imageID,
+		`SELECT canonical_path, file_type, source_type, width, height FROM files WHERE id = ?`, fileID,
 	).Scan(&path, &f.FileType, &sourceType, &w, &h); err != nil {
 		return f, err
 	}
 	f.Width, f.Height = int(w.Int64), int(h.Int64)
 	f.AIGenerated = sourceType != models.SourceTypeNone
-	f.Greyscale = greyscaleThumb(ThumbnailPath(thumbnailsPath, imageID))
+	f.Greyscale = greyscaleThumb(ThumbnailPath(thumbnailsPath, fileID))
 	switch f.FileType {
 	case models.FileTypeGIF:
 		f.AnimatedGIF = animatedGIF(path)

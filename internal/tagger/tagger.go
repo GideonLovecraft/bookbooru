@@ -236,32 +236,32 @@ func RunOn(ctx context.Context, h gallery.Handle, cfg *config.Config, ids []int6
 	var skipped atomic.Int64
 	var taggedMu sync.Mutex
 	tagged := map[string]int{}
-	tagOne := func(ctx context.Context, workerIdx int, imageID int64) error {
+	tagOne := func(ctx context.Context, workerIdx int, fileID int64) error {
 		var canonPath, fileType string
 		if err := database.Read.QueryRowContext(ctx,
-			`SELECT canonical_path, file_type FROM images WHERE id = ?`, imageID,
+			`SELECT canonical_path, file_type FROM files WHERE id = ?`, fileID,
 		).Scan(&canonPath, &fileType); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			logx.Warnf("tagger: skip image %d: lookup failed: %v", imageID, err)
+			logx.Warnf("tagger: skip image %d: lookup failed: %v", fileID, err)
 			skipped.Add(1)
 			return nil
 		}
-		framePaths, cleanup := framesForTagging(canonPath, fileType, mangaCacheDir, imageID)
+		framePaths, cleanup := framesForTagging(canonPath, fileType, mangaCacheDir, fileID)
 		defer cleanup()
 		if len(framePaths) == 0 {
-			logx.Warnf("tagger: skip image %d: no frames available (missing file, archive, or ffmpeg)", imageID)
+			logx.Warnf("tagger: skip image %d: no frames available (missing file, archive, or ffmpeg)", fileID)
 			skipped.Add(1)
 			return nil
 		}
 		var onPage func(int)
 		if fileType == models.FileTypeCBZ && len(framePaths) > 1 {
 			onPage = func(i int) {
-				emitStatus(workerIdx, fmt.Sprintf("image %d: page %d/%d", imageID, i+1, len(framePaths)))
+				emitStatus(workerIdx, fmt.Sprintf("image %d: page %d/%d", fileID, i+1, len(framePaths)))
 			}
 		}
-		scores, inferred, by, err := inferFrames(ctx, pool, only, priority, groups, len(plan), imageID, framePaths, fileType, onPage, prep)
+		scores, inferred, by, err := inferFrames(ctx, pool, only, priority, groups, len(plan), fileID, framePaths, fileType, onPage, prep)
 		if err != nil {
 			return err
 		}
@@ -280,11 +280,11 @@ func RunOn(ctx context.Context, h gallery.Handle, cfg *config.Config, ids []int6
 				ran = append(ran, name)
 			}
 		}
-		if err := h.TagSvc.ApplyTaggerResults(ctx, imageID, taggerHits(merged), ran); err != nil {
+		if err := h.TagSvc.ApplyTaggerResults(ctx, fileID, taggerHits(merged), ran); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			logx.Warnf("tagger: store results for image %d: %v", imageID, err)
+			logx.Warnf("tagger: store results for image %d: %v", fileID, err)
 			skipped.Add(1)
 			return nil
 		}
@@ -405,7 +405,7 @@ type preparedFrame struct {
 // inferFrames reports whether any frame was inferred and which worker
 // answered the first call; a frame that fails to read or that a model
 // refuses is logged and left out.
-func inferFrames(ctx context.Context, pool *Pool, only []string, priority string, groups []callGroup, nTaggers int, imageID int64, framePaths []string, fileType string, onPage func(int), prep semaphore) (_ [][]worker.FrameScores, _ bool, by string, _ error) {
+func inferFrames(ctx context.Context, pool *Pool, only []string, priority string, groups []callGroup, nTaggers int, fileID int64, framePaths []string, fileType string, onPage func(int), prep semaphore) (_ [][]worker.FrameScores, _ bool, by string, _ error) {
 	inputs := make([]worker.Input, len(groups))
 	largest := 1
 	for i, g := range groups {
@@ -496,7 +496,7 @@ func inferFrames(ctx context.Context, pool *Pool, only []string, priority string
 		ready = slices.DeleteFunc(ready, func(f preparedFrame) bool {
 			if f.err != nil {
 				logx.Warnf("tagger: read frame failed: image %d frame %d/%d (%s): %v",
-					imageID, f.idx+1, len(framePaths), framePaths[f.idx], f.err)
+					fileID, f.idx+1, len(framePaths), framePaths[f.idx], f.err)
 			}
 			return f.err != nil
 		})
@@ -518,7 +518,7 @@ func inferFrames(ctx context.Context, pool *Pool, only []string, priority string
 					fr := resp.Results[m].Frames[k]
 					if fr.Err != "" {
 						logx.Warnf("tagger: inference failed: image %d via %q frame %d/%d (%s): %s",
-							imageID, grp.models[m], f.idx+1, len(framePaths), framePaths[f.idx], fr.Err)
+							fileID, grp.models[m], f.idx+1, len(framePaths), framePaths[f.idx], fr.Err)
 						continue
 					}
 					inferred = true
@@ -530,7 +530,7 @@ func inferFrames(ctx context.Context, pool *Pool, only []string, priority string
 	return scores, inferred, by, nil
 }
 
-func framesForTagging(canonPath, fileType, mangaCacheDir string, imageID int64) ([]string, func()) {
+func framesForTagging(canonPath, fileType, mangaCacheDir string, fileID int64) ([]string, func()) {
 	switch {
 	case gallery.IsVideoType(fileType):
 		positions := []float64{0.10, 0.30, 0.50, 0.70, 0.90}
@@ -568,7 +568,7 @@ func framesForTagging(canonPath, fileType, mangaCacheDir string, imageID int64) 
 		}
 		paths := make([]string, 0, pageCount)
 		for i := 1; i <= pageCount; i++ {
-			path, err := gallery.EnsureMangaPageInCache(tempDir, canonPath, imageID, i)
+			path, err := gallery.EnsureMangaPageInCache(tempDir, canonPath, fileID, i)
 			if err != nil {
 				logx.Warnf("tagger: extract page %d of %q: %v", i, canonPath, err)
 				continue

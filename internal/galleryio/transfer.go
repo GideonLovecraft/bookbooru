@@ -26,7 +26,7 @@ func TransferOneImage(srcCx, dstCx *library.Gallery, id int64, removeAfter bool)
 	if err := srcCx.DB.Read.QueryRow(
 		`SELECT i.sha256, i.canonical_path, i.folder_path, i.origin, i.note, i.original_source, i.is_favorited, i.is_missing,
 		        i.file_size, COALESCE(ip.mtime_unix, 0), COALESCE(ip.mtime_nsec, 0)
-		   FROM images i LEFT JOIN image_paths ip ON ip.image_id = i.id AND ip.is_canonical = 1
+		   FROM files i LEFT JOIN file_paths ip ON ip.file_id = i.id AND ip.is_canonical = 1
 		  WHERE i.id = ?`, id,
 	).Scan(&indexed.SHA256, &canonPath, &folderPath, &origin, &note, &originalSource, &isFav, &isMissing,
 		&indexed.Size, &indexed.Mtime, &indexed.MtimeNano); err != nil {
@@ -53,7 +53,7 @@ func TransferOneImage(srcCx, dstCx *library.Gallery, id int64, removeAfter bool)
 	dstIndexed := gallery.Indexed{SHA256: sha}
 	lookupErr := dstCx.DB.Read.QueryRow(
 		`SELECT i.id, i.is_missing, i.canonical_path, i.file_size, COALESCE(ip.mtime_unix, 0), COALESCE(ip.mtime_nsec, 0)
-		   FROM images i LEFT JOIN image_paths ip ON ip.image_id = i.id AND ip.is_canonical = 1
+		   FROM files i LEFT JOIN file_paths ip ON ip.file_id = i.id AND ip.is_canonical = 1
 		  WHERE i.sha256 = ?`, sha,
 	).Scan(&dstID, &dstMissing, &dstCanon, &dstIndexed.Size, &dstIndexed.Mtime, &dstIndexed.MtimeNano)
 	if lookupErr != nil && lookupErr != sql.ErrNoRows {
@@ -176,7 +176,7 @@ func transferTagGroups(srcCx, dstCx gallery.Handle, id int64) ([]transferTagGrou
 		 FROM image_tags it
 		 JOIN tags t ON t.id = it.tag_id
 		 JOIN tag_categories tc ON tc.id = t.category_id
-		 WHERE it.image_id = ? AND t.is_alias = 0 AND it.is_implied = 0`, id)
+		 WHERE it.file_id = ? AND t.is_alias = 0 AND it.is_implied = 0`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +282,7 @@ func transferProvenance(srcCx, dstCx gallery.Handle, srcID, dstID int64, note, o
 	}
 
 	if _, err := dstCx.DB.Write.Exec(
-		`UPDATE images SET note = CASE WHEN note = '' THEN ? ELSE note END,
+		`UPDATE files SET note = CASE WHEN note = '' THEN ? ELSE note END,
 		                   original_source = CASE WHEN original_source = '' THEN ? ELSE original_source END,
 		                   is_favorited = MAX(is_favorited, ?) WHERE id = ?`, note, originalSource, isFav, dstID); err != nil {
 		return err

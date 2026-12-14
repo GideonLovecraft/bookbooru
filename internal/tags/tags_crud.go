@@ -383,7 +383,7 @@ func (s *Service) StaleUsageCount() (int, error) {
 
 // usage_count counts visible images only, so the stale side must too.
 const fullyStaleWhere = `t.usage_count > 0 AND t.id IN (SELECT tag_id FROM image_tags WHERE stale = 1)
-	AND (SELECT COUNT(*) FROM image_tags it JOIN images mi ON mi.id = it.image_id AND mi.is_missing = 0
+	AND (SELECT COUNT(*) FROM image_tags it JOIN files mi ON mi.id = it.file_id AND mi.is_missing = 0
 	     WHERE it.tag_id = t.id AND it.stale = 1) = t.usage_count`
 
 func (s *Service) FullyStaleCount() (int, error) { return s.countTagsWhere(fullyStaleWhere) }
@@ -708,7 +708,7 @@ func (s *Service) UsageBreakdown(tagID int64) ([]AppliedByCount, []UsageMonth, e
 		`SELECT CASE WHEN it.is_implied = 1 THEN '' ELSE COALESCE(it.tagger_name, '') END AS label,
 		        CASE WHEN it.is_implied = 1 THEN 0 ELSE it.is_auto END AS auto,
 		        it.is_implied, strftime('%Y-%m', it.created_at) AS month, COUNT(*)
-		 FROM image_tags it JOIN images i ON i.id = it.image_id AND i.is_missing = 0
+		 FROM image_tags it JOIN files i ON i.id = it.file_id AND i.is_missing = 0
 		 WHERE it.tag_id = ?
 		 GROUP BY label, auto, it.is_implied, month`,
 		tagID,
@@ -753,17 +753,17 @@ func (s *Service) UsageBreakdown(tagID int64) ([]AppliedByCount, []UsageMonth, e
 
 // GetImageTags also returns the image's folder_path, empty for an unknown
 // image.
-func (s *Service) GetImageTags(imageID int64) (string, []models.ImageTag, error) {
+func (s *Service) GetImageTags(fileID int64) (string, []models.ImageTag, error) {
 	rows, err := s.db.Read.Query(
 		`SELECT i.folder_path,
-		        it.image_id, it.tag_id, t.name, tc.name, tc.color, tc.position, t.usage_count,
+		        it.file_id, it.tag_id, t.name, tc.name, tc.color, tc.position, t.usage_count,
 		        it.is_auto, it.is_implied, it.confidence, it.tagger_name, it.stale, it.created_at
-		 FROM images i
-		 LEFT JOIN image_tags it ON it.image_id = i.id
+		 FROM files i
+		 LEFT JOIN image_tags it ON it.file_id = i.id
 		 LEFT JOIN tags t ON t.id = it.tag_id
 		 LEFT JOIN tag_categories tc ON tc.id = t.category_id
 		 WHERE i.id = ?
-		 ORDER BY tc.name, t.usage_count DESC, t.name`, imageID,
+		 ORDER BY tc.name, t.usage_count DESC, t.name`, fileID,
 	)
 	if err != nil {
 		return "", nil, err
@@ -801,7 +801,7 @@ func (s *Service) GetImageTags(imageID int64) (string, []models.ImageTag, error)
 			continue
 		}
 		it := models.ImageTag{
-			ImageID:          imgID.Int64,
+			FileID:           imgID.Int64,
 			TagID:            tagID.Int64,
 			TagName:          tagName.String,
 			Category:         category.String,
@@ -866,7 +866,7 @@ func stripTagsTx(tx *sql.Tx, ids []int64) error {
 	}
 	var carriers []int64
 	for _, id := range ids {
-		got, err := db.QueryIDs(tx, `DELETE FROM image_tags WHERE tag_id = ? RETURNING image_id`, id)
+		got, err := db.QueryIDs(tx, `DELETE FROM image_tags WHERE tag_id = ? RETURNING file_id`, id)
 		if err != nil {
 			return fmt.Errorf("strip parent image_tags: %w", err)
 		}

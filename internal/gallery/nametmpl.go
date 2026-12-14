@@ -231,7 +231,7 @@ func LoadNameFacts(ctx context.Context, database *db.DB, galleryName string, id 
 	if err := database.Read.QueryRowContext(ctx,
 		`SELECT canonical_path, folder_path, file_type, sha256, md5, origin, file_size,
 		        COALESCE(width, 0), COALESCE(height, 0), ingested_at
-		 FROM images WHERE id = ?`, id,
+		 FROM files WHERE id = ?`, id,
 	).Scan(&canonical, &f.Folder, &f.Type, &f.SHA256, &f.MD5, &f.Origin, &f.Size, &f.Width, &f.Height, &ingestedAt); err != nil {
 		return f, false, fmt.Errorf("name facts for image %d: %w", id, err)
 	}

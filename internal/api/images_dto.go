@@ -295,7 +295,7 @@ type imageTagJSON struct {
 	TaggerName *string  `json:"tagger_name"`
 }
 
-func makeImageResponse(g *library.Gallery, img models.Image, tags []imageTagJSON, aliases []string) imageResponse {
+func makeImageResponse(g *library.Gallery, img models.File, tags []imageTagJSON, aliases []string) imageResponse {
 	if tags == nil {
 		tags = []imageTagJSON{}
 	}

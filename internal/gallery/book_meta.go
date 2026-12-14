@@ -34,11 +34,11 @@ func insertBookMeta(tx *sql.Tx, m *models.BookMetadata) error {
 	m.Year = bookYear(m.Year, m.Published)
 	_, err := tx.Exec(
 		`INSERT OR REPLACE INTO book_metadata (
-			image_id, title, author, book_type, year, series, series_index, language, summary,
+			file_id, title, author, book_type, year, series, series_index, language, summary,
 			rating, warnings, category, status, words, characters, chapters, kudos, hits,
 			bookmarks, comments, published, updated, source, extra
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ImageID, m.Title, m.Author, m.BookType, m.Year, m.Series, m.SeriesIndex, m.Language,
+		m.FileID, m.Title, m.Author, m.BookType, m.Year, m.Series, m.SeriesIndex, m.Language,
 		m.Summary, m.Rating, m.Warnings, m.Category, m.Status, m.Words, m.Characters,
 		m.Chapters, m.Kudos, m.Hits, m.Bookmarks, m.Comments, m.Published,
 		m.Updated, m.Source, m.Extra,
@@ -48,18 +48,18 @@ func insertBookMeta(tx *sql.Tx, m *models.BookMetadata) error {
 
 // LoadBookMeta reads one book's side table. sql.ErrNoRows means the row is
 // not a book (or the side table has not been written yet).
-func LoadBookMeta(q db.Querier, imageID int64) (*models.BookMetadata, error) {
+func LoadBookMeta(q db.Querier, fileID int64) (*models.BookMetadata, error) {
 	rows, err := db.QueryAll(q, db.ScanRow(func(m *models.BookMetadata) []any {
 		return []any{
-			&m.ImageID, &m.Title, &m.Author, &m.BookType, &m.Year, &m.Series, &m.SeriesIndex,
+			&m.FileID, &m.Title, &m.Author, &m.BookType, &m.Year, &m.Series, &m.SeriesIndex,
 			&m.Language, &m.Summary, &m.Rating, &m.Warnings, &m.Category, &m.Status,
 			&m.Words, &m.Characters, &m.Chapters, &m.Kudos, &m.Hits, &m.Bookmarks, &m.Comments,
 			&m.Published, &m.Updated, &m.Source, &m.Extra,
 		}
-	}), `SELECT image_id, title, author, book_type, year, series, series_index, language,
+	}), `SELECT file_id, title, author, book_type, year, series, series_index, language,
 		summary, rating, warnings, category, status, words, characters, chapters, kudos, hits,
 		bookmarks, comments, published, updated, source, extra
-		FROM book_metadata WHERE image_id = ?`, imageID)
+		FROM book_metadata WHERE file_id = ?`, fileID)
 	if err != nil {
 		return nil, err
 	}
@@ -126,33 +126,33 @@ func RefreshBookMeta(h Handle, path string) error {
 		return err
 	}
 	meta := bookMetaFromResult(path, res)
-	var imageID int64
-	if err := h.DB.Read.QueryRow(`SELECT image_id FROM image_paths WHERE path = ?`, path).Scan(&imageID); err != nil {
+	var fileID int64
+	if err := h.DB.Read.QueryRow(`SELECT file_id FROM file_paths WHERE path = ?`, path).Scan(&fileID); err != nil {
 		return fmt.Errorf("book: locate %q: %w", path, err)
 	}
-	meta.ImageID = imageID
+	meta.FileID = fileID
 	var metaMtime float64
 	if sc, statErr := os.Stat(book.SidecarPath(path)); statErr == nil {
 		metaMtime = float64(sc.ModTime().UnixNano()) / 1e9
 	}
 	if err := db.InWriteTx(h.DB.Write, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`DELETE FROM book_metadata WHERE image_id = ?`, imageID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM book_metadata WHERE file_id = ?`, fileID); err != nil {
 			return err
 		}
 		if err := insertBookMeta(tx, meta); err != nil {
 			return err
 		}
-		_, err := tx.Exec(`UPDATE images SET meta_mtime = ? WHERE id = ?`, metaMtime, imageID)
+		_, err := tx.Exec(`UPDATE files SET meta_mtime = ? WHERE id = ?`, metaMtime, fileID)
 		return err
 	}); err != nil {
 		return err
 	}
-	return ApplyBookTags(h, imageID, res.Meta.Tags)
+	return ApplyBookTags(h, fileID, res.Meta.Tags)
 }
 
 // ApplyBookTags replaces the book-file-derived tags, keeping manual tags.
-func ApplyBookTags(h Handle, imageID int64, bookTags []book.Tag) error {
-	if _, _, err := h.TagSvc.DropSourceFromImageTags(imageID, models.TagSourceBook, nil); err != nil {
+func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag) error {
+	if _, _, err := h.TagSvc.DropSourceFromImageTags(fileID, models.TagSourceBook, nil); err != nil {
 		return fmt.Errorf("drop old book tags: %w", err)
 	}
 	if len(bookTags) == 0 {
@@ -179,7 +179,7 @@ func ApplyBookTags(h Handle, imageID int64, bookTags []book.Tag) error {
 		if err != nil {
 			return fmt.Errorf("create book tags: %w", err)
 		}
-		if _, err := h.TagSvc.SyncSourceTags(imageID, ids, models.TagSourceBook, false); err != nil {
+		if _, err := h.TagSvc.SyncSourceTags(fileID, ids, models.TagSourceBook, false); err != nil {
 			return fmt.Errorf("apply book tags: %w", err)
 		}
 	}

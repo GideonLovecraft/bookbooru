@@ -261,21 +261,21 @@ func implicationReachesTx(tx *sql.Tx, start, target int64) (bool, error) {
 
 // Implied rows take the parent's is_auto so the detail page groups them
 // by source.
-func fanOutImpliedTxImpl(tx *sql.Tx, imageID, parentID, ratingCatID int64, isAutoInt int) error {
+func fanOutImpliedTxImpl(tx *sql.Tx, fileID, parentID, ratingCatID int64, isAutoInt int) error {
 	implied, err := transitiveImpliedTx(tx, []int64{parentID})
 	if err != nil {
 		return err
 	}
-	return applyImpliedClosureTx(tx, imageID, implied, ratingCatID, isAutoInt)
+	return applyImpliedClosureTx(tx, fileID, implied, ratingCatID, isAutoInt)
 }
 
-func applyImpliedClosureTx(tx *sql.Tx, imageID int64, implied []int64, ratingCatID int64, isAutoInt int) error {
+func applyImpliedClosureTx(tx *sql.Tx, fileID int64, implied []int64, ratingCatID int64, isAutoInt int) error {
 	insertedRating := false
 	for _, id := range implied {
 		res, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_tags (image_id, tag_id, is_auto, is_implied, confidence, tagger_name)
+			`INSERT OR IGNORE INTO image_tags (file_id, tag_id, is_auto, is_implied, confidence, tagger_name)
 			 VALUES (?, ?, ?, 1, NULL, NULL)`,
-			imageID, id, isAutoInt,
+			fileID, id, isAutoInt,
 		)
 		if err != nil {
 			return fmt.Errorf("inserting implied tag %d: %w", id, err)
@@ -283,7 +283,7 @@ func applyImpliedClosureTx(tx *sql.Tx, imageID int64, implied []int64, ratingCat
 		if n, _ := res.RowsAffected(); n == 0 {
 			continue
 		}
-		if err := bumpTagUsageTx(tx, id, imageID); err != nil {
+		if err := bumpTagUsageTx(tx, id, fileID); err != nil {
 			return err
 		}
 		if ratingCatID != 0 && !insertedRating {
@@ -295,7 +295,7 @@ func applyImpliedClosureTx(tx *sql.Tx, imageID int64, implied []int64, ratingCat
 		}
 	}
 	if insertedRating && ratingCatID != 0 {
-		if err := pruneLowerRatingsTx(tx, ratingCatID, imageID); err != nil {
+		if err := pruneLowerRatingsTx(tx, ratingCatID, fileID); err != nil {
 			return fmt.Errorf("prune lower ratings after implied fan-out: %w", err)
 		}
 	}
@@ -304,10 +304,10 @@ func applyImpliedClosureTx(tx *sql.Tx, imageID int64, implied []int64, ratingCat
 
 // Removing an implied row its parent still justifies breaks the operator's
 // own declaration: the image drops out of searches for a tag its tags imply.
-func impliedByParentOnImage(tx *sql.Tx, imageID, tagID int64) (bool, error) {
+func impliedByParentOnImage(tx *sql.Tx, fileID, tagID int64) (bool, error) {
 	var isImplied int
 	switch err := tx.QueryRow(
-		`SELECT is_implied FROM image_tags WHERE image_id = ? AND tag_id = ?`, imageID, tagID,
+		`SELECT is_implied FROM image_tags WHERE file_id = ? AND tag_id = ?`, fileID, tagID,
 	).Scan(&isImplied); {
 	case err == sql.ErrNoRows:
 		return false, nil
@@ -318,10 +318,10 @@ func impliedByParentOnImage(tx *sql.Tx, imageID, tagID int64) (bool, error) {
 		return false, nil
 	}
 	rows, err := db.QueryAll(tx, func(rows *sql.Rows) (models.ImageTag, error) {
-		t := models.ImageTag{ImageID: imageID}
+		t := models.ImageTag{FileID: fileID}
 		err := rows.Scan(&t.TagID, &t.IsImplied)
 		return t, err
-	}, `SELECT tag_id, is_implied FROM image_tags WHERE image_id = ?`, imageID)
+	}, `SELECT tag_id, is_implied FROM image_tags WHERE file_id = ?`, fileID)
 	if err != nil {
 		return false, err
 	}
@@ -329,8 +329,8 @@ func impliedByParentOnImage(tx *sql.Tx, imageID, tagID int64) (bool, error) {
 	edges, err := db.QueryAll(tx, db.ScanRow(func(e *edge) []any {
 		return []any{&e.parent, &e.child}
 	}), `SELECT ti.parent_tag_id, ti.implied_tag_id FROM tag_implications ti
-		 JOIN image_tags p ON p.image_id = ?1 AND p.tag_id = ti.parent_tag_id
-		 JOIN image_tags c ON c.image_id = ?1 AND c.tag_id = ti.implied_tag_id AND c.is_implied = 1`, imageID)
+		 JOIN image_tags p ON p.file_id = ?1 AND p.tag_id = ti.parent_tag_id
+		 JOIN image_tags c ON c.file_id = ?1 AND c.tag_id = ti.implied_tag_id AND c.is_implied = 1`, fileID)
 	if err != nil {
 		return false, err
 	}
@@ -365,12 +365,12 @@ func JustifiedImplied(imageTags []models.ImageTag, implied map[int64][]int64) ma
 	return justified
 }
 
-func implicationParentsOnImageExcluding(tx *sql.Tx, imageID, impliedID, excludeParent int64) ([]int64, error) {
+func implicationParentsOnImageExcluding(tx *sql.Tx, fileID, impliedID, excludeParent int64) ([]int64, error) {
 	return db.QueryIDs(tx,
 		`SELECT ti.parent_tag_id
 		 FROM tag_implications ti
 		 JOIN image_tags it ON it.tag_id = ti.parent_tag_id
-		 WHERE ti.implied_tag_id = ? AND it.image_id = ? AND ti.parent_tag_id != ?`,
-		impliedID, imageID, excludeParent,
+		 WHERE ti.implied_tag_id = ? AND it.file_id = ? AND ti.parent_tag_id != ?`,
+		impliedID, fileID, excludeParent,
 	)
 }

@@ -60,7 +60,7 @@ func (c *Ceiling) ExcludedTagIDs() []int64 {
 }
 
 func notExistsRatingPredicate(col, in string) string {
-	return `NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.image_id = ` + col + ` AND it.tag_id IN (` + in + `))`
+	return `NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.file_id = ` + col + ` AND it.tag_id IN (` + in + `))`
 }
 
 // Empty when inactive, so the caller can omit the WHERE and keep the

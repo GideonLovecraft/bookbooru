@@ -14,9 +14,9 @@ const relatedMaxTagUsage = 10000
 
 // Candidates are ranked from image_tags alone under an inner LIMIT;
 // images is joined last, so the is_missing filter only sees that buffer.
-func (s *Service) RelatedImages(imageID int64, limit int, excluded []int64) ([]models.Image, error) {
+func (s *Service) RelatedImages(fileID int64, limit int, excluded []int64) ([]models.File, error) {
 	var sourceFileType string
-	if err := s.db.Read.QueryRow(`SELECT file_type FROM images WHERE id = ?`, imageID).Scan(&sourceFileType); err != nil {
+	if err := s.db.Read.QueryRow(`SELECT file_type FROM files WHERE id = ?`, fileID).Scan(&sourceFileType); err != nil {
 		return nil, err
 	}
 	typePredicate := "i.file_type = 'cbz'"
@@ -25,19 +25,19 @@ func (s *Service) RelatedImages(imageID int64, limit int, excluded []int64) ([]m
 	}
 
 	candidatesExtra := ""
-	args := []any{imageID, relatedMaxTagUsage, relatedGeneralTagsCap, imageID}
+	args := []any{fileID, relatedMaxTagUsage, relatedGeneralTagsCap, fileID}
 	if len(excluded) > 0 {
 		placeholders, excludedArgs := db.InPlaceholders(excluded)
 		candidatesExtra = ` AND NOT EXISTS (
 		         SELECT 1 FROM image_tags x
-		         WHERE x.image_id = theirs.image_id
+		         WHERE x.file_id = theirs.file_id
 		           AND x.tag_id IN (` + placeholders + `)
 		     )`
 		args = append(args, excludedArgs...)
 	}
 	args = append(args, limit*2+5, limit)
 
-	return db.QueryAll(s.db.Read, db.ScanRow(func(img *models.Image) []any { return []any{&img.ID, &img.FileType, &img.PageCount} }),
+	return db.QueryAll(s.db.Read, db.ScanRow(func(img *models.File) []any { return []any{&img.ID, &img.FileType, &img.PageCount} }),
 		`WITH my_tags AS (
 		     SELECT tag_id FROM (
 		         SELECT it.tag_id, tc.name AS cat_name,
@@ -46,25 +46,25 @@ func (s *Service) RelatedImages(imageID int64, limit int, excluded []int64) ([]m
 		         FROM image_tags it
 		         JOIN tags t ON t.id = it.tag_id
 		         JOIN tag_categories tc ON tc.id = t.category_id
-		         WHERE it.image_id = ? AND tc.name != 'meta'
+		         WHERE it.file_id = ? AND tc.name != 'meta'
 		           AND t.usage_count <= ?
 		     )
 		     WHERE cat_name != 'general' OR rn <= ?
 		 ),
 		 candidates AS (
-		     SELECT theirs.image_id, COUNT(*) AS shared
+		     SELECT theirs.file_id, COUNT(*) AS shared
 		     FROM image_tags theirs
 		     WHERE theirs.tag_id IN (SELECT tag_id FROM my_tags)
-		       AND theirs.image_id != ?`+candidatesExtra+`
-		     GROUP BY theirs.image_id
-		     ORDER BY shared DESC, theirs.image_id DESC
+		       AND theirs.file_id != ?`+candidatesExtra+`
+		     GROUP BY theirs.file_id
+		     ORDER BY shared DESC, theirs.file_id DESC
 		     LIMIT ?
 		 )
 		 SELECT i.id, i.file_type, i.page_count
 		 FROM candidates c
-		 JOIN images i ON i.id = c.image_id
+		 JOIN files i ON i.id = c.file_id
 		 WHERE i.is_missing = 0 AND `+typePredicate+`
-		 ORDER BY c.shared DESC, c.image_id DESC
+		 ORDER BY c.shared DESC, c.file_id DESC
 		 LIMIT ?`,
 		args...,
 	)

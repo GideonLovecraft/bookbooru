@@ -109,7 +109,7 @@ func fewCandidates(database *db.DB, index, cond string, args []any) bool {
 	}
 	var n int
 	err := database.Read.QueryRow(
-		"SELECT COUNT(*) FROM (SELECT 1 FROM images i INDEXED BY "+index+" WHERE "+cond+" LIMIT ?)",
+		"SELECT COUNT(*) FROM (SELECT 1 FROM files i INDEXED BY "+index+" WHERE "+cond+" LIMIT ?)",
 		append(args, smallSetMaxRows+1)...,
 	).Scan(&n)
 	return err == nil && n <= smallSetMaxRows
@@ -531,13 +531,13 @@ func applyAndDriver(where string, args []any, legs []andDriverLeg) (string, []an
 	driverArgs := make([]any, 0)
 	parts := make([]string, len(legs))
 	for i, leg := range legs {
-		parts[i] = "SELECT image_id FROM image_tags WHERE tag_id IN (" + inlineIDs(leg.ids) + ")"
+		parts[i] = "SELECT file_id FROM image_tags WHERE tag_id IN (" + inlineIDs(leg.ids) + ")"
 		if leg.idBound > 0 {
-			parts[i] += " AND image_id >= ?"
+			parts[i] += " AND file_id >= ?"
 			driverArgs = append(driverArgs, leg.idBound)
 		}
 		if leg.idBoundHi > 0 {
-			parts[i] += " AND image_id <= ?"
+			parts[i] += " AND file_id <= ?"
 			driverArgs = append(driverArgs, leg.idBoundHi)
 		}
 	}
@@ -567,8 +567,8 @@ type whereBuilder struct {
 	perRow         bool
 }
 
-func (b *whereBuilder) similaritySeed(imageID int64) (tags.OverlapSeed, bool) {
-	if seed, ok := b.similarSeeds[imageID]; ok {
+func (b *whereBuilder) similaritySeed(fileID int64) (tags.OverlapSeed, bool) {
+	if seed, ok := b.similarSeeds[fileID]; ok {
 		return seed, true
 	}
 	if b.db == nil {
@@ -578,14 +578,14 @@ func (b *whereBuilder) similaritySeed(imageID int64) (tags.OverlapSeed, bool) {
 	if !ok {
 		return tags.OverlapSeed{}, false
 	}
-	seed, err := tags.LoadOverlapSeed(b.db, imageID, visible)
+	seed, err := tags.LoadOverlapSeed(b.db, fileID, visible)
 	if err != nil {
 		return tags.OverlapSeed{}, false
 	}
 	if b.similarSeeds == nil {
 		b.similarSeeds = map[int64]tags.OverlapSeed{}
 	}
-	b.similarSeeds[imageID] = seed
+	b.similarSeeds[fileID] = seed
 	return seed, true
 }
 
@@ -639,7 +639,7 @@ func inlineImageTagsTagIDExists(ids []int64) string {
 	if len(ids) == 0 {
 		return "1=0"
 	}
-	return "EXISTS (SELECT 1 FROM image_tags it WHERE it.image_id = i.id AND it.tag_id IN (" + inlineIDs(ids) + "))"
+	return "EXISTS (SELECT 1 FROM image_tags it WHERE it.file_id = i.id AND it.tag_id IN (" + inlineIDs(ids) + "))"
 }
 
 // Literals, not one parameter each: the planner sees a constant list, and a
@@ -655,20 +655,20 @@ func inlineIDs(ids []int64) string {
 	return b.String()
 }
 
-// where must leave out the alias.image_id = i.id link, which this adds.
-func (b *whereBuilder) imageIDExists(fromBody, alias, where string, negate bool) string {
+// where must leave out the alias.file_id = i.id link, which this adds.
+func (b *whereBuilder) fileIDExists(fromBody, alias, where string, negate bool) string {
 	op := "EXISTS"
 	if negate {
 		op = "NOT EXISTS"
 	}
 	if where == "" {
-		return fmt.Sprintf("%s (SELECT 1 FROM %s WHERE %s.image_id = i.id)", op, fromBody, alias)
+		return fmt.Sprintf("%s (SELECT 1 FROM %s WHERE %s.file_id = i.id)", op, fromBody, alias)
 	}
-	return fmt.Sprintf("%s (SELECT 1 FROM %s WHERE %s.image_id = i.id AND %s)", op, fromBody, alias, where)
+	return fmt.Sprintf("%s (SELECT 1 FROM %s WHERE %s.file_id = i.id AND %s)", op, fromBody, alias, where)
 }
 
 func (b *whereBuilder) imageTagsPredicate(where string, negate bool) string {
-	return b.imageIDExists("image_tags it", "it", where, negate)
+	return b.fileIDExists("image_tags it", "it", where, negate)
 }
 
 // buildWhereDBDriverFull also reports whether a missing: filter was seen
@@ -805,7 +805,7 @@ func (b *whereBuilder) buildTagExpr(e TagExpr) string {
 	for range 4 {
 		b.args = append(b.args, pattern)
 	}
-	metaPred := `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND (` +
+	metaPred := `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.file_id = i.id AND (` +
 		`LOWER(bm.title) LIKE ? ESCAPE '\' OR LOWER(bm.author) LIKE ? ESCAPE '\' OR ` +
 		`LOWER(bm.series) LIKE ? ESCAPE '\' OR bm.year LIKE ? ESCAPE '\'))`
 	return "(" + tagPred + " OR " + metaPred + ")"
@@ -820,7 +820,7 @@ func (b *whereBuilder) buildBookFilter(e FilterExpr) string {
 	for range 5 {
 		b.args = append(b.args, pattern)
 	}
-	return `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND (` +
+	return `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.file_id = i.id AND (` +
 		`LOWER(bm.title) LIKE ? ESCAPE '\' OR LOWER(bm.author) LIKE ? ESCAPE '\' OR ` +
 		`LOWER(bm.series) LIKE ? ESCAPE '\' OR bm.year LIKE ? ESCAPE '\' OR LOWER(bm.language) LIKE ? ESCAPE '\'))`
 }
@@ -832,7 +832,7 @@ func bookFieldFilter(field string) func(*whereBuilder, FilterExpr) string {
 			return "1=0"
 		}
 		b.args = append(b.args, "%"+db.EscapeLike(strings.ToLower(val))+"%")
-		return `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND LOWER(bm.` + field + `) LIKE ? ESCAPE '\')`
+		return `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.file_id = i.id AND LOWER(bm.` + field + `) LIKE ? ESCAPE '\')`
 	}
 }
 
@@ -842,7 +842,7 @@ func bookYearFilter(b *whereBuilder, e FilterExpr) string {
 		return "1=0"
 	}
 	b.args = append(b.args, val)
-	return `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND bm.year = ?)`
+	return `EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.file_id = i.id AND bm.year = ?)`
 }
 
 // template must end in `%s ?`: the %s takes the operator, or
@@ -871,8 +871,8 @@ func (b *whereBuilder) dualMetadataLike(sdCol, comfyCol, val string) string {
 	}
 	pat := "%" + db.EscapeLike(val) + "%"
 	b.args = append(b.args, pat, pat)
-	return `(i.id IN (SELECT image_id FROM sd_metadata WHERE ` + sdCol + ` LIKE ? ESCAPE '\')` +
-		` OR i.id IN (SELECT image_id FROM comfyui_metadata WHERE ` + comfyCol + ` LIKE ? ESCAPE '\'))`
+	return `(i.id IN (SELECT file_id FROM sd_metadata WHERE ` + sdCol + ` LIKE ? ESCAPE '\')` +
+		` OR i.id IN (SELECT file_id FROM comfyui_metadata WHERE ` + comfyCol + ` LIKE ? ESCAPE '\'))`
 }
 
 // Every file_type ingest stores: type: naming them all emits 1=1.
@@ -928,7 +928,7 @@ var filterBuilders = map[string]func(*whereBuilder, FilterExpr) string{
 	"year":       bookYearFilter,
 	"collection": (*whereBuilder).buildCollectionFilter,
 	"shelf":      (*whereBuilder).buildCollectionFilter,
-	// NULL page_count (not a manga) reads as 0, so pages:>=1 excludes images.
+	// NULL page_count (not a manga) reads as 0, so pages:>=1 excludes files.
 	"pages":    comp("COALESCE(i.page_count, 0) %s ?", parseIntValue),
 	"name":     (*whereBuilder).buildNameFilter,
 	"size":     comp("i.file_size %s ?", parseSizeValue),
@@ -1086,12 +1086,12 @@ func aiValueMatches(sourceType, val string) bool {
 func (b *whereBuilder) buildSourceFilter(e FilterExpr) string {
 	switch strings.ToLower(e.Val) {
 	case "", "none":
-		return "i.id NOT IN (SELECT image_id FROM image_sources)"
+		return "i.id NOT IN (SELECT file_id FROM image_sources)"
 	case "any":
-		return "i.id IN (SELECT image_id FROM image_sources)"
+		return "i.id IN (SELECT file_id FROM image_sources)"
 	}
 	b.args = append(b.args, e.Val)
-	return "i.id IN (SELECT image_id FROM image_sources WHERE site = ? COLLATE NOCASE)"
+	return "i.id IN (SELECT file_id FROM image_sources WHERE site = ? COLLATE NOCASE)"
 }
 
 // sourceurl: without a * is a prefix; with one it is a glob over the
@@ -1111,7 +1111,7 @@ func (b *whereBuilder) buildSourceURLFilter(e FilterExpr) string {
 		b.args = append(b.args, globPattern(key))
 		preds = append(preds, `key LIKE ? ESCAPE '\'`)
 	}
-	return "i.id IN (SELECT image_id FROM image_source_urls WHERE " + strings.Join(preds, " AND ") + ")"
+	return "i.id IN (SELECT file_id FROM image_source_urls WHERE " + strings.Join(preds, " AND ") + ")"
 }
 
 // sourceURLKey is the key image_source_urls stores for a URL: past its
@@ -1131,7 +1131,7 @@ func sourceURLKey(s string) string {
 
 func (b *whereBuilder) buildCatFilter(e FilterExpr) string {
 	b.args = append(b.args, strings.ToLower(e.Val))
-	return b.imageIDExists("image_tags it JOIN tags t ON it.tag_id = t.id JOIN tag_categories tc ON tc.id = t.category_id", "it", "tc.name = ?", false)
+	return b.fileIDExists("image_tags it JOIN tags t ON it.tag_id = t.id JOIN tag_categories tc ON tc.id = t.category_id", "it", "tc.name = ?", false)
 }
 
 // tagcount:<category><op>N counts one category's tags, a tag implied by
@@ -1160,14 +1160,14 @@ func (b *whereBuilder) buildTagCountFilter(e FilterExpr) string {
 	b.args = append(b.args, sub.args...)
 	// Grouped once, uncorrelated: a count per visible image walks every
 	// tag row of the library.
-	const counted = `SELECT it.image_id FROM image_tags it
+	const counted = `SELECT it.file_id FROM image_tags it
 		WHERE it.tag_id IN (SELECT id FROM tags WHERE category_id = (SELECT id FROM tag_categories WHERE name = ?))
 		  AND NOT EXISTS (SELECT 1 FROM tag_implications ti
 			JOIN tags pt ON pt.id = ti.parent_tag_id
-			JOIN image_tags p ON p.tag_id = ti.parent_tag_id AND p.image_id = it.image_id
+			JOIN image_tags p ON p.tag_id = ti.parent_tag_id AND p.file_id = it.file_id
 			WHERE ti.implied_tag_id = it.tag_id
 			  AND pt.category_id = (SELECT id FROM tag_categories WHERE name = ?))
-		GROUP BY it.image_id HAVING `
+		GROUP BY it.file_id HAVING `
 	// An image with no tag in the category has no group to match.
 	if zeroSatisfies(comparison) {
 		return "i.id NOT IN (" + counted + "NOT (" + compared + "))"
@@ -1196,11 +1196,11 @@ func isTagCountCategory(e Expr) bool {
 // the planner probes the implications of every tag on the image before
 // testing its category.
 const tagCountPerRow = `(SELECT COUNT(*) FROM image_tags it JOIN tags t ON t.id = it.tag_id
-	WHERE it.image_id = i.id
+	WHERE it.file_id = i.id
 	  AND t.category_id = (SELECT id FROM tag_categories WHERE name = ?)
 	  AND NOT EXISTS (SELECT 1 FROM tag_implications ti
 		JOIN tags pt ON pt.id = ti.parent_tag_id
-		JOIN image_tags p ON p.tag_id = ti.parent_tag_id AND p.image_id = i.id
+		JOIN image_tags p ON p.tag_id = ti.parent_tag_id AND p.file_id = i.id
 		WHERE ti.implied_tag_id = it.tag_id AND pt.category_id = t.category_id))`
 
 // comparison must already parse.
@@ -1266,20 +1266,20 @@ func (b *whereBuilder) buildBookTypeFilter(e FilterExpr) string {
 	case "":
 		return "1=1"
 	case "any":
-		return "EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND bm.book_type <> '')"
+		return "EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.file_id = i.id AND bm.book_type <> '')"
 	case "none", "unknown":
-		return "NOT EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND bm.book_type <> '')"
+		return "NOT EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.file_id = i.id AND bm.book_type <> '')"
 	}
 	kind := book.NormalizeType(val)
 	if kind == "" {
 		return "1=0"
 	}
 	b.args = append(b.args, kind)
-	return "EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.image_id = i.id AND bm.book_type = ?)"
+	return "EXISTS (SELECT 1 FROM book_metadata bm WHERE bm.file_id = i.id AND bm.book_type = ?)"
 }
 
 func (b *whereBuilder) buildCollectionFilter(e FilterExpr) string {
-	// images.series mirrors the collections and is empty exactly when an
+	// files.series mirrors the collections and is empty exactly when an
 	// image has none, so the bare and any forms keep the indexed column.
 	if e.Val == "" {
 		return "i.series = ''"
@@ -1288,7 +1288,7 @@ func (b *whereBuilder) buildCollectionFilter(e FilterExpr) string {
 		return "i.series != ''"
 	}
 	b.args = append(b.args, e.Val)
-	return "i.id IN (SELECT image_id FROM image_collections WHERE name = ?)"
+	return "i.id IN (SELECT file_id FROM image_collections WHERE name = ?)"
 }
 
 // Alias paths count too: a duplicate found under another name still
@@ -1304,17 +1304,17 @@ func (b *whereBuilder) buildNameFilter(e FilterExpr) string {
 		// quote is escaped by doubling it.
 		ftsQuery := `"` + strings.ReplaceAll(strings.ToLower(e.Val), `"`, `""`) + `"`
 		b.args = append(b.args, ftsQuery, ftsQuery)
-		// The alias table is contentless, so its image_id reads NULL; its
-		// rowid is the image_paths row.
+		// The alias table is contentless, so its file_id reads NULL; its
+		// rowid is the file_paths row.
 		return `(i.id IN (SELECT rowid FROM image_basename_canonical_fts WHERE image_basename_canonical_fts MATCH ?) ` +
-			`OR i.id IN (SELECT image_id FROM image_paths WHERE id IN (SELECT rowid FROM image_basename_alias_fts WHERE image_basename_alias_fts MATCH ?)))`
+			`OR i.id IN (SELECT file_id FROM file_paths WHERE id IN (SELECT rowid FROM image_basename_alias_fts WHERE image_basename_alias_fts MATCH ?)))`
 	}
 	pat := "%" + db.EscapeLike(db.ASCIILower(e.Val)) + "%"
 	// Pinned to the partial alias index; unpinned, the planner takes
-	// idx_image_paths_image and tests is_canonical per row.
+	// idx_file_paths_image and tests is_canonical per row.
 	b.args = append(b.args, pat, pat)
 	return `(i.basename_lower LIKE ? ESCAPE '\' ` +
-		`OR EXISTS (SELECT 1 FROM image_paths ip INDEXED BY idx_image_paths_aliases WHERE ip.image_id = i.id AND ip.is_canonical = 0 AND ip.basename_lower LIKE ? ESCAPE '\'))`
+		`OR EXISTS (SELECT 1 FROM file_paths ip INDEXED BY idx_file_paths_aliases WHERE ip.file_id = i.id AND ip.is_canonical = 0 AND ip.basename_lower LIKE ? ESCAPE '\'))`
 }
 
 func (b *whereBuilder) buildMimeFilter(e FilterExpr) string {
@@ -1367,14 +1367,14 @@ func isHexDigest(s string, want int) bool {
 }
 
 // IN, not EXISTS: the IN seeks the seed indexes, where an EXISTS walks
-// images and probes each metadata table by image_id.
+// images and probes each metadata table by file_id.
 func (b *whereBuilder) buildSeedFilter(e FilterExpr) string {
 	seed, ok := metadata.ParseSeed(strings.TrimSpace(e.Val))
 	if !ok {
 		return "1=0"
 	}
 	b.args = append(b.args, seed, seed)
-	return "(i.id IN (SELECT image_id FROM sd_metadata WHERE seed = ?) OR i.id IN (SELECT image_id FROM comfyui_metadata WHERE seed = ?))"
+	return "(i.id IN (SELECT file_id FROM sd_metadata WHERE seed = ?) OR i.id IN (SELECT file_id FROM comfyui_metadata WHERE seed = ?))"
 }
 
 // The booleans leave out bookbooru's derived meta tags, which nobody
@@ -1427,13 +1427,13 @@ const ledgerDriverMaxRows = 50000
 func (b *whereBuilder) sourceLedgerPredicate(extra, val string) string {
 	from, cond := "image_tag_sources s", ""
 	if extra != "" {
-		from = "image_tag_sources s JOIN image_tags it ON it.image_id = s.image_id AND it.tag_id = s.tag_id"
+		from = "image_tag_sources s JOIN image_tags it ON it.file_id = s.file_id AND it.tag_id = s.tag_id"
 		cond = extra + " AND "
 	}
 	names, small, ok := b.ledgerSources(val)
 	if !ok {
 		b.args = append(b.args, val)
-		return b.imageIDExists(from, "s", cond+"s.source = ? COLLATE NOCASE", false)
+		return b.fileIDExists(from, "s", cond+"s.source = ? COLLATE NOCASE", false)
 	}
 	if len(names) == 0 {
 		return "1=0"
@@ -1441,9 +1441,9 @@ func (b *whereBuilder) sourceLedgerPredicate(extra, val string) string {
 	placeholders, args := db.InPlaceholders(names)
 	b.args = append(b.args, args...)
 	if small && !b.perRow {
-		return "i.id IN (SELECT s.image_id FROM " + from + " WHERE " + cond + "s.source IN (" + placeholders + "))"
+		return "i.id IN (SELECT s.file_id FROM " + from + " WHERE " + cond + "s.source IN (" + placeholders + "))"
 	}
-	return b.imageIDExists(from, "s", cond+"s.source IN ("+placeholders+")", false)
+	return b.fileIDExists(from, "s", cond+"s.source IN ("+placeholders+")", false)
 }
 
 // ledgerSources resolves val to the source names the ledger holds, and
@@ -1480,7 +1480,7 @@ func (b *whereBuilder) ledgerSources(val string) (names []string, small, ok bool
 func (b *whereBuilder) buildLookupFilter(e FilterExpr) string {
 	switch strings.ToLower(e.Val) {
 	case "never":
-		return `NOT EXISTS (SELECT 1 FROM image_lookups l WHERE l.image_id = i.id)`
+		return `NOT EXISTS (SELECT 1 FROM image_lookups l WHERE l.file_id = i.id)`
 	case "due":
 		// The opt-in is per backend, so each half carries its own
 		// candidate clause.
@@ -1495,10 +1495,10 @@ func (b *whereBuilder) buildLookupFilter(e FilterExpr) string {
 		}
 		return "(" + strings.Join(halves, " OR ") + ")"
 	case "missed":
-		return `EXISTS (SELECT 1 FROM image_lookups l WHERE l.image_id = i.id
+		return `EXISTS (SELECT 1 FROM image_lookups l WHERE l.file_id = i.id
 		          AND l.last_result = 'miss' AND l.next_due_at IS NOT NULL)`
 	case "exhausted":
-		return `EXISTS (SELECT 1 FROM image_lookups l WHERE l.image_id = i.id
+		return `EXISTS (SELECT 1 FROM image_lookups l WHERE l.file_id = i.id
 		          AND l.backend = 'booru' AND l.last_result = 'miss' AND l.next_due_at IS NULL)`
 	case "off":
 		// Either backend: half an opt-out still counts.
@@ -1510,7 +1510,7 @@ func (b *whereBuilder) buildLookupFilter(e FilterExpr) string {
 // Uncorrelated so idx_image_sources_upgradable is sought once rather than
 // probed per visible image.
 func (b *whereBuilder) buildUpgradeFilter(e FilterExpr) string {
-	candidates := "SELECT s.image_id FROM image_sources s WHERE " + upgrade.CandidateWhere("s")
+	candidates := "SELECT s.file_id FROM image_sources s WHERE " + upgrade.CandidateWhere("s")
 	switch strings.ToLower(e.Val) {
 	case "", "any":
 		return "i.id IN (" + candidates + ")"
@@ -1519,15 +1519,15 @@ func (b *whereBuilder) buildUpgradeFilter(e FilterExpr) string {
 	case "unknown":
 		// A candidate without an md5 claim is already an offer, not a
 		// question a refresh would answer.
-		return `(i.id IN (SELECT s.image_id FROM image_sources s WHERE s.url <> '' AND s.md5 = '')
-		         AND i.id NOT IN (SELECT s.image_id FROM image_sources s WHERE s.url <> '' AND s.md5 <> '')
+		return `(i.id IN (SELECT s.file_id FROM image_sources s WHERE s.url <> '' AND s.md5 = '')
+		         AND i.id NOT IN (SELECT s.file_id FROM image_sources s WHERE s.url <> '' AND s.md5 <> '')
 		         AND i.id NOT IN (` + candidates + `))`
 	case "kept":
-		return "i.id IN (SELECT s.image_id FROM image_sources s WHERE s.upgrade_kept = 1)"
+		return "i.id IN (SELECT s.file_id FROM image_sources s WHERE s.upgrade_kept = 1)"
 	case "sample":
 		return b.sampleSuspects(candidates)
 	case "bigger":
-		return `i.id IN (SELECT s.image_id FROM image_sources s JOIN images im ON im.id = s.image_id
+		return `i.id IN (SELECT s.file_id FROM image_sources s JOIN files im ON im.id = s.file_id
 		                 WHERE ` + upgrade.CandidateWhere("s") + `
 		                   AND ((s.post_width > 0 AND s.post_height > 0 AND im.width > 0 AND im.height > 0
 		                         AND s.post_width * s.post_height > im.width * im.height)
@@ -1549,8 +1549,8 @@ func (b *whereBuilder) sampleSuspects(candidates string) string {
 		b.args = append(b.args, p)
 		names = append(names, `i.basename_lower LIKE ? ESCAPE '\'`)
 	}
-	return `(i.id IN (SELECT s.image_id FROM image_sources s WHERE s.url <> '')
-	         AND i.id NOT IN (SELECT s.image_id FROM image_sources s WHERE s.md5_match = 'match')
+	return `(i.id IN (SELECT s.file_id FROM image_sources s WHERE s.url <> '')
+	         AND i.id NOT IN (SELECT s.file_id FROM image_sources s WHERE s.md5_match = 'match')
 	         AND i.id NOT IN (` + candidates + `)
 	         AND ((` + strings.Join(names, " OR ") + `)
 	              OR i.width = 850 OR i.width = 1200 OR i.height = 1200))`
@@ -1577,8 +1577,8 @@ func (b *whereBuilder) buildFolderFilter(e FilterExpr) string {
 
 func (b *whereBuilder) buildGeneratedFilter(e FilterExpr) string {
 	b.args = append(b.args, e.Val, e.Val)
-	sm := b.imageIDExists("sd_metadata sm", "sm", "sm.generation_hash = ?", false)
-	cm := b.imageIDExists("comfyui_metadata cm", "cm", "cm.generation_hash = ?", false)
+	sm := b.fileIDExists("sd_metadata sm", "sm", "sm.generation_hash = ?", false)
+	cm := b.fileIDExists("comfyui_metadata cm", "cm", "cm.generation_hash = ?", false)
 	return "(" + sm + " OR " + cm + ")"
 }
 
@@ -1620,7 +1620,7 @@ func (b *whereBuilder) buildDefaultFilter(e FilterExpr) string {
 	if b.categoryExists(e.Key) {
 		if e.Val == "" {
 			b.args = append(b.args, e.Key)
-			return b.imageIDExists("image_tags it JOIN tags t ON it.tag_id = t.id JOIN tag_categories tc ON tc.id = t.category_id", "it", "tc.name = ?", false)
+			return b.fileIDExists("image_tags it JOIN tags t ON it.tag_id = t.id JOIN tag_categories tc ON tc.id = t.category_id", "it", "tc.name = ?", false)
 		}
 		if b.underOrNot == 0 && b.driverLeaves[e] {
 			return ""

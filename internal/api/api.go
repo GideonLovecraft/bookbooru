@@ -29,7 +29,7 @@ type Handler struct {
 	resolver    ResolverFunc
 	version     string
 	lock        func() (unlock func())
-	fetchStatus func(galleryName string, imageID int64, state, message string)
+	fetchStatus func(galleryName string, fileID int64, state, message string)
 	memoryMark  func() func(scope string)
 	done        <-chan struct{}
 	favicon     func() string
@@ -43,19 +43,19 @@ func New(cfg func() *config.Config, jobManager *jobs.Manager, resolver ResolverF
 	return &Handler{cfg: cfg, jobs: jobManager, resolver: resolver, version: version}
 }
 
-func (h *Handler) WithFetchStatus(record func(galleryName string, imageID int64, state, message string)) *Handler {
+func (h *Handler) WithFetchStatus(record func(galleryName string, fileID int64, state, message string)) *Handler {
 	h.fetchStatus = record
 	return h
 }
 
-func (h *Handler) recordFetch(g *library.Gallery, imageID int64, state, message string) {
+func (h *Handler) recordFetch(g *library.Gallery, fileID int64, state, message string) {
 	if h.fetchStatus != nil {
-		h.fetchStatus(g.Name, imageID, state, message)
+		h.fetchStatus(g.Name, fileID, state, message)
 	}
 }
 
-func (h *Handler) refuse(w http.ResponseWriter, g *library.Gallery, imageID int64, fetchMsg string, status int, code, msg string) {
-	h.recordFetch(g, imageID, "error", fetchMsg)
+func (h *Handler) refuse(w http.ResponseWriter, g *library.Gallery, fileID int64, fetchMsg string, status int, code, msg string) {
+	h.recordFetch(g, fileID, "error", fetchMsg)
 	contract.WriteError(w, status, code, msg)
 }
 

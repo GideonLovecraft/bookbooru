@@ -38,17 +38,17 @@ func (s *Service) PropagateImplication(ctx context.Context, parentID int64, prog
 	if err != nil {
 		return Propagation{}, err
 	}
-	return s.walkParent(ctx, parentID, progress, func(tx *sql.Tx, imageID int64) error {
+	return s.walkParent(ctx, parentID, progress, func(tx *sql.Tx, fileID int64) error {
 		var isAuto int
 		switch err := tx.QueryRow(
-			`SELECT is_auto FROM image_tags WHERE image_id = ? AND tag_id = ?`, imageID, parentID,
+			`SELECT is_auto FROM image_tags WHERE file_id = ? AND tag_id = ?`, fileID, parentID,
 		).Scan(&isAuto); {
 		case err == sql.ErrNoRows:
 			return nil
 		case err != nil:
 			return err
 		}
-		return applyImpliedClosureTx(tx, imageID, closure[1:], s.ratingCatID, isAuto)
+		return applyImpliedClosureTx(tx, fileID, closure[1:], s.ratingCatID, isAuto)
 	})
 }
 
@@ -58,7 +58,7 @@ func (s *Service) ImplicationUnapplied(parentID, impliedID int64) (bool, error) 
 	var unapplied bool
 	err := s.db.Read.QueryRow(
 		`SELECT EXISTS (SELECT 1 FROM image_tags p WHERE p.tag_id = ?
-		   AND NOT EXISTS (SELECT 1 FROM image_tags c WHERE c.image_id = p.image_id AND c.tag_id = ?))`,
+		   AND NOT EXISTS (SELECT 1 FROM image_tags c WHERE c.file_id = p.file_id AND c.tag_id = ?))`,
 		parentID, impliedID,
 	).Scan(&unapplied)
 	return unapplied, err
@@ -68,15 +68,15 @@ func (s *Service) ImplicationUnapplied(parentID, impliedID int64) (bool, error) 
 // of closure (the ImplicationClosure of the tag the removed edge implied)
 // that nothing left on the image justifies.
 func (s *Service) SweepImplicationRemoval(ctx context.Context, parentID int64, closure []int64, progress func(done, total int)) (Propagation, error) {
-	return s.walkParent(ctx, parentID, progress, func(tx *sql.Tx, imageID int64) error {
-		_, err := sweepImpliedClosureTx(tx, imageID, closure, 0)
+	return s.walkParent(ctx, parentID, progress, func(tx *sql.Tx, fileID int64) error {
+		_, err := sweepImpliedClosureTx(tx, fileID, closure, 0)
 		return err
 	})
 }
 
 func (s *Service) walkParent(ctx context.Context, parentID int64, progress func(done, total int), perImage func(*sql.Tx, int64) error) (Propagation, error) {
 	ids, err := db.QueryIDsContext(ctx, s.db.Read,
-		`SELECT image_id FROM image_tags WHERE tag_id = ? ORDER BY image_id`, parentID)
+		`SELECT file_id FROM image_tags WHERE tag_id = ? ORDER BY file_id`, parentID)
 	if err != nil {
 		return Propagation{}, err
 	}
@@ -84,8 +84,8 @@ func (s *Service) walkParent(ctx context.Context, parentID int64, progress func(
 		progress(0, len(ids))
 	}
 	res, err := s.batchChunks(ctx, ids, 500, progress, func(tx *sql.Tx, chunk []int64) (BatchResult, error) {
-		for _, imageID := range chunk {
-			if err := perImage(tx, imageID); err != nil {
+		for _, fileID := range chunk {
+			if err := perImage(tx, fileID); err != nil {
 				return BatchResult{}, err
 			}
 		}

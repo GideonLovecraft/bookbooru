@@ -26,8 +26,8 @@ func MangaCacheDir(thumbnailsPath string) string {
 	return filepath.Join(filepath.Dir(thumbnailsPath), "manga")
 }
 
-func mangaImageDir(thumbnailsPath string, imageID int64) string {
-	return filepath.Join(MangaCacheDir(thumbnailsPath), fmt.Sprintf("%d", imageID))
+func mangaImageDir(thumbnailsPath string, fileID int64) string {
+	return filepath.Join(MangaCacheDir(thumbnailsPath), fmt.Sprintf("%d", fileID))
 }
 
 func mangaPagePath(imageDir string, n int, ext string) string {
@@ -76,12 +76,12 @@ func touchCacheFile(path string) {
 }
 
 // EnsureMangaPage extracts page n, 1-based, into the cache on a miss.
-func EnsureMangaPage(thumbnailsPath, canonPath string, imageID int64, n int) (string, error) {
-	return ensureMangaPageInDir(mangaImageDir(thumbnailsPath, imageID), canonPath, n)
+func EnsureMangaPage(thumbnailsPath, canonPath string, fileID int64, n int) (string, error) {
+	return ensureMangaPageInDir(mangaImageDir(thumbnailsPath, fileID), canonPath, n)
 }
 
-func EnsureMangaPageInCache(cacheRoot, canonPath string, imageID int64, n int) (string, error) {
-	return ensureMangaPageInDir(filepath.Join(cacheRoot, fmt.Sprintf("%d", imageID)), canonPath, n)
+func EnsureMangaPageInCache(cacheRoot, canonPath string, fileID int64, n int) (string, error) {
+	return ensureMangaPageInDir(filepath.Join(cacheRoot, fmt.Sprintf("%d", fileID)), canonPath, n)
 }
 
 func ensureMangaPageInDir(imageDir, canonPath string, n int) (string, error) {
@@ -108,26 +108,26 @@ func ensureMangaPageInDir(imageDir, canonPath string, n int) (string, error) {
 	return dst, nil
 }
 
-func EnsureMangaPageThumb(thumbnailsPath, canonPath string, imageID int64, n int) (string, error) {
-	thumb := mangaPageThumbPath(mangaImageDir(thumbnailsPath, imageID), n)
-	return ensureFromPage(thumbnailsPath, canonPath, imageID, n, thumb, generateImageThumbFromAny)
+func EnsureMangaPageThumb(thumbnailsPath, canonPath string, fileID int64, n int) (string, error) {
+	thumb := mangaPageThumbPath(mangaImageDir(thumbnailsPath, fileID), n)
+	return ensureFromPage(thumbnailsPath, canonPath, fileID, n, thumb, generateImageThumbFromAny)
 }
 
 // EnsureMangaPageView is a full-size JPEG copy of page n for a browser
 // without AVIF or JPEG XL; the idle reclaim evicts it with the page.
-func EnsureMangaPageView(thumbnailsPath, canonPath string, imageID int64, n int) (string, error) {
-	view := mangaPageViewPath(mangaImageDir(thumbnailsPath, imageID), n)
-	return ensureFromPage(thumbnailsPath, canonPath, imageID, n, view, func(page, dst string) error {
+func EnsureMangaPageView(thumbnailsPath, canonPath string, fileID int64, n int) (string, error) {
+	view := mangaPageViewPath(mangaImageDir(thumbnailsPath, fileID), n)
+	return ensureFromPage(thumbnailsPath, canonPath, fileID, n, view, func(page, dst string) error {
 		return renderStill(page, dst, 0)
 	})
 }
 
-func ensureFromPage(thumbnailsPath, canonPath string, imageID int64, n int, dst string, render func(page, dst string) error) (string, error) {
+func ensureFromPage(thumbnailsPath, canonPath string, fileID int64, n int, dst string, render func(page, dst string) error) (string, error) {
 	if _, err := os.Stat(dst); err == nil {
 		touchCacheFile(dst)
 		return dst, nil
 	}
-	pagePath, err := EnsureMangaPage(thumbnailsPath, canonPath, imageID, n)
+	pagePath, err := EnsureMangaPage(thumbnailsPath, canonPath, fileID, n)
 	if err != nil {
 		return "", err
 	}
@@ -149,11 +149,11 @@ func generateImageThumbFromAny(srcPath, dstPath string) error {
 }
 
 // An empty path would put the dir relative to the working directory.
-func removeMangaCache(thumbnailsPath string, imageID int64) {
+func removeMangaCache(thumbnailsPath string, fileID int64) {
 	if thumbnailsPath == "" {
 		return
 	}
-	dir := mangaImageDir(thumbnailsPath, imageID)
+	dir := mangaImageDir(thumbnailsPath, fileID)
 	if err := os.RemoveAll(dir); err != nil && !os.IsNotExist(err) {
 		logx.Warnf("manga cache: remove %q: %v", dir, err)
 	}

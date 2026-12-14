@@ -16,7 +16,7 @@ import (
 
 type bookAttachData struct {
 	baseData
-	Image models.Image
+	Image models.File
 	Book  models.BookMetadata
 	Error string
 }
@@ -118,7 +118,7 @@ func (s *Server) bookAttachPost(w http.ResponseWriter, r *http.Request) {
 	}
 	sum := hex.EncodeToString(hash.Sum(nil))
 	var existing int64
-	if err := s.db().Read.QueryRow(`SELECT id FROM images WHERE sha256 = ? AND id <> ?`, sum, img.ID).Scan(&existing); err == nil {
+	if err := s.db().Read.QueryRow(`SELECT id FROM files WHERE sha256 = ? AND id <> ?`, sum, img.ID).Scan(&existing); err == nil {
 		_ = os.Remove(path)
 		s.renderAttachError(w, r, img, fmt.Sprintf("That file is already in the library as book #%d.", existing))
 		return
@@ -132,7 +132,7 @@ func (s *Server) bookAttachPost(w http.ResponseWriter, r *http.Request) {
 		folder = filepath.ToSlash(rel)
 	}
 	res, err := s.db().Write.Exec(
-		`UPDATE images SET sha256 = ?, canonical_path = ?, folder_path = ?, file_type = ?, file_size = ?,
+		`UPDATE files SET sha256 = ?, canonical_path = ?, folder_path = ?, file_type = ?, file_size = ?,
 		 is_ghost = 0, is_missing = 0, origin = ? WHERE id = ? AND is_ghost = 1`,
 		sum, path, folder, fileType, info.Size(), models.OriginUpload, img.ID)
 	if err != nil {
@@ -146,14 +146,14 @@ func (s *Server) bookAttachPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = s.db().Write.Exec(
-		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)`,
+		`INSERT INTO file_paths (file_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)`,
 		img.ID, path, info.ModTime().Unix(), info.ModTime().Nanosecond(), gallery.FileCreatedUnix(info))
 	// The ghost's metadata is operator-authored and wins over the file's.
 	_ = gallery.Rebuild(path, s.thumbnailsPath(), img.ID, fileType)
 	http.Redirect(w, r, fmt.Sprintf("/books/%d", img.ID), http.StatusSeeOther)
 }
 
-func (s *Server) renderAttachError(w http.ResponseWriter, r *http.Request, img *models.Image, msg string) {
+func (s *Server) renderAttachError(w http.ResponseWriter, r *http.Request, img *models.File, msg string) {
 	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
 	if err != nil {
 		s.notFoundHandler(w, r)

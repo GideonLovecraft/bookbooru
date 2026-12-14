@@ -5,13 +5,13 @@ type JobAccepted struct {
 }
 
 type ImageJobRequest struct {
-	ImageID int64  `json:"image_id"`
+	FileID  int64  `json:"image_id"`
 	Gallery string `json:"gallery"`
 	URL     string `json:"url"`
 }
 
 type LookupRequest struct {
-	ImageID    int64  `json:"image_id"`
+	FileID     int64  `json:"image_id"`
 	Gallery    string `json:"gallery"`
 	Backend    string `json:"backend"`
 	MD5        string `json:"md5"`
@@ -67,8 +67,8 @@ type GalleryRename struct {
 }
 
 type PTRLookupImage struct {
-	ImageID int64  `json:"image_id"`
-	SHA256  string `json:"sha256"`
+	FileID int64  `json:"image_id"`
+	SHA256 string `json:"sha256"`
 }
 
 type PTRLookupRequest struct {

@@ -23,7 +23,7 @@ import (
 
 type bookConvertData struct {
 	baseData
-	Image     models.Image
+	Image     models.File
 	Book      models.BookMetadata
 	Size      int64
 	SizeLabel string
@@ -45,7 +45,7 @@ func (s *Server) convertStagingPath(id int64) string {
 	return filepath.Join(s.dataPath(), "convert", fmt.Sprintf("%d.epub", id))
 }
 
-func (s *Server) renderConvertPage(w http.ResponseWriter, r *http.Request, img *models.Image, bm *models.BookMetadata, msg string, status int) {
+func (s *Server) renderConvertPage(w http.ResponseWriter, r *http.Request, img *models.File, bm *models.BookMetadata, msg string, status int) {
 	size := int64(0)
 	if info, err := os.Stat(s.convertStagingPath(img.ID)); err == nil {
 		size = info.Size()
@@ -54,12 +54,12 @@ func (s *Server) renderConvertPage(w http.ResponseWriter, r *http.Request, img *
 		w.WriteHeader(status)
 	}
 	s.renderTemplate(w, "book_convert.html", bookConvertData{
-		baseData: s.base(r, "gallery", "Convert to EPUB 3 - "+s.booruName()),
-		Image:    *img,
-		Book:     *bm,
-		Size:     size,
+		baseData:  s.base(r, "gallery", "Convert to EPUB 3 - "+s.booruName()),
+		Image:     *img,
+		Book:      *bm,
+		Size:      size,
 		SizeLabel: sizeLabel(size),
-		Error:    msg,
+		Error:     msg,
 	})
 }
 
@@ -135,7 +135,7 @@ func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
 
 // finalizeConversion replaces the FB2 with the staged EPUB only after the new
 // file, sidecar and database row are all in place.
-func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, stage string) (removed bool, err error) {
+func (s *Server) finalizeConversion(img *models.File, bm *models.BookMetadata, stage string) (removed bool, err error) {
 	cx := s.active()
 	if cx == nil {
 		return false, fmt.Errorf("no active library")
@@ -162,7 +162,7 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 		return false, fmt.Errorf("could not save the EPUB: %w", err)
 	}
 	var other int64
-	if err := s.db().Read.QueryRow(`SELECT id FROM images WHERE sha256 = ? AND id <> ?`, sum, img.ID).Scan(&other); err == nil {
+	if err := s.db().Read.QueryRow(`SELECT id FROM files WHERE sha256 = ? AND id <> ?`, sum, img.ID).Scan(&other); err == nil {
 		_ = os.Remove(target)
 		_ = os.Remove(sidecar)
 		return false, fmt.Errorf("that EPUB already exists as book #%d", other)
@@ -185,7 +185,7 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 	}
 	rollback := func() { _ = tx.Rollback() }
 	if _, err = tx.Exec(
-		`UPDATE images SET sha256 = ?, md5 = ?, canonical_path = ?, folder_path = ?, file_type = 'epub',
+		`UPDATE files SET sha256 = ?, md5 = ?, canonical_path = ?, folder_path = ?, file_type = 'epub',
 		 file_size = ?, width = NULL, height = NULL, is_missing = 0 WHERE id = ?`,
 		sum, md5sum, target, folder, size, img.ID); err != nil {
 		rollback()
@@ -193,14 +193,14 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 		_ = os.Remove(sidecar)
 		return false, fmt.Errorf("could not update the book row: %w", err)
 	}
-	if _, err = tx.Exec(`DELETE FROM image_paths WHERE image_id = ?`, img.ID); err != nil {
+	if _, err = tx.Exec(`DELETE FROM file_paths WHERE file_id = ?`, img.ID); err != nil {
 		rollback()
 		_ = os.Remove(target)
 		_ = os.Remove(sidecar)
 		return false, fmt.Errorf("could not update image paths: %w", err)
 	}
 	if _, err = tx.Exec(
-		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)`,
+		`INSERT INTO file_paths (file_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)`,
 		img.ID, target, info.ModTime().Unix(), info.ModTime().Nanosecond(), gallery.FileCreatedUnix(info)); err != nil {
 		rollback()
 		_ = os.Remove(target)
@@ -208,7 +208,7 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 		return false, fmt.Errorf("could not record the new path: %w", err)
 	}
 	if sc, statErr := os.Stat(sidecar); statErr == nil {
-		_, _ = tx.Exec(`UPDATE images SET meta_mtime = ? WHERE id = ?`,
+		_, _ = tx.Exec(`UPDATE files SET meta_mtime = ? WHERE id = ?`,
 			float64(sc.ModTime().UnixNano())/1e9, img.ID)
 	}
 	if err = tx.Commit(); err != nil {
@@ -238,12 +238,12 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 
 // trashOriginal keeps a recoverable copy outside the gallery. The original is
 // only removed after the copy is known to be complete.
-func (s *Server) trashOriginal(img *models.Image, original string) error {
+func (s *Server) trashOriginal(img *models.File, original string) error {
 	_, err := s.trashFile(img, original, "converted")
 	return err
 }
 
-func (s *Server) trashFile(img *models.Image, original, category string) (string, error) {
+func (s *Server) trashFile(img *models.File, original, category string) (string, error) {
 	dir := filepath.Join(s.dataPath(), "trash", category, fmt.Sprintf("%d", img.ID))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
@@ -431,7 +431,7 @@ func (s *Server) batchConvert(w http.ResponseWriter, r *http.Request) {
 	var fb2 []int64
 	for _, id := range ids {
 		var fileType string
-		if err := s.db().Read.QueryRow(`SELECT file_type FROM images WHERE id = ?`, id).Scan(&fileType); err == nil && fileType == "fb2" {
+		if err := s.db().Read.QueryRow(`SELECT file_type FROM files WHERE id = ?`, id).Scan(&fileType); err == nil && fileType == "fb2" {
 			fb2 = append(fb2, id)
 		}
 	}

@@ -50,8 +50,8 @@ func (p *postingList) seek(ctx context.Context, database *db.DB, target int64) (
 		cmpOp, dir = ">=", "ASC"
 	}
 	ids, err := db.QueryIDsContext(ctx, database.Read,
-		`SELECT image_id FROM image_tags INDEXED BY idx_image_tags_tag_image
-		 WHERE tag_id = ? AND image_id `+cmpOp+` ? ORDER BY image_id `+dir+` LIMIT ?`,
+		`SELECT file_id FROM image_tags INDEXED BY idx_image_tags_tag_image
+		 WHERE tag_id = ? AND file_id `+cmpOp+` ? ORDER BY file_id `+dir+` LIMIT ?`,
 		p.tagID, target, postingChunk)
 	if err != nil {
 		return 0, false, fmt.Errorf("tag walk: %w", err)
@@ -127,8 +127,8 @@ func (w *tagWalk) next(ctx context.Context) (int64, bool, error) {
 
 // walkPage reads up to limit rows matching where, in walk order; ok is
 // false when the walk gave up and the caller should read the page by SQL.
-func walkPage(ctx context.Context, database *db.DB, w *tagWalk, where string, args []any, limit int) ([]models.Image, bool, error) {
-	var out []models.Image
+func walkPage(ctx context.Context, database *db.DB, w *tagWalk, where string, args []any, limit int) ([]models.File, bool, error) {
+	var out []models.File
 	seen, want := 0, limit
 	for len(out) < limit {
 		batch := make([]int64, 0, want)
@@ -149,11 +149,11 @@ func walkPage(ctx context.Context, database *db.DB, w *tagWalk, where string, ar
 			return nil, false, nil
 		}
 		rows, err := db.QueryAllContext(ctx, database.Read, scanImageRow,
-			"SELECT "+models.ImageRowColumns+" FROM images i WHERE i.id IN ("+inlineIDs(batch)+") AND "+where, args...)
+			"SELECT "+models.FileRowColumns+" FROM files i WHERE i.id IN ("+inlineIDs(batch)+") AND "+where, args...)
 		if err != nil {
 			return nil, false, fmt.Errorf("tag walk rows: %w", err)
 		}
-		slices.SortFunc(rows, func(a, b models.Image) int {
+		slices.SortFunc(rows, func(a, b models.File) int {
 			if w.up {
 				return cmp.Compare(a.ID, b.ID)
 			}

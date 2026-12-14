@@ -96,7 +96,7 @@ func fastCountCeiling(src Source, expr Expr) (int, bool) {
 	// underestimates, and unpinned the planner counts through
 	// idx_images_missing, reading every visible row.
 	return countRow(src,
-		`SELECT COUNT(*) FROM images INDEXED BY idx_images_rating_rank_visible
+		`SELECT COUNT(*) FROM files INDEXED BY idx_images_rating_rank_visible
 		 WHERE is_missing = 0 AND rating_rank <= ?`, rank,
 	)
 }
@@ -141,7 +141,7 @@ func HiddenByCeiling(ctx context.Context, src Source, text, level string) (int, 
 	where, args := exactCountWhere(src, Parse(text))
 	var n int
 	if err := src.DB.Read.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM images i WHERE "+where+" AND i.rating_rank > ?",
+		"SELECT COUNT(*) FROM files i WHERE "+where+" AND i.rating_rank > ?",
 		append(args, rank)...,
 	).Scan(&n); err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -357,8 +357,8 @@ func fastCountLookup(src Source, e FilterExpr) (int, bool) {
 		return 0, false
 	}
 	recorded, ok := countRow(src,
-		`SELECT COUNT(*) FROM (SELECT DISTINCT image_id FROM image_lookups) l
-		 JOIN images i ON i.id = l.image_id AND i.is_missing = 0`,
+		`SELECT COUNT(*) FROM (SELECT DISTINCT file_id FROM image_lookups) l
+		 JOIN files i ON i.id = l.file_id AND i.is_missing = 0`,
 	)
 	if !ok {
 		return 0, false
@@ -437,9 +437,9 @@ func fastCountFolder(src Source, e FilterExpr) (int, bool) {
 	rangeHi := e.Val + "0"
 	return countRow(src,
 		`SELECT (
-		     (SELECT COUNT(*) FROM images
+		     (SELECT COUNT(*) FROM files
 		        WHERE folder_path = ? COLLATE NOCASE AND is_missing = 0)
-		   + (SELECT COUNT(*) FROM images INDEXED BY idx_images_folder_nocase_visible
+		   + (SELECT COUNT(*) FROM files INDEXED BY idx_images_folder_nocase_visible
 		        WHERE folder_path >= ? COLLATE NOCASE
 		          AND folder_path < ? COLLATE NOCASE
 		          AND is_missing = 0)
@@ -455,7 +455,7 @@ func fastCountAI(src Source, e FilterExpr) (int, bool) {
 	if len(parts) < 2 {
 		return 0, false
 	}
-	present, err := db.QueryStrings(src.DB.Read, `SELECT DISTINCT source_type FROM images`)
+	present, err := db.QueryStrings(src.DB.Read, `SELECT DISTINCT source_type FROM files`)
 	if err != nil {
 		return 0, false
 	}
@@ -470,7 +470,7 @@ func fastCountAI(src Source, e FilterExpr) (int, bool) {
 	}
 	placeholders, args := db.InPlaceholders(matching)
 	return countRow(src,
-		`SELECT COUNT(*) FROM images WHERE source_type IN (`+placeholders+`) AND is_missing = 0`,
+		`SELECT COUNT(*) FROM files WHERE source_type IN (`+placeholders+`) AND is_missing = 0`,
 		args...,
 	)
 }
@@ -517,7 +517,7 @@ func fastCountInbox(src Source, e FilterExpr) (int, bool) {
 	if val {
 		target = 1
 	}
-	return countRow(src, `SELECT COUNT(*) FROM images WHERE is_missing = 0 AND is_inbox = ?`, target)
+	return countRow(src, `SELECT COUNT(*) FROM files WHERE is_missing = 0 AND is_inbox = ?`, target)
 }
 
 // Seeks the genhash indexes instead of an EXISTS per visible image.
@@ -525,12 +525,12 @@ func fastCountInbox(src Source, e FilterExpr) (int, bool) {
 func fastCountGenerated(src Source, e FilterExpr) (int, bool) {
 	return countRow(src,
 		`SELECT COUNT(*) FROM (
-		     SELECT sm.image_id FROM sd_metadata sm
-		       JOIN images i ON i.id = sm.image_id
+		     SELECT sm.file_id FROM sd_metadata sm
+		       JOIN files i ON i.id = sm.file_id
 		       WHERE sm.generation_hash = ? AND i.is_missing = 0
 		     UNION
-		     SELECT cm.image_id FROM comfyui_metadata cm
-		       JOIN images i ON i.id = cm.image_id
+		     SELECT cm.file_id FROM comfyui_metadata cm
+		       JOIN files i ON i.id = cm.file_id
 		       WHERE cm.generation_hash = ? AND i.is_missing = 0
 		 )`,
 		e.Val, e.Val,

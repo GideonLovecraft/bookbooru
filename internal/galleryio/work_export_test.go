@@ -13,14 +13,14 @@ func TestExportImportPreservesWorkGrouping(t *testing.T) {
 	database, h := newTestDB(t)
 	insert := func(sha, title string) int64 {
 		res, err := database.Write.Exec(
-			`INSERT INTO images (sha256, canonical_path, folder_path, file_type, file_size, is_inbox, is_ghost, origin)
+			`INSERT INTO files (sha256, canonical_path, folder_path, file_type, file_size, is_inbox, is_ghost, origin)
 			 VALUES (?, ?, '', 'epub', 10, 0, 0, 'test')`, sha, title+".epub")
 		if err != nil {
 			t.Fatal(err)
 		}
 		id, _ := res.LastInsertId()
 		if _, err := database.Write.Exec(
-			`INSERT INTO book_metadata (image_id, title, author, language) VALUES (?, ?, 'Author', 'ru')`,
+			`INSERT INTO book_metadata (file_id, title, author, language) VALUES (?, ?, 'Author', 'ru')`,
 			id, title); err != nil {
 			t.Fatal(err)
 		}
@@ -33,7 +33,7 @@ func TestExportImportPreservesWorkGrouping(t *testing.T) {
 	if _, err := works.Merge(database, wa.ID, []int64{wb.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := database.Write.Exec(`INSERT INTO book_reviews (image_id, body) VALUES (?, 'note')`, a); err != nil {
+	if _, err := database.Write.Exec(`INSERT INTO book_reviews (file_id, body) VALUES (?, 'note')`, a); err != nil {
 		t.Fatal(err)
 	}
 

@@ -74,13 +74,13 @@ func pickTagRef(rows []tagRefRow, name, category string) (TagRefTarget, bool) {
 	return TagRefTarget{Color: best.color, Found: found}, found
 }
 
-func ExistingImageIDs(database *db.DB, ids []int64) map[int64]bool {
+func ExistingFileIDs(database *db.DB, ids []int64) map[int64]bool {
 	out := map[int64]bool{}
 	placeholders, args := db.InPlaceholders(ids)
 	if placeholders == "" {
 		return out
 	}
-	found, err := db.QueryIDs(database.Read, `SELECT id FROM images WHERE id IN (`+placeholders+`)`, args...)
+	found, err := db.QueryIDs(database.Read, `SELECT id FROM files WHERE id IN (`+placeholders+`)`, args...)
 	if err != nil {
 		return out
 	}
@@ -90,7 +90,7 @@ func ExistingImageIDs(database *db.DB, ids []int64) map[int64]bool {
 	return out
 }
 
-func ImageIDsBySourceURL(database *db.DB, urls []string) map[string]int64 {
+func FileIDsBySourceURL(database *db.DB, urls []string) map[string]int64 {
 	out := map[string]int64{}
 	placeholders, args := db.InPlaceholders(urls)
 	if placeholders == "" {
@@ -102,7 +102,7 @@ func ImageIDsBySourceURL(database *db.DB, urls []string) map[string]int64 {
 	}
 	hits, err := db.QueryAll(database.Read, db.ScanRow(func(h *hit) []any {
 		return []any{&h.url, &h.id}
-	}), `SELECT url, MIN(image_id) FROM image_sources WHERE url IN (`+placeholders+`) GROUP BY url`, args...)
+	}), `SELECT url, MIN(file_id) FROM image_sources WHERE url IN (`+placeholders+`) GROUP BY url`, args...)
 	if err != nil {
 		return out
 	}

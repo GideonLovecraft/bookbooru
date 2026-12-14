@@ -147,7 +147,7 @@ type Export struct {
 	ImageCollections []imageCollectionRow `json:"image_collections,omitempty"`
 	ImageSources     []imageSourceRow     `json:"image_sources,omitempty"`
 	ImageAnnotations []imageAnnotationRow `json:"image_annotations,omitempty"`
-	ImagePaths       []imagePathRow       `json:"image_paths"`
+	FilePaths        []imagePathRow       `json:"image_paths"`
 	ImageTags        []imageTagRow        `json:"image_tags"`
 	ImageTagSources  []imageTagSourceRow  `json:"image_tag_sources,omitempty"`
 	SDMetadata       []sdMetadataRow      `json:"sd_metadata"`
@@ -227,7 +227,7 @@ type imageRow struct {
 }
 
 type imageLookupRow struct {
-	ImageID    int64          `json:"image_id"`
+	FileID     int64          `json:"image_id"`
 	Backend    string         `json:"backend"`
 	Attempts   int            `json:"attempts"`
 	QueuedAt   sql.NullString `json:"queued_at"`
@@ -278,15 +278,15 @@ type workFileRow struct {
 }
 
 type editionProgressRow struct {
-	EditionID  int64           `json:"edition_id"`
-	LastFileID sql.NullInt64   `json:"last_file_id"`
-	Percent    float64         `json:"percent"`
-	Finished   int             `json:"finished"`
-	UpdatedAt  string          `json:"updated_at"`
+	EditionID  int64         `json:"edition_id"`
+	LastFileID sql.NullInt64 `json:"last_file_id"`
+	Percent    float64       `json:"percent"`
+	Finished   int           `json:"finished"`
+	UpdatedAt  string        `json:"updated_at"`
 }
 
 type bookMetadataRow struct {
-	ImageID     int64  `json:"image_id"`
+	FileID      int64  `json:"image_id"`
 	Title       string `json:"title"`
 	Author      string `json:"author"`
 	BookType    string `json:"book_type"`
@@ -313,7 +313,7 @@ type bookMetadataRow struct {
 }
 
 type bookProgressRow struct {
-	ImageID     int64   `json:"image_id"`
+	FileID      int64   `json:"image_id"`
 	LocatorType string  `json:"locator_type"`
 	Locator     string  `json:"locator"`
 	Percent     float64 `json:"percent"`
@@ -322,7 +322,7 @@ type bookProgressRow struct {
 
 type bookBookmarkRow struct {
 	ID          int64  `json:"id"`
-	ImageID     int64  `json:"image_id"`
+	FileID      int64  `json:"image_id"`
 	LocatorType string `json:"locator_type"`
 	Locator     string `json:"locator"`
 	Note        string `json:"note"`
@@ -331,7 +331,7 @@ type bookBookmarkRow struct {
 
 type bookAnnotationRow struct {
 	ID          int64  `json:"id"`
-	ImageID     int64  `json:"image_id"`
+	FileID      int64  `json:"image_id"`
 	LocatorType string `json:"locator_type"`
 	Locator     string `json:"locator"`
 	Quote       string `json:"quote"`
@@ -342,7 +342,7 @@ type bookAnnotationRow struct {
 
 type bookReviewRow struct {
 	ID        int64  `json:"id"`
-	ImageID   int64  `json:"image_id"`
+	FileID    int64  `json:"image_id"`
 	Rating    int    `json:"rating"`
 	Body      string `json:"body"`
 	CreatedAt string `json:"created_at"`
@@ -350,18 +350,18 @@ type bookReviewRow struct {
 }
 
 type bookHistoryRow struct {
-	ImageID  int64  `json:"image_id"`
+	FileID   int64  `json:"image_id"`
 	OpenedAt string `json:"opened_at"`
 }
 
 type imageCollectionRow struct {
-	ImageID  int64         `json:"image_id"`
+	FileID   int64         `json:"image_id"`
 	Name     string        `json:"name"`
 	Position sql.NullInt64 `json:"position"`
 }
 
 type imageSourceRow struct {
-	ImageID     int64   `json:"image_id"`
+	FileID      int64   `json:"image_id"`
 	Site        string  `json:"site"`
 	PostID      string  `json:"post_id"`
 	URL         string  `json:"url"`
@@ -381,7 +381,7 @@ type imageSourceRow struct {
 }
 
 type imageAnnotationRow struct {
-	ImageID   int64  `json:"image_id"`
+	FileID    int64  `json:"image_id"`
 	Site      string `json:"site"`
 	PostID    string `json:"post_id"`
 	X         int    `json:"x"`
@@ -395,7 +395,7 @@ type imageAnnotationRow struct {
 
 type imagePathRow struct {
 	ID          int64  `json:"id"`
-	ImageID     int64  `json:"image_id"`
+	FileID      int64  `json:"image_id"`
 	Path        string `json:"path"`
 	IsCanonical int    `json:"is_canonical"`
 	MtimeUnix   int64  `json:"mtime_unix,omitempty"`
@@ -403,7 +403,7 @@ type imagePathRow struct {
 }
 
 type imageTagRow struct {
-	ImageID    int64           `json:"image_id"`
+	FileID     int64           `json:"image_id"`
 	TagID      int64           `json:"tag_id"`
 	IsAuto     int             `json:"is_auto"`
 	IsImplied  int             `json:"is_implied,omitempty"`
@@ -416,7 +416,7 @@ type imageTagRow struct {
 // imageTagSourceRow travels on its own: image_tags.tagger_name keeps only
 // the first source, so the ledger can't be rebuilt from it.
 type imageTagSourceRow struct {
-	ImageID   int64  `json:"image_id"`
+	FileID    int64  `json:"image_id"`
 	TagID     int64  `json:"tag_id"`
 	Source    string `json:"source"`
 	CreatedAt string `json:"created_at"`
@@ -443,7 +443,7 @@ type tagNoteRow struct {
 }
 
 type sdMetadataRow struct {
-	ImageID        int64           `json:"image_id"`
+	FileID         int64           `json:"image_id"`
 	Prompt         sql.NullString  `json:"prompt"`
 	NegativePrompt sql.NullString  `json:"negative_prompt"`
 	Model          sql.NullString  `json:"model"`
@@ -456,7 +456,7 @@ type sdMetadataRow struct {
 }
 
 type comfyMetadataRow struct {
-	ImageID         int64           `json:"image_id"`
+	FileID          int64           `json:"image_id"`
 	Prompt          sql.NullString  `json:"prompt"`
 	ModelCheckpoint sql.NullString  `json:"model_checkpoint"`
 	Seed            sql.NullInt64   `json:"seed"`
@@ -468,7 +468,7 @@ type comfyMetadataRow struct {
 }
 
 type mangaMetadataRow struct {
-	ImageID         int64           `json:"image_id"`
+	FileID          int64           `json:"image_id"`
 	Title           sql.NullString  `json:"title"`
 	Series          sql.NullString  `json:"series"`
 	Number          sql.NullString  `json:"number"`
@@ -587,6 +587,7 @@ func ExportGalleryJSON(cx gallery.Handle, w io.Writer, ids []int64) error {
 
 type tableIO interface {
 	key() string
+	tableName() string
 	export(j *jsonWriter, tx *sql.Tx, sc exportScope)
 	load(tx *sql.Tx, dec *json.Decoder) error
 }
@@ -594,13 +595,20 @@ type tableIO interface {
 // cols is the SELECT and the INSERT column list, in fields' and args'
 // order; scope names the column a scoped export filters on.
 type table[T any] struct {
-	name, label, cols, scope, order string
-	orIgnore                        bool
-	fields                          func(*T) []any
-	args                            func(T) []any
+	name, jsonKey, label, cols, scope, order string
+	orIgnore                                 bool
+	fields                                   func(*T) []any
+	args                                     func(T) []any
 }
 
-func (t table[T]) key() string { return t.name }
+func (t table[T]) key() string {
+	if t.jsonKey != "" {
+		return t.jsonKey
+	}
+	return t.name
+}
+
+func (t table[T]) tableName() string { return t.name }
 
 func (t table[T]) export(j *jsonWriter, tx *sql.Tx, sc exportScope) {
 	query, args := `SELECT `+t.cols+` FROM `+t.name, []any(nil)
@@ -610,7 +618,7 @@ func (t table[T]) export(j *jsonWriter, tx *sql.Tx, sc exportScope) {
 	if t.order != "" {
 		query += ` ORDER BY ` + t.order
 	}
-	streamRows(j, t.name, tx, query, db.ScanRow(t.fields), args...)
+	streamRows(j, t.key(), tx, query, db.ScanRow(t.fields), args...)
 }
 
 func (t table[T]) load(tx *sql.Tx, dec *json.Decoder) error {
@@ -653,7 +661,7 @@ var exportTables = []tableIO{
 		args: func(r tagDistinctPairRow) []any {
 			return []any{min(r.ATagID, r.BTagID), max(r.ATagID, r.BTagID), r.CreatedAt}
 		}},
-	table[imageRow]{name: "images", label: "image", scope: "id", order: `id`,
+	table[imageRow]{name: "files", jsonKey: "images", label: "image", scope: "id", order: `id`,
 		cols: `id, sha256, md5, canonical_path, folder_path, file_type, width, height,
 		       file_size, is_missing, is_favorited, is_inbox, auto_tagged_at, source_type, origin, source, url, page_count, duration_seconds, series, series_order, note, original_source,
 		       phash, last_read_page, upload_batch, scheduled_lookup, scheduled_lookup_ptr, ingested_at`,
@@ -663,43 +671,43 @@ var exportTables = []tableIO{
 				&r.AutoTaggedAt, &r.SourceType, &r.Origin, &r.Source, &r.URL, &r.PageCount, &r.DurationSeconds, &r.Series, &r.SeriesOrder, &r.Note, &r.OriginalSource,
 				&r.Phash, &r.LastReadPage, &r.UploadBatch, &r.ScheduledLookup, &r.ScheduledLookupPTR, &r.IngestedAt}
 		}},
-	table[imageCollectionRow]{name: "image_collections", label: "image_collection", cols: `image_id, name, position`, scope: "image_id", order: `image_id, name`, orIgnore: true,
-		fields: func(r *imageCollectionRow) []any { return []any{&r.ImageID, &r.Name, &r.Position} }},
-	table[imageSourceRow]{name: "image_sources", label: "image_source", scope: "image_id", order: `rowid`, orIgnore: true,
-		cols: `image_id, site, post_id, url, md5, commentary, commentary_translated, original, similarity,
+	table[imageCollectionRow]{name: "image_collections", label: "image_collection", cols: `file_id, name, position`, scope: "file_id", order: `file_id, name`, orIgnore: true,
+		fields: func(r *imageCollectionRow) []any { return []any{&r.FileID, &r.Name, &r.Position} }},
+	table[imageSourceRow]{name: "image_sources", label: "image_source", scope: "file_id", order: `rowid`, orIgnore: true,
+		cols: `file_id, site, post_id, url, md5, commentary, commentary_translated, original, similarity,
 		       md5_match, parent_url, upgrade_kept, post_width, post_height, post_size, post_ext, fetched_at`,
 		fields: func(r *imageSourceRow) []any {
-			return []any{&r.ImageID, &r.Site, &r.PostID, &r.URL, &r.MD5, &r.Commentary, &r.Translated, &r.Original, &r.Similarity,
+			return []any{&r.FileID, &r.Site, &r.PostID, &r.URL, &r.MD5, &r.Commentary, &r.Translated, &r.Original, &r.Similarity,
 				&r.MD5Match, &r.ParentURL, &r.UpgradeKept, &r.PostWidth, &r.PostHeight, &r.PostSize, &r.PostExt, &r.FetchedAt}
 		}},
-	table[imageAnnotationRow]{name: "image_annotations", label: "image_annotation (image)", cols: `image_id, site, post_id, x, y, w, h, body, manual, fetched_at`, scope: "image_id", order: `id`,
+	table[imageAnnotationRow]{name: "image_annotations", label: "image_annotation (image)", cols: `file_id, site, post_id, x, y, w, h, body, manual, fetched_at`, scope: "file_id", order: `id`,
 		fields: func(r *imageAnnotationRow) []any {
-			return []any{&r.ImageID, &r.Site, &r.PostID, &r.X, &r.Y, &r.W, &r.H, &r.Body, &r.Manual, &r.FetchedAt}
+			return []any{&r.FileID, &r.Site, &r.PostID, &r.X, &r.Y, &r.W, &r.H, &r.Body, &r.Manual, &r.FetchedAt}
 		}},
-	table[imagePathRow]{name: "image_paths", label: "image_path", cols: `id, image_id, path, is_canonical, mtime_unix, mtime_nsec`, scope: "image_id", order: `id`,
+	table[imagePathRow]{name: "file_paths", jsonKey: "image_paths", label: "image_path", cols: `id, file_id, path, is_canonical, mtime_unix, mtime_nsec`, scope: "file_id", order: `id`,
 		fields: func(r *imagePathRow) []any {
-			return []any{&r.ID, &r.ImageID, &r.Path, &r.IsCanonical, &r.MtimeUnix, &r.MtimeNsec}
+			return []any{&r.ID, &r.FileID, &r.Path, &r.IsCanonical, &r.MtimeUnix, &r.MtimeNsec}
 		}},
-	table[imageTagRow]{name: "image_tags", label: "image_tag", cols: `image_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale`, scope: "image_id",
+	table[imageTagRow]{name: "image_tags", label: "image_tag", cols: `file_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale`, scope: "file_id",
 		fields: func(r *imageTagRow) []any {
-			return []any{&r.ImageID, &r.TagID, &r.IsAuto, &r.IsImplied, &r.Confidence, &r.TaggerName, &r.CreatedAt, &r.Stale}
+			return []any{&r.FileID, &r.TagID, &r.IsAuto, &r.IsImplied, &r.Confidence, &r.TaggerName, &r.CreatedAt, &r.Stale}
 		}},
-	table[imageTagSourceRow]{name: "image_tag_sources", label: "image_tag_source", cols: `image_id, tag_id, source, created_at`, scope: "image_id", order: `image_id, tag_id, source`, orIgnore: true,
-		fields: func(r *imageTagSourceRow) []any { return []any{&r.ImageID, &r.TagID, &r.Source, &r.CreatedAt} }},
-	table[sdMetadataRow]{name: "sd_metadata", label: "sd_metadata", cols: `image_id, prompt, negative_prompt, model, seed, sampler, steps, cfg_scale, raw_params, generation_hash`, scope: "image_id",
+	table[imageTagSourceRow]{name: "image_tag_sources", label: "image_tag_source", cols: `file_id, tag_id, source, created_at`, scope: "file_id", order: `file_id, tag_id, source`, orIgnore: true,
+		fields: func(r *imageTagSourceRow) []any { return []any{&r.FileID, &r.TagID, &r.Source, &r.CreatedAt} }},
+	table[sdMetadataRow]{name: "sd_metadata", label: "sd_metadata", cols: `file_id, prompt, negative_prompt, model, seed, sampler, steps, cfg_scale, raw_params, generation_hash`, scope: "file_id",
 		fields: func(r *sdMetadataRow) []any {
-			return []any{&r.ImageID, &r.Prompt, &r.NegativePrompt, &r.Model, &r.Seed, &r.Sampler, &r.Steps, &r.CFGScale, &r.RawParams, &r.GenerationHash}
+			return []any{&r.FileID, &r.Prompt, &r.NegativePrompt, &r.Model, &r.Seed, &r.Sampler, &r.Steps, &r.CFGScale, &r.RawParams, &r.GenerationHash}
 		}},
-	table[comfyMetadataRow]{name: "comfyui_metadata", label: "comfyui_metadata", cols: `image_id, prompt, model_checkpoint, seed, sampler, steps, cfg_scale, raw_workflow, generation_hash`, scope: "image_id",
+	table[comfyMetadataRow]{name: "comfyui_metadata", label: "comfyui_metadata", cols: `file_id, prompt, model_checkpoint, seed, sampler, steps, cfg_scale, raw_workflow, generation_hash`, scope: "file_id",
 		fields: func(r *comfyMetadataRow) []any {
-			return []any{&r.ImageID, &r.Prompt, &r.ModelCheckpoint, &r.Seed, &r.Sampler, &r.Steps, &r.CFGScale, &r.RawWorkflow, &r.GenerationHash}
+			return []any{&r.FileID, &r.Prompt, &r.ModelCheckpoint, &r.Seed, &r.Sampler, &r.Steps, &r.CFGScale, &r.RawWorkflow, &r.GenerationHash}
 		}},
-	table[mangaMetadataRow]{name: "manga_metadata", label: "manga_metadata", scope: "image_id",
-		cols: `image_id, title, series, number, volume, count, summary, notes,
+	table[mangaMetadataRow]{name: "manga_metadata", label: "manga_metadata", scope: "file_id",
+		cols: `file_id, title, series, number, volume, count, summary, notes,
 		       year, month, day, writer, penciller, inker, colorist, letterer, cover_artist, editor, publisher,
 		       imprint, genre, web, language_iso, format, manga, age_rating, community_rating, xml_page_count, raw_xml`,
 		fields: func(r *mangaMetadataRow) []any {
-			return []any{&r.ImageID, &r.Title, &r.Series, &r.Number, &r.Volume, &r.Count, &r.Summary, &r.Notes,
+			return []any{&r.FileID, &r.Title, &r.Series, &r.Number, &r.Volume, &r.Count, &r.Summary, &r.Notes,
 				&r.Year, &r.Month, &r.Day, &r.Writer, &r.Penciller, &r.Inker, &r.Colorist, &r.Letterer, &r.CoverArtist,
 				&r.Editor, &r.Publisher, &r.Imprint, &r.Genre, &r.Web, &r.LanguageISO, &r.Format, &r.Manga, &r.AgeRating,
 				&r.CommunityRating, &r.XMLPageCount, &r.RawXML}
@@ -708,9 +716,9 @@ var exportTables = []tableIO{
 		fields: func(r *savedSearchRow) []any {
 			return []any{&r.ID, &r.Name, &r.Query, &r.Sort, &r.Order, &r.Seed, &r.CreatedAt}
 		}},
-	table[imageLookupRow]{name: "image_lookups", label: "image_lookup", cols: `image_id, backend, attempts, queued_at, job_id, last_at, last_result, next_due_at, ptr_cursor`, scope: "image_id", order: `image_id, backend`,
+	table[imageLookupRow]{name: "image_lookups", label: "image_lookup", cols: `file_id, backend, attempts, queued_at, job_id, last_at, last_result, next_due_at, ptr_cursor`, scope: "file_id", order: `file_id, backend`,
 		fields: func(r *imageLookupRow) []any {
-			return []any{&r.ImageID, &r.Backend, &r.Attempts, &r.QueuedAt, &r.JobID, &r.LastAt, &r.LastResult, &r.NextDueAt, &r.PTRCursor}
+			return []any{&r.FileID, &r.Backend, &r.Attempts, &r.QueuedAt, &r.JobID, &r.LastAt, &r.LastResult, &r.NextDueAt, &r.PTRCursor}
 		}},
 	// Work/Edition/File and book tables. Full-gallery exports only; see the
 	// Export struct comment.
@@ -733,33 +741,33 @@ var exportTables = []tableIO{
 			return []any{&r.EditionID, &r.LastFileID, &r.Percent, &r.Finished, &r.UpdatedAt}
 		}},
 	table[bookMetadataRow]{name: "book_metadata", label: "book_metadata",
-		cols: `image_id, title, author, book_type, year, series, series_index, language, summary, rating,
+		cols: `file_id, title, author, book_type, year, series, series_index, language, summary, rating,
 		       warnings, category, status, words, characters, chapters, kudos, hits, bookmarks, comments,
-		       published, updated, source, extra`, order: `image_id`,
+		       published, updated, source, extra`, order: `file_id`,
 		fields: func(r *bookMetadataRow) []any {
-			return []any{&r.ImageID, &r.Title, &r.Author, &r.BookType, &r.Year, &r.Series, &r.SeriesIndex,
+			return []any{&r.FileID, &r.Title, &r.Author, &r.BookType, &r.Year, &r.Series, &r.SeriesIndex,
 				&r.Language, &r.Summary, &r.Rating, &r.Warnings, &r.Category, &r.Status, &r.Words,
 				&r.Characters, &r.Chapters, &r.Kudos, &r.Hits, &r.Bookmarks, &r.Comments, &r.Published,
 				&r.Updated, &r.Source, &r.Extra}
 		}},
-	table[bookProgressRow]{name: "book_progress", label: "book_progress", cols: `image_id, locator_type, locator, percent, updated_at`, order: `image_id`,
+	table[bookProgressRow]{name: "book_progress", label: "book_progress", cols: `file_id, locator_type, locator, percent, updated_at`, order: `file_id`,
 		fields: func(r *bookProgressRow) []any {
-			return []any{&r.ImageID, &r.LocatorType, &r.Locator, &r.Percent, &r.UpdatedAt}
+			return []any{&r.FileID, &r.LocatorType, &r.Locator, &r.Percent, &r.UpdatedAt}
 		}},
-	table[bookBookmarkRow]{name: "book_bookmarks", label: "book_bookmark", cols: `id, image_id, locator_type, locator, note, created_at`, order: `id`,
+	table[bookBookmarkRow]{name: "book_bookmarks", label: "book_bookmark", cols: `id, file_id, locator_type, locator, note, created_at`, order: `id`,
 		fields: func(r *bookBookmarkRow) []any {
-			return []any{&r.ID, &r.ImageID, &r.LocatorType, &r.Locator, &r.Note, &r.CreatedAt}
+			return []any{&r.ID, &r.FileID, &r.LocatorType, &r.Locator, &r.Note, &r.CreatedAt}
 		}},
-	table[bookAnnotationRow]{name: "book_annotations", label: "book_annotation", cols: `id, image_id, locator_type, locator, quote, note, color, created_at`, order: `id`,
+	table[bookAnnotationRow]{name: "book_annotations", label: "book_annotation", cols: `id, file_id, locator_type, locator, quote, note, color, created_at`, order: `id`,
 		fields: func(r *bookAnnotationRow) []any {
-			return []any{&r.ID, &r.ImageID, &r.LocatorType, &r.Locator, &r.Quote, &r.Note, &r.Color, &r.CreatedAt}
+			return []any{&r.ID, &r.FileID, &r.LocatorType, &r.Locator, &r.Quote, &r.Note, &r.Color, &r.CreatedAt}
 		}},
-	table[bookReviewRow]{name: "book_reviews", label: "book_review", cols: `id, image_id, rating, body, created_at, updated_at`, order: `id`,
+	table[bookReviewRow]{name: "book_reviews", label: "book_review", cols: `id, file_id, rating, body, created_at, updated_at`, order: `id`,
 		fields: func(r *bookReviewRow) []any {
-			return []any{&r.ID, &r.ImageID, &r.Rating, &r.Body, &r.CreatedAt, &r.UpdatedAt}
+			return []any{&r.ID, &r.FileID, &r.Rating, &r.Body, &r.CreatedAt, &r.UpdatedAt}
 		}},
-	table[bookHistoryRow]{name: "book_history", label: "book_history", cols: `image_id, opened_at`, order: `image_id`,
-		fields: func(r *bookHistoryRow) []any { return []any{&r.ImageID, &r.OpenedAt} }},
+	table[bookHistoryRow]{name: "book_history", label: "book_history", cols: `file_id, opened_at`, order: `file_id`,
+		fields: func(r *bookHistoryRow) []any { return []any{&r.FileID, &r.OpenedAt} }},
 }
 
 var tableByKey = func() map[string]tableIO {
@@ -941,7 +949,7 @@ func replaceDBFromFile(srcPath, dbPath, thumbsPath string, b *gallery.Boundary, 
 		if err := sanitizeImportedAliasChains(database); err != nil {
 			return fmt.Errorf("sanitize alias chains: %w", err)
 		}
-		return rebaseImagePaths(database, b)
+		return rebaseFilePaths(database, b)
 	})
 }
 
@@ -1163,7 +1171,7 @@ func replaceDBFromJSON(srcPath, dbPath, thumbsPath string, b *gallery.Boundary, 
 		if err := sanitizeImportedAliasChains(database); err != nil {
 			return fmt.Errorf("sanitize alias chains: %w", err)
 		}
-		return rebaseImagePaths(database, b)
+		return rebaseFilePaths(database, b)
 	})
 }
 
@@ -1256,7 +1264,7 @@ func storedBasename(p string) string {
 	return p
 }
 
-func rebaseImagePaths(database *db.DB, b *gallery.Boundary) error {
+func rebaseFilePaths(database *db.DB, b *gallery.Boundary) error {
 	root := strings.TrimRight(b.Root(), "/")
 	tx, err := database.Write.Begin()
 	if err != nil {
@@ -1276,7 +1284,7 @@ func rebaseImagePaths(database *db.DB, b *gallery.Boundary) error {
 	// matched in slash form, whichever OS wrote the paths.
 	sourceRoot := ""
 	rootKnown := false
-	err = eachImagePathChunk(tx, func(imgs []imgPathRow) error {
+	err = eachFilePathChunk(tx, func(imgs []imgPathRow) error {
 		for _, r := range imgs {
 			if rootKnown || r.canonical == "" {
 				continue
@@ -1296,7 +1304,7 @@ func rebaseImagePaths(database *db.DB, b *gallery.Boundary) error {
 				continue
 			}
 			if _, err := tx.Exec(
-				`UPDATE images SET canonical_path = ? WHERE id = ?`, newCanonical, r.id,
+				`UPDATE files SET canonical_path = ? WHERE id = ?`, newCanonical, r.id,
 			); err != nil {
 				return fmt.Errorf("update image %d: %w", r.id, err)
 			}
@@ -1308,7 +1316,7 @@ func rebaseImagePaths(database *db.DB, b *gallery.Boundary) error {
 	}
 
 	type pathRow struct {
-		id, imageID int64
+		id, fileID  int64
 		path        string
 		isCanonical bool
 		folder      string
@@ -1317,22 +1325,22 @@ func rebaseImagePaths(database *db.DB, b *gallery.Boundary) error {
 		paths, err := db.QueryAll(tx, func(rows *sql.Rows) (pathRow, error) {
 			var r pathRow
 			var isCanon int
-			err := rows.Scan(&r.id, &r.imageID, &r.path, &isCanon, &r.folder)
+			err := rows.Scan(&r.id, &r.fileID, &r.path, &isCanon, &r.folder)
 			r.isCanonical = isCanon == 1
 			return r, err
 		},
-			`SELECT ip.id, ip.image_id, ip.path, ip.is_canonical, i.folder_path
-			 FROM image_paths ip
-			 JOIN images i ON i.id = ip.image_id
+			`SELECT ip.id, ip.file_id, ip.path, ip.is_canonical, i.folder_path
+			 FROM file_paths ip
+			 JOIN files i ON i.id = ip.file_id
 			 WHERE ip.id > ? ORDER BY ip.id LIMIT ?`, after, rebaseChunk)
 		if err != nil {
-			return fmt.Errorf("scan image_paths for rebase: %w", err)
+			return fmt.Errorf("scan file_paths for rebase: %w", err)
 		}
 		if len(paths) == 0 {
 			break
 		}
 		for _, p := range paths {
-			// Canonical rows rebuild exactly as images.canonical_path did.
+			// Canonical rows rebuild exactly as files.canonical_path did.
 			newPath := filepath.Join(root, p.folder, storedBasename(p.path))
 			if rel, ok := strings.CutPrefix(slashed(p.path), sourceRoot+"/"); ok && !p.isCanonical && sourceRoot != "" {
 				newPath = filepath.Join(root, filepath.FromSlash(rel))
@@ -1341,7 +1349,7 @@ func rebaseImagePaths(database *db.DB, b *gallery.Boundary) error {
 				continue
 			}
 			if _, err := tx.Exec(
-				`UPDATE image_paths SET path = ? WHERE id = ?`, newPath, p.id,
+				`UPDATE file_paths SET path = ? WHERE id = ?`, newPath, p.id,
 			); err != nil {
 				return fmt.Errorf("update image_path %d: %w", p.id, err)
 			}
@@ -1372,11 +1380,11 @@ type imgPathRow struct {
 
 const rebaseChunk = 1000
 
-func eachImagePathChunk(q db.Querier, fn func([]imgPathRow) error) error {
+func eachFilePathChunk(q db.Querier, fn func([]imgPathRow) error) error {
 	for after := int64(0); ; {
 		imgs, err := db.QueryAll(q, db.ScanRow(func(r *imgPathRow) []any {
 			return []any{&r.id, &r.folder, &r.canonical}
-		}), `SELECT id, folder_path, canonical_path FROM images WHERE id > ? ORDER BY id LIMIT ?`, after, rebaseChunk)
+		}), `SELECT id, folder_path, canonical_path FROM files WHERE id > ? ORDER BY id LIMIT ?`, after, rebaseChunk)
 		if err != nil {
 			return fmt.Errorf("scan images: %w", err)
 		}
@@ -1395,7 +1403,7 @@ func eachImagePathChunk(q db.Querier, fn func([]imgPathRow) error) error {
 func reconcileMissingFlags(x db.Execer, b *gallery.Boundary, imgs []imgPathRow) error {
 	for _, r := range imgs {
 		flag := fileMissingFlag(b, r.folder, r.canonical)
-		if _, err := x.Exec(`UPDATE images SET is_missing = ? WHERE id = ?`, flag, r.id); err != nil {
+		if _, err := x.Exec(`UPDATE files SET is_missing = ? WHERE id = ?`, flag, r.id); err != nil {
 			return fmt.Errorf("reconcile is_missing for image %d: %w", r.id, err)
 		}
 	}
@@ -1411,7 +1419,7 @@ func fileMissingFlag(b *gallery.Boundary, folder, canonical string) int {
 }
 
 func reconcileMissingFiles(database *db.DB, b *gallery.Boundary) error {
-	err := eachImagePathChunk(database.Read, func(imgs []imgPathRow) error {
+	err := eachFilePathChunk(database.Read, func(imgs []imgPathRow) error {
 		return reconcileMissingFlags(database.Write, b, imgs)
 	})
 	if err != nil {
@@ -1426,7 +1434,7 @@ func validateSQLiteFile(path string) error {
 		return err
 	}
 	defer func() { _ = database.Close() }()
-	for _, tbl := range []string{"tag_categories", "tags", "images", "image_tags"} {
+	for _, tbl := range []string{"tag_categories", "tags", "image_tags"} {
 		var n int
 		if err := database.Read.QueryRow(
 			`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?`, tbl,
@@ -1436,6 +1444,15 @@ func validateSQLiteFile(path string) error {
 		if n == 0 {
 			return fmt.Errorf("missing table %q", tbl)
 		}
+	}
+	var n int
+	if err := database.Read.QueryRow(
+		`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('files', 'images')`,
+	).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("missing table %q", "files")
 	}
 	return nil
 }
@@ -1473,7 +1490,7 @@ func loadExportTx(tx *sql.Tx, r io.Reader) error {
 
 	// Clears what Bootstrap seeded, which would collide with the imported ids.
 	for i := len(exportTables) - 1; i >= 0; i-- {
-		if _, err := tx.Exec(`DELETE FROM ` + exportTables[i].key()); err != nil {
+		if _, err := tx.Exec(`DELETE FROM ` + exportTables[i].tableName()); err != nil {
 			return fmt.Errorf("reset table: %w", err)
 		}
 	}
@@ -1515,15 +1532,15 @@ func loadExportTx(tx *sql.Tx, r io.Reader) error {
 	}
 	if version < 10 {
 		// Pre-v10 documents lack the opt-ins, which decoded as 0: opted out.
-		if _, err := tx.Exec(`UPDATE images SET scheduled_lookup = 1, scheduled_lookup_ptr = 1`); err != nil {
+		if _, err := tx.Exec(`UPDATE files SET scheduled_lookup = 1, scheduled_lookup_ptr = 1`); err != nil {
 			return fmt.Errorf("opt images in: %w", err)
 		}
 	}
 	if version < 11 {
 		// Pre-v11 documents carry no ledger, so derive one.
 		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_tag_sources (image_id, tag_id, source, created_at)
-			 SELECT image_id, tag_id, COALESCE(NULLIF(tagger_name, ''), 'user'), created_at
+			`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source, created_at)
+			 SELECT file_id, tag_id, COALESCE(NULLIF(tagger_name, ''), 'user'), created_at
 			 FROM image_tags WHERE is_implied = 0`,
 		); err != nil {
 			return fmt.Errorf("backfill image_tag_sources: %w", err)
@@ -1542,10 +1559,10 @@ func loadExportTx(tx *sql.Tx, r io.Reader) error {
 	return nil
 }
 
-// Pre-v3 documents hold collections only in images.series. A case variant
+// Pre-v3 documents hold collections only in files.series. A case variant
 // of a spelling seeded first joins it, home mirror included.
 func seedCollectionsFromSeries(tx *sql.Tx) error {
-	spellings, err := db.QueryStrings(tx, `SELECT series FROM images WHERE series != '' GROUP BY series ORDER BY MIN(id)`)
+	spellings, err := db.QueryStrings(tx, `SELECT series FROM files WHERE series != '' GROUP BY series ORDER BY MIN(id)`)
 	if err != nil {
 		return err
 	}
@@ -1555,13 +1572,13 @@ func seedCollectionsFromSeries(tx *sql.Tx) error {
 			return err
 		}
 		if label != spelling {
-			if _, err := tx.Exec(`UPDATE images SET series = ? WHERE series = ?`, label, spelling); err != nil {
+			if _, err := tx.Exec(`UPDATE files SET series = ? WHERE series = ?`, label, spelling); err != nil {
 				return err
 			}
 		}
 		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_collections (image_id, name, position)
-			 SELECT id, ?, series_order FROM images WHERE series = ?`, label, label); err != nil {
+			`INSERT OR IGNORE INTO image_collections (file_id, name, position)
+			 SELECT id, ?, series_order FROM files WHERE series = ?`, label, label); err != nil {
 			return err
 		}
 	}

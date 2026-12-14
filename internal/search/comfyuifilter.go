@@ -17,7 +17,7 @@ func (b *whereBuilder) buildComfyUIFilter(e FilterExpr) string {
 	// Off comfyui_metadata: finding distinct images in the terms means
 	// walking every row.
 	if val == "" {
-		return "i.id IN (SELECT image_id FROM comfyui_metadata WHERE terms_version > 0)"
+		return "i.id IN (SELECT file_id FROM comfyui_metadata WHERE terms_version > 0)"
 	}
 	name, op, value := splitComfyTerm(val)
 	if name == "" {
@@ -51,7 +51,7 @@ func (b *whereBuilder) buildComfyUIFilter(e FilterExpr) string {
 // Uncorrelated, so the term index is sought once instead of probed per
 // visible image.
 func comfyTermsIn(pred string) string {
-	return "i.id IN (SELECT image_id FROM comfyui_terms WHERE " + pred + ")"
+	return "i.id IN (SELECT file_id FROM comfyui_terms WHERE " + pred + ")"
 }
 
 func (b *whereBuilder) comfyPrefixSeek(prefix, like string) string {

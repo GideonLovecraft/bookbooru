@@ -70,14 +70,14 @@ var schemaSQL string
 
 // NormalizeWindowsFolderPathSQL skips any row whose canonical_path has a
 // "/": on POSIX a backslash in a name is literal.
-const NormalizeWindowsFolderPathSQL = `UPDATE images SET folder_path = ltrim(replace(folder_path, '\', '/'), '/')
+const NormalizeWindowsFolderPathSQL = `UPDATE files SET folder_path = ltrim(replace(folder_path, '\', '/'), '/')
 	WHERE instr(folder_path, '\') > 0
 	  AND instr(canonical_path, '\') > 0
 	  AND instr(canonical_path, '/') = 0`
 
 // Bump bootstrapSchemaVersion for a new one-shot or an index the planner
 // needs stats for: ANALYZE runs once per bump.
-const bootstrapSchemaVersion = 20
+const bootstrapSchemaVersion = 21
 
 // A library below MinUpgradeUserVersion was last opened outside the
 // two-minor upgrade window; UpgradeVia is a release that still upgrades

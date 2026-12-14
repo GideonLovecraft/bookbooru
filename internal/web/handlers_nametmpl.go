@@ -301,7 +301,7 @@ func (s *Server) namePreviewIDs(raw []string, want int) []int64 {
 	}
 	var id int64
 	if err := s.db().Read.QueryRow(
-		`SELECT id FROM images WHERE is_missing = 0 ORDER BY id DESC LIMIT 1`,
+		`SELECT id FROM files WHERE is_missing = 0 ORDER BY id DESC LIMIT 1`,
 	).Scan(&id); err != nil {
 		return nil
 	}

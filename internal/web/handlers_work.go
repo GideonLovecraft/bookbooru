@@ -22,17 +22,17 @@ type workPageView struct {
 }
 
 type workEditionView struct {
-	ID          int64
-	Language    string
-	Label       string
-	IsOriginal  bool
-	IsSelected  bool
-	Translator  string
-	Publisher   string
-	Year        string
-	ISBN        string
-	Progress    int
-	Files       []workFileView
+	ID         int64
+	Language   string
+	Label      string
+	IsOriginal bool
+	IsSelected bool
+	Translator string
+	Publisher  string
+	Year       string
+	ISBN       string
+	Progress   int
+	Files      []workFileView
 }
 
 type workFileView struct {
@@ -119,7 +119,7 @@ func (s *Server) buildWorkPageView(wk *works.Work) *workPageView {
 		_ = rows.Close()
 	}
 	fileProgress := map[int64]int{}
-	frows, err := s.db().Read.Query(`SELECT image_id, percent FROM book_progress`)
+	frows, err := s.db().Read.Query(`SELECT file_id, percent FROM book_progress`)
 	if err == nil {
 		for frows.Next() {
 			var id int64
@@ -179,10 +179,10 @@ func (s *Server) continueRead(wk *works.Work, fallback int64) (fileID int64, per
 	err := s.db().Read.QueryRow(
 		`SELECT wf.file_id, wf.format, e.language, COALESCE(bp.percent, 0)
 		 FROM work_files wf
-		 JOIN images i ON i.id = wf.file_id AND i.is_ghost = 0
+		 JOIN files i ON i.id = wf.file_id AND i.is_ghost = 0
 		 JOIN editions e ON e.id = wf.edition_id
-		 LEFT JOIN book_history bh ON bh.image_id = wf.file_id
-		 LEFT JOIN book_progress bp ON bp.image_id = wf.file_id
+		 LEFT JOIN book_history bh ON bh.file_id = wf.file_id
+		 LEFT JOIN book_progress bp ON bp.file_id = wf.file_id
 		 WHERE wf.work_id = ?
 		 ORDER BY bh.opened_at IS NULL, bh.opened_at DESC, wf.is_primary DESC, wf.file_id
 		 LIMIT 1`, wk.ID,

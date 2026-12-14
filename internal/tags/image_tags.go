@@ -12,19 +12,19 @@ import (
 	"bookbooru/internal/shared/contract"
 )
 
-func (s *Service) AddTagToImage(imageID, tagID int64, isAuto bool, confidence *float64) error {
-	_, err := s.AddTagToImageReportingDup(imageID, tagID, isAuto, confidence, "")
+func (s *Service) AddTagToImage(fileID, tagID int64, isAuto bool, confidence *float64) error {
+	_, err := s.AddTagToImageReportingDup(fileID, tagID, isAuto, confidence, "")
 	return err
 }
 
 // AddTagsToImageFromTaggerConf pairs confs[i] with tagIDs[i]; a nil or
 // missing entry stores NULL. added counts the rows that were new.
-func (s *Service) AddTagsToImageFromTaggerConf(imageID int64, tagIDs []int64, confs []*float64, isAuto bool, taggerName string) (added int, err error) {
+func (s *Service) AddTagsToImageFromTaggerConf(fileID int64, tagIDs []int64, confs []*float64, isAuto bool, taggerName string) (added int, err error) {
 	if len(tagIDs) == 0 {
 		return 0, nil
 	}
 	err = s.inWriteTx(func(tx *sql.Tx) error {
-		results, err := addTagsTx(tx, imageID, tagIDs, confs, isAuto, taggerName, s.ratingCatID)
+		results, err := addTagsTx(tx, fileID, tagIDs, confs, isAuto, taggerName, s.ratingCatID)
 		for _, r := range results {
 			if r.Added {
 				added++
@@ -35,14 +35,14 @@ func (s *Service) AddTagsToImageFromTaggerConf(imageID int64, tagIDs []int64, co
 	return added, err
 }
 
-func addTagsTx(tx *sql.Tx, imageID int64, tagIDs []int64, confs []*float64, isAuto bool, via string, ratingCatID int64) ([]AddResult, error) {
+func addTagsTx(tx *sql.Tx, fileID int64, tagIDs []int64, confs []*float64, isAuto bool, via string, ratingCatID int64) ([]AddResult, error) {
 	results := make([]AddResult, 0, len(tagIDs))
 	for i, tagID := range tagIDs {
 		var c *float64
 		if i < len(confs) {
 			c = confs[i]
 		}
-		added, promoted, displaced, err := addOneTagTx(tx, imageID, tagID, isAuto, c, via, ratingCatID)
+		added, promoted, displaced, err := addOneTagTx(tx, fileID, tagID, isAuto, c, via, ratingCatID)
 		if err != nil {
 			return results, err
 		}
@@ -51,13 +51,13 @@ func addTagsTx(tx *sql.Tx, imageID int64, tagIDs []int64, confs []*float64, isAu
 	return results, nil
 }
 
-func addOneTagTx(tx *sql.Tx, imageID, tagID int64, isAuto bool, confidence *float64, taggerName string, ratingCatID int64) (added, promoted bool, displaced []string, err error) {
-	added, promoted, err = addTagToImageTxReportingDup(tx, imageID, tagID, isAuto, confidence, taggerName, ratingCatID)
+func addOneTagTx(tx *sql.Tx, fileID, tagID int64, isAuto bool, confidence *float64, taggerName string, ratingCatID int64) (added, promoted bool, displaced []string, err error) {
+	added, promoted, err = addTagToImageTxReportingDup(tx, fileID, tagID, isAuto, confidence, taggerName, ratingCatID)
 	if err != nil {
 		return false, false, nil, err
 	}
 	if added || promoted {
-		if displaced, err = pruneRatingsAfterAddTx(tx, ratingCatID, imageID, tagID, isAuto); err != nil {
+		if displaced, err = pruneRatingsAfterAddTx(tx, ratingCatID, fileID, tagID, isAuto); err != nil {
 			return false, false, nil, err
 		}
 	}
@@ -70,9 +70,9 @@ type AddResult struct {
 	DisplacedRatings []string
 }
 
-func (s *Service) AddTagToImageReportingDup(imageID, tagID int64, isAuto bool, confidence *float64, taggerName string) (AddResult, error) {
+func (s *Service) AddTagToImageReportingDup(fileID, tagID int64, isAuto bool, confidence *float64, taggerName string) (AddResult, error) {
 	return writeTx(s, func(tx *sql.Tx) (AddResult, error) {
-		out, err := addTagsTx(tx, imageID, []int64{tagID}, []*float64{confidence}, isAuto, taggerName, s.ratingCatID)
+		out, err := addTagsTx(tx, fileID, []int64{tagID}, []*float64{confidence}, isAuto, taggerName, s.ratingCatID)
 		if err != nil {
 			return AddResult{}, err
 		}
@@ -80,15 +80,15 @@ func (s *Service) AddTagToImageReportingDup(imageID, tagID int64, isAuto bool, c
 	})
 }
 
-func addTagToImageTxReportingDup(tx *sql.Tx, imageID, tagID int64, isAuto bool, confidence *float64, taggerName string, ratingCatID int64) (bool, bool, error) {
+func addTagToImageTxReportingDup(tx *sql.Tx, fileID, tagID int64, isAuto bool, confidence *float64, taggerName string, ratingCatID int64) (bool, bool, error) {
 	isAutoInt := 0
 	if isAuto {
 		isAutoInt = 1
 	}
 	// tagger_name is the source label on manual rows too; NULL means a UI add.
 	res, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_tags (image_id, tag_id, is_auto, is_implied, confidence, tagger_name) VALUES (?, ?, ?, 0, ?, NULLIF(?, ''))`,
-		imageID, tagID, isAutoInt, confidence, taggerName,
+		`INSERT OR IGNORE INTO image_tags (file_id, tag_id, is_auto, is_implied, confidence, tagger_name) VALUES (?, ?, ?, 0, ?, NULLIF(?, ''))`,
+		fileID, tagID, isAutoInt, confidence, taggerName,
 	)
 	if err != nil {
 		return false, false, fmt.Errorf("inserting image_tag: %w", err)
@@ -100,16 +100,16 @@ func addTagToImageTxReportingDup(tx *sql.Tx, imageID, tagID int64, isAuto bool, 
 		// implied row survives its parent's removal.
 		upd, err := tx.Exec(
 			`UPDATE image_tags SET is_implied = 0, is_auto = ?, confidence = ?, tagger_name = NULLIF(?, '')
-			 WHERE image_id = ? AND tag_id = ?
+			 WHERE file_id = ? AND tag_id = ?
 			   AND (is_implied = 1 OR (is_auto = 1 AND ? = 0))`,
-			isAutoInt, confidence, taggerName, imageID, tagID, isAutoInt,
+			isAutoInt, confidence, taggerName, fileID, tagID, isAutoInt,
 		)
 		if err != nil {
 			return false, false, err
 		}
 		promoted, _ = upd.RowsAffected()
 	} else {
-		if err := bumpTagUsageTx(tx, tagID, imageID); err != nil {
+		if err := bumpTagUsageTx(tx, tagID, fileID); err != nil {
 			return false, false, err
 		}
 	}
@@ -120,19 +120,19 @@ func addTagToImageTxReportingDup(tx *sql.Tx, imageID, tagID int64, isAuto bool, 
 	reclaimed := false
 	if added == 0 && promoted == 0 && taggerName == "" {
 		if err := tx.QueryRow(
-			`SELECT COALESCE(MIN(source) = ?1 AND MAX(source) = ?1, 0) FROM image_tag_sources WHERE image_id = ?2 AND tag_id = ?3`,
-			models.TagSourceBookbooru, imageID, tagID,
+			`SELECT COALESCE(MIN(source) = ?1 AND MAX(source) = ?1, 0) FROM image_tag_sources WHERE file_id = ?2 AND tag_id = ?3`,
+			models.TagSourceBookbooru, fileID, tagID,
 		).Scan(&reclaimed); err != nil {
 			return false, false, err
 		}
 	}
 	if added > 0 || promoted > 0 || taggerName != "" || reclaimed {
-		if err := recordTagSourceTx(tx, imageID, tagID, taggerName); err != nil {
+		if err := recordTagSourceTx(tx, fileID, tagID, taggerName); err != nil {
 			return false, false, err
 		}
 	}
 
-	if err := fanOutImpliedTxImpl(tx, imageID, tagID, ratingCatID, isAutoInt); err != nil {
+	if err := fanOutImpliedTxImpl(tx, fileID, tagID, ratingCatID, isAutoInt); err != nil {
 		return false, false, err
 	}
 
@@ -157,12 +157,12 @@ func transitiveImpliedTx(tx *sql.Tx, parents []int64) ([]int64, error) {
 	return out, nil
 }
 
-func (s *Service) AddTagsToOneImage(imageID int64, tagIDs []int64, via string) ([]AddResult, error) {
+func (s *Service) AddTagsToOneImage(fileID int64, tagIDs []int64, via string) ([]AddResult, error) {
 	if len(tagIDs) == 0 {
 		return nil, nil
 	}
 	return writeTx(s, func(tx *sql.Tx) ([]AddResult, error) {
-		return addTagsTx(tx, imageID, tagIDs, nil, false, via, s.ratingCatID)
+		return addTagsTx(tx, fileID, tagIDs, nil, false, via, s.ratingCatID)
 	})
 }
 
@@ -172,8 +172,8 @@ type SyncResult struct {
 	RatingFilled bool
 }
 
-func (s *Service) SyncSourceTags(imageID int64, tagIDs []int64, site string, reconcile bool) (SyncResult, error) {
-	return s.SyncSourceTagsWithheld(imageID, tagIDs, site, reconcile, Withheld{})
+func (s *Service) SyncSourceTags(fileID int64, tagIDs []int64, site string, reconcile bool) (SyncResult, error) {
+	return s.SyncSourceTagsWithheld(fileID, tagIDs, site, reconcile, Withheld{})
 }
 
 // Withheld is what a source chose not to send, which says nothing about its post.
@@ -185,7 +185,7 @@ type Withheld struct {
 // A tag the source no longer lists is flagged stale, never removed, unless
 // it is withheld. Pass reconcile false when the site has several posts on
 // the image: they share one slice.
-func (s *Service) SyncSourceTagsWithheld(imageID int64, tagIDs []int64, site string, reconcile bool, withheld Withheld) (SyncResult, error) {
+func (s *Service) SyncSourceTagsWithheld(fileID int64, tagIDs []int64, site string, reconcile bool, withheld Withheld) (SyncResult, error) {
 	if site == "" {
 		return SyncResult{}, errors.New("source label required")
 	}
@@ -198,7 +198,7 @@ func (s *Service) SyncSourceTagsWithheld(imageID int64, tagIDs []int64, site str
 		if s.ratingCatID != 0 {
 			if err := tx.QueryRow(
 				`SELECT EXISTS(SELECT 1 FROM image_tags it JOIN tags t ON t.id = it.tag_id
-				 WHERE it.image_id = ? AND t.category_id = ?)`, imageID, s.ratingCatID).Scan(&alreadyRated); err != nil {
+				 WHERE it.file_id = ? AND t.category_id = ?)`, fileID, s.ratingCatID).Scan(&alreadyRated); err != nil {
 				return SyncResult{}, err
 			}
 		}
@@ -234,7 +234,7 @@ func (s *Service) SyncSourceTagsWithheld(imageID int64, tagIDs []int64, site str
 			if t.isRating && (alreadyRated || t.id != rating) {
 				continue
 			}
-			added, err := addSourceTagTx(tx, imageID, t.id, site)
+			added, err := addSourceTagTx(tx, fileID, t.id, site)
 			if err != nil {
 				return SyncResult{}, err
 			}
@@ -246,7 +246,7 @@ func (s *Service) SyncSourceTagsWithheld(imageID int64, tagIDs []int64, site str
 		}
 		// After every insert: a parent fanned out first would leave its listed child implied.
 		for _, tagID := range applied {
-			if err := fanOutImpliedTxImpl(tx, imageID, tagID, s.ratingCatID, 0); err != nil {
+			if err := fanOutImpliedTxImpl(tx, fileID, tagID, s.ratingCatID, 0); err != nil {
 				return SyncResult{}, err
 			}
 		}
@@ -254,8 +254,8 @@ func (s *Service) SyncSourceTagsWithheld(imageID int64, tagIDs []int64, site str
 		for _, tagID := range tagIDs {
 			if _, err := tx.Exec(
 				`UPDATE image_tags SET stale = 0
-				 WHERE image_id = ? AND tag_id = ? AND tagger_name = ? AND stale = 1`,
-				imageID, tagID, site); err != nil {
+				 WHERE file_id = ? AND tag_id = ? AND tagger_name = ? AND stale = 1`,
+				fileID, tagID, site); err != nil {
 				return SyncResult{}, err
 			}
 		}
@@ -268,9 +268,9 @@ func (s *Service) SyncSourceTagsWithheld(imageID int64, tagIDs []int64, site str
 		current, err := db.QueryIDs(tx,
 			`SELECT it.tag_id FROM image_tags it JOIN tags t ON t.id = it.tag_id
 			 JOIN tag_categories c ON c.id = t.category_id
-			 WHERE it.image_id = ? AND it.tagger_name = ? AND it.is_auto = 0
+			 WHERE it.file_id = ? AND it.tagger_name = ? AND it.is_auto = 0
 			   AND it.stale = 0 AND t.category_id != ? AND c.name NOT IN (`+marks+`)`,
-			append([]any{imageID, site, ratingCat}, args...)...)
+			append([]any{fileID, site, ratingCat}, args...)...)
 		if err != nil {
 			return SyncResult{}, err
 		}
@@ -282,8 +282,8 @@ func (s *Service) SyncSourceTagsWithheld(imageID int64, tagIDs []int64, site str
 		}
 		for _, tid := range stale {
 			if _, err := tx.Exec(
-				`UPDATE image_tags SET stale = 1 WHERE image_id = ? AND tag_id = ?`,
-				imageID, tid); err != nil {
+				`UPDATE image_tags SET stale = 1 WHERE file_id = ? AND tag_id = ?`,
+				fileID, tid); err != nil {
 				return SyncResult{}, err
 			}
 			res.Retired++
@@ -294,21 +294,21 @@ func (s *Service) SyncSourceTagsWithheld(imageID int64, tagIDs []int64, site str
 
 // Insert-only: an existing row keeps its attribution, so the stale
 // flagging never reaches a row this source didn't add.
-func addSourceTagTx(tx *sql.Tx, imageID, tagID int64, site string) (bool, error) {
+func addSourceTagTx(tx *sql.Tx, fileID, tagID int64, site string) (bool, error) {
 	res, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_tags (image_id, tag_id, is_auto, is_implied, confidence, tagger_name) VALUES (?, ?, 0, 0, NULL, ?)`,
-		imageID, tagID, site,
+		`INSERT OR IGNORE INTO image_tags (file_id, tag_id, is_auto, is_implied, confidence, tagger_name) VALUES (?, ?, 0, 0, NULL, ?)`,
+		fileID, tagID, site,
 	)
 	if err != nil {
 		return false, fmt.Errorf("inserting image_tag: %w", err)
 	}
 	added, _ := res.RowsAffected()
 	if added > 0 {
-		if err := bumpTagUsageTx(tx, tagID, imageID); err != nil {
+		if err := bumpTagUsageTx(tx, tagID, fileID); err != nil {
 			return false, err
 		}
 	}
-	if err := recordTagSourceTx(tx, imageID, tagID, site); err != nil {
+	if err := recordTagSourceTx(tx, fileID, tagID, site); err != nil {
 		return false, err
 	}
 	return added > 0, nil
@@ -316,12 +316,12 @@ func addSourceTagTx(tx *sql.Tx, imageID, tagID int64, site string) (bool, error)
 
 // touched counts the images a row was added to, ratingsReplaced those
 // whose rating the add replaced.
-func (s *Service) BatchAddTagsTx(tx *sql.Tx, imageIDs []int64, tagIDs []int64) (added, touched, ratingsReplaced int, err error) {
-	for _, imageID := range imageIDs {
+func (s *Service) BatchAddTagsTx(tx *sql.Tx, fileIDs []int64, tagIDs []int64) (added, touched, ratingsReplaced int, err error) {
+	for _, fileID := range fileIDs {
 		replaced := false
 		before := added
 		for _, tagID := range tagIDs {
-			a, _, displaced, err := addOneTagTx(tx, imageID, tagID, false, nil, "", s.ratingCatID)
+			a, _, displaced, err := addOneTagTx(tx, fileID, tagID, false, nil, "", s.ratingCatID)
 			if err != nil {
 				return added, touched, ratingsReplaced, err
 			}
@@ -347,7 +347,7 @@ func (s *Service) CopyTagTx(tx *sql.Tx, to, from, tagID int64, claimants []int64
 	var confidence *float64
 	var source sql.NullString
 	if err := tx.QueryRow(
-		`SELECT is_auto, confidence, tagger_name, stale FROM image_tags WHERE image_id = ? AND tag_id = ?`,
+		`SELECT is_auto, confidence, tagger_name, stale FROM image_tags WHERE file_id = ? AND tag_id = ?`,
 		from, tagID,
 	).Scan(&isAuto, &confidence, &source, &stale); err != nil {
 		return false, err
@@ -360,15 +360,15 @@ func (s *Service) CopyTagTx(tx *sql.Tx, to, from, tagID int64, claimants []int64
 		return false, err
 	}
 	if stale {
-		if _, err := tx.Exec(`UPDATE image_tags SET stale = 1 WHERE image_id = ? AND tag_id = ?`, to, tagID); err != nil {
+		if _, err := tx.Exec(`UPDATE image_tags SET stale = 1 WHERE file_id = ? AND tag_id = ?`, to, tagID); err != nil {
 			return false, err
 		}
 	}
 	placeholders, args := db.InPlaceholders(claimants)
 	_, err = tx.Exec(
-		`INSERT OR IGNORE INTO image_tag_sources (image_id, tag_id, source)
+		`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source)
 		 SELECT ?, tag_id, source FROM image_tag_sources
-		 WHERE tag_id = ? AND source != ? AND image_id IN (`+placeholders+`)`,
+		 WHERE tag_id = ? AND source != ? AND file_id IN (`+placeholders+`)`,
 		append([]any{to, tagID, models.TagSourceBookbooru}, args...)...,
 	)
 	return err == nil, err
@@ -376,9 +376,9 @@ func (s *Service) CopyTagTx(tx *sql.Tx, to, from, tagID int64, claimants []int64
 
 // A row a parent still justifies is kept and counted, not an error: a
 // batch names tags, not rows.
-func batchRemoveTagsTx(tx *sql.Tx, imageIDs []int64, tagIDs []int64) (removed, touched, kept int, err error) {
-	for _, imageID := range imageIDs {
-		n, implied, demoted, err := removeTagsUnlessImpliedTx(tx, imageID, tagIDs)
+func batchRemoveTagsTx(tx *sql.Tx, fileIDs []int64, tagIDs []int64) (removed, touched, kept int, err error) {
+	for _, fileID := range fileIDs {
+		n, implied, demoted, err := removeTagsUnlessImpliedTx(tx, fileID, tagIDs)
 		removed += n
 		kept += len(implied) + demoted
 		if n > 0 {
@@ -394,12 +394,12 @@ func batchRemoveTagsTx(tx *sql.Tx, imageIDs []int64, tagIDs []int64) (removed, t
 // A row named with its parent is only held until the parent goes, so the
 // held rows are checked again once the others are removed; an owned one a
 // parent still implies is then demoted.
-func removeTagsUnlessImpliedTx(tx *sql.Tx, imageID int64, tagIDs []int64) (removed int, implied []int64, demoted int, err error) {
+func removeTagsUnlessImpliedTx(tx *sql.Tx, fileID int64, tagIDs []int64) (removed int, implied []int64, demoted int, err error) {
 	var demotedIDs []int64
 	pass := func(ids []int64, last bool) ([]int64, error) {
 		var held []int64
 		for _, tagID := range ids {
-			switch justified, err := impliedByParentOnImage(tx, imageID, tagID); {
+			switch justified, err := impliedByParentOnImage(tx, fileID, tagID); {
 			case err != nil:
 				return nil, err
 			case justified:
@@ -407,7 +407,7 @@ func removeTagsUnlessImpliedTx(tx *sql.Tx, imageID int64, tagIDs []int64) (remov
 				continue
 			}
 			if !last {
-				parents, err := implicationParentsOnImageExcluding(tx, imageID, tagID, 0)
+				parents, err := implicationParentsOnImageExcluding(tx, fileID, tagID, 0)
 				if err != nil {
 					return nil, err
 				}
@@ -416,7 +416,7 @@ func removeTagsUnlessImpliedTx(tx *sql.Tx, imageID int64, tagIDs []int64) (remov
 					continue
 				}
 			}
-			n, wasDemoted, err := demoteOrRemoveTagTx(tx, imageID, tagID)
+			n, wasDemoted, err := demoteOrRemoveTagTx(tx, fileID, tagID)
 			if err != nil {
 				return nil, err
 			}
@@ -436,28 +436,28 @@ func removeTagsUnlessImpliedTx(tx *sql.Tx, imageID int64, tagIDs []int64) (remov
 	}
 	// A demoted row whose parent the same pass took went with the sweep.
 	in, args := db.InPlaceholders(demotedIDs)
-	err = tx.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ? AND tag_id IN (`+in+`)`,
-		append([]any{imageID}, args...)...).Scan(&demoted)
+	err = tx.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ? AND tag_id IN (`+in+`)`,
+		append([]any{fileID}, args...)...).Scan(&demoted)
 	return removed, implied, demoted, err
 }
 
-func (s *Service) RemoveTagFromImage(imageID, tagID int64) (int, error) {
+func (s *Service) RemoveTagFromImage(fileID, tagID int64) (int, error) {
 	return writeTx(s, func(tx *sql.Tx) (int, error) {
-		switch implied, err := impliedByParentOnImage(tx, imageID, tagID); {
+		switch implied, err := impliedByParentOnImage(tx, fileID, tagID); {
 		case err != nil:
 			return 0, err
 		case implied:
 			return 0, ErrTagImplied
 		}
-		n, _, err := demoteOrRemoveTagTx(tx, imageID, tagID)
+		n, _, err := demoteOrRemoveTagTx(tx, fileID, tagID)
 		return n, err
 	})
 }
 
-func removeTagIDsFromImageTx(tx *sql.Tx, imageID int64, tagIDs []int64) (int, error) {
+func removeTagIDsFromImageTx(tx *sql.Tx, fileID int64, tagIDs []int64) (int, error) {
 	removed := 0
 	for _, tagID := range tagIDs {
-		n, _, err := demoteOrRemoveTagTx(tx, imageID, tagID)
+		n, _, err := demoteOrRemoveTagTx(tx, fileID, tagID)
 		removed += n
 		if err != nil {
 			return removed, err
@@ -466,12 +466,12 @@ func removeTagIDsFromImageTx(tx *sql.Tx, imageID int64, tagIDs []int64) (int, er
 	return removed, nil
 }
 
-func (s *Service) RemoveTagsFromOneImage(imageID int64, tagIDs []int64) error {
+func (s *Service) RemoveTagsFromOneImage(fileID int64, tagIDs []int64) error {
 	if len(tagIDs) == 0 {
 		return nil
 	}
 	return s.inWriteTx(func(tx *sql.Tx) error {
-		_, implied, _, err := removeTagsUnlessImpliedTx(tx, imageID, tagIDs)
+		_, implied, _, err := removeTagsUnlessImpliedTx(tx, fileID, tagIDs)
 		if err == nil && len(implied) > 0 {
 			return ErrTagImplied
 		}
@@ -480,21 +480,21 @@ func (s *Service) RemoveTagsFromOneImage(imageID int64, tagIDs []int64) error {
 }
 
 // bumpTagUsageTx skips a missing image: usage_count counts visible images only.
-func bumpTagUsageTx(tx *sql.Tx, tagID, imageID int64) error {
+func bumpTagUsageTx(tx *sql.Tx, tagID, fileID int64) error {
 	_, err := tx.Exec(
 		`UPDATE tags SET usage_count = usage_count + 1,
 		        last_used_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-		 WHERE id = ? AND (SELECT is_missing FROM images WHERE id = ?) = 0`,
-		tagID, imageID,
+		 WHERE id = ? AND (SELECT is_missing FROM files WHERE id = ?) = 0`,
+		tagID, fileID,
 	)
 	return err
 }
 
-func dropTagUsageTx(tx *sql.Tx, tagID, imageID int64) error {
+func dropTagUsageTx(tx *sql.Tx, tagID, fileID int64) error {
 	_, err := tx.Exec(
 		`UPDATE tags SET usage_count = MAX(0, usage_count - 1)
-		 WHERE id = ? AND (SELECT is_missing FROM images WHERE id = ?) = 0`,
-		tagID, imageID,
+		 WHERE id = ? AND (SELECT is_missing FROM files WHERE id = ?) = 0`,
+		tagID, fileID,
 	)
 	return err
 }
@@ -502,15 +502,15 @@ func dropTagUsageTx(tx *sql.Tx, tagID, imageID int64) error {
 // ImagesVisibilityChangedTx is for images that just entered or left the
 // visible set - a flipped missing flag, or a visible row about to be
 // deleted: unlike dropTagUsageTx it does not read the flag.
-func ImagesVisibilityChangedTx(tx *sql.Tx, imageIDs []int64, visible bool) error {
+func ImagesVisibilityChangedTx(tx *sql.Tx, fileIDs []int64, visible bool) error {
 	delta := -1
 	if visible {
 		delta = 1
 	}
-	return db.Chunked(imageIDs, 500, func(chunk []int64) error {
+	return db.Chunked(fileIDs, 500, func(chunk []int64) error {
 		in, args := db.InPlaceholders(chunk)
 		_, err := tx.Exec(`UPDATE tags SET usage_count = MAX(0, usage_count + ? * d.n)
-			FROM (SELECT tag_id, COUNT(*) AS n FROM image_tags WHERE image_id IN (`+in+`) GROUP BY tag_id) d
+			FROM (SELECT tag_id, COUNT(*) AS n FROM image_tags WHERE file_id IN (`+in+`) GROUP BY tag_id) d
 			WHERE tags.id = d.tag_id`, append([]any{delta}, args...)...)
 		return err
 	})
@@ -518,35 +518,35 @@ func ImagesVisibilityChangedTx(tx *sql.Tx, imageIDs []int64, visible bool) error
 
 // parentOnImage holds for an image_tags row a tag on its image implies.
 const parentOnImage = `EXISTS (SELECT 1 FROM tag_implications ti
-	JOIN image_tags p ON p.image_id = image_tags.image_id AND p.tag_id = ti.parent_tag_id
+	JOIN image_tags p ON p.file_id = image_tags.file_id AND p.tag_id = ti.parent_tag_id
 	WHERE ti.implied_tag_id = image_tags.tag_id)`
 
 // demoteOrRemoveTagTx turns an owned row a parent on the image still
 // implies into an implied one, keeping its usage and dropping its ledger,
 // and removes any other.
-func demoteOrRemoveTagTx(tx *sql.Tx, imageID, tagID int64) (removed int, demoted bool, err error) {
+func demoteOrRemoveTagTx(tx *sql.Tx, fileID, tagID int64) (removed int, demoted bool, err error) {
 	res, err := tx.Exec(
 		`UPDATE image_tags SET is_implied = 1, confidence = NULL, tagger_name = NULL, stale = 0
-		 WHERE image_id = ? AND tag_id = ? AND is_implied = 0 AND `+parentOnImage, imageID, tagID)
+		 WHERE file_id = ? AND tag_id = ? AND is_implied = 0 AND `+parentOnImage, fileID, tagID)
 	if err != nil {
 		return 0, false, err
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
-		_, err := tx.Exec(`DELETE FROM image_tag_sources WHERE image_id = ? AND tag_id = ?`, imageID, tagID)
+		_, err := tx.Exec(`DELETE FROM image_tag_sources WHERE file_id = ? AND tag_id = ?`, fileID, tagID)
 		return 0, true, err
 	}
-	removed, err = removeTagFromImageTx(tx, imageID, tagID)
+	removed, err = removeTagFromImageTx(tx, fileID, tagID)
 	return removed, false, err
 }
 
-func removeTagFromImageTx(tx *sql.Tx, imageID, tagID int64) (int, error) {
+func removeTagFromImageTx(tx *sql.Tx, fileID, tagID int64) (int, error) {
 	implied, err := transitiveImpliedTx(tx, []int64{tagID})
 	if err != nil {
 		return 0, err
 	}
 
 	res, err := tx.Exec(
-		`DELETE FROM image_tags WHERE image_id = ? AND tag_id = ?`, imageID, tagID,
+		`DELETE FROM image_tags WHERE file_id = ? AND tag_id = ?`, fileID, tagID,
 	)
 	if err != nil {
 		return 0, err
@@ -556,26 +556,26 @@ func removeTagFromImageTx(tx *sql.Tx, imageID, tagID int64) (int, error) {
 		return 0, nil
 	}
 
-	if err := dropTagUsageTx(tx, tagID, imageID); err != nil {
+	if err := dropTagUsageTx(tx, tagID, fileID); err != nil {
 		return 0, err
 	}
 	removed := 1
 
-	n, err := sweepImpliedClosureTx(tx, imageID, implied, tagID)
+	n, err := sweepImpliedClosureTx(tx, fileID, implied, tagID)
 	return removed + n, err
 }
 
 // sweepImpliedClosureTx repeats until a pass drops nothing: a closure row
 // can be the only justification for another, in any order within a tier.
 // excludeParent never counts as a justifying parent; 0 excludes none.
-func sweepImpliedClosureTx(tx *sql.Tx, imageID int64, closure []int64, excludeParent int64) (int, error) {
+func sweepImpliedClosureTx(tx *sql.Tx, fileID int64, closure []int64, excludeParent int64) (int, error) {
 	removed := 0
 	for {
 		dropped := false
 		for _, impID := range closure {
 			var rowImplied int
 			err := tx.QueryRow(
-				`SELECT is_implied FROM image_tags WHERE image_id = ? AND tag_id = ?`, imageID, impID,
+				`SELECT is_implied FROM image_tags WHERE file_id = ? AND tag_id = ?`, fileID, impID,
 			).Scan(&rowImplied)
 			if err == sql.ErrNoRows {
 				continue
@@ -585,7 +585,7 @@ func sweepImpliedClosureTx(tx *sql.Tx, imageID int64, closure []int64, excludePa
 			if rowImplied != 1 {
 				continue
 			}
-			stillImplied, err := implicationParentsOnImageExcluding(tx, imageID, impID, excludeParent)
+			stillImplied, err := implicationParentsOnImageExcluding(tx, fileID, impID, excludeParent)
 			if err != nil {
 				return removed, err
 			}
@@ -593,11 +593,11 @@ func sweepImpliedClosureTx(tx *sql.Tx, imageID int64, closure []int64, excludePa
 				continue
 			}
 			if _, err := tx.Exec(
-				`DELETE FROM image_tags WHERE image_id = ? AND tag_id = ?`, imageID, impID,
+				`DELETE FROM image_tags WHERE file_id = ? AND tag_id = ?`, fileID, impID,
 			); err != nil {
 				return removed, err
 			}
-			if err := dropTagUsageTx(tx, impID, imageID); err != nil {
+			if err := dropTagUsageTx(tx, impID, fileID); err != nil {
 				return removed, err
 			}
 			removed++
@@ -610,27 +610,27 @@ func sweepImpliedClosureTx(tx *sql.Tx, imageID int64, closure []int64, excludePa
 }
 
 // andWhere is raw SQL starting with AND.
-func (s *Service) removeMatchingTx(imageID int64, andWhere string, args ...any) (int, error) {
+func (s *Service) removeMatchingTx(fileID int64, andWhere string, args ...any) (int, error) {
 	return writeTx(s, func(tx *sql.Tx) (int, error) {
 		tagIDs, err := db.QueryIDs(tx,
-			`SELECT tag_id FROM image_tags WHERE image_id = ? `+andWhere,
-			append([]any{imageID}, args...)...)
+			`SELECT tag_id FROM image_tags WHERE file_id = ? `+andWhere,
+			append([]any{fileID}, args...)...)
 		if err != nil {
 			return 0, err
 		}
-		return removeTagIDsFromImageTx(tx, imageID, tagIDs)
+		return removeTagIDsFromImageTx(tx, fileID, tagIDs)
 	})
 }
 
-func (s *Service) RemoveUserTagsFromImage(imageID int64) (int, error) {
-	return s.removeMatchingTx(imageID, userRowsPred)
+func (s *Service) RemoveUserTagsFromImage(fileID int64) (int, error) {
+	return s.removeMatchingTx(fileID, userRowsPred)
 }
 
-func (s *Service) RemoveStaleTagsFromImage(imageID int64) (int, error) {
-	return s.removeMatchingTx(imageID, staleRowsPred)
+func (s *Service) RemoveStaleTagsFromImage(fileID int64) (int, error) {
+	return s.removeMatchingTx(fileID, staleRowsPred)
 }
 
-func (s *Service) RemoveSourceTagsFromImage(imageID int64, sources []string, stale string) (int, error) {
+func (s *Service) RemoveSourceTagsFromImage(fileID int64, sources []string, stale string) (int, error) {
 	if len(sources) == 0 {
 		return 0, nil
 	}
@@ -642,12 +642,12 @@ func (s *Service) RemoveSourceTagsFromImage(imageID int64, sources []string, sta
 	case "0":
 		where += ` AND stale = 0`
 	}
-	return s.removeMatchingTx(imageID, where, args...)
+	return s.removeMatchingTx(fileID, where, args...)
 }
 
 // Implied rows go with their parent, which may sit in another category.
-func (s *Service) RemoveCategoryTagsFromImage(imageID int64, category string) (int, error) {
-	return s.removeMatchingTx(imageID,
+func (s *Service) RemoveCategoryTagsFromImage(fileID int64, category string) (int, error) {
+	return s.removeMatchingTx(fileID,
 		`AND is_implied = 0 AND tag_id IN (
 		   SELECT t.id FROM tags t
 		   JOIN tag_categories tc ON tc.id = t.category_id
@@ -656,20 +656,20 @@ func (s *Service) RemoveCategoryTagsFromImage(imageID int64, category string) (i
 
 // DropSourceFromImageTags withdraws one source's claim: a tag another
 // source also vouches for stays on the image.
-func (s *Service) DropSourceFromImageTags(imageID int64, source string, tagIDs []int64) (covered, removed int, err error) {
+func (s *Service) DropSourceFromImageTags(fileID int64, source string, tagIDs []int64) (covered, removed int, err error) {
 	err = s.inWriteTx(func(tx *sql.Tx) error {
 		// Rows with no ledger entry count under their own tagger_name, as
 		// the by-source view lists them.
 		claim := `SELECT tag_id FROM (
 		            SELECT tag_id FROM image_tag_sources
-		             WHERE image_id = ? AND source = ?
+		             WHERE file_id = ? AND source = ?
 		            UNION
 		            SELECT it.tag_id FROM image_tags it
-		             WHERE it.image_id = ? AND it.is_implied = 0
+		             WHERE it.file_id = ? AND it.is_implied = 0
 		               AND COALESCE(NULLIF(it.tagger_name, ''), 'user') = ?
 		               AND NOT EXISTS (SELECT 1 FROM image_tag_sources s
-		                                WHERE s.image_id = it.image_id AND s.tag_id = it.tag_id))`
-		args := []any{imageID, source, imageID, source}
+		                                WHERE s.file_id = it.file_id AND s.tag_id = it.tag_id))`
+		args := []any{fileID, source, fileID, source}
 		if len(tagIDs) > 0 {
 			placeholders, ids := db.InPlaceholders(tagIDs)
 			claim += ` WHERE tag_id IN (` + placeholders + `)`
@@ -686,52 +686,52 @@ func (s *Service) DropSourceFromImageTags(imageID int64, source string, tagIDs [
 		placeholders, ids := db.InPlaceholders(claimed)
 		if _, err := tx.Exec(
 			`DELETE FROM image_tag_sources
-			  WHERE image_id = ? AND source = ? AND tag_id IN (`+placeholders+`)`,
-			append([]any{imageID, source}, ids...)...); err != nil {
+			  WHERE file_id = ? AND source = ? AND tag_id IN (`+placeholders+`)`,
+			append([]any{fileID, source}, ids...)...); err != nil {
 			return err
 		}
 		orphaned, err := db.QueryIDs(tx,
 			`SELECT it.tag_id FROM image_tags it
-			  WHERE it.image_id = ? AND it.is_implied = 0 AND it.tag_id IN (`+placeholders+`)
+			  WHERE it.file_id = ? AND it.is_implied = 0 AND it.tag_id IN (`+placeholders+`)
 			    AND NOT EXISTS (SELECT 1 FROM image_tag_sources s
-			                     WHERE s.image_id = it.image_id AND s.tag_id = it.tag_id)`,
-			append([]any{imageID}, ids...)...)
+			                     WHERE s.file_id = it.file_id AND s.tag_id = it.tag_id)`,
+			append([]any{fileID}, ids...)...)
 		if err != nil {
 			return err
 		}
-		removed, err = removeTagIDsFromImageTx(tx, imageID, orphaned)
+		removed, err = removeTagIDsFromImageTx(tx, fileID, orphaned)
 		return err
 	})
 	return covered, removed, err
 }
 
-func (s *Service) RemoveAutoTagsFromImage(imageID int64, taggerNames []string) (int, error) {
+func (s *Service) RemoveAutoTagsFromImage(fileID int64, taggerNames []string) (int, error) {
 	if len(taggerNames) == 0 {
-		return s.removeMatchingTx(imageID, autoRowsPred)
+		return s.removeMatchingTx(fileID, autoRowsPred)
 	}
 	placeholders, args := db.InPlaceholders(taggerNames)
-	return s.removeMatchingTx(imageID, autoRowsPred+` AND tagger_name IN (`+placeholders+`)`, args...)
+	return s.removeMatchingTx(fileID, autoRowsPred+` AND tagger_name IN (`+placeholders+`)`, args...)
 }
 
 // Loops because a dropped row can be the only justification for another.
 // A non-empty tagIDs limits the sweep to those implied tags.
-func pruneOrphanedImpliedTx(tx *sql.Tx, imageIDs, tagIDs []int64) (int, error) {
-	placeholders, args := db.InPlaceholders(imageIDs)
+func pruneOrphanedImpliedTx(tx *sql.Tx, fileIDs, tagIDs []int64) (int, error) {
+	placeholders, args := db.InPlaceholders(fileIDs)
 	scope := ""
 	if len(tagIDs) > 0 {
 		tagPlaceholders, tagArgs := db.InPlaceholders(tagIDs)
 		scope = ` AND it.tag_id IN (` + tagPlaceholders + `)`
 		args = append(args, tagArgs...)
 	}
-	type orphan struct{ imageID, tagID int64 }
+	type orphan struct{ fileID, tagID int64 }
 	removed := 0
 	for {
 		orphans, err := db.QueryAll(tx, db.ScanRow(func(o *orphan) []any {
-			return []any{&o.imageID, &o.tagID}
-		}), `SELECT it.image_id, it.tag_id FROM image_tags it
-			 WHERE it.is_implied = 1 AND it.image_id IN (`+placeholders+`)`+scope+`
+			return []any{&o.fileID, &o.tagID}
+		}), `SELECT it.file_id, it.tag_id FROM image_tags it
+			 WHERE it.is_implied = 1 AND it.file_id IN (`+placeholders+`)`+scope+`
 			   AND NOT EXISTS (SELECT 1 FROM tag_implications ti
-			                   JOIN image_tags p ON p.image_id = it.image_id AND p.tag_id = ti.parent_tag_id
+			                   JOIN image_tags p ON p.file_id = it.file_id AND p.tag_id = ti.parent_tag_id
 			                   WHERE ti.implied_tag_id = it.tag_id)`, args...)
 		if err != nil {
 			return removed, err
@@ -741,11 +741,11 @@ func pruneOrphanedImpliedTx(tx *sql.Tx, imageIDs, tagIDs []int64) (int, error) {
 		}
 		for _, o := range orphans {
 			if _, err := tx.Exec(
-				`DELETE FROM image_tags WHERE image_id = ? AND tag_id = ?`, o.imageID, o.tagID,
+				`DELETE FROM image_tags WHERE file_id = ? AND tag_id = ?`, o.fileID, o.tagID,
 			); err != nil {
 				return removed, err
 			}
-			if err := dropTagUsageTx(tx, o.tagID, o.imageID); err != nil {
+			if err := dropTagUsageTx(tx, o.tagID, o.fileID); err != nil {
 				return removed, err
 			}
 			removed++
@@ -753,21 +753,21 @@ func pruneOrphanedImpliedTx(tx *sql.Tx, imageIDs, tagIDs []int64) (int, error) {
 	}
 }
 
-func (s *Service) RemoveAllTagsFromImage(imageID int64) error {
-	return s.inWriteTx(func(tx *sql.Tx) error { return removeAllTagsFromImageTx(tx, imageID) })
+func (s *Service) RemoveAllTagsFromImage(fileID int64) error {
+	return s.inWriteTx(func(tx *sql.Tx) error { return removeAllTagsFromImageTx(tx, fileID) })
 }
 
-func removeAllTagsFromImageTx(tx *sql.Tx, imageID int64) error {
+func removeAllTagsFromImageTx(tx *sql.Tx, fileID int64) error {
 	var isMissing int
-	if err := tx.QueryRow(`SELECT is_missing FROM images WHERE id = ?`, imageID).Scan(&isMissing); err != nil && err != sql.ErrNoRows {
+	if err := tx.QueryRow(`SELECT is_missing FROM files WHERE id = ?`, fileID).Scan(&isMissing); err != nil && err != sql.ErrNoRows {
 		return err
 	}
 	if isMissing == 0 {
-		if err := ImagesVisibilityChangedTx(tx, []int64{imageID}, false); err != nil {
+		if err := ImagesVisibilityChangedTx(tx, []int64{fileID}, false); err != nil {
 			return err
 		}
 	}
-	_, err := tx.Exec(`DELETE FROM image_tags WHERE image_id = ?`, imageID)
+	_, err := tx.Exec(`DELETE FROM image_tags WHERE file_id = ?`, fileID)
 	return err
 }
 
@@ -777,7 +777,7 @@ const relatedGeneralTagsCap = 15
 
 // A manual add replaces the image's rating even with a lower one; an auto
 // add keeps the highest, as search resolves several.
-func pruneRatingsAfterAddTx(tx *sql.Tx, ratingCatID, imageID, tagID int64, isAuto bool) ([]string, error) {
+func pruneRatingsAfterAddTx(tx *sql.Tx, ratingCatID, fileID, tagID int64, isAuto bool) ([]string, error) {
 	if ratingCatID == 0 {
 		return nil, nil
 	}
@@ -789,9 +789,9 @@ func pruneRatingsAfterAddTx(tx *sql.Tx, ratingCatID, imageID, tagID int64, isAut
 		return nil, nil
 	}
 	if isAuto {
-		return nil, pruneLowerRatingsTx(tx, ratingCatID, imageID)
+		return nil, pruneLowerRatingsTx(tx, ratingCatID, fileID)
 	}
-	return pruneOtherRatingsTx(tx, ratingCatID, imageID, tagID)
+	return pruneOtherRatingsTx(tx, ratingCatID, fileID, tagID)
 }
 
 type ratingRow struct {
@@ -799,19 +799,19 @@ type ratingRow struct {
 	name  string
 }
 
-func ratingRowsOnImageTx(tx *sql.Tx, ratingCatID, imageID int64) ([]ratingRow, error) {
+func ratingRowsOnImageTx(tx *sql.Tx, ratingCatID, fileID int64) ([]ratingRow, error) {
 	return db.QueryAll(tx, db.ScanRow(func(r *ratingRow) []any {
 		return []any{&r.tagID, &r.name}
 	}), `SELECT it.tag_id, t.name FROM image_tags it
 		 JOIN tags t ON t.id = it.tag_id
-		 WHERE it.image_id = ? AND t.category_id = ? AND t.is_alias = 0`,
-		imageID, ratingCatID)
+		 WHERE it.file_id = ? AND t.category_id = ? AND t.is_alias = 0`,
+		fileID, ratingCatID)
 }
 
 // pruneLowerRatingsTx keeps the highest rating; search's rating: fast
 // count assumes one per image.
-func pruneLowerRatingsTx(tx *sql.Tx, ratingCatID, imageID int64) error {
-	present, err := ratingRowsOnImageTx(tx, ratingCatID, imageID)
+func pruneLowerRatingsTx(tx *sql.Tx, ratingCatID, fileID int64) error {
+	present, err := ratingRowsOnImageTx(tx, ratingCatID, fileID)
 	if err != nil {
 		return fmt.Errorf("scan rating rows for prune: %w", err)
 	}
@@ -822,7 +822,7 @@ func pruneLowerRatingsTx(tx *sql.Tx, ratingCatID, imageID int64) error {
 	for _, r := range present {
 		bestRank = max(bestRank, contract.RatingRank(r.name))
 	}
-	_, err = pruneRatingsTx(tx, imageID, present, func(r ratingRow) bool {
+	_, err = pruneRatingsTx(tx, fileID, present, func(r ratingRow) bool {
 		return contract.RatingRank(r.name) >= bestRank
 	})
 	if err != nil {
@@ -831,13 +831,13 @@ func pruneLowerRatingsTx(tx *sql.Tx, ratingCatID, imageID int64) error {
 	return nil
 }
 
-func pruneRatingsTx(tx *sql.Tx, imageID int64, present []ratingRow, keep func(ratingRow) bool) ([]string, error) {
+func pruneRatingsTx(tx *sql.Tx, fileID int64, present []ratingRow, keep func(ratingRow) bool) ([]string, error) {
 	var displaced []string
 	for _, r := range present {
 		if keep(r) {
 			continue
 		}
-		if _, err := removeTagFromImageTx(tx, imageID, r.tagID); err != nil {
+		if _, err := removeTagFromImageTx(tx, fileID, r.tagID); err != nil {
 			return displaced, fmt.Errorf("remove rating %d: %w", r.tagID, err)
 		}
 		displaced = append(displaced, r.name)
@@ -845,12 +845,12 @@ func pruneRatingsTx(tx *sql.Tx, imageID int64, present []ratingRow, keep func(ra
 	return displaced, nil
 }
 
-func pruneOtherRatingsTx(tx *sql.Tx, ratingCatID, imageID, keepTagID int64) ([]string, error) {
-	present, err := ratingRowsOnImageTx(tx, ratingCatID, imageID)
+func pruneOtherRatingsTx(tx *sql.Tx, ratingCatID, fileID, keepTagID int64) ([]string, error) {
+	present, err := ratingRowsOnImageTx(tx, ratingCatID, fileID)
 	if err != nil {
 		return nil, fmt.Errorf("scan rating rows for overwrite: %w", err)
 	}
-	displaced, err := pruneRatingsTx(tx, imageID, present, func(r ratingRow) bool {
+	displaced, err := pruneRatingsTx(tx, fileID, present, func(r ratingRow) bool {
 		return r.tagID == keepTagID
 	})
 	if err != nil {

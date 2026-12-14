@@ -20,7 +20,7 @@ func (s *Server) removeNonBookRows(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.Exec(
-		`DELETE FROM images WHERE file_type NOT IN ('epub','pdf','fb2','html','ghost')`,
+		`DELETE FROM files WHERE file_type NOT IN ('epub','pdf','fb2','html','ghost')`,
 	)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

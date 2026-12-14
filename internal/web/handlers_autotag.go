@@ -21,17 +21,17 @@ import (
 	"bookbooru/internal/tagger"
 )
 
-// A non-zero imageID settles the run as that one image's.
-func (s *Server) spawnAutoTagJob(ids []int64, selected []tagger.TaggerStatus, imageID int64, only []string) {
+// A non-zero fileID settles the run as that one image's.
+func (s *Server) spawnAutoTagJob(ids []int64, selected []tagger.TaggerStatus, fileID int64, only []string) {
 	cfg := s.cfgSnapshot()
 	cx := s.active()
 	peak := autotagMemoryMark()
 	go func() {
 		ctx := s.jobs.Context()
 		res, err := tagger.RunOn(ctx, cx.Handle, cfg, ids, selected, only, s.jobs)
-		if imageID != 0 {
-			if finished, _ := tagger.SettleImage(ctx, s.jobs, imageID, res.Skipped, err); finished {
-				peak(fmt.Sprintf("image #%d", imageID))
+		if fileID != 0 {
+			if finished, _ := tagger.SettleImage(ctx, s.jobs, fileID, res.Skipped, err); finished {
+				peak(fmt.Sprintf("image #%d", fileID))
 			}
 			return
 		}

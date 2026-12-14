@@ -24,14 +24,14 @@ func (b *whereBuilder) buildSimilarFilter(e FilterExpr) string {
 	placeholders, idArgs := db.InPlaceholders(seed.TagIDs)
 	b.args = append(b.args, idArgs...)
 	b.args = append(b.args, seedID)
-	member := "i.id IN (SELECT it.image_id FROM image_tags it" +
-		" WHERE it.tag_id IN (" + placeholders + ") AND it.image_id != ?"
+	member := "i.id IN (SELECT it.file_id FROM image_tags it" +
+		" WHERE it.tag_id IN (" + placeholders + ") AND it.file_id != ?"
 	if threshold < 0 {
 		return member + ")"
 	}
 	// Only rows sharing enough tags to reach the threshold get scored.
 	if need := seed.MinShared(threshold); need > 1 {
-		member += " GROUP BY it.image_id HAVING count(*) >= ?"
+		member += " GROUP BY it.file_id HAVING count(*) >= ?"
 		b.args = append(b.args, need)
 	}
 	member += ")"
@@ -152,7 +152,7 @@ func fanSimilarityIDs(ctx context.Context, src Source, seed tags.OverlapSeed, or
 		return fetchSortedMatchIDs(ctx, database, "", where, args, orderClause, orderArgs, adjacencyCacheMaxIDs)
 	}
 	ids, err := db.QueryIDsContext(ctx, database.Read,
-		"SELECT i.id FROM images i WHERE "+where+" LIMIT ?",
+		"SELECT i.id FROM files i WHERE "+where+" LIMIT ?",
 		append(slices.Clone(args), adjacencyCacheMaxIDs)...)
 	if err != nil || len(ids) == 0 {
 		return nil
@@ -192,8 +192,8 @@ func fanSimilarityIDs(ctx context.Context, src Source, seed tags.OverlapSeed, or
 func sharedTagCounts(ctx context.Context, database *db.DB, seed tags.OverlapSeed) (map[int64]int32, error) {
 	placeholders, args := db.InPlaceholders(seed.TagIDs)
 	rows, err := database.Read.QueryContext(ctx,
-		"SELECT it.image_id, count(*) FROM image_tags it WHERE it.tag_id IN ("+
-			placeholders+") GROUP BY it.image_id", args...)
+		"SELECT it.file_id, count(*) FROM image_tags it WHERE it.tag_id IN ("+
+			placeholders+") GROUP BY it.file_id", args...)
 	if err != nil {
 		return nil, err
 	}

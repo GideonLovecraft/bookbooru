@@ -30,7 +30,7 @@ func (s *Server) applyDestination() (n gallery.Naming, folder, name string) {
 // aside; limit < 0 is all of them.
 func (s *Server) applyDestinationIDs(limit int) ([]int64, error) {
 	rows, err := s.db().Read.Query(
-		`SELECT id, canonical_path FROM images WHERE is_missing = 0 ORDER BY id LIMIT ?`, limit)
+		`SELECT id, canonical_path FROM files WHERE is_missing = 0 ORDER BY id LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}

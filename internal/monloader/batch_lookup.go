@@ -64,7 +64,7 @@ func (l *Link) BatchLookup(ctx context.Context, cx *library.Gallery, opts BatchL
 			}
 			var canonPath, sha, storedMD5 string
 			if err := cx.DB.Read.QueryRow(
-				`SELECT canonical_path, sha256, md5 FROM images WHERE id = ?`, id,
+				`SELECT canonical_path, sha256, md5 FROM files WHERE id = ?`, id,
 			).Scan(&canonPath, &sha, &storedMD5); err != nil {
 				continue
 			}
@@ -151,7 +151,7 @@ func unsourcedOnly(cx *library.Gallery, ids []int64) []int64 {
 		chunk := ids[start:min(start+500, len(ids))]
 		placeholders, args := db.InPlaceholders(chunk)
 		found, err := db.QueryIDs(cx.DB.Read,
-			`SELECT i.id FROM images i WHERE i.id IN (`+placeholders+`) AND NOT `+lookup.SourcedClause,
+			`SELECT i.id FROM files i WHERE i.id IN (`+placeholders+`) AND NOT `+lookup.SourcedClause,
 			args...)
 		if err != nil {
 			logx.Warnf("batch lookup scope narrowing: %v", err)
@@ -168,15 +168,15 @@ func (l *Link) batchPTRLookup(ctx context.Context, cx *library.Gallery, ids []in
 		chunk := ids[start:min(start+contract.MaxPTRHashes, len(ids))]
 		placeholders, args := db.InPlaceholders(chunk)
 		hashes, err := db.QueryAll(cx.DB.Read, db.ScanRow(func(v *contract.PTRLookupImage) []any {
-			return []any{&v.ImageID, &v.SHA256}
-		}), `SELECT id, sha256 FROM images WHERE id IN (`+placeholders+`)`, args...)
+			return []any{&v.FileID, &v.SHA256}
+		}), `SELECT id, sha256 FROM files WHERE id IN (`+placeholders+`)`, args...)
 		if err != nil {
 			return matched, err
 		}
 		byHash := make(map[string]int64, len(hashes))
 		images := make([]contract.PTRLookupImage, 0, len(hashes))
 		for _, h := range hashes {
-			byHash[h.SHA256] = h.ImageID
+			byHash[h.SHA256] = h.FileID
 			images = append(images, h)
 		}
 		if len(images) == 0 {
@@ -199,7 +199,7 @@ func (l *Link) enqueueSourceFetches(ctx context.Context, cx *library.Gallery, id
 	// All or nothing: queueing what a partial read reached would go unreported.
 	origins, err := db.QueryAll(cx.DB.Read, db.ScanRow(func(o *origin) []any {
 		return []any{&o.site, &o.url}
-	}), `SELECT site, url FROM image_sources WHERE image_id = ? ORDER BY rowid`, id)
+	}), `SELECT site, url FROM image_sources WHERE file_id = ? ORDER BY rowid`, id)
 	if err != nil {
 		logx.Warnf("source fetch origins for image %d: %v", id, err)
 		return 0, nil

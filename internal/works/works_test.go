@@ -31,7 +31,7 @@ func newTestDB(t *testing.T) *db.DB {
 func addBook(t *testing.T, database *db.DB, fileType, title, author, language string) int64 {
 	t.Helper()
 	res, err := database.Write.Exec(
-		`INSERT INTO images (sha256, canonical_path, folder_path, file_type, file_size, is_inbox, is_ghost, origin)
+		`INSERT INTO files (sha256, canonical_path, folder_path, file_type, file_size, is_inbox, is_ghost, origin)
 		 VALUES (?, ?, '', ?, 10, 0, 0, 'test')`,
 		fmt.Sprintf("sha-%s-%s-%d", title, fileType, testSHA.Add(1)),
 		filepath.Join("gallery", title+"."+fileType), fileType)
@@ -40,14 +40,14 @@ func addBook(t *testing.T, database *db.DB, fileType, title, author, language st
 	}
 	id, _ := res.LastInsertId()
 	if _, err := database.Write.Exec(
-		`INSERT INTO book_metadata (image_id, title, author, language, year) VALUES (?, ?, ?, ?, '2020')`,
+		`INSERT INTO book_metadata (file_id, title, author, language, year) VALUES (?, ?, ?, ?, '2020')`,
 		id, title, author, language); err != nil {
 		t.Fatal(err)
 	}
 	return id
 }
 
-func addTag(t *testing.T, database *db.DB, imageID int64, name string) int64 {
+func addTag(t *testing.T, database *db.DB, fileID int64, name string) int64 {
 	t.Helper()
 	var tagID int64
 	err := database.Write.QueryRow(
@@ -57,7 +57,7 @@ func addTag(t *testing.T, database *db.DB, imageID int64, name string) int64 {
 		t.Fatal(err)
 	}
 	if _, err := database.Write.Exec(
-		`INSERT OR IGNORE INTO image_tags (image_id, tag_id, tagger_name) VALUES (?, ?, 'test')`, imageID, tagID); err != nil {
+		`INSERT OR IGNORE INTO image_tags (file_id, tag_id, tagger_name) VALUES (?, ?, 'test')`, fileID, tagID); err != nil {
 		t.Fatal(err)
 	}
 	return tagID
@@ -89,14 +89,14 @@ func TestMergeSameLanguageAndBilingual(t *testing.T) {
 
 	tagA := addTag(t, database, ru1, "fantasy")
 	tagB := addTag(t, database, ru2, "adventure")
-	if _, err := database.Write.Exec(`INSERT INTO image_collections (image_id, name) VALUES (?, 'shelf1')`, ru2); err != nil {
+	if _, err := database.Write.Exec(`INSERT INTO image_collections (file_id, name) VALUES (?, 'shelf1')`, ru2); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := database.Write.Exec(`INSERT INTO book_reviews (image_id, body) VALUES (?, 'good')`, ru2); err != nil {
+	if _, err := database.Write.Exec(`INSERT INTO book_reviews (file_id, body) VALUES (?, 'good')`, ru2); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := database.Write.Exec(
-		`INSERT INTO book_progress (image_id, locator_type, locator, percent) VALUES (?, 'cfi', 'x', 0.25)`, ru2); err != nil {
+		`INSERT INTO book_progress (file_id, locator_type, locator, percent) VALUES (?, 'cfi', 'x', 0.25)`, ru2); err != nil {
 		t.Fatal(err)
 	}
 
@@ -138,23 +138,23 @@ func TestMergeSameLanguageAndBilingual(t *testing.T) {
 	// tags union on the target primary, source cleared
 	for _, tagID := range []int64{tagA, tagB} {
 		var n int
-		if err := database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ? AND tag_id = ?`, ru1, tagID).Scan(&n); err != nil || n != 1 {
+		if err := database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ? AND tag_id = ?`, ru1, tagID).Scan(&n); err != nil || n != 1 {
 			t.Fatalf("target missing tag %d: n=%d err=%v", tagID, n, err)
 		}
 	}
 	var srcTags int
-	if err := database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id IN (?, ?)`, ru2, en).Scan(&srcTags); err != nil || srcTags != 0 {
+	if err := database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id IN (?, ?)`, ru2, en).Scan(&srcTags); err != nil || srcTags != 0 {
 		t.Fatalf("source tags remain: %d err=%v", srcTags, err)
 	}
 	var shelves, reviews int
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_collections WHERE image_id = ? AND name = 'shelf1'`, ru1).Scan(&shelves)
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM book_reviews WHERE image_id = ?`, ru1).Scan(&reviews)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_collections WHERE file_id = ? AND name = 'shelf1'`, ru1).Scan(&shelves)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM book_reviews WHERE file_id = ?`, ru1).Scan(&reviews)
 	if shelves != 1 || reviews != 1 {
 		t.Fatalf("attachments shelves=%d reviews=%d", shelves, reviews)
 	}
 	// progress stays with the file and the edition summary exists
 	var pct float64
-	if err := database.Read.QueryRow(`SELECT percent FROM book_progress WHERE image_id = ?`, ru2).Scan(&pct); err != nil || pct != 0.25 {
+	if err := database.Read.QueryRow(`SELECT percent FROM book_progress WHERE file_id = ?`, ru2).Scan(&pct); err != nil || pct != 0.25 {
 		t.Fatalf("file progress = %v err=%v", pct, err)
 	}
 	var ep int
@@ -181,11 +181,11 @@ func TestSetPrimaryMovesMetadataAndTags(t *testing.T) {
 		t.Fatalf("primary = %d", wk.PrimaryFileID)
 	}
 	var title string
-	if err := database.Read.QueryRow(`SELECT title FROM book_metadata WHERE image_id = ?`, b).Scan(&title); err != nil || title != "Book A" {
+	if err := database.Read.QueryRow(`SELECT title FROM book_metadata WHERE file_id = ?`, b).Scan(&title); err != nil || title != "Book A" {
 		t.Fatalf("metadata not carried: %q err=%v", title, err)
 	}
 	var n int
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ? AND tag_id = ?`, b, tag).Scan(&n)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ? AND tag_id = ?`, b, tag).Scan(&n)
 	if n != 1 {
 		t.Fatalf("tag not carried: %d", n)
 	}
@@ -213,12 +213,12 @@ func TestPrepareRemovePromotesAndCarries(t *testing.T) {
 		t.Fatalf("primary = %d", wk.PrimaryFileID)
 	}
 	var n int
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ? AND tag_id = ?`, b, tag).Scan(&n)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ? AND tag_id = ?`, b, tag).Scan(&n)
 	if n != 1 {
 		t.Fatalf("tag not carried: %d", n)
 	}
 	var title string
-	if err := database.Read.QueryRow(`SELECT title FROM book_metadata WHERE image_id = ?`, b).Scan(&title); err != nil || title != "Book A" {
+	if err := database.Read.QueryRow(`SELECT title FROM book_metadata WHERE file_id = ?`, b).Scan(&title); err != nil || title != "Book A" {
 		t.Fatalf("metadata not carried: %q err=%v", title, err)
 	}
 }
@@ -252,8 +252,8 @@ func TestDetachFileAndEdition(t *testing.T) {
 		t.Fatalf("detached edition = %+v", nw.Editions)
 	}
 	var tags, oldTags int
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ?`, ru2).Scan(&tags)
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ?`, ru1).Scan(&oldTags)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ?`, ru2).Scan(&tags)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ?`, ru1).Scan(&oldTags)
 	if tags == 0 || oldTags == 0 {
 		t.Fatalf("detach must copy tags: new=%d old=%d", tags, oldTags)
 	}
@@ -278,7 +278,7 @@ func TestDetachFileAndEdition(t *testing.T) {
 		t.Fatalf("english work = %+v", enWork)
 	}
 	var title string
-	_ = database.Read.QueryRow(`SELECT title FROM book_metadata WHERE image_id = ?`, en).Scan(&title)
+	_ = database.Read.QueryRow(`SELECT title FROM book_metadata WHERE file_id = ?`, en).Scan(&title)
 	if title != "English Book" {
 		t.Fatalf("english work title = %q", title)
 	}

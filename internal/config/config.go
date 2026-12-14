@@ -123,12 +123,12 @@ const (
 )
 
 const (
-	PluginVarImageID = "{image_id}"
+	PluginVarFileID  = "{image_id}"
 	PluginVarGallery = "{gallery}"
 	PluginVarBackURL = "{back_url}"
 )
 
-var PluginVars = []string{PluginVarImageID, PluginVarGallery, PluginVarBackURL}
+var PluginVars = []string{PluginVarFileID, PluginVarGallery, PluginVarBackURL}
 
 var pluginVarRe = regexp.MustCompile(`\{[^}]*\}`)
 

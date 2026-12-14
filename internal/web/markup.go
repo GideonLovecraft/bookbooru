@@ -30,10 +30,10 @@ func (s *Server) resolveMarkup(refs markup.Refs) markup.Resolver {
 		}
 	}
 	if len(refs.Images) > 0 {
-		res.Images = gallery.ExistingImageIDs(s.db(), slices.Collect(maps.Keys(refs.Images)))
+		res.Images = gallery.ExistingFileIDs(s.db(), slices.Collect(maps.Keys(refs.Images)))
 	}
 	if len(refs.URLs) > 0 {
-		res.Links = gallery.ImageIDsBySourceURL(s.db(), slices.Collect(maps.Keys(refs.URLs)))
+		res.Links = gallery.FileIDsBySourceURL(s.db(), slices.Collect(maps.Keys(refs.URLs)))
 	}
 	return res
 }

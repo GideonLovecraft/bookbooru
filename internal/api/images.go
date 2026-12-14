@@ -47,7 +47,7 @@ func (h *Handler) enrichImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var canonPath, storedMD5 string
-	switch err := g.DB.Read.QueryRow(`SELECT canonical_path, md5 FROM images WHERE id = ?`, id).Scan(&canonPath, &storedMD5); {
+	switch err := g.DB.Read.QueryRow(`SELECT canonical_path, md5 FROM files WHERE id = ?`, id).Scan(&canonPath, &storedMD5); {
 	case errors.Is(err, sql.ErrNoRows):
 		contract.WriteError(w, http.StatusNotFound, "not_found", "image not found")
 		return
@@ -182,17 +182,17 @@ func (h *Handler) fetchStatusReport(w http.ResponseWriter, r *http.Request) {
 	contract.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-func recordLookupHit(g *library.Gallery, imageID int64, source string) {
+func recordLookupHit(g *library.Gallery, fileID int64, source string) {
 	backend := contract.LookupBooru
 	if strings.EqualFold(strings.TrimSpace(source), contract.SourcePTR) {
 		backend = contract.LookupPTR
 	}
-	if err := g.Edit(func(d *db.DB) error { return lookup.RecordInFlight(d, imageID, backend, lookup.ResultHit, time.Now()) }); err != nil {
-		logx.Warnf("api: lookup hit for image %d: %v", imageID, err)
+	if err := g.Edit(func(d *db.DB) error { return lookup.RecordInFlight(d, fileID, backend, lookup.ResultHit, time.Now()) }); err != nil {
+		logx.Warnf("api: lookup hit for image %d: %v", fileID, err)
 	}
 }
 
-func recordLookupTerminal(g *library.Gallery, imageID int64, kind, backend, state string) {
+func recordLookupTerminal(g *library.Gallery, fileID int64, kind, backend, state string) {
 	result, concluded := monloader.Outcome(state)
 	if !concluded || (kind != "" && kind != contract.KindLookup) {
 		return
@@ -205,13 +205,13 @@ func recordLookupTerminal(g *library.Gallery, imageID int64, kind, backend, stat
 	}
 	if err := g.Edit(func(d *db.DB) error {
 		for _, b := range backends {
-			if err := lookup.RecordInFlight(d, imageID, b, result, time.Now()); err != nil {
+			if err := lookup.RecordInFlight(d, fileID, b, result, time.Now()); err != nil {
 				return err
 			}
 		}
 		return nil
 	}); err != nil {
-		logx.Warnf("api: lookup outcome for image %d: %v", imageID, err)
+		logx.Warnf("api: lookup outcome for image %d: %v", fileID, err)
 	}
 }
 
@@ -224,7 +224,7 @@ func (h *Handler) replaceImageFile(w http.ResponseWriter, r *http.Request) {
 	var oldW, oldH *int
 	var oldSize int64
 	switch err := g.DB.Read.QueryRow(
-		`SELECT sha256, file_type, width, height, file_size, canonical_path FROM images WHERE id = ?`, id,
+		`SELECT sha256, file_type, width, height, file_size, canonical_path FROM files WHERE id = ?`, id,
 	).Scan(&curSHA, &fileType, &oldW, &oldH, &oldSize, &canonical); {
 	case errors.Is(err, sql.ErrNoRows):
 		contract.WriteError(w, http.StatusNotFound, "not_found", "image not found")
@@ -344,7 +344,7 @@ func (h *Handler) replaceImageFile(w http.ResponseWriter, r *http.Request) {
 	// Rerun whenever the staged digest moves, or the write fails on the
 	// UNIQUE constraint instead of this clean 409.
 	refuseHeldSHA := func() bool {
-		otherID, err := gallery.ImageIDBySHA(g.DB.Read, newSHA)
+		otherID, err := gallery.FileIDBySHA(g.DB.Read, newSHA)
 		if err != nil || otherID == id {
 			return false
 		}
@@ -412,7 +412,7 @@ func (h *Handler) replaceImageFile(w http.ResponseWriter, r *http.Request) {
 
 	var newW, newH *int
 	var newSize int64
-	_ = g.DB.Read.QueryRow(`SELECT width, height, file_size FROM images WHERE id = ?`, id).
+	_ = g.DB.Read.QueryRow(`SELECT width, height, file_size FROM files WHERE id = ?`, id).
 		Scan(&newW, &newH, &newSize)
 	msg := fmt.Sprintf("Replaced the file (%s -> %s, %d kB -> %d kB).",
 		dimsLabel(oldW, oldH), dimsLabel(newW, newH), (oldSize+512)/1024, (newSize+512)/1024)
@@ -497,40 +497,40 @@ func rescueJPEG(dir string, src io.Reader) (*os.File, string, error) {
 	return nil, "", err
 }
 
-func (h *Handler) buildImageResponse(g *library.Gallery, imageID int64) (*imageResponse, error) {
-	img, err := models.ScanImageRow(g.DB.Read.QueryRow(
-		`SELECT `+models.ImageRowColumns+` FROM images i WHERE i.id = ?`, imageID))
+func (h *Handler) buildImageResponse(g *library.Gallery, fileID int64) (*imageResponse, error) {
+	img, err := models.ScanFileRow(g.DB.Read.QueryRow(
+		`SELECT `+models.FileRowColumns+` FROM files i WHERE i.id = ?`, fileID))
 	if err != nil {
 		return nil, err
 	}
 
 	var aliases []string
-	if byID, err := loadAliasesForImages(g, []int64{imageID}); err != nil {
+	if byID, err := loadAliasesForImages(g, []int64{fileID}); err != nil {
 		logx.Warnf("buildImageResponse aliases: %v", err)
 	} else {
-		aliases = byID[imageID]
+		aliases = byID[fileID]
 	}
 	var tags []imageTagJSON
-	if byID, err := loadTagsForImages(g, []int64{imageID}); err != nil {
+	if byID, err := loadTagsForImages(g, []int64{fileID}); err != nil {
 		logx.Warnf("buildImageResponse tags: %v", err)
 	} else {
-		tags = byID[imageID]
+		tags = byID[fileID]
 	}
 
 	resp := makeImageResponse(g, img, tags, aliases)
-	if srcs, err := loadTagSourcesForImage(g, imageID); err != nil {
+	if srcs, err := loadTagSourcesForImage(g, fileID); err != nil {
 		logx.Warnf("buildImageResponse tag sources: %v", err)
 	} else {
 		resp.TagSources = srcs
 	}
-	if cols, err := gallery.CollectionsForImage(g.DB, imageID); err != nil {
+	if cols, err := gallery.CollectionsForImage(g.DB, fileID); err != nil {
 		logx.Warnf("buildImageResponse collections: %v", err)
 	} else {
 		for _, c := range cols {
 			resp.Collections = append(resp.Collections, collectionJSON{Name: c.Name, Order: c.Order})
 		}
 	}
-	if srcs, err := gallery.SourcesForImage(g.DB, imageID); err != nil {
+	if srcs, err := gallery.SourcesForImage(g.DB, fileID); err != nil {
 		logx.Warnf("buildImageResponse sources: %v", err)
 	} else {
 		for _, s := range srcs {
@@ -538,7 +538,7 @@ func (h *Handler) buildImageResponse(g *library.Gallery, imageID int64) (*imageR
 				CommentaryTranslated: s.CommentaryTranslated, Original: s.Original, Similarity: s.Similarity})
 		}
 	}
-	if anns, err := gallery.AnnotationsForImage(g.DB, imageID); err != nil {
+	if anns, err := gallery.AnnotationsForImage(g.DB, fileID); err != nil {
 		logx.Warnf("buildImageResponse annotations: %v", err)
 	} else {
 		for _, a := range anns {
@@ -549,21 +549,21 @@ func (h *Handler) buildImageResponse(g *library.Gallery, imageID int64) (*imageR
 			resp.Annotations = append(resp.Annotations, aj)
 		}
 	}
-	addLookupState(g, h.cfg().LookupBackends(g.Name), imageID, &resp)
+	addLookupState(g, h.cfg().LookupBackends(g.Name), fileID, &resp)
 	return &resp, nil
 }
 
 // The stored next_due_at outlives the phase, the gallery list, the opt-in
 // and the pairing, so it is served only while a run will keep it.
-func addLookupState(g *library.Gallery, scheduled []string, imageID int64, resp *imageResponse) {
-	st, err := lookup.StandingOf(g.DB, imageID)
+func addLookupState(g *library.Gallery, scheduled []string, fileID int64, resp *imageResponse) {
+	st, err := lookup.StandingOf(g.DB, fileID)
 	if err != nil {
 		logx.Warnf("buildImageResponse scheduled_lookup: %v", err)
 		return
 	}
 	resp.ScheduledLookup, resp.ScheduledLookupPTR = &st.Booru, &st.PTR
 	optedIn := map[string]bool{contract.LookupPTR: st.PTR, contract.LookupBooru: st.Booru}
-	rows, err := lookup.ForImage(g.DB, imageID)
+	rows, err := lookup.ForImage(g.DB, fileID)
 	if err != nil {
 		logx.Warnf("buildImageResponse lookup history: %v", err)
 		return
@@ -623,7 +623,7 @@ func (h *Handler) patchImage(w http.ResponseWriter, r *http.Request) {
 	setSrc := false
 	var srcSite, srcURL string
 	if body.Source != nil || body.URL != nil {
-		if err := g.DB.Read.QueryRow(`SELECT source, url FROM images WHERE id = ?`, id).Scan(&srcSite, &srcURL); serverError(w, err) {
+		if err := g.DB.Read.QueryRow(`SELECT source, url FROM files WHERE id = ?`, id).Scan(&srcSite, &srcURL); serverError(w, err) {
 			return
 		}
 		if body.Source != nil {
@@ -648,7 +648,7 @@ func (h *Handler) patchImage(w http.ResponseWriter, r *http.Request) {
 	if body.Collection != nil || body.CollectionOrder != nil {
 		var curSeries string
 		var curOrder sql.NullInt64
-		if err := g.DB.Read.QueryRow(`SELECT series, series_order FROM images WHERE id = ?`, id).Scan(&curSeries, &curOrder); serverError(w, err) {
+		if err := g.DB.Read.QueryRow(`SELECT series, series_order FROM files WHERE id = ?`, id).Scan(&curSeries, &curOrder); serverError(w, err) {
 			return
 		}
 		homeName = curSeries
@@ -986,7 +986,7 @@ func (h *Handler) createImage(w http.ResponseWriter, r *http.Request) {
 	if in.upload != nil {
 		landed, err = g.Land(r.Context(), in.destDir, in.uploadName, library.FromReader(in.upload), spec)
 	} else {
-		if err := g.DB.Read.QueryRow(`SELECT image_id FROM image_paths WHERE path = ?`, in.imgPath).Scan(&knownID); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		if err := g.DB.Read.QueryRow(`SELECT file_id FROM file_paths WHERE path = ?`, in.imgPath).Scan(&knownID); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			serverError(w, err)
 			return
 		}
@@ -1259,21 +1259,21 @@ func loadAliasesForImages(g *library.Gallery, ids []int64) (map[int64][]string, 
 		return out, nil
 	}
 	type aliasRow struct {
-		imageID int64
-		path    string
+		fileID int64
+		path   string
 	}
 	placeholders, args := db.InPlaceholders(ids)
-	rows, err := db.QueryAll(g.DB.Read, db.ScanRow(func(r *aliasRow) []any { return []any{&r.imageID, &r.path} }),
-		`SELECT image_id, path FROM image_paths
-		 WHERE is_canonical = 0 AND image_id IN (`+placeholders+`)
-		 ORDER BY image_id, id`,
+	rows, err := db.QueryAll(g.DB.Read, db.ScanRow(func(r *aliasRow) []any { return []any{&r.fileID, &r.path} }),
+		`SELECT file_id, path FROM file_paths
+		 WHERE is_canonical = 0 AND file_id IN (`+placeholders+`)
+		 ORDER BY file_id, id`,
 		args...,
 	)
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
-		out[r.imageID] = append(out[r.imageID], r.path)
+		out[r.fileID] = append(out[r.fileID], r.path)
 	}
 	return out, nil
 }
@@ -1284,37 +1284,37 @@ func loadTagsForImages(g *library.Gallery, ids []int64) (map[int64][]imageTagJSO
 		return out, nil
 	}
 	type tagRow struct {
-		imageID int64
+		fileID int64
 		imageTagJSON
 	}
 	placeholders, args := db.InPlaceholders(ids)
 	rows, err := db.QueryAll(g.DB.Read, db.ScanRow(func(r *tagRow) []any {
-		return []any{&r.imageID, &r.Name, &r.Category, &r.IsAuto, &r.Confidence, &r.TaggerName}
+		return []any{&r.fileID, &r.Name, &r.Category, &r.IsAuto, &r.Confidence, &r.TaggerName}
 	}), `
-		SELECT it.image_id, t.name, tc.name, it.is_auto, it.confidence, it.tagger_name
+		SELECT it.file_id, t.name, tc.name, it.is_auto, it.confidence, it.tagger_name
 		FROM image_tags it
 		JOIN tags t ON t.id = it.tag_id
 		JOIN tag_categories tc ON tc.id = t.category_id
-		WHERE it.image_id IN (`+placeholders+`)
-		ORDER BY it.image_id, tc.name, t.name`, args...)
+		WHERE it.file_id IN (`+placeholders+`)
+		ORDER BY it.file_id, tc.name, t.name`, args...)
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
-		out[r.imageID] = append(out[r.imageID], r.imageTagJSON)
+		out[r.fileID] = append(out[r.fileID], r.imageTagJSON)
 	}
 	return out, nil
 }
 
-func loadTagSourcesForImage(g *library.Gallery, imageID int64) (map[string][]string, error) {
+func loadTagSourcesForImage(g *library.Gallery, fileID int64) (map[string][]string, error) {
 	type sourceRow struct{ name, cat, source string }
 	rows, err := db.QueryAll(g.DB.Read, db.ScanRow(func(r *sourceRow) []any { return []any{&r.name, &r.cat, &r.source} }), `
 		SELECT t.name, tc.name, its.source
 		FROM image_tag_sources its
 		JOIN tags t ON t.id = its.tag_id
 		JOIN tag_categories tc ON tc.id = t.category_id
-		WHERE its.image_id = ?
-		ORDER BY t.name, its.created_at, its.source`, imageID)
+		WHERE its.file_id = ?
+		ORDER BY t.name, its.created_at, its.source`, fileID)
 	if err != nil {
 		return nil, err
 	}
@@ -1379,13 +1379,13 @@ func (h *Handler) writeImageTagsResponse(w http.ResponseWriter, g *library.Galle
 
 // Not the full image response: its provenance, collection and lookup
 // reads are freight here.
-func loadImageTagsJSON(g *library.Gallery, imageID int64) []imageTagJSON {
-	byID, err := loadTagsForImages(g, []int64{imageID})
+func loadImageTagsJSON(g *library.Gallery, fileID int64) []imageTagJSON {
+	byID, err := loadTagsForImages(g, []int64{fileID})
 	if err != nil {
 		logx.Warnf("image tags: %v", err)
 		return []imageTagJSON{}
 	}
-	if tags := byID[imageID]; tags != nil {
+	if tags := byID[fileID]; tags != nil {
 		return tags
 	}
 	return []imageTagJSON{}
@@ -1393,7 +1393,7 @@ func loadImageTagsJSON(g *library.Gallery, imageID int64) []imageTagJSON {
 
 func imageExists(g *library.Gallery, id int64) (bool, error) {
 	var n int
-	err := g.DB.Read.QueryRow(`SELECT 1 FROM images WHERE id = ?`, id).Scan(&n)
+	err := g.DB.Read.QueryRow(`SELECT 1 FROM files WHERE id = ?`, id).Scan(&n)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -1488,7 +1488,7 @@ var errTagAmbiguous = errors.New("exists on this image in multiple categories; u
 
 // A category-qualified miss falls through to the literal name, so a
 // general tag named like "artist:foo" stays removable.
-func (h *Handler) resolveImageTagID(g *library.Gallery, imageID int64, tagName string) (int64, error) {
+func (h *Handler) resolveImageTagID(g *library.Gallery, fileID int64, tagName string) (int64, error) {
 	tagName = strings.TrimSpace(tagName)
 	f, err := tags.SplitForm(g.DB, tagName)
 	if err != nil {
@@ -1502,7 +1502,7 @@ func (h *Handler) resolveImageTagID(g *library.Gallery, imageID int64, tagName s
 		if t != nil {
 			var carried bool
 			if err := g.DB.Read.QueryRow(
-				`SELECT EXISTS(SELECT 1 FROM image_tags WHERE image_id = ? AND tag_id = ?)`, imageID, t.ID,
+				`SELECT EXISTS(SELECT 1 FROM image_tags WHERE file_id = ? AND tag_id = ?)`, fileID, t.ID,
 			).Scan(&carried); err != nil {
 				return 0, err
 			}
@@ -1515,8 +1515,8 @@ func (h *Handler) resolveImageTagID(g *library.Gallery, imageID int64, tagName s
 	ids, err := db.QueryIDs(g.DB.Read,
 		`SELECT DISTINCT it.tag_id FROM tags t
 		 JOIN image_tags it ON it.tag_id = COALESCE(t.canonical_tag_id, t.id)
-		 WHERE it.image_id = ? AND t.name = ?`,
-		imageID, tags.NormalizeTagName(tagName),
+		 WHERE it.file_id = ? AND t.name = ?`,
+		fileID, tags.NormalizeTagName(tagName),
 	)
 	if err != nil {
 		return 0, fmt.Errorf("tag lookup failed: %w", err)

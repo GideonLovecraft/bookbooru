@@ -261,8 +261,8 @@ func (s *Server) renderTagList(w http.ResponseWriter, r *http.Request, id int64,
 		tagCount, _ = cx.TagCount()
 	}
 	var canonicalPath string
-	_ = s.db().Read.QueryRow(`SELECT canonical_path FROM images WHERE id = ?`, id).Scan(&canonicalPath)
-	extraPaths := extraImagePaths(loadImagePaths(r.Context(), s.db(), s.boundary(), id))
+	_ = s.db().Read.QueryRow(`SELECT canonical_path FROM files WHERE id = ?`, id).Scan(&canonicalPath)
+	extraPaths := extraFilePaths(loadFilePaths(r.Context(), s.db(), s.boundary(), id))
 	filename := ""
 	if canonicalPath != "" {
 		filename = filepath.Base(canonicalPath)
@@ -272,7 +272,7 @@ func (s *Server) renderTagList(w http.ResponseWriter, r *http.Request, id int64,
 		inputText = *input
 	}
 	s.renderTemplate(w, "partials/tag_list.html", map[string]any{
-		"ImageID":          id,
+		"FileID":           id,
 		"ImageTags":        imageTags,
 		"TagSidebar":       s.buildTagSidebar(id, tagMode, impliedMode, imageTags),
 		"SidebarTags":      true,
@@ -372,7 +372,7 @@ func (s *Server) removeUserTagsFromImageHandler(w http.ResponseWriter, r *http.R
 func (s *Server) removeAllTagsFromImageHandler(w http.ResponseWriter, r *http.Request) {
 	s.removeImageTagsHandler(w, r, func(id int64) (int, error) {
 		var n int
-		if err := s.db().Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ?`, id).Scan(&n); err != nil {
+		if err := s.db().Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ?`, id).Scan(&n); err != nil {
 			return 0, err
 		}
 		return n, s.tagSvc().RemoveAllTagsFromImage(id)
@@ -445,9 +445,9 @@ func (s *Server) removeTagFromImage(w http.ResponseWriter, r *http.Request) {
 		}
 		parents, err := db.QueryStrings(s.db().Read,
 			`SELECT p.name FROM tag_implications ti
-			 JOIN image_tags it ON it.image_id = ? AND it.tag_id = ti.parent_tag_id
+			 JOIN image_tags it ON it.file_id = ? AND it.tag_id = ti.parent_tag_id
 			 JOIN tags p ON p.id = ti.parent_tag_id
-			 WHERE ti.implied_tag_id = ? AND EXISTS (SELECT 1 FROM image_tags WHERE image_id = ? AND tag_id = ?)
+			 WHERE ti.implied_tag_id = ? AND EXISTS (SELECT 1 FROM image_tags WHERE file_id = ? AND tag_id = ?)
 			 ORDER BY p.name`, id, tagID, id, tagID)
 		if err != nil || len(parents) == 0 {
 			return "", err

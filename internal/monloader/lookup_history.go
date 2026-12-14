@@ -15,15 +15,15 @@ import (
 const lookupGrace = 6 * time.Hour
 
 // Only logs a history failure: the job is already queued on monloader.
-func (l *Link) EnqueueLookup(ctx context.Context, cx *library.Gallery, imageID int64, backend, md5, sha256 string, background, budgeted bool) error {
-	jobID, err := l.enqueueHashLookup(ctx, imageID, cx.Name, backend, md5, sha256, background, budgeted)
+func (l *Link) EnqueueLookup(ctx context.Context, cx *library.Gallery, fileID int64, backend, md5, sha256 string, background, budgeted bool) error {
+	jobID, err := l.enqueueHashLookup(ctx, fileID, cx.Name, backend, md5, sha256, background, budgeted)
 	if err != nil {
 		return err
 	}
 	if err := cx.Edit(func(d *db.DB) error {
-		return lookup.Enqueued(d, imageID, lookup.Backends(backend), jobID, time.Now())
+		return lookup.Enqueued(d, fileID, lookup.Backends(backend), jobID, time.Now())
 	}); err != nil {
-		logx.Warnf("lookup history for image %d: %v", imageID, err)
+		logx.Warnf("lookup history for image %d: %v", fileID, err)
 	}
 	return nil
 }
@@ -50,8 +50,8 @@ func (l *Link) reconcileLookups(ctx context.Context, cx *library.Gallery) (resol
 			inconclusive++
 			result = lookup.ResultError
 		}
-		if err := cx.Edit(func(d *db.DB) error { return lookup.Record(d, f.ImageID, f.Backend, result, 0, time.Now()) }); err != nil {
-			logx.Warnf("lookup reconcile %q image %d: %v", cx.Name, f.ImageID, err)
+		if err := cx.Edit(func(d *db.DB) error { return lookup.Record(d, f.FileID, f.Backend, result, 0, time.Now()) }); err != nil {
+			logx.Warnf("lookup reconcile %q image %d: %v", cx.Name, f.FileID, err)
 			continue
 		}
 		resolved++

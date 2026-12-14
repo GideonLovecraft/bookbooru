@@ -1,6 +1,6 @@
 {{define "partials/scheduled_lookup.html"}}
 {{$l := .Lookup}}
-{{$id := $l.ImageID}}
+{{$id := $l.FileID}}
 <div id="scheduled-lookup" class="scheduled-lookup">
   {{range $l.Backends}}
   {{$off := ""}}{{if or (not .ScheduleOn) .GalleryOff}}{{$off = " lookup-line-off"}}{{end}}

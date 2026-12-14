@@ -32,9 +32,9 @@ type SimilarityTag struct {
 }
 
 type SimilaritySeed struct {
-	ImageID int64
-	Tags    []SimilarityTag
-	Norm    float64
+	FileID int64
+	Tags   []SimilarityTag
+	Norm   float64
 }
 
 func (s SimilaritySeed) TagIDs() []int64 {
@@ -57,8 +57,8 @@ func SimilarityScore(shared, seedNorm, candNorm float64) float64 {
 
 // visibleCount is the gallery's count of visible images, the base of the
 // tag weights.
-func LoadSimilaritySeed(database *db.DB, imageID int64, visibleCount int) (SimilaritySeed, error) {
-	seed := SimilaritySeed{ImageID: imageID}
+func LoadSimilaritySeed(database *db.DB, fileID int64, visibleCount int) (SimilaritySeed, error) {
+	seed := SimilaritySeed{FileID: fileID}
 	visible := int64(visibleCount)
 	if visible <= 0 {
 		return seed, nil
@@ -68,9 +68,9 @@ func LoadSimilaritySeed(database *db.DB, imageID int64, visibleCount int) (Simil
 		   FROM image_tags it
 		   JOIN tags t ON t.id = it.tag_id
 		   JOIN tag_categories tc ON tc.id = t.category_id
-		  WHERE it.image_id = ? AND tc.name != 'meta'
+		  WHERE it.file_id = ? AND tc.name != 'meta'
 		  ORDER BY it.tag_id`,
-		imageID,
+		fileID,
 	)
 	if err != nil {
 		return seed, err
@@ -119,7 +119,7 @@ func LoadSimilarityCorpus(database *db.DB, minTagCount, visibleCount int) ([]Sim
 		return nil, err
 	}
 	rows, err := database.Read.Query(
-		`SELECT image_id, tag_id, is_implied FROM image_tags ORDER BY image_id, tag_id`)
+		`SELECT file_id, tag_id, is_implied FROM image_tags ORDER BY file_id, tag_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -133,17 +133,17 @@ func LoadSimilarityCorpus(database *db.DB, minTagCount, visibleCount int) ([]Sim
 	var current int64 = -1
 	keep := false
 	for rows.Next() {
-		var imageID, tagID int64
+		var fileID, tagID int64
 		var implied bool
-		if err := rows.Scan(&imageID, &tagID, &implied); err != nil {
+		if err := rows.Scan(&fileID, &tagID, &implied); err != nil {
 			return nil, err
 		}
-		if imageID != current {
-			current = imageID
-			cbz, ok := eligible[imageID]
+		if fileID != current {
+			current = fileID
+			cbz, ok := eligible[fileID]
 			keep = ok
 			if keep {
-				corpus = append(corpus, SimilarityCorpusImage{ID: imageID, CBZ: cbz})
+				corpus = append(corpus, SimilarityCorpusImage{ID: fileID, CBZ: cbz})
 				starts = append(starts, len(arena))
 			}
 		}
@@ -202,7 +202,7 @@ func loadTagWeights(database *db.DB, visible int64) (map[int64]SimilarityTag, in
 
 func loadScorableImages(database *db.DB, minTagCount int) (map[int64]bool, error) {
 	rows, err := database.Read.Query(
-		`SELECT id, file_type FROM images WHERE is_missing = 0 AND tag_count >= ?`, minTagCount)
+		`SELECT id, file_type FROM files WHERE is_missing = 0 AND tag_count >= ?`, minTagCount)
 	if err != nil {
 		return nil, err
 	}
@@ -220,15 +220,15 @@ func loadScorableImages(database *db.DB, minTagCount int) (map[int64]bool, error
 }
 
 type OverlapSeed struct {
-	ImageID  int64
+	FileID   int64
 	TagIDs   []int64
 	MaxUsage int64
 }
 
 // LoadOverlapSeed caps usage one short of the library: a tag every image
 // carries says nothing.
-func LoadOverlapSeed(database *db.DB, imageID int64, visibleCount int) (OverlapSeed, error) {
-	seed := OverlapSeed{ImageID: imageID}
+func LoadOverlapSeed(database *db.DB, fileID int64, visibleCount int) (OverlapSeed, error) {
+	seed := OverlapSeed{FileID: fileID}
 	seed.MaxUsage = min(int64(SimilarMaxTagUsage), int64(visibleCount)-1)
 	if seed.MaxUsage < 1 {
 		return seed, nil
@@ -238,9 +238,9 @@ func LoadOverlapSeed(database *db.DB, imageID int64, visibleCount int) (OverlapS
 		   FROM image_tags it
 		   JOIN tags t ON t.id = it.tag_id
 		   JOIN tag_categories tc ON tc.id = t.category_id
-		  WHERE it.image_id = ? AND tc.name != 'meta' AND t.usage_count <= ?
+		  WHERE it.file_id = ? AND tc.name != 'meta' AND t.usage_count <= ?
 		  ORDER BY it.tag_id`,
-		imageID, seed.MaxUsage)
+		fileID, seed.MaxUsage)
 	seed.TagIDs = ids
 	return seed, err
 }
@@ -281,7 +281,7 @@ func (s OverlapSeed) ScoreExpr(imageCol, alias string) (string, []any) {
 	placeholders, args := db.InPlaceholders(s.TagIDs)
 	expr := "(SELECT 2.0 * sum(CASE WHEN " + alias + ".tag_id IN (" + placeholders + ") THEN 1 ELSE 0 END)" +
 		" / (? + count(*))" + countedJoin(alias) +
-		" AND " + alias + ".image_id = " + imageCol + ")"
+		" AND " + alias + ".file_id = " + imageCol + ")"
 	return expr, append(args, len(s.TagIDs), s.MaxUsage)
 }
 
@@ -298,11 +298,11 @@ func OverlapPercentsAgainst(database *db.DB, seedID int64, ids []int64, visibleC
 	args := append(tagArgs, seed.MaxUsage)
 	args = append(args, idArgs...)
 	rows, err := database.Read.Query(
-		`SELECT it.image_id,
+		`SELECT it.file_id,
 		        sum(CASE WHEN it.tag_id IN (`+tagPlaceholders+`) THEN 1 ELSE 0 END),
 		        count(*)`+countedJoin("it")+`
-		    AND it.image_id IN (`+idPlaceholders+`)
-		  GROUP BY it.image_id`, args...)
+		    AND it.file_id IN (`+idPlaceholders+`)
+		  GROUP BY it.file_id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -356,7 +356,7 @@ func SharedTags(database *db.DB, a, b int64, limit, visibleCount int) ([]SharedT
 		   FROM image_tags it
 		   JOIN tags t ON t.id = it.tag_id
 		   LEFT JOIN tag_categories tc ON tc.id = t.category_id
-		  WHERE it.image_id = ? AND it.tag_id IN (`+placeholders+`)`,
+		  WHERE it.file_id = ? AND it.tag_id IN (`+placeholders+`)`,
 		append([]any{b}, args...)...)
 	if err != nil {
 		return nil, 0, err

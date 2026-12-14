@@ -20,7 +20,7 @@ func TestBootstrapDropsRetiredRelationStack(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := database.Write.Exec(
-		`INSERT INTO images (sha256, canonical_path, folder_path, file_type, file_size, origin)
+		`INSERT INTO files (sha256, canonical_path, folder_path, file_type, file_size, origin)
 		 VALUES ('old-sha', 'gallery/old.epub', '', 'epub', 10, 'ingest')`,
 	); err != nil {
 		t.Fatal(err)
@@ -31,19 +31,19 @@ func TestBootstrapDropsRetiredRelationStack(t *testing.T) {
 	setup := []string{
 		`CREATE TABLE potential_relation_pairs (a_image_id INTEGER, b_image_id INTEGER, max_rating_rank INTEGER, collection_hidden INTEGER)`,
 		`CREATE TABLE collection_find_relations (name TEXT)`,
-		`CREATE TABLE dup_group_members (image_id INTEGER PRIMARY KEY, group_id INTEGER)`,
-		`CREATE TABLE alt_group_members (image_id INTEGER PRIMARY KEY, group_id INTEGER)`,
+		`CREATE TABLE dup_group_members (file_id INTEGER PRIMARY KEY, group_id INTEGER)`,
+		`CREATE TABLE alt_group_members (file_id INTEGER PRIMARY KEY, group_id INTEGER)`,
 		`CREATE TABLE dup_groups (id INTEGER PRIMARY KEY, original_image_id INTEGER)`,
 		`CREATE TABLE alt_groups (id INTEGER PRIMARY KEY)`,
 		`CREATE TABLE version_edges (child_image_id INTEGER PRIMARY KEY, parent_image_id INTEGER)`,
 		`CREATE TABLE derivative_edges (derivative_image_id INTEGER, source_image_id INTEGER, PRIMARY KEY (derivative_image_id, source_image_id))`,
 		`CREATE TABLE not_related_pairs (a_image_id INTEGER, b_image_id INTEGER, PRIMARY KEY (a_image_id, b_image_id))`,
 		`CREATE TABLE relation_session (id INTEGER PRIMARY KEY)`,
-		`CREATE TRIGGER trg_images_pairs_rank_au AFTER UPDATE OF rating_rank ON images BEGIN
+		`CREATE TRIGGER trg_images_pairs_rank_au AFTER UPDATE OF rating_rank ON files BEGIN
 			UPDATE potential_relation_pairs SET max_rating_rank = NEW.rating_rank WHERE b_image_id = NEW.id;
 		END`,
 		`CREATE TRIGGER trg_image_collections_pairs_ai AFTER INSERT ON image_collections BEGIN
-			UPDATE potential_relation_pairs SET collection_hidden = 1 WHERE a_image_id = NEW.image_id;
+			UPDATE potential_relation_pairs SET collection_hidden = 1 WHERE a_image_id = NEW.file_id;
 		END`,
 		`PRAGMA user_version = 19`,
 	}
@@ -98,11 +98,11 @@ func TestBootstrapDropsRetiredRelationStack(t *testing.T) {
 
 	// A surviving-table trigger that referenced the retired tables must no
 	// longer break the writes it used to hook.
-	if _, err := database.Write.Exec(`UPDATE images SET rating_rank = rating_rank WHERE sha256 = 'old-sha'`); err != nil {
-		t.Fatalf("update images after drop: %v", err)
+	if _, err := database.Write.Exec(`UPDATE files SET rating_rank = rating_rank WHERE sha256 = 'old-sha'`); err != nil {
+		t.Fatalf("update files after drop: %v", err)
 	}
 	if _, err := database.Write.Exec(
-		`INSERT INTO image_collections (image_id, name) SELECT id, 'Shelf' FROM images WHERE sha256 = 'old-sha'`,
+		`INSERT INTO image_collections (file_id, name) SELECT id, 'Shelf' FROM files WHERE sha256 = 'old-sha'`,
 	); err != nil {
 		t.Fatalf("insert image_collections after drop: %v", err)
 	}

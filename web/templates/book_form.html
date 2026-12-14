@@ -7,7 +7,7 @@
 
 <div class="book-form-page">
   <div class="book-topbar">
-    <a href="{{if .Editing}}/books/{{.ImageID}}{{else}}/{{end}}" class="back-link">‹ {{if .Editing}}Book{{else}}Library{{end}}</a>
+    <a href="{{if .Editing}}/books/{{.FileID}}{{else}}/{{end}}" class="back-link">‹ {{if .Editing}}Book{{else}}Library{{end}}</a>
   </div>
 
   <h1 class="book-form-title">{{if .Editing}}Edit book{{else}}Add a missing book{{end}}</h1>
@@ -15,7 +15,7 @@
 
   {{if .Error}}<div class="flash flash-err">{{.Error}}</div>{{end}}
 
-  <form method="post" action="{{if .Editing}}/books/{{.ImageID}}/edit{{else}}/books{{end}}" class="book-form">
+  <form method="post" action="{{if .Editing}}/books/{{.FileID}}/edit{{else}}/books{{end}}" class="book-form">
     <div class="book-form-grid">
       <label>Title<input name="title" value="{{.Book.Title}}" required autofocus></label>
       <label>Author<input name="author" value="{{.Book.Author}}"></label>
@@ -61,7 +61,7 @@
 
     <div class="book-form-actions">
       <button type="submit" class="btn-primary">{{if .Editing}}Save changes{{else}}Create book{{end}}</button>
-      <a class="btn-secondary" href="{{if .Editing}}/books/{{.ImageID}}{{else}}/{{end}}">Cancel</a>
+      <a class="btn-secondary" href="{{if .Editing}}/books/{{.FileID}}{{else}}/{{end}}">Cancel</a>
     </div>
   </form>
 </div>

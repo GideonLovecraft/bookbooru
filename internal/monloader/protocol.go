@@ -90,21 +90,21 @@ func (l *Link) enqueue(ctx context.Context, path string, payload any, onConflict
 	return out.JobID, nil
 }
 
-func (l *Link) EnqueueMetadataFetch(ctx context.Context, imageID int64, gallery, url string) error {
+func (l *Link) EnqueueMetadataFetch(ctx context.Context, fileID int64, gallery, url string) error {
 	_, err := l.enqueue(ctx, "/api/v1/metadata",
-		contract.ImageJobRequest{ImageID: imageID, Gallery: gallery, URL: url}, nil)
+		contract.ImageJobRequest{FileID: fileID, Gallery: gallery, URL: url}, nil)
 	return err
 }
 
-func (l *Link) EnqueueReplace(ctx context.Context, imageID int64, gallery, url string) error {
+func (l *Link) EnqueueReplace(ctx context.Context, fileID int64, gallery, url string) error {
 	_, err := l.enqueue(ctx, "/api/v1/replace",
-		contract.ImageJobRequest{ImageID: imageID, Gallery: gallery, URL: url}, nil)
+		contract.ImageJobRequest{FileID: fileID, Gallery: gallery, URL: url}, nil)
 	return err
 }
 
-func (l *Link) enqueueHashLookup(ctx context.Context, imageID int64, gallery, backend, md5, sha256 string, background, budgeted bool) (int64, error) {
+func (l *Link) enqueueHashLookup(ctx context.Context, fileID int64, gallery, backend, md5, sha256 string, background, budgeted bool) (int64, error) {
 	return l.enqueue(ctx, "/api/v1/lookup", contract.LookupRequest{
-		ImageID: imageID, Gallery: gallery, Backend: backend, MD5: md5, SHA256: sha256,
+		FileID: fileID, Gallery: gallery, Backend: backend, MD5: md5, SHA256: sha256,
 		Background: background, Budgeted: budgeted,
 	}, ErrPTRUnavailable)
 }

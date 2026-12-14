@@ -1,5 +1,5 @@
 {{define "partials/tag_list.html"}}
-<div id="image-tags" data-image-id="{{.ImageID}}">
+<div id="image-tags" data-image-id="{{.FileID}}">
   {{if .ErrMsg}}<div class="flash flash-err" style="margin-bottom:4px">{{.ErrMsg}}</div>{{end}}
   {{range .RejectedRows}}<div class="flash flash-err" style="margin-bottom:4px">{{.Name}} is rejected in this library
     <button type="button" class="btn-link-accent" hx-post="/tags/{{.ID}}/unreject" hx-swap="none" title="Make the name a tag again, then add it">[un-reject]</button></div>{{end}}
@@ -16,6 +16,6 @@
 {{end}}
 {{with .TagCount}}<span id="footer-count-tags" hx-swap-oob="true">{{.}} tags</span>{{end}}
 {{if .DangerZone}}
-{{template "partials/detail_danger_zone.html" (dict "ImageID" .ImageID "ImageTags" .ImageTags "HasUserTags" .HasUserTags "HasStaleTags" .HasStaleTags "ImageTaggers" .ImageTaggers "ImageSources" .ImageSources "CanTransfer" .CanTransfer "BackKVQS" .BackKVQS "Ref" .Ref "CurrentFolder" .CurrentFolder "Filename" .Filename "ExtraPaths" .ExtraPaths "RewrittenBy" .RewrittenBy "OOB" true)}}
+{{template "partials/detail_danger_zone.html" (dict "FileID" .FileID "ImageTags" .ImageTags "HasUserTags" .HasUserTags "HasStaleTags" .HasStaleTags "ImageTaggers" .ImageTaggers "ImageSources" .ImageSources "CanTransfer" .CanTransfer "BackKVQS" .BackKVQS "Ref" .Ref "CurrentFolder" .CurrentFolder "Filename" .Filename "ExtraPaths" .ExtraPaths "RewrittenBy" .RewrittenBy "OOB" true)}}
 {{end}}
 {{end}}

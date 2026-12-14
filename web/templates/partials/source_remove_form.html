@@ -1,6 +1,6 @@
 {{define "partials/source_remove_form.html"}}
-<form method="POST" action="/images/{{.ImageID}}/{{.Action}}"
-      hx-post="/images/{{.ImageID}}/{{.Action}}" hx-target="#detail-flash"
+<form method="POST" action="/images/{{.FileID}}/{{.Action}}"
+      hx-post="/images/{{.FileID}}/{{.Action}}" hx-target="#detail-flash"
 {{- if .Confirm}}
       hx-confirm="{{.Confirm}}"{{with .Danger}}
       data-confirm-danger="{{.}}"{{end}}

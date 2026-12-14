@@ -202,7 +202,7 @@ func PlaceImage(database *db.DB, b *Boundary, id int64, folder, name *string) (*
 func repointCanonical(tx *sql.Tx, id int64, newPath, newFolder, dropOldPath string, mtime, mtimeNano int64) error {
 	var owner int64
 	switch err := tx.QueryRow(
-		`SELECT image_id FROM image_paths WHERE path = ? AND image_id != ?`, newPath, id,
+		`SELECT file_id FROM file_paths WHERE path = ? AND file_id != ?`, newPath, id,
 	).Scan(&owner); {
 	case err == nil:
 		return fmt.Errorf("%q is a path of image %d", newPath, owner)
@@ -210,7 +210,7 @@ func repointCanonical(tx *sql.Tx, id int64, newPath, newFolder, dropOldPath stri
 		return fmt.Errorf("check the new path's owner: %w", err)
 	}
 	if _, err := tx.Exec(
-		`UPDATE images SET canonical_path = ?, folder_path = ? WHERE id = ?`,
+		`UPDATE files SET canonical_path = ?, folder_path = ? WHERE id = ?`,
 		newPath, newFolder, id,
 	); err != nil {
 		return fmt.Errorf("point row at the new path: %w", err)
@@ -220,12 +220,12 @@ func repointCanonical(tx *sql.Tx, id int64, newPath, newFolder, dropOldPath stri
 	}
 	if dropOldPath == "" {
 		if _, err := tx.Exec(
-			`UPDATE image_paths SET is_canonical = 0 WHERE image_id = ? AND is_canonical = 1`, id,
+			`UPDATE file_paths SET is_canonical = 0 WHERE file_id = ? AND is_canonical = 1`, id,
 		); err != nil {
 			return fmt.Errorf("demote previous canonical: %w", err)
 		}
 	} else if _, err := tx.Exec(
-		`DELETE FROM image_paths WHERE image_id = ? AND path = ?`, id, dropOldPath,
+		`DELETE FROM file_paths WHERE file_id = ? AND path = ?`, id, dropOldPath,
 	); err != nil {
 		return fmt.Errorf("drop old canonical: %w", err)
 	}
@@ -234,9 +234,9 @@ func repointCanonical(tx *sql.Tx, id int64, newPath, newFolder, dropOldPath stri
 		created = FileCreatedUnix(info)
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO image_paths (image_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)
+		`INSERT INTO file_paths (file_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)
 		 ON CONFLICT(path) DO UPDATE SET is_canonical = 1, mtime_unix = excluded.mtime_unix, mtime_nsec = excluded.mtime_nsec,
-		 created_unix = CASE WHEN excluded.created_unix != 0 THEN excluded.created_unix ELSE image_paths.created_unix END`,
+		 created_unix = CASE WHEN excluded.created_unix != 0 THEN excluded.created_unix ELSE file_paths.created_unix END`,
 		id, newPath, mtime, mtimeNano, created,
 	); err != nil {
 		return fmt.Errorf("install new canonical: %w", err)
@@ -250,7 +250,7 @@ func setMissingTx(tx *sql.Tx, ids []int64, missing bool) (int, error) {
 	var flipped []int64
 	if err := db.Chunked(ids, 500, func(chunk []int64) error {
 		in, args := db.InPlaceholders(chunk)
-		got, err := db.QueryIDs(tx, `UPDATE images SET is_missing = ? WHERE id IN (`+in+`) AND is_missing != ? RETURNING id`,
+		got, err := db.QueryIDs(tx, `UPDATE files SET is_missing = ? WHERE id IN (`+in+`) AND is_missing != ? RETURNING id`,
 			append(append([]any{missing}, args...), missing)...)
 		flipped = append(flipped, got...)
 		return err
@@ -275,7 +275,7 @@ func loadMoveSource(database *db.DB, b *Boundary, id int64) (oldCanonical, oldFo
 	galleryPath := b.Root()
 	var isMissing int
 	if err := database.Read.QueryRow(
-		`SELECT canonical_path, folder_path, is_missing FROM images WHERE id = ?`, id,
+		`SELECT canonical_path, folder_path, is_missing FROM files WHERE id = ?`, id,
 	).Scan(&oldCanonical, &oldFolder, &isMissing); err != nil {
 		return "", "", fmt.Errorf("image %d not found: %w", id, err)
 	}
@@ -296,7 +296,7 @@ func loadMoveSource(database *db.DB, b *Boundary, id int64) (oldCanonical, oldFo
 func refuseAliasCollision(database *db.DB, id int64, newPath string) error {
 	var collidingImage int64
 	switch err := database.Read.QueryRow(
-		`SELECT image_id FROM image_paths WHERE path = ? AND image_id != ?`,
+		`SELECT file_id FROM file_paths WHERE path = ? AND file_id != ?`,
 		newPath, id,
 	).Scan(&collidingImage); {
 	case err == nil:
@@ -317,24 +317,24 @@ func commitRename(database *db.DB, id int64, oldCanonical, newPath string, newFo
 		return fmt.Errorf("rename file: %w", err)
 	}
 	err := db.InWriteTx(database.Write, func(tx *sql.Tx) error {
-		update, args := `UPDATE images SET canonical_path = ? WHERE id = ?`, []any{newPath, id}
+		update, args := `UPDATE files SET canonical_path = ? WHERE id = ?`, []any{newPath, id}
 		if newFolder != nil {
-			update = `UPDATE images SET canonical_path = ?, folder_path = ? WHERE id = ?`
+			update = `UPDATE files SET canonical_path = ?, folder_path = ? WHERE id = ?`
 			args = []any{newPath, *newFolder, id}
 		}
 		if _, err := tx.Exec(update, args...); err != nil {
-			return fmt.Errorf("update images row: %w", err)
+			return fmt.Errorf("update files row: %w", err)
 		}
 		if _, err := tx.Exec(
-			`DELETE FROM image_paths WHERE image_id = ? AND path = ? AND is_canonical = 0`, id, newPath,
+			`DELETE FROM file_paths WHERE file_id = ? AND path = ? AND is_canonical = 0`, id, newPath,
 		); err != nil {
 			return fmt.Errorf("drop the image's own alias at the new path: %w", err)
 		}
 		if _, err := tx.Exec(
-			`UPDATE image_paths SET path = ? WHERE image_id = ? AND is_canonical = 1`,
+			`UPDATE file_paths SET path = ? WHERE file_id = ? AND is_canonical = 1`,
 			newPath, id,
 		); err != nil {
-			return fmt.Errorf("update image_paths row: %w", err)
+			return fmt.Errorf("update file_paths row: %w", err)
 		}
 		return nil
 	})
@@ -358,21 +358,21 @@ func placementSuffix(renamed bool) func(stem, ext string, i int) string {
 	return uploadSuffix
 }
 
-func PromoteCanonicalByPath(database *db.DB, b *Boundary, imageID int64, newPath string) error {
+func PromoteCanonicalByPath(database *db.DB, b *Boundary, fileID int64, newPath string) error {
 	if err := b.Check(newPath); err != nil {
 		return err
 	}
 	return db.InWriteTx(database.Write, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`UPDATE image_paths SET is_canonical = 0 WHERE image_id = ?`, imageID); err != nil {
+		if _, err := tx.Exec(`UPDATE file_paths SET is_canonical = 0 WHERE file_id = ?`, fileID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(
-			`UPDATE image_paths SET is_canonical = 1 WHERE image_id = ? AND path = ?`, imageID, newPath); err != nil {
+			`UPDATE file_paths SET is_canonical = 1 WHERE file_id = ? AND path = ?`, fileID, newPath); err != nil {
 			return err
 		}
 		_, err := tx.Exec(
-			`UPDATE images SET canonical_path = ?, folder_path = ? WHERE id = ?`,
-			newPath, FolderPath(b.Root(), newPath), imageID)
+			`UPDATE files SET canonical_path = ?, folder_path = ? WHERE id = ?`,
+			newPath, FolderPath(b.Root(), newPath), fileID)
 		return err
 	})
 }
@@ -380,6 +380,6 @@ func PromoteCanonicalByPath(database *db.DB, b *Boundary, imageID int64, newPath
 // DeleteAliasPaths only forgets the rows; the files are the caller's to unlink.
 func DeleteAliasPaths(database *db.DB, pathIDs []int64) error {
 	placeholders, args := db.InPlaceholders(pathIDs)
-	_, err := database.Write.Exec(`DELETE FROM image_paths WHERE id IN (`+placeholders+`)`, args...)
+	_, err := database.Write.Exec(`DELETE FROM file_paths WHERE id IN (`+placeholders+`)`, args...)
 	return err
 }

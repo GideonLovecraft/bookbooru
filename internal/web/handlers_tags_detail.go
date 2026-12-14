@@ -29,7 +29,7 @@ type tagDetailData struct {
 	DistinctFrom   map[int64]bool
 	Implications   []models.Implication
 	ImpliedBy      []models.Implication
-	RecentImageIDs []int64
+	RecentFileIDs  []int64
 	NoteBody       string
 	NoteHTML       template.HTML
 	NoteLinksText  string
@@ -131,8 +131,8 @@ func (s *Server) tagDetailHandler(w http.ResponseWriter, r *http.Request) {
 		data.NoteLinks = buildTagLinkViews(note.Links)
 		// Newest by image id: that order streams off the index where created_at
 		// would temp-sort. CROSS JOIN keeps images from driving the plan.
-		recentQ := `SELECT it.image_id FROM image_tags it INDEXED BY idx_image_tags_tag_image
-			 CROSS JOIN images i ON i.id = it.image_id
+		recentQ := `SELECT it.file_id FROM image_tags it INDEXED BY idx_image_tags_tag_image
+			 CROSS JOIN files i ON i.id = it.file_id
 			 WHERE it.tag_id = ? AND i.is_missing = 0
 			   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`
 		recentArgs := []any{id}
@@ -140,7 +140,7 @@ func (s *Server) tagDetailHandler(w http.ResponseWriter, r *http.Request) {
 			recentQ += ` AND ` + where
 			recentArgs = append(recentArgs, wargs...)
 		}
-		data.RecentImageIDs, err = db.QueryIDs(s.db().Read, recentQ+` ORDER BY it.image_id DESC LIMIT 7`, recentArgs...)
+		data.RecentFileIDs, err = db.QueryIDs(s.db().Read, recentQ+` ORDER BY it.file_id DESC LIMIT 7`, recentArgs...)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

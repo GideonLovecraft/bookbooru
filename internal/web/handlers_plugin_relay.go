@@ -41,7 +41,7 @@ func (s *Server) pluginRelay(w http.ResponseWriter, r *http.Request) {
 		Gallery:   plan.gallery,
 		Slot:      plan.button.Slot,
 		Button:    plan.button.Label,
-		ImageIDs:  plan.ids,
+		FileIDs:   plan.ids,
 	})
 	switch {
 	case err != nil && r.Context().Err() != nil:

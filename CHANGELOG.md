@@ -16,6 +16,7 @@
 - Bulk **Generate tags** on the Books page: select books and generate author/series/year/language/format tags in one job.
 
 ### Changed
+- **Physical file-layer rename:** `images` → `files`, `models.Image` → `models.File`, `ImageID` → `FileID`, `image_id` → `file_id`, `image_paths` → `file_paths` (and `collections.cover_image_id` → `cover_file_id`). An automatic pre-schema migration renames existing libraries, rebuilds the alias FTS table and recreates triggers; `/api/v1/images*` routes and legacy JSON export keys remain as compatibility aliases.
 - Work-level booru tags: tags/shelves/reviews live on the work's primary file; format and language tags are derived unions; search/library/tag counts dedupe to primary files.
 - Removed the legacy image relation stack: `internal/relations`, relation handlers/templates/API, review session, duplicate page, pHash/tag-pair queues, and ten relation tables (migration drops them). Merge works replaces duplicates.
 - Book detail page is book-only; legacy image detail, manga pages and screenshot-reader UI removed.

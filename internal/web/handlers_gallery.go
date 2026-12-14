@@ -52,7 +52,7 @@ type galleryData struct {
 	SourceLabelCounts []gallery.SourceLabelCount
 	SavedSearches     []models.SavedSearch
 	SidebarURL        string
-	SingleImageID     int64
+	SingleFileID      int64
 	EnabledTaggers    []tagger.TaggerStatus
 	TaggersPresent    bool
 	TaggerReason      string
@@ -196,7 +196,7 @@ func (s *Server) galleryHandler(w http.ResponseWriter, r *http.Request) {
 	// The detail back link's page is a slot counted from the grid, which a
 	// walk off the listing or a changed result set leaves pointing elsewhere.
 	if at, err := strconv.ParseInt(q.Get("at"), 10, 64); err == nil && pageStr != "" && pageSize > 0 && !isHTMXRequest(r) &&
-		!slices.ContainsFunc(result.Results, func(img models.Image) bool { return img.ID == at }) {
+		!slices.ContainsFunc(result.Results, func(img models.File) bool { return img.ID == at }) {
 		if held := s.pageHoldingImage(r.Context(), sq, at, page, pageSize); held > 0 && held != page {
 			movedQ := r.URL.Query()
 			movedQ.Set("page", strconv.Itoa(held))
@@ -500,11 +500,11 @@ func (s *Server) pageHoldingImage(ctx context.Context, sq search.Query, id int64
 
 // Only the reads that always hit the DB fan out: a goroutine per cached
 // cx read takes a read-pool slot and costs more than it saves.
-func (s *Server) sidebarLoad(r *http.Request, query string, pageImageIDs []int64, ceiling *Ceiling) sidebarBundle {
+func (s *Server) sidebarLoad(r *http.Request, query string, pageFileIDs []int64, ceiling *Ceiling) sidebarBundle {
 	var sb sidebarBundle
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		sb.Tags, _ = search.SidebarTagsWithGlobalCount(s.source(), pageImageIDs)
+		sb.Tags, _ = search.SidebarTagsWithGlobalCount(s.source(), pageFileIDs)
 	})
 	wg.Go(func() {
 		var err error
@@ -540,7 +540,7 @@ func (s *Server) gallerySidebar(w http.ResponseWriter, r *http.Request) {
 		"SourceLabelCounts": sb.SourceLabels,
 		"SavedSearches":     sb.Saved,
 		"ActiveTagTerms":    computeActiveTagTerms(queryStr),
-		"SingleImageID":     singleID,
+		"SingleFileID":      singleID,
 	})
 }
 
@@ -832,7 +832,7 @@ func inboxClustersActive(sort, order string, expr search.Expr) bool {
 	return inboxFilterActive(expr)
 }
 
-func computeInboxClusters(images []models.Image, queryStr string, moreAbove, moreBelow bool) []*inboxCluster {
+func computeInboxClusters(images []models.File, queryStr string, moreAbove, moreBelow bool) []*inboxCluster {
 	if len(images) == 0 {
 		return nil
 	}
@@ -865,7 +865,7 @@ func computeInboxClusters(images []models.Image, queryStr string, moreAbove, mor
 }
 
 // decorateBookRows attaches book_metadata to the page's rows in one query.
-func (s *Server) decorateBookRows(cx *library.Gallery, rows []models.Image) {
+func (s *Server) decorateBookRows(cx *library.Gallery, rows []models.File) {
 	if cx == nil || len(rows) == 0 {
 		return
 	}
@@ -880,8 +880,8 @@ func (s *Server) decorateBookRows(cx *library.Gallery, rows []models.Image) {
 	}
 	ph, args := db.InPlaceholders(ids)
 	result, err := cx.DB.Read.Query(
-		`SELECT image_id, title, author, book_type, year, series, series_index, words, status, rating
-		 FROM book_metadata WHERE image_id IN (`+ph+`)`, args...)
+		`SELECT file_id, title, author, book_type, year, series, series_index, words, status, rating
+		 FROM book_metadata WHERE file_id IN (`+ph+`)`, args...)
 	if err != nil {
 		return
 	}
@@ -919,7 +919,7 @@ func (s *Server) decorateBookRows(cx *library.Gallery, rows []models.Image) {
 
 func sameBatch(a, b *int64) bool { return a != nil && b != nil && *a == *b }
 
-func buildInboxCluster(rows []models.Image, queryStr string, whole bool) *inboxCluster {
+func buildInboxCluster(rows []models.File, queryStr string, whole bool) *inboxCluster {
 	// Local time: the date: filter reads its bounds in the local zone.
 	newest := rows[0].IngestedAt.In(time.Local)
 	oldest := rows[len(rows)-1].IngestedAt.In(time.Local)

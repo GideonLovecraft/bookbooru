@@ -186,8 +186,8 @@ func walkLightRows(read *sql.DB, sc exportScope, directOnly bool, emit func(id i
 const (
 	lightRowsSelect = `
 	SELECT i.id, i.sha256, i.folder_path, i.canonical_path, i.is_missing, t.name, tc.name, it.is_auto, it.tagger_name, it.confidence
-	FROM images i
-	LEFT JOIN image_tags it ON it.image_id = i.id`
+	FROM files i
+	LEFT JOIN image_tags it ON it.file_id = i.id`
 	lightRowsJoins = `
 	LEFT JOIN tags t ON t.id = it.tag_id AND t.is_alias = 0
 	LEFT JOIN tag_categories tc ON tc.id = t.category_id`
@@ -486,7 +486,7 @@ func insertMissingImageRow(database *db.DB, sha, path, galleryPath, origin strin
 	if err := db.InWriteTx(database.Write, func(tx *sql.Tx) error {
 		canonical := 1
 		err := tx.QueryRow(
-			`INSERT INTO images (sha256, canonical_path, folder_path, file_type, file_size,
+			`INSERT INTO files (sha256, canonical_path, folder_path, file_type, file_size,
 			                    is_missing, source_type, origin)
 			 VALUES (?, ?, ?, ?, 0, 1, ?, ?)
 			 ON CONFLICT(sha256) DO NOTHING
@@ -495,14 +495,14 @@ func insertMissingImageRow(database *db.DB, sha, path, galleryPath, origin strin
 		).Scan(&id)
 		if err == sql.ErrNoRows {
 			canonical = 0
-			if id, err = gallery.ImageIDBySHA(tx, sha); err != nil {
+			if id, err = gallery.FileIDBySHA(tx, sha); err != nil {
 				return fmt.Errorf("fetch existing sha: %w", err)
 			}
 		} else if err != nil {
 			return err
 		}
 		_, err = tx.Exec(
-			`INSERT OR IGNORE INTO image_paths (image_id, path, is_canonical) VALUES (?, ?, ?)`,
+			`INSERT OR IGNORE INTO file_paths (file_id, path, is_canonical) VALUES (?, ?, ?)`,
 			id, path, canonical,
 		)
 		return err
@@ -648,7 +648,7 @@ func stripScratchSchema(d *db.DB) error {
 // behind: the target's own implications re-derive them.
 func mergeFromSourceDB(ctx context.Context, cx *library.Gallery, src *db.DB, files map[string]*zip.File, maxFileSizeMB int, progress func(done, total int)) (MergeResult, error) {
 	var total int
-	if err := src.Read.QueryRow(`SELECT COUNT(*) FROM images`).Scan(&total); err != nil {
+	if err := src.Read.QueryRow(`SELECT COUNT(*) FROM files`).Scan(&total); err != nil {
 		return MergeResult{}, fmt.Errorf("count images: %w", err)
 	}
 	// An uploaded .db is not upgraded, and one older than the column has
@@ -828,7 +828,7 @@ func (m *merger) apply(r mergeRecord) error {
 		return err
 	}
 	cx := m.cx
-	imgID, err := gallery.ImageIDBySHA(cx.DB.Read, r.SHA256)
+	imgID, err := gallery.FileIDBySHA(cx.DB.Read, r.SHA256)
 	if err == nil {
 		m.tagMatched(imgID, r)
 		return nil
@@ -874,19 +874,19 @@ func (m *merger) apply(r mergeRecord) error {
 	return nil
 }
 
-func (m *merger) tagMatched(imageID int64, r mergeRecord) {
-	if m.tag(imageID, r) {
+func (m *merger) tagMatched(fileID int64, r mergeRecord) {
+	if m.tag(fileID, r) {
 		m.res.Tagged++
 	} else {
 		m.res.Unchanged++
 	}
 }
 
-func (m *merger) tag(imageID int64, r mergeRecord) (gained bool) {
+func (m *merger) tag(fileID int64, r mergeRecord) (gained bool) {
 	if r.groups == nil {
-		return applyImportTagsToImage(m.cx.DB, m.cx.TagSvc, imageID, r.Tags, m.generalID, m.source)
+		return applyImportTagsToImage(m.cx.DB, m.cx.TagSvc, fileID, r.Tags, m.generalID, m.source)
 	}
-	gained, err := applyTransferTags(m.cx.DB, m.cx.TagSvc, imageID, r.groups, m.generalID)
+	gained, err := applyTransferTags(m.cx.DB, m.cx.TagSvc, fileID, r.groups, m.generalID)
 	if err != nil {
 		logx.Warnf("merge: %v", err)
 	}
@@ -896,13 +896,13 @@ func (m *merger) tag(imageID int64, r mergeRecord) (gained bool) {
 // Merged tags go through the tag service so aliases resolve and usage
 // counts move. Tokens resolve before the insert transaction:
 // GetOrCreateTag needs the single write connection itself.
-func applyImportTagsToImage(database *db.DB, tagSvc *tags.Service, imageID int64, tokens []string, generalID int64, source string) (gained bool) {
+func applyImportTagsToImage(database *db.DB, tagSvc *tags.Service, fileID int64, tokens []string, generalID int64, source string) (gained bool) {
 	// Native keeps an unknown namespace verbatim so a round-trip is
 	// lossless; foreign imports drop it.
 	tagIDs, _ := resolveTokenTagIDsConf(database, tagSvc, tokens, nil, generalID, source != ImportSourceNative, source)
-	added, err := tagSvc.AddTagsToImageFromTaggerConf(imageID, tagIDs, nil, false, source)
+	added, err := tagSvc.AddTagsToImageFromTaggerConf(fileID, tagIDs, nil, false, source)
 	if err != nil {
-		logx.Warnf("import tags to image %d: %v", imageID, err)
+		logx.Warnf("import tags to image %d: %v", fileID, err)
 	}
 	return added > 0
 }
@@ -935,14 +935,14 @@ func resolveTokenTagIDsConf(database *db.DB, tagSvc *tags.Service, tokens []stri
 }
 
 // Returns the error: a move deletes the source only once the tags have landed.
-func applyTransferTags(database *db.DB, tagSvc *tags.Service, imageID int64, groups []transferTagGroup, generalID int64) (gained bool, err error) {
+func applyTransferTags(database *db.DB, tagSvc *tags.Service, fileID int64, groups []transferTagGroup, generalID int64) (gained bool, err error) {
 	for _, g := range groups {
 		// An unlabelled group was a UI add on the source side, hence "user".
 		origin := cmp.Or(g.taggerName, "user")
 		tagIDs, confs := resolveTokenTagIDsConf(database, tagSvc, g.tokens, g.confs, generalID, false, origin)
-		added, err := tagSvc.AddTagsToImageFromTaggerConf(imageID, tagIDs, confs, g.isAuto, g.taggerName)
+		added, err := tagSvc.AddTagsToImageFromTaggerConf(fileID, tagIDs, confs, g.isAuto, g.taggerName)
 		if err != nil {
-			return gained, fmt.Errorf("add tags to image %d: %w", imageID, err)
+			return gained, fmt.Errorf("add tags to image %d: %w", fileID, err)
 		}
 		gained = gained || added > 0
 	}

@@ -1121,7 +1121,7 @@ func (s *Server) resolveMangaImage(idStr string) (string, bool) {
 	}
 	var canonPath, fileType string
 	if err := cx.DB.Read.QueryRow(
-		`SELECT canonical_path, file_type FROM images WHERE id = ?`, idStr,
+		`SELECT canonical_path, file_type FROM files WHERE id = ?`, idStr,
 	).Scan(&canonPath, &fileType); err != nil {
 		return "", false
 	}
@@ -1170,7 +1170,7 @@ func (s *Server) planImageBytes(w http.ResponseWriter, r *http.Request, scaled b
 	var canonPath, fileType string
 	var width, height sql.NullInt64
 	if err := cx.DB.Read.QueryRow(
-		`SELECT id, canonical_path, file_type, width, height FROM images WHERE id = ?`, idStr,
+		`SELECT id, canonical_path, file_type, width, height FROM files WHERE id = ?`, idStr,
 	).Scan(&id, &canonPath, &fileType, &width, &height); err != nil {
 		http.NotFound(w, r)
 		return "", false
