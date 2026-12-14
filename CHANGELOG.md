@@ -13,6 +13,7 @@
 - Roadmap is plans-only; shipped work lives here.
 
 ### Fixed
+- FB2 conversion and bulk conversion run windowless: the embedded converter no longer flashes a console window per book.
 - Russian eSpeak phonemization is chunked, preventing WASM stack overflow on chapter-length batches.
 - Removed dead system-voice TTS branches from the EPUB reader.
 - Removed the OCR paragraph heuristic fallback.
