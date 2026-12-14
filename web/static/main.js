@@ -3376,6 +3376,17 @@ function openBatchConvertDialog() {
   });
 }
 
+function batchGenerateBookTags() {
+  var scope = selectAllMatching ? 'search' : 'selection';
+  var scoped = batchScopeParams(scope, null);
+  if (!scoped) return;
+  var parts = ['scope=' + encodeURIComponent(scope)].concat(scoped);
+  postForm('/internal/batch-book-tags', new URLSearchParams(parts.join('&')), {
+    failMsg: 'Generate tags failed.',
+    onOK: function() { armGalleryReload(); }
+  });
+}
+
 function confirmBatchSimple(prefix, endpoint, extraParams, failMsg, consumesScope) {
   var scope = document.getElementById(prefix + '-scope').value;
   var flashId = prefix + '-flash';

@@ -81,6 +81,7 @@
     <span class="batch-group"><span class="batch-group-label">tags</span><span class="batch-ramp">
       <button type="button" onclick="openTagDialog('selection')" title="Add tags">Add</button>
       <button type="button" onclick="openStripDialog('selection')" title="Remove tags">Remove</button>
+      <button type="button" onclick="batchGenerateBookTags()" title="Generate author, series, year, language and format tags for selected books">Generate tags</button>
       {{if .TaggersPresent}}<button type="button" class="btn-autotag"{{if not .EnabledTaggers}} disabled title="{{.TaggerReason}}"{{end}} onclick="openBatchAutotagDialog('selection')">Auto-tag</button>{{end}}
       {{if .MonloaderPaired}}<button type="button" class="peer-accent" data-peer-title="Find tags" title="{{if .MonloaderUsable}}Find tags{{else}}{{monloaderOffReason .MonloaderConn}}{{end}}"{{if not .MonloaderUsable}} disabled{{end}} onclick="openBatchLookupDialog('selection')">Find</button>{{end}}
     </span></span>

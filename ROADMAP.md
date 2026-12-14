@@ -18,6 +18,8 @@
 - Continuous EPUB scroll across the whole book.
 - Controlled book status.
 - Metadata search across title, author, series, year; author/series browse pages.
+- Auto format tags for every accepted book file.
+- Bulk Generate tags for selected books.
 - Local read-aloud: Kokoro English and Kokoro-ru on WebGPU, sentence prefetch.
 - PDF read-aloud: native PDF text layer first, OCR fallback, on-demand OCR.
 - PDF OCR: PaddleOCR English/Russian + PP-DocLayout, text layer/text view, per-page cache.
@@ -25,18 +27,17 @@
 - Portable Windows build (in-folder data/models/gallery) and AppData install mode.
 - Reader v1 cleanup: removed legacy image reader/manga pages, old EPUB vendor, monbooru packaging/assets.
 
+## Nearest
+
+1. **Multiformat books** — one work links EPUB, PDF, FB2 and HTML copies instead of separate rows.
+2. **Bilingual books** — keep the original and translations together under one work, with language/edition metadata and per-language reading progress.
+3. **Relations rework** — turn the old image-booru relation graph into book/work relations: editions, formats, translations, duplicates, derivatives. Reuse or delete the old stack.
+
 ## Next
 
-1. **Library catalog**
-   - **Multiformat books:** one work can link EPUB, PDF, FB2 and HTML copies instead of separate rows.
-   - **Bilingual books:** keep the original and translations together under one work, with language/edition metadata and per-language reading progress.
-   - Shelves, metadata enrichment.
-2. **Relations rework**
-   - Rework the old image-booru relation graph into book/work relations: editions, formats, translations, duplicates, derivatives.
-   - Current relation machinery is documented under "Current relation model"; it will be deleted or reused, not kept as-is.
-3. **Book page reader-first**
-   - Reading as the primary surface; metadata/tags in a collapsible panel.
-4. **Full-text search** — dropped for now; too costly for the library size, and no book/OCR text index is planned in v1.
+1. **Library catalog** — shelves, metadata enrichment.
+2. **Book page reader-first** — reading as the primary surface; metadata/tags in a collapsible panel.
+3. **Full-text search** — dropped for now; too costly for the library size, and no book/OCR text index is planned in v1.
 
 ## Phase 2 — acquisition
 

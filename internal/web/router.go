@@ -612,6 +612,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /internal/batch-inbox", s.batchInbox)
 	rt.read("POST /internal/batch-favorite", s.batchFavorite)
 	rt.read("POST /internal/batch-collection", s.batchCollection)
+	rt.read("POST /internal/batch-book-tags", s.batchBookGenerateTags)
 	rt.read("POST /internal/delete-search", s.deleteSearchPost)
 	rt.read("POST /tags/delete-search", s.deleteTagsSearchPost)
 	rt.read("GET "+tagSuggestRoute, s.tagSuggest)

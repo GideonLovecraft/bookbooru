@@ -477,9 +477,7 @@ func deriveFileFacts(path, fileType, logCtx string) (fileFacts, error) {
 			f.bookMeta.Characters = int64(chars)
 		}
 		f.bookTags = res.Meta.Tags
-		if strings.EqualFold(fileType, "fb2") {
-			f.bookTags = appendFormatTag(f.bookTags, "fb2")
-		}
+		f.bookTags = appendFormatTag(f.bookTags, strings.ToLower(fileType))
 	default:
 		f.width, f.height = stillDimensions(path, fileType)
 	}

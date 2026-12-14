@@ -1,11 +1,14 @@
 package web
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
 
 	"bookbooru/internal/gallery"
+	"bookbooru/internal/models"
 	"bookbooru/internal/tags"
 )
 
@@ -16,10 +19,21 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
-	if err != nil {
+	if err := s.generateBookTags(img.ID); err != nil {
 		s.notFoundHandler(w, r)
 		return
+	}
+	http.Redirect(w, r, "/books/"+r.PathValue("id"), http.StatusSeeOther)
+}
+
+func (s *Server) generateBookTags(id int64) error {
+	img, err := loadImage(context.Background(), s.db(), id)
+	if err != nil {
+		return err
+	}
+	bm, err := gallery.LoadBookMeta(s.db().Read, id)
+	if err != nil {
+		return err
 	}
 	type desired struct {
 		name string
@@ -58,6 +72,9 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 	if year != "" {
 		list = append(list, desired{name: year, cat: "year"})
 	}
+	if img.FileType != "" {
+		list = append(list, desired{name: strings.ToLower(img.FileType), cat: "general"})
+	}
 
 	seen := map[string]bool{}
 	for _, d := range list {
@@ -72,8 +89,22 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 		}
 		tag, err := s.tagSvc().GetOrCreateTag(d.name, catID)
 		if err == nil && tag != nil {
-			_, _ = s.tagSvc().AddTagsToOneImage(img.ID, []int64{tag.ID}, "")
+			_, _ = s.tagSvc().AddTagsToOneImage(id, []int64{tag.ID}, "")
 		}
 	}
-	http.Redirect(w, r, "/books/"+r.PathValue("id"), http.StatusSeeOther)
+	return nil
+}
+
+func (s *Server) batchBookGenerateTags(w http.ResponseWriter, r *http.Request) {
+	s.startScopedJob(w, r, "batch-book-tags", models.JobTypeTag, false, func(ids []int64) {
+		done, failed, cancelled := s.perImageLoop(ids, "generate tags", "generating tags", func(_ int, id int64) error {
+			return s.generateBookTags(id)
+		})
+		doneMsg := fmt.Sprintf("Generated tags for %d book%s.", done, plural(done))
+		if failed > 0 {
+			doneMsg += fmt.Sprintf(" %d failed.", failed)
+		}
+		cancelMsg := fmt.Sprintf("Tag generation cancelled (%d/%d processed)", done, len(ids))
+		s.jobs.Finish(nil, cancelled, cancelMsg, doneMsg)
+	})
 }
