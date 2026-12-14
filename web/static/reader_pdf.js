@@ -54,6 +54,10 @@
   var twoPages = false;
   var findLockUntil = 0;
   var zoom = 1;
+  window.BookbooruZoom = function (dir) {
+    zoom = Math.min(2.5, Math.max(0.5, zoom + (dir > 0 ? 0.15 : -0.15)));
+    render(pageNum);
+  };
   var fontFamily = document.getElementById("font-family");
 
   function initialPage() {
@@ -345,6 +349,11 @@
   if (findPrev) findPrev.addEventListener("click", function () { showSearchPage(pdfSearchIndex - 1); });
 
   if (stageEl) stageEl.addEventListener("wheel", function (e) {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      window.BookbooruZoom(e.deltaY < 0 ? 1 : -1);
+      return;
+    }
     e.preventDefault();
     step(e.deltaY > 0 ? 1 : -1);
   }, { passive: false });

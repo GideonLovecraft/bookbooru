@@ -59,4 +59,13 @@
   if (noteText) noteText.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); closeNote(true); }
   });
+
+  // Ctrl+wheel zooms the text (EPUB/FB2/HTML) or page (PDF) instead of the browser page.
+  document.addEventListener("wheel", function (e) {
+    if (!(e.ctrlKey || e.metaKey) || e.defaultPrevented) return;
+    e.preventDefault();
+    if (typeof window.BookbooruZoom === "function") {
+      window.BookbooruZoom(e.deltaY < 0 ? 1 : -1);
+    }
+  }, { passive: false });
 })();

@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Pinned chapter panel in EPUB/FB2/HTML readers with current-chapter highlight; the text column stays centered and the panel never covers it.
+- Ctrl+wheel zooms reader text (EPUB/FB2/HTML) or the PDF page instead of browser zoom.
+- Backspace returns to the previous location after following an internal link/footnote, including footnotes without a backlink.
 - Auto format tags for every accepted book file: `epub`, `pdf`, `fb2`, `html`.
 - Bulk **Generate tags** on the Books page: select books and generate author/series/year/language/format tags in one job.
 

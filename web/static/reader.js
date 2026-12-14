@@ -29,6 +29,8 @@ window.BookReaderScroll = function () {
   var contextQuote = "";
   var tocPanel = document.getElementById("toc-panel");
   var tocList = document.getElementById("toc-list");
+  var tocEntries = [];
+  var backStack = [];
   var bookmarksDialog = document.getElementById("bookmarks-dialog");
   var bookmarkList = document.getElementById("bookmark-list");
   var lastSave = 0;
@@ -57,14 +59,15 @@ window.BookReaderScroll = function () {
   });
   if (displayBtn) displayBtn.addEventListener("click", function () { displayDialog.showModal(); });
   if (displayClose) displayClose.addEventListener("click", function () { displayDialog.close(); });
-  if (fontInc) fontInc.addEventListener("click", function () {
-    fontPercent = Math.min(180, fontPercent + 10);
-    content.style.fontSize = fontPercent + "%";
-  });
-  if (fontDec) fontDec.addEventListener("click", function () {
-    fontPercent = Math.max(70, fontPercent - 10);
-    content.style.fontSize = fontPercent + "%";
-  });
+  window.BookbooruZoom = function (dir) {
+    setFontPercent(fontPercent + (dir > 0 ? 10 : -10));
+  };
+  function setFontPercent(next) {
+    fontPercent = Math.min(180, Math.max(70, next));
+    content.style.fontSize = Math.round(18 * fontPercent / 100) + "px";
+  }
+  if (fontInc) fontInc.addEventListener("click", function () { setFontPercent(fontPercent + 10); });
+  if (fontDec) fontDec.addEventListener("click", function () { setFontPercent(fontPercent - 10); });
   if (fontFamily) fontFamily.addEventListener("change", function () {
     content.style.fontFamily = fontFamily.value;
   });
@@ -103,6 +106,7 @@ window.BookReaderScroll = function () {
     if (readerSlider) readerSlider.value = String(Math.round(value * 100));
     if (jumpPage) { jumpPage.max = "100"; jumpPage.value = String(Math.round(value * 100)); }
     if (jumpInfo) jumpInfo.textContent = "% of book";
+    updateTocActive();
     if (Date.now() - lastSave > 1500) {
       lastSave = Date.now();
       saveProgress(false);
@@ -127,6 +131,47 @@ window.BookReaderScroll = function () {
     if (max > 0) window.scrollTo({ top: max * Math.min(1, Math.max(0, value)), behavior: "smooth" });
   }
 
+  function scrollTocEntry(el) {
+    if (!tocPanel || !el || tocPanel.hidden) return;
+    var er = el.getBoundingClientRect();
+    var pr = tocPanel.getBoundingClientRect();
+    if (er.top < pr.top + 42 || er.bottom > pr.bottom - 8) {
+      tocPanel.scrollTop += er.top - pr.top - 64;
+    }
+  }
+
+  function updateTocActive(forceIndex) {
+    if (!tocEntries.length) return;
+    var current = typeof forceIndex === "number" ? forceIndex : 0;
+    if (typeof forceIndex !== "number") {
+      var atBottom = window.scrollY > 0 &&
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      if (atBottom) {
+        current = tocEntries.length - 1;
+      } else {
+        var line = 110;
+        for (var i = 0; i < tocEntries.length; i++) {
+          if (tocEntries[i].heading.getBoundingClientRect().top <= line) current = i;
+          else break;
+        }
+      }
+    }
+    tocEntries.forEach(function (entry, i) {
+      var active = i === current;
+      entry.el.classList.toggle("active", active);
+      if (active) entry.el.setAttribute("aria-current", "location");
+      else entry.el.removeAttribute("aria-current");
+    });
+    scrollTocEntry(tocEntries[current].el);
+  }
+
+  function setTocOpen(open) {
+    if (!tocPanel) return;
+    tocPanel.hidden = !open;
+    document.body.classList.toggle("toc-open", open);
+    if (open) updateTocActive();
+  }
+
   // Contents from the rendered headings.
   if (tocList) {
     var headings = content.querySelectorAll("h1, h2, h3");
@@ -137,15 +182,18 @@ window.BookReaderScroll = function () {
       a.className = "toc-entry toc-" + h.tagName.toLowerCase();
       a.textContent = h.textContent;
       a.addEventListener("click", function () {
+        backStack.push({ y: window.scrollY });
         h.scrollIntoView({ behavior: "smooth", block: "start" });
-        if (tocPanel) tocPanel.hidden = true;
+        updateTocActive(i);
       });
+      tocEntries.push({ heading: h, el: a });
       tocList.appendChild(a);
     });
     var tocBtn = document.getElementById("toc-btn");
     var tocClose = document.getElementById("toc-close");
-    if (tocBtn) tocBtn.addEventListener("click", function () { tocPanel.hidden = !tocPanel.hidden; });
-    if (tocClose) tocClose.addEventListener("click", function () { tocPanel.hidden = true; });
+    if (tocBtn) tocBtn.addEventListener("click", function () { setTocOpen(tocPanel.hidden); });
+    if (tocClose) tocClose.addEventListener("click", function () { setTocOpen(false); });
+    updateTocActive(0);
   }
 
   function renderBookmarks(list) {
@@ -211,22 +259,6 @@ window.BookReaderScroll = function () {
     if (close) close.addEventListener("click", function () { bookmarksDialog.close(); });
   }
 
-  var fontPercent = 100;
-  var fontInc = document.getElementById("font-inc");
-  var fontDec = document.getElementById("font-dec");
-  var fontFamily = document.getElementById("font-family");
-  if (fontFamily) fontFamily.addEventListener("change", function () {
-    content.style.fontFamily = fontFamily.value;
-  });
-  if (fontInc) fontInc.addEventListener("click", function () {
-    fontPercent = Math.min(180, fontPercent + 10);
-    content.style.fontSize = Math.round(18 * fontPercent / 100) + "px";
-  });
-  if (fontDec) fontDec.addEventListener("click", function () {
-    fontPercent = Math.max(70, fontPercent - 10);
-    content.style.fontSize = Math.round(18 * fontPercent / 100) + "px";
-  });
-
   var findForm = document.getElementById("find-form");
   var findInput = document.getElementById("find-input");
   var lastQuery = "";
@@ -263,6 +295,15 @@ window.BookReaderScroll = function () {
       }
     });
   }
+  content.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a) return;
+    var href = a.getAttribute("href") || "";
+    if (!href || /^(https?:|mailto:|tel:|javascript:)/i.test(href)) return;
+    var back = [a.getAttribute("role"), a.getAttribute("epub:type"), a.className].join(" ");
+    if (/backlink|back-ref|footnote-back/i.test(back)) return;
+    backStack.push({ y: window.scrollY });
+  }, true);
   content.addEventListener("contextmenu", function (e) {
     e.preventDefault();
     contextQuote = window.getSelection() ? window.getSelection().toString().trim() : "";
@@ -299,13 +340,19 @@ window.BookReaderScroll = function () {
       window.scrollBy({ top: window.innerHeight * 0.9, behavior: "smooth" });
     } else if (e.key === "ArrowLeft" || e.key === "PageUp" || e.key === "ArrowUp") {
       window.scrollBy({ top: -window.innerHeight * 0.9, behavior: "smooth" });
+    } else if (e.key === "Backspace") {
+      if (backStack.length) {
+        e.preventDefault();
+        var prev = backStack.pop();
+        window.scrollTo({ top: prev.y, behavior: "smooth" });
+      }
     } else if (e.key === "Escape") {
       e.preventDefault();
       var openDialog = document.querySelector("dialog[open]");
       if (openDialog) { openDialog.close(); return; }
       if (contextMenu && !contextMenu.hidden) { contextMenu.hidden = true; return; }
       if (findBar && !findBar.hidden) { findBar.hidden = true; return; }
-      if (tocPanel && !tocPanel.hidden) { tocPanel.hidden = true; return; }
+      if (tocPanel && !tocPanel.hidden) { setTocOpen(false); return; }
       window.location.href = "/books/" + cfg.id;
     }
   });

@@ -72,6 +72,9 @@ let currentIndex = 0;
 let totalLocations = 0;
 let currentLocation = 1;
 let lastFraction = 0;
+let lastTocItem = null;
+let lastLinkOrigin = null;
+let tocEntries = [];
 const bookWords = Number(cfg.words) || 0;
 const bookCharacters = Number(cfg.characters) || 0;
 
@@ -254,9 +257,11 @@ function updateChrome(detail) {
   currentLocation = totalLocations
     ? Math.max(1, Math.min(totalLocations, Math.round(pct * totalLocations) + 1))
     : 1;
+  if (detail.tocItem) lastTocItem = detail.tocItem;
   if (chapterLabel && detail.tocItem && detail.tocItem.label) {
     chapterLabel.textContent = detail.tocItem.label;
   }
+  updateTocActive(lastTocItem);
   if (pageLabel) {
     pageLabel.textContent = totalLocations
       ? `p. ${currentLocation} / ${totalLocations}`
@@ -398,10 +403,25 @@ function bindSelection() {
     if (!doc || doc.__bbSelectionBound) continue;
     doc.__bbSelectionBound = true;
     doc.addEventListener("wheel", (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const zoom = window.parent && window.parent.BookbooruZoom;
+        if (zoom) zoom(e.deltaY < 0 ? 1 : -1);
+        return;
+      }
       if (settings.scrolled) return;
       e.preventDefault();
       if (e.deltaY > 0) view.next(); else view.prev();
     }, { passive: false });
+    doc.addEventListener("click", (e) => {
+      const a = e.target && e.target.closest && e.target.closest("a[href]");
+      if (!a) return;
+      const href = a.getAttribute("href") || "";
+      if (!href || /^(https?:|mailto:|tel:|javascript:)/i.test(href)) return;
+      const back = [a.getAttribute("role"), a.getAttribute("epub:type"), a.className].join(" ");
+      if (/backlink|back-ref|footnote-back/i.test(back)) return;
+      rememberLinkOrigin();
+    }, true);
     doc.addEventListener("keydown", (e) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if ((e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "F")) {
@@ -409,7 +429,7 @@ function bindSelection() {
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true }));
         return;
       }
-      if (["ArrowRight", "ArrowLeft", "PageDown", "PageUp", "ArrowDown", "ArrowUp", " ", "Escape", "Home", "End"].indexOf(e.key) >= 0) {
+      if (["ArrowRight", "ArrowLeft", "PageDown", "PageUp", "ArrowDown", "ArrowUp", " ", "Escape", "Home", "End", "Backspace"].indexOf(e.key) >= 0) {
         e.preventDefault();
         document.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, bubbles: true }));
       }
@@ -428,7 +448,9 @@ function bindSelection() {
     });
     doc.addEventListener("mouseup", () => {
       setTimeout(() => {
-        const sel = doc.defaultView.getSelection();
+        const win = doc.defaultView;
+        if (!win) return;
+        const sel = win.getSelection();
         if (!sel || sel.isCollapsed || !sel.rangeCount) return;
         const range = sel.getRangeAt(0);
         const quote = sel.toString().trim();
@@ -463,24 +485,77 @@ function renderThemes() {
   }
 }
 
+function tocHrefKey(href) {
+  if (!href) return "";
+  const raw = String(href).replace(/^\.?\//, "");
+  const hash = raw.indexOf("#");
+  let path = hash >= 0 ? raw.slice(0, hash) : raw;
+  let frag = hash >= 0 ? raw.slice(hash) : "";
+  try { path = decodeURIComponent(path); frag = decodeURIComponent(frag); } catch (e) {}
+  return path + frag;
+}
+
+function scrollTocEntry(el) {
+  if (!tocPanel || !el) return;
+  const er = el.getBoundingClientRect();
+  const pr = tocPanel.getBoundingClientRect();
+  if (er.top < pr.top + 42 || er.bottom > pr.bottom - 8) {
+    tocPanel.scrollTop += er.top - pr.top - 64;
+  }
+}
+
+function updateTocActive(item) {
+  if (!item || !tocEntries.length) return;
+  const key = tocHrefKey(item.href);
+  const path = key.split("#")[0];
+  let active = tocEntries.find((e) => tocHrefKey(e.href) === key);
+  if (!active && path) active = tocEntries.find((e) => tocHrefKey(e.href).split("#")[0] === path);
+  if (!active && item.label) active = tocEntries.find((e) => e.label === item.label);
+  for (const e of tocEntries) {
+    e.el.classList.toggle("active", e === active);
+    if (e === active) e.el.setAttribute("aria-current", "location");
+    else e.el.removeAttribute("aria-current");
+  }
+  if (active) scrollTocEntry(active.el);
+}
+
+function rememberLinkOrigin() {
+  lastLinkOrigin = { cfi: currentCfi, fraction: lastFraction };
+}
+
+function returnFromLink() {
+  if (!lastLinkOrigin) return false;
+  const origin = lastLinkOrigin;
+  lastLinkOrigin = null;
+  if (origin.cfi) view.goTo(origin.cfi).catch(() => {});
+  else if (typeof origin.fraction === "number") view.goToFraction(origin.fraction);
+  return true;
+}
+
 function renderToc() {
   if (!tocList || !view.book) return;
   tocList.innerHTML = "";
+  tocEntries = [];
   const walk = (items, depth) => {
     for (const item of items || []) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "toc-entry" + (depth === 1 ? " toc-h2" : depth >= 2 ? " toc-h3" : "");
       b.textContent = item.label || item.href || "";
+      b.dataset.href = item.href || "";
       b.addEventListener("click", () => {
+        rememberLinkOrigin();
+        lastTocItem = item;
+        updateTocActive(item);
         view.goTo(item.href);
-        setTocOpen(false);
       });
+      tocEntries.push({ href: item.href || "", label: item.label || "", el: b });
       tocList.append(b);
       if (item.subitems) walk(item.subitems, depth + 1);
     }
   };
   walk(view.book.toc || [], 0);
+  updateTocActive(lastTocItem);
 }
 
 function renderAnnotations() {
@@ -640,18 +715,16 @@ if (pageForm) pageForm.addEventListener("submit", (e) => {
     view.goToFraction(Math.max(0, Math.min(1, (n - 1) / totalLocations)));
   }
 });
-if (fontInc) fontInc.addEventListener("click", () => {
-  fontPercent = Math.min(180, fontPercent + 10);
+function setFontPercent(next) {
+  fontPercent = Math.min(180, Math.max(70, next));
   settings.fontPercent = fontPercent;
   saveSettings();
   applyStyles();
-});
-if (fontDec) fontDec.addEventListener("click", () => {
-  fontPercent = Math.max(70, fontPercent - 10);
-  settings.fontPercent = fontPercent;
-  saveSettings();
-  applyStyles();
-});
+  syncSettingsUI();
+}
+window.BookbooruZoom = (dir) => setFontPercent(fontPercent + (dir > 0 ? 10 : -10));
+if (fontInc) fontInc.addEventListener("click", () => setFontPercent(fontPercent + 10));
+if (fontDec) fontDec.addEventListener("click", () => setFontPercent(fontPercent - 10));
 if (fontFamily) fontFamily.addEventListener("change", () => { saveSettings(); applyStyles(); });
 if (lineHeightInput) lineHeightInput.addEventListener("input", () => { saveSettings(); applyStyles(); });
 if (marginSize) marginSize.addEventListener("change", () => { saveSettings(); applyStyles(); });
@@ -726,18 +799,14 @@ function setTocOpen(open) {
   if (!tocPanel) return;
   tocPanel.hidden = !open;
   document.body.classList.toggle("toc-open", open);
+  if (open) updateTocActive(lastTocItem);
 }
 if (tocBtn) tocBtn.addEventListener("click", () => {
-  renderToc();
-  setTocOpen(true);
+  const open = !!tocPanel && tocPanel.hidden;
+  if (open) renderToc();
+  setTocOpen(open);
 });
 if (tocClose) tocClose.addEventListener("click", () => setTocOpen(false));
-document.addEventListener("mousedown", (e) => {
-  if (!tocPanel || tocPanel.hidden) return;
-  if (tocPanel.contains(e.target)) return;
-  if (e.target.closest && e.target.closest("#toc-btn")) return;
-  setTocOpen(false);
-});
 if (bookmarksBtn) bookmarksBtn.addEventListener("click", () => {
   loadBookmarks();
   bookmarkDialog.showModal();
@@ -788,6 +857,11 @@ document.addEventListener("mousedown", (e) => {
 });
 if (viewer) {
   viewer.addEventListener("wheel", (e) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      if (window.BookbooruZoom) window.BookbooruZoom(e.deltaY < 0 ? 1 : -1);
+      return;
+    }
     if (settings.scrolled) return;
     e.preventDefault();
     if (e.deltaY > 0) view.next(); else view.prev();
@@ -839,6 +913,8 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault(); view.next();
   } else if (e.key === "ArrowLeft" || e.key === "PageUp" || e.key === "ArrowUp") {
     e.preventDefault(); view.prev();
+  } else if (e.key === "Backspace") {
+    if (returnFromLink()) e.preventDefault();
   } else if (e.key === "Escape") {
     e.preventDefault();
     const openDialog = document.querySelector("dialog[open]");

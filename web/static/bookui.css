@@ -919,6 +919,7 @@ a { color: var(--link); }
 .reader-find-group input { width: 190px; }
 .reader-progress { margin-left: auto; font-size: 12px; color: var(--fg-dim); font-variant-numeric: tabular-nums; }
 
+:root { --reader-toc-width: min(360px, 34vw); }
 #toc-panel {
   position: fixed;
   top: 40px;
@@ -926,17 +927,31 @@ a { color: var(--link); }
   right: auto;
   bottom: 50px;
   z-index: 60;
-  width: min(360px, 86vw);
+  width: var(--reader-toc-width);
   margin: 0;
   padding: 18px 18px 26px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: #10141b;
   border-right: 1px solid var(--border-strong);
   box-shadow: 18px 0 50px rgba(0, 0, 0, .5);
 }
 #toc-panel[hidden] { display: none; }
-body.toc-open .reader-main { margin-left: min(360px, 86vw); }
-.reader-main { transition: margin-left .2s ease; }
+/* Keep the reading column centered. When the side panel would overlap it,
+   reserve the same width on both sides instead of pushing text left. */
+body.toc-open .reader-main {
+  max-width: min(780px, calc(100vw - 2 * var(--reader-toc-width) - 24px));
+  margin-left: auto;
+  margin-right: auto;
+}
+body.toc-open .reader-main-epub {
+  width: min(100%, calc(100vw - 2 * var(--reader-toc-width) - 24px));
+  max-width: none;
+  margin-left: auto;
+  margin-right: auto;
+}
+.reader-main { transition: max-width .2s ease; }
+.reader-main-epub { transition: width .2s ease; }
 #toc-panel .reader-toc-head {
   display: flex;
   align-items: center;
@@ -967,10 +982,12 @@ body.toc-open .reader-main { margin-left: min(360px, 86vw); }
   white-space: normal;
 }
 #toc-list a:hover, #toc-list .toc-entry:hover { color: var(--fg); background: #192030; }
+#toc-list .toc-entry.active { color: #fff; background: #1d2740; box-shadow: inset 2px 0 0 var(--accent, #7d9dff); }
 #toc-list .toc-h2 { padding-left: 20px; }
 #toc-list .toc-h3 { padding-left: 36px; color: #7f8aa1; }
 .reader-main, #viewer { background: #0f1218; }
 #viewer { width: 100%; max-width: none; height: 100%; margin: 0; }
+#book-content h1, #book-content h2, #book-content h3 { scroll-margin-top: 62px; }
 #viewer foliate-view { display: block; width: 100%; height: 100%; }
 .reader-main-pdf { background: #0d1015; }
 .reader-msg, .bookmark-list { color: var(--fg); }
