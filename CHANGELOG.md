@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Auto format tags for every accepted book file: `epub`, `pdf`, `fb2`, `html`.
+- Bulk **Generate tags** on the Books page: select books and generate author/series/year/language/format tags in one job.
+
+### Changed
+- Book detail page is book-only; legacy image detail, manga pages and screenshot-reader UI removed.
+- Removed CBZ collection generation and manga page routes.
+- Removed unused monbooru AppImage/Flatpak/AUR/Windows installer packaging, old EPUB/JSZip vendor files and unused screenshots.
+- Roadmap is plans-only; shipped work lives here.
+
+### Fixed
+- Russian eSpeak phonemization is chunked, preventing WASM stack overflow on chapter-length batches.
+- Removed dead system-voice TTS branches from the EPUB reader.
+- Removed the OCR paragraph heuristic fallback.
+- Simplified model-manager removal paths.
+
+
 ## [v1.0.0] - 2026-12-14
 
 First bookbooru release.
