@@ -79,6 +79,14 @@ CGO_ENABLED=0 go build \
   -o bookbooru ./cmd/bookbooru
 ```
 
+## Ports
+
+- **8460** — release / portable default
+- **8461** — demo
+- **8471** — tests
+
+Do not mix them. Details: [docs/ports.md](docs/ports.md).
+
 ## Models
 
 Models live under the app folder:
