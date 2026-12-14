@@ -26,6 +26,51 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/books/"+r.PathValue("id"), http.StatusSeeOther)
 }
 
+var bookFormatTags = []string{"epub", "pdf", "fb2", "html"}
+
+// setBookFormatTag keeps exactly one format tag on a book: it drops the other
+// known format tags and ensures the current one is present.
+func (s *Server) setBookFormatTag(id int64, format string) error {
+	_, imageTags, err := s.tagSvc().GetImageTags(id)
+	if err != nil {
+		return err
+	}
+	format = strings.ToLower(strings.TrimSpace(format))
+	var remove []int64
+	for _, t := range imageTags {
+		if !strings.EqualFold(t.Category, "general") {
+			continue
+		}
+		for _, f := range bookFormatTags {
+			if strings.EqualFold(t.TagName, f) && !strings.EqualFold(f, format) {
+				remove = append(remove, t.TagID)
+				break
+			}
+		}
+	}
+	if len(remove) > 0 {
+		if err := s.tagSvc().RemoveTagsFromOneImage(id, remove); err != nil {
+			return err
+		}
+	}
+	if format == "" {
+		return nil
+	}
+	var catID int64
+	if err := s.db().Read.QueryRow(`SELECT id FROM tag_categories WHERE name = 'general'`).Scan(&catID); err != nil {
+		return err
+	}
+	tag, err := s.tagSvc().GetOrCreateTagFrom(format, catID, models.TagSourceBook)
+	if err != nil {
+		return err
+	}
+	if tag == nil {
+		return nil
+	}
+	_, err = s.tagSvc().AddTagsToOneImage(id, []int64{tag.ID}, models.TagSourceBook)
+	return err
+}
+
 func (s *Server) generateBookTags(id int64) error {
 	img, err := loadImage(context.Background(), s.db(), id)
 	if err != nil {
@@ -72,9 +117,6 @@ func (s *Server) generateBookTags(id int64) error {
 	if year != "" {
 		list = append(list, desired{name: year, cat: "year"})
 	}
-	if img.FileType != "" {
-		list = append(list, desired{name: strings.ToLower(img.FileType), cat: "general"})
-	}
 
 	seen := map[string]bool{}
 	for _, d := range list {
@@ -92,7 +134,7 @@ func (s *Server) generateBookTags(id int64) error {
 			_, _ = s.tagSvc().AddTagsToOneImage(id, []int64{tag.ID}, "")
 		}
 	}
-	return nil
+	return s.setBookFormatTag(id, img.FileType)
 }
 
 func (s *Server) batchBookGenerateTags(w http.ResponseWriter, r *http.Request) {

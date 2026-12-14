@@ -16,6 +16,8 @@
 - Roadmap is plans-only; shipped work lives here.
 
 ### Fixed
+- FB2 conversion swaps the format tag: `fb2` is removed, `epub` is added in both the book tags and the sidecar.
+- Generate tags removes stale known format tags (`epub`/`pdf`/`fb2`/`html`) so old conversions are repaired.
 - FB2 conversion and bulk conversion run windowless: the embedded converter no longer flashes a console window per book.
 - Russian eSpeak phonemization is chunked, preventing WASM stack overflow on chapter-length batches.
 - Removed dead system-voice TTS branches from the EPUB reader.

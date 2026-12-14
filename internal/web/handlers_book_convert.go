@@ -18,6 +18,7 @@ import (
 	"bookbooru/internal/fb2convert"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
 )
 
 type bookConvertData struct {
@@ -151,7 +152,7 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 	newImg := *img
 	newImg.CanonicalPath = target
 	newImg.FileType = "epub"
-	s.writeBookSidecar(&newImg, *bm)
+	s.writeBookSidecar(&newImg, *bm, "epub")
 	if _, statErr := os.Stat(sidecar); statErr != nil {
 		return false, fmt.Errorf("could not write the metadata sidecar")
 	}
@@ -221,7 +222,11 @@ func (s *Server) finalizeConversion(img *models.Image, bm *models.BookMetadata, 
 	_ = gallery.Rebuild(target, s.thumbnailsPath(), img.ID, "epub")
 	_, _ = gallery.RecomputeAndStorePhash(context.Background(), s.db(), img.ID, s.thumbnailsPath())
 	_ = os.Remove(stage)
-	if err := s.trashOriginal(img, original); err != nil {
+	trashErr := s.trashOriginal(img, original)
+	if err := s.setBookFormatTag(img.ID, "epub"); err != nil {
+		logx.Warnf("converted book %d: format tag: %v", img.ID, err)
+	}
+	if trashErr != nil {
 		return false, nil
 	}
 	return true, nil

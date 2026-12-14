@@ -222,7 +222,7 @@ func (s *Server) setBookTags(id int64, raw string) {
 	}
 }
 
-func (s *Server) writeBookSidecar(img *models.Image, bm models.BookMetadata) {
+func (s *Server) writeBookSidecar(img *models.Image, bm models.BookMetadata, formatOverride ...string) {
 	if img.IsGhost || img.CanonicalPath == "" {
 		return
 	}
@@ -251,8 +251,31 @@ func (s *Server) writeBookSidecar(img *models.Image, bm models.BookMetadata) {
 		Updated:     bm.Updated,
 		Source:      bm.Source,
 	}
+	override := ""
+	if len(formatOverride) > 0 {
+		override = strings.ToLower(strings.TrimSpace(formatOverride[0]))
+	}
+	hasFormat := false
 	for _, t := range imageTags {
+		if override != "" {
+			known := false
+			for _, f := range bookFormatTags {
+				if strings.EqualFold(t.TagName, f) && strings.EqualFold(t.Category, "general") {
+					known = true
+					break
+				}
+			}
+			if known {
+				if strings.EqualFold(t.TagName, override) && strings.EqualFold(t.Category, "general") {
+					hasFormat = true
+				}
+				continue
+			}
+		}
 		meta.Tags = append(meta.Tags, book.Tag{Name: t.TagName, Category: t.Category})
+	}
+	if override != "" && !hasFormat {
+		meta.Tags = append(meta.Tags, book.Tag{Name: override, Category: "general"})
 	}
 	raw, err := json.MarshalIndent(meta, "", "  ")
 	if err != nil {
