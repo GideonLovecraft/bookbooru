@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"reflect"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -699,29 +698,16 @@ func (s *Server) reExtractMetadataPost(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 
-			var manga *models.MangaMetadata
-			mangaMoved := false
-			if img.FileType == models.FileTypeCBZ {
-				if m, err := gallery.ReadComicInfo(img.Path); err != nil {
-					logx.Warnf("re-extract manga %d: %v", img.ID, err)
-				} else {
-					if m != nil {
-						m.ImageID = img.ID
-					}
-					manga, mangaMoved = m, !reflect.DeepEqual(m, loadMangaMeta(ctx, active.DB, img.ID))
-				}
-			}
-
 			// Unchanged hashes and seeds skip the rewrite (the hash leaves the
 			// seed out).
-			if newSDHash == img.sdHash && newComfyHash == img.comfyHash && sourceType == img.source && durationSec == nil && !mangaMoved &&
+			if newSDHash == img.sdHash && newComfyHash == img.comfyHash && sourceType == img.source && durationSec == nil &&
 				sameSeed(newSDSeed, img.sdSeed) && sameSeed(newComfySeed, img.comfySeed) {
 				processed++
 				continue
 			}
 
 			if err := active.Edit(func(d *db.DB) error {
-				return gallery.ApplyReExtract(ctx, d, img.ID, sourceType, durationSec, sdMeta, comfyMeta, manga, mangaMoved)
+				return gallery.ApplyReExtract(ctx, d, img.ID, sourceType, durationSec, sdMeta, comfyMeta, nil, false)
 			}); err != nil {
 				logx.Warnf("re-extract image %d: %v", img.ID, err)
 				processed++

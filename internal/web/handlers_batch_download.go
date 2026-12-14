@@ -18,6 +18,7 @@ import (
 	"bookbooru/internal/models"
 	"bookbooru/internal/search"
 	"bookbooru/internal/shared/contract"
+	"bookbooru/internal/shared/fsx"
 	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/shared/webui"
 )
@@ -179,6 +180,16 @@ func downloadable(cx *library.Gallery, ids []int64, rows map[int64]downloadRow) 
 		kept = append(kept, row)
 	}
 	return kept, left
+}
+
+const maxCBZStemBytes = 180
+
+func sanitizeCollectionFilename(name string) string {
+	out := gallery.TruncateFilename(fsx.SanitizeFilename(name), maxCBZStemBytes)
+	if out == "" {
+		return "collection"
+	}
+	return out
 }
 
 func downloadZipName(q, galleryName string) string {

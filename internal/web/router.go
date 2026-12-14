@@ -8,7 +8,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"html/template"
 	"io/fs"
 	"maps"
@@ -462,11 +461,6 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /books/{id}/reviews/{reviewID}/delete", s.bookReviewDelete)
 	rt.free("GET /images/{id}/file", s.serveImageFile)
 	rt.free("GET /images/{id}/view", s.serveImageView)
-	rt.free("GET /images/{id}/page/{n}", s.serveMangaPage)
-	rt.free("GET /images/{id}/page/{n}/thumb", s.serveMangaPageThumb)
-	rt.read("POST /images/{id}/page/{n}/extract", s.extractMangaPage)
-	rt.read("GET /images/{id}/read", s.readerHandler)
-	rt.read("GET /images/{id}/pages", s.pagesGridHandler)
 	rt.read("GET /read/{id}", s.bookReaderHandler)
 	rt.free("GET /read/{id}/file", s.bookFileHandler)
 	rt.free("GET /read/{id}/book.epub", s.bookFileHandler)
@@ -1135,20 +1129,6 @@ func (s *Server) resolveMangaImage(idStr string) (string, bool) {
 	return canonPath, true
 }
 
-func (s *Server) serveMangaPage(w http.ResponseWriter, r *http.Request) {
-	s.serveAfterLockedStart(w, r, func() (string, bool) {
-		return s.planMangaPage(w, r, gallery.EnsureMangaPage, "", true)
-	})
-}
-
-func (s *Server) serveMangaPageThumb(w http.ResponseWriter, r *http.Request) {
-	s.serveAfterLockedStart(w, r, func() (string, bool) {
-		return s.planMangaPage(w, r, gallery.EnsureMangaPageThumb, "-thumb", false)
-	})
-}
-
-// The set's read lock is released before the first byte: a switch queued
-// behind a long stream would stall every request after it.
 func (s *Server) serveAfterLockedStart(w http.ResponseWriter, r *http.Request, plan func() (string, bool)) {
 	path, ok := func() (string, bool) {
 		s.set.RLock()
@@ -1161,49 +1141,6 @@ func (s *Server) serveAfterLockedStart(w http.ResponseWriter, r *http.Request, p
 	if ok {
 		http.ServeFile(w, r, path)
 	}
-}
-
-func (s *Server) planMangaPage(
-	w http.ResponseWriter, r *http.Request,
-	ensure func(thumbnailsPath, canonPath string, imageID int64, n int) (string, error),
-	cacheSuffix string, negotiate bool,
-) (string, bool) {
-	idStr := r.PathValue("id")
-	id, err := strconv.ParseInt(idStr, 10, 64)
-	if err != nil {
-		http.NotFound(w, r)
-		return "", false
-	}
-	n, err := strconv.Atoi(r.PathValue("n"))
-	if err != nil || n < 1 {
-		http.NotFound(w, r)
-		return "", false
-	}
-	canonPath, ok := s.resolveMangaImage(idStr)
-	if !ok {
-		http.NotFound(w, r)
-		return "", false
-	}
-	page, err := ensure(s.thumbnailsPath(), canonPath, id, n)
-	if err != nil {
-		logx.Warnf("page %d of image %s: %v", n, idStr, err)
-		http.NotFound(w, r)
-		return "", false
-	}
-	if fileType := models.ExtFileType(page); negotiate && gallery.IsFFmpegStill(fileType) {
-		w.Header().Add("Vary", "Accept")
-		if !acceptsMediaType(r.Header.Get("Accept"), gallery.MIMEForFileType(fileType)) {
-			if view, err := gallery.EnsureMangaPageView(s.thumbnailsPath(), canonPath, id, n); err != nil {
-				logx.Warnf("view copy for page %d of image %s: %v", n, idStr, err)
-			} else {
-				page, cacheSuffix = view, "-view"
-			}
-		}
-	}
-	// The archive's mtime, not the page's: every hit touches the page to keep
-	// it cached, which would make each ETag new.
-	api.SetGalleryScopedCache(w, s.activeGallery(), fmt.Sprintf("%s-%d%s", idStr, n, cacheSuffix), canonPath)
-	return page, true
 }
 
 func (s *Server) serveImageFile(w http.ResponseWriter, r *http.Request) {

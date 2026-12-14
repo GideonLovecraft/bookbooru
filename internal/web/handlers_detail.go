@@ -1,7 +1,6 @@
 package web
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -9,19 +8,14 @@ import (
 	"html/template"
 	"math"
 	"net/http"
-	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
-	"bookbooru/internal/config"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/markup"
-	meta "bookbooru/internal/metadata"
 	"bookbooru/internal/models"
 	"bookbooru/internal/search"
 	"bookbooru/internal/shared/logx"
@@ -203,317 +197,26 @@ func (s *Server) detailHandler(w http.ResponseWriter, r *http.Request) {
 		s.notFoundHandler(w, r)
 		return
 	}
-
-	ctx := r.Context()
-	img, err := loadImage(ctx, s.db(), id)
+	img, err := loadImage(r.Context(), s.db(), id)
 	if errors.Is(err, sql.ErrNoRows) {
 		s.notFoundHandler(w, r)
 		return
 	}
 	if err != nil {
-		if ctx.Err() != nil {
+		if r.Context().Err() != nil {
 			return
 		}
 		logx.Errorf("detail of image %d: %v", id, err)
-		http.Error(w, "Could not load this image.", http.StatusInternalServerError)
+		http.Error(w, "Could not load this book.", http.StatusInternalServerError)
 		return
 	}
-
-	back := parseBackContext(r)
-	backQ, backPage, backSeed := back.Q, back.Page, back.Seed
-	backIdx := r.URL.Query().Get("back_idx")
-
-	// After a Similar-images click, back_q may not match: no prev/next.
-	ref, backSort, backOrder, wantAdjacent := back.walk(r, id)
-	refURL := ""
-	refStrValid := ""
-	if ref != nil {
-		refURL = back.DetailURL(*ref)
-		refStrValid = strconv.FormatInt(*ref, 10)
-	}
-	ceiling := resolveCeiling(r, s.active())
-
-	// Back must land on the page holding this image, wherever prev/next walked.
-	// back_idx answers it free; each fallback is a query the render waits on.
-	var rankPage string
-	rankReady := make(chan struct{})
-	rankFired := false
-	var pending *search.Query
-	pageSize := s.pageSize(r)
-	posPage, posIdx, havePos := 0, 0, false
-	if p, err := strconv.Atoi(backPage); err == nil && p > 0 && pageSize > 0 {
-		if i, err := strconv.Atoi(backIdx); err == nil && i >= 0 && i < pageSize {
-			posPage, posIdx, havePos = p, i, true
-		}
-	}
-	if havePos {
-		backPage = strconv.Itoa(posPage)
-	}
-	if wantAdjacent && pageSize > 0 && !havePos {
-		sq := adjacentSearchQuery(backQ, backSort, backOrder, backSeed, ceiling)
-		switch page, listed := search.PageOf(s.source(), sq, id, pageSize); {
-		case listed:
-			// A miss here means back_q no longer matches; don't rank it.
-			if page > 0 {
-				backPage = strconv.Itoa(page)
-			}
-		case backSort == "similarity":
-			// A rank by score would re-run the fan the adjacency lookup pays;
-			// the page comes off that lookup's cached list afterwards.
-			pending = &sq
-		default:
-			rankFired = true
-			go func() {
-				defer close(rankReady)
-				ctx, cancel := context.WithTimeout(r.Context(), rankPageBudget)
-				defer cancel()
-				if arrived, err := strconv.Atoi(backPage); err == nil {
-					if page, ok := s.pageHoldingMatch(ctx, sq, id, arrived, pageSize); ok {
-						rankPage = strconv.Itoa(page)
-						return
-					}
-				}
-				rank, err := search.RankInQuery(ctx, s.source(), sq, id)
-				if err != nil || rank < 0 {
-					return
-				}
-				rankPage = strconv.Itoa(rank/pageSize + 1)
-			}()
-		}
-	}
-	if !rankFired {
-		close(rankReady)
-	}
-
-	// Related images load lazily; their tag join would dominate this render.
-	var (
-		imageTags   []models.ImageTag
-		sdMeta      *models.SDMetadata
-		comfyMeta   *models.ComfyUIMetadata
-		genericMeta []models.SDParam
-		mangaMeta   *models.MangaMetadata
-		imagePaths  []models.ImagePath
-		collections []models.Collection
-		sources     []models.ImageSource
-		annotations []models.Annotation
-		sidebar     tagSidebar
-		lookupState lookupView
-		silent      []int64
-		prevID      *int64
-		nextID      *int64
-	)
-	tagMode := tagModePref.read(r)
-	isManga := img.FileType == models.FileTypeCBZ
-	misnamedExt := ""
-	if claimed := models.ExtFileType(img.CanonicalPath); claimed != "" && claimed != img.FileType {
-		misnamedExt = strings.ToLower(filepath.Ext(img.CanonicalPath))
-	}
-	var wg sync.WaitGroup
-	wg.Go(func() {
-		_, imageTags, _ = s.tagSvc().GetImageTags(id)
-		sidebar = s.buildTagSidebar(id, tagMode, impliedModePref.read(r), imageTags)
-	})
-	wg.Go(func() { sdMeta = loadSDMeta(ctx, s.db(), id) })
-	wg.Go(func() { comfyMeta = loadComfyMeta(ctx, s.db(), id) })
-	wg.Go(func() { imagePaths = loadImagePaths(ctx, s.db(), s.boundary(), id) })
-	wg.Go(func() { collections, _ = gallery.CollectionsForImage(s.db(), id) })
-	wg.Go(func() { sources, _ = gallery.SourcesForImage(s.db(), id) })
-	wg.Go(func() { lookupState = s.lookupViewFor(s.active(), id) })
-	wg.Go(func() { annotations, _ = gallery.AnnotationsForImage(s.db(), id) })
-	wg.Go(func() {
-		if !isManga {
-			genericMeta = meta.ExtractGeneric(img.CanonicalPath, img.FileType)
-		}
-	})
-	if isManga {
-		wg.Go(func() { mangaMeta = loadMangaMeta(ctx, s.db(), id) })
-	}
-	if gallery.IsVideoType(img.FileType) {
-		wg.Go(func() { silent, _ = gallery.SilentVideos(s.db(), []int64{id}) })
-	}
-	if wantAdjacent {
-		wg.Go(func() {
-			prevID, nextID = s.findAdjacentImages(ctx, id, backQ, backSort, backOrder, backSeed, ceiling)
-		})
-	}
-	wg.Wait()
-	if models.MediaKind(img.FileType) == "book" {
-		s.renderBookPage(w, r, img, imageTags, collections)
+	if models.MediaKind(img.FileType) != "book" {
+		s.notFoundHandler(w, r)
 		return
 	}
-	<-rankReady
-	if rankPage != "" {
-		backPage = rankPage
-	} else if pending != nil {
-		if page, _ := search.PageOf(s.source(), *pending, id, pageSize); page > 0 {
-			backPage = strconv.Itoa(page)
-		}
-	}
-
-	prevBackPage, prevBackIdx, nextBackPage, nextBackIdx := backPage, "", backPage, ""
-	if havePos {
-		if posIdx > 0 {
-			prevBackPage, prevBackIdx = strconv.Itoa(posPage), strconv.Itoa(posIdx-1)
-		} else if posPage > 1 {
-			prevBackPage, prevBackIdx = strconv.Itoa(posPage-1), strconv.Itoa(pageSize-1)
-		}
-		if posIdx+1 < pageSize {
-			nextBackPage, nextBackIdx = strconv.Itoa(posPage), strconv.Itoa(posIdx+1)
-		} else {
-			nextBackPage, nextBackIdx = strconv.Itoa(posPage+1), "0"
-		}
-	}
-
-	var comfyNodes []models.ComfyNode
-	if comfyMeta != nil && comfyMeta.RawWorkflow != "" {
-		comfyNodes = meta.ParseComfyWorkflowNodes(comfyMeta.RawWorkflow)
-	}
-
-	enabledTaggers, taggersPresent, taggerReason := tagger.GalleryTaggers(s.cfgSnapshot(), s.activeGallery())
-	imageTaggers := distinctTaggerNames(imageTags, true)
-	imageSources := distinctTaggerNames(imageTags, false)
-	hasUserTags, hasStaleTags := userAndStaleTags(imageTags)
-
-	var manualAnnotations []models.Annotation
-	annBySource := map[[2]string][]models.Annotation{}
-	for _, a := range annotations {
-		if a.Manual {
-			manualAnnotations = append(manualAnnotations, a)
-			continue
-		}
-		k := [2]string{a.Site, a.PostID}
-		annBySource[k] = append(annBySource[k], a)
-	}
-	// All bodies Collect first; resolveMarkup looks the refs up in one batch.
-	mkRefs := markup.NewRefs()
-	noteDoc := markup.Parse(img.Note)
-	noteDoc.Collect(mkRefs)
-	annotationViews := buildAnnotationViews(img, annotations, mkRefs)
-	var sourcePanels []sourcePanelView
-	for _, src := range sources {
-		boxes := annBySource[[2]string{src.Site, src.PostID}]
-		if src.Commentary == "" && src.CommentaryTranslated == "" && src.Original == "" && len(boxes) == 0 {
-			continue
-		}
-		doc := markup.Parse(src.Commentary)
-		doc.Collect(mkRefs)
-		transDoc := markup.Parse(src.CommentaryTranslated)
-		transDoc.Collect(mkRefs)
-		sourcePanels = append(sourcePanels, sourcePanelView{
-			ImageSource:       src,
-			Annotations:       buildAnnotationEntries(boxes),
-			OriginalLines:     buildOriginalLines(src.Original),
-			HasTranslationRow: src.Commentary != "" || src.CommentaryTranslated != "",
-			doc:               doc,
-			transDoc:          transDoc,
-		})
-	}
-	mkRes := s.resolveMarkup(mkRefs)
-	for i := range annotationViews {
-		annotationViews[i].Body = annotationViews[i].doc.Render(mkRes)
-	}
-	for i := range sourcePanels {
-		sourcePanels[i].CommentaryHTML = sourcePanels[i].doc.Render(mkRes)
-		sourcePanels[i].TranslatedHTML = sourcePanels[i].transDoc.Render(mkRes)
-	}
-
-	noPreview, previewNote := false, ""
-	if _, statErr := os.Stat(gallery.ThumbnailPath(s.thumbnailsPath(), img.ID)); statErr != nil {
-		noPreview = true
-		previewNote = gallery.PreviewRefusal(img.CanonicalPath, img.FileType)
-	}
-	var pxW, pxH int
-	if img.Width != nil && img.Height != nil {
-		pxW, pxH = *img.Width, *img.Height
-	}
-	previewScaled := !isManga && !gallery.IsVideoType(img.FileType) && gallery.NeedsViewRendition(pxW, pxH)
-	boxW, boxH := pxW, pxH
-	placeholder := boxW > 0 && !noPreview
-
-	baseName := filepath.Base(img.CanonicalPath)
-	// FolderPath, not the disk dir: a root-level file has no folder to name.
-	titleName := baseName
-	if img.FolderPath != "" {
-		titleName = path.Base(img.FolderPath) + "/" + baseName
-	}
-	mangaHint := ""
-	if isManga {
-		mangaHint = strings.TrimSuffix(baseName, filepath.Ext(baseName))
-		if mangaMeta != nil {
-			mangaHint = cmp.Or(strings.TrimSpace(mangaMeta.Series), strings.TrimSpace(mangaMeta.Title), mangaHint)
-		}
-	}
-	var onDisk bool
-	var leftOut string
-	if img.IsMissing {
-		if _, err := os.Stat(img.CanonicalPath); err == nil {
-			onDisk = true
-			if err := s.active().Boundary().Check(img.CanonicalPath); err != nil {
-				leftOut = err.Error()
-			}
-		}
-	}
-	data := detailData{
-		baseData:          s.base(r, "gallery", fmt.Sprintf("%s - %s", titleName, s.booruName())),
-		Image:             *img,
-		PlaceFolder:       s.folderPicker("place-image"),
-		Filename:          baseName,
-		ImageTags:         imageTags,
-		SDMeta:            sdMeta,
-		ComfyMeta:         comfyMeta,
-		ComfyNodes:        comfyNodes,
-		GenericMeta:       genericMeta,
-		MangaMeta:         mangaMeta,
-		IsManga:           isManga,
-		Silent:            len(silent) > 0,
-		MisnamedExt:       misnamedExt,
-		MangaHint:         mangaHint,
-		ResumePage:        resumePage(img),
-		Collections:       collections,
-		Sources:           sources,
-		Annotations:       annotationViews,
-		SourcePanels:      sourcePanels,
-		ManualAnnotations: buildAnnotationEntries(manualAnnotations),
-		NoteHTML:          noteDoc.Render(mkRes),
-		ExtraPaths:        extraImagePaths(imagePaths),
-		PrevID:            prevID,
-		NextID:            nextID,
-		RefURL:            refURL,
-		Ref:               refStrValid,
-		BackQuery:         backQ,
-		BackSort:          backSort,
-		BackOrder:         backOrder,
-		BackPage:          backPage,
-		BackSeed:          backSeed,
-		PrevBackPage:      prevBackPage,
-		PrevBackIdx:       prevBackIdx,
-		NextBackPage:      nextBackPage,
-		NextBackIdx:       nextBackIdx,
-		BackQS:            back.QueryString("?"),
-		BackKVQS:          back.QueryString("&"),
-		EnabledTaggers:    enabledTaggers,
-		TaggersPresent:    taggersPresent,
-		TaggerReason:      taggerReason,
-		ImageTaggers:      imageTaggers,
-		ImageSources:      imageSources,
-		HasUserTags:       hasUserTags,
-		HasStaleTags:      hasStaleTags,
-		TagSidebar:        sidebar,
-		Lookup:            lookupState,
-		PhashDistance:     s.findPairsDistance(),
-		NoPreview:         noPreview,
-		PreviewNote:       previewNote,
-		PreviewScaled:     previewScaled,
-		PreviewMaxDim:     gallery.ViewMaxDim,
-		BoxW:              boxW,
-		BoxH:              boxH,
-		Placeholder:       placeholder,
-		RewrittenBy:       gallery.RewrittenBy(s.db().Read, img.ID),
-		OnDisk:            onDisk,
-		LeftOut:           leftOut,
-		PluginSlot:        s.pluginSlot(r, config.SlotDetailActions, id, img.FileType),
-	}
-	s.renderTemplate(w, "detail.html", data)
+	_, imageTags, _ := s.tagSvc().GetImageTags(id)
+	collections, _ := gallery.CollectionsForImage(s.db(), id)
+	s.renderBookPage(w, r, img, imageTags, collections)
 }
 
 type relatedBook struct {
@@ -555,8 +258,6 @@ type bookPageData struct {
 	SidebarURL  string
 }
 
-// renderBookPage is the reader-first book surface: cover, identity and
-// actions, with the image-detail machinery left out entirely.
 func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.Image, imageTags []models.ImageTag, collections []models.Collection) {
 	book, err := gallery.LoadBookMeta(s.db().Read, img.ID)
 	if err != nil {
