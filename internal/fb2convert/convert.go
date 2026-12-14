@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"bookbooru/internal/shared/desktop"
 )
 
 //go:embed fbc.exe
@@ -88,7 +90,7 @@ func Convert(ctx context.Context, src, dst, toolDir string) error {
 	_ = os.Remove(dst)
 	cmd := exec.CommandContext(ctx, exe,
 		"-c", cfg, "convert", "--to", "epub3", "--output-file", dst, "--overwrite", src)
-	hideWindow(cmd)
+	desktop.HideConsole(cmd)
 	var output bytes.Buffer
 	cmd.Stdout = &output
 	cmd.Stderr = &output
