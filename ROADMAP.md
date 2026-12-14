@@ -25,4 +25,10 @@ Plans only. Shipped work lives in [CHANGELOG.md](CHANGELOG.md).
 - PDF cover extraction instead of placeholder covers.
 - Dictionary lookup on selected text (Oxford/Google).
 - Rework highlights/notes. Existing EPUB/PDF highlights are raw; FB2/HTML highlights are not implemented.
+- **Possible, late, low priority:** side-by-side / parallel bilingual reading (separate design; not part of the Work/Edition/File task).
 - Clean up the OpenAPI spec for removed image/relations/autotag operations.
+
+## Not planned
+
+- **Recoverable trash / undo for deleted files or works.** Deletion is permanent, as today. No trash folder.
+- **Full-text index/search** over book text or OCR text.

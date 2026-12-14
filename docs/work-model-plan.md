@@ -108,13 +108,14 @@ One row per language/version:
 - `title_override`, `author_override` — translation title/transliterated author; empty means
   inherit from work
 - `translator`, `publisher`, `year`, `isbn`
-- `edition_label` — e.g. "2nd edition", translator name, "annotated"
 - `is_original` — exactly one original edition per work should be marked once language is known
 - `position` — display order on the work page
 - `created_at`, `updated_at`
 
-Editions can share a language if they are genuinely different versions (different translator,
-annotated, revised). The label distinguishes them.
+**One edition per language per work** in this task: unique `(work_id, language)` (empty
+language is one "unknown language" edition). Multiple same-language editions (different
+translator / annotated / revised) are deferred. If two files are the same language but
+different bytes, they are **copies under that language edition**, not two editions. See 3.3.
 
 ### 3.3 `work_files`
 
@@ -124,7 +125,7 @@ The link table and file facts. `files` is the renamed `images` table.
 - `work_id` → `works(id)`
 - `edition_id` → `editions(id)`
 - `is_primary` — default file for the work (cover, "Read")
-- `is_format_primary` — default file for this edition+format
+- `is_format_primary` — main file for this edition+format
 - `words`, `characters`, `chapters` — facts that used to live in `book_metadata` and are
   inherently per-file
 - `created_at`
@@ -133,6 +134,18 @@ Partial unique indexes:
 
 - one `is_primary = 1` per `work_id`;
 - one `is_format_primary = 1` per `(edition_id, files.file_type)`.
+
+**Formats and copies:**
+
+- Different format in the same edition (EPUB + PDF + FB2 + HTML) = format rows.
+- Another file of the **same format** in the same edition = a **copy** of that format. One is
+  the format's main file; the others are related copies. Each copy can be:
+  - **Set as main** (becomes the file that Read opens for that format; optionally also the
+    work's default via Set as default);
+  - **Remove file** (permanent delete);
+  - **kept as a related copy** (e.g., original scan + cleaned copy).
+- Exact same bytes cannot be two rows (`sha256` unique); copies are different bytes.
+- Same-language extra files of different formats are just formats, not copies.
 
 Invariants:
 
@@ -145,8 +158,9 @@ Invariants:
 ### 3.4 Tag system — first-class, not simplified
 
 Bookbooru is a booru; the tag system is the main way to browse and filter books. It is not
-being replaced by metadata fields. The item that carries tags changes from File to **Work**;
-the tag machinery stays.
+being replaced by metadata fields. The **object** that carries tags changes from File to
+**Work**: the Work is the entity (like an image post in a picture booru), and tags are assigned
+to that entity. Files/editions are not separate tagged objects.
 
 The tag object is unchanged: tags, categories/colors, aliases, implications, tag notes,
 distinct pairs, source/auto/stale flags, global tags, tag rules, reject lists, merge/rename,
@@ -155,8 +169,9 @@ recalc/unused/reset maintenance. All of it operates on works.
 
 - **Ownership:** file tags (`image_tags`) move to `work_tags` (same columns: source, auto,
   implied, stale, confidence). `image_tag_sources` becomes `work_tag_sources`.
-- **Work tags are the single user-facing tag set.** Every file of a work shares it. Merging
-  works unions tags (same tag IDs and categories; conflicts cannot duplicate a tag).
+- **Tags are assigned to the Work object.** Every file of a work is that same object, so the
+  object has one tag set; files do not carry a second copy. Merging works unions tags (same tag
+  IDs and categories; conflicts cannot duplicate a tag).
 - **All tag-facing routes operate on works:**
   - `/books/{id}/tags` and `/images/{id}/tags` (alias) resolve file → work;
   - add/remove user/auto/source/stale/category tags affect the work;
@@ -184,11 +199,13 @@ recalc/unused/reset maintenance. All of it operates on works.
   implications, notes, rules, and source attributions; recompute usage counts per work;
   deduplicate collisions. Tag edits before migration are never lost.
 
-Why work-level tags: a booru tag index only works if one item has one tag set. If each format
-were tagged separately, `pdf` and `epub` copies of the same book would split tag counts, tag
-detail pages, sidebar facets, saved searches and autotag results; the same book would appear
-multiple times under every tag. Deriving format/language tags at work level keeps the booru
-filtering power while keeping "one book = one entry".
+Why tags belong to the Work object: in a booru, tags are assigned to the object and searches
+return objects. Here the book object has formats and languages under it; the files are not
+independent catalog objects. If each format were tagged separately, `pdf` and `epub` copies of
+the same book would split tag counts, tag detail pages, sidebar facets, saved searches and
+autotag results, and the same book would appear multiple times under every tag. Deriving
+format/language tags on the Work keeps the booru filtering power while keeping one book one
+object.
 
 If you later want file-specific tags (e.g., a tag that applies only to the scanned PDF), that is
 a separate **file tag** layer on top of work tags; it is not in this task. Say now if you need
@@ -271,9 +288,10 @@ new structure and preserve a second source of truth.
 One operation covers both requirements:
 
 **Merge works** — choose target work + source works:
-- Same-language sources: their editions merge (or remain separate labelled editions if the user
-  says they are different versions); files become formats.
-- Different-language sources: files stay in separate editions under the target work.
+- Same-language sources: files merge into the one edition for that language. Different formats
+  become format rows; same-format files become main + copies (choose which is main).
+- Different-language sources: each language becomes its edition under the target work. There is
+  only one edition per language; same-language merges follow the rule above.
 - Tags, shelves and reviews union; progress remains with each file; edition summaries rebuild.
 - Empty source works are removed only after a final preview; source entries are not silently
   destroyed.
@@ -291,8 +309,7 @@ the batch bar on selected works.
 Extend the per-file sidecar (`<stem>.json`) with:
 
 - `work_uid`, `edition_uid`
-- `language` and edition fields (`translator`, `publisher`, `isbn`, `edition_label`,
-  `is_original`)
+- `language` and edition fields (`translator`, `publisher`, `isbn`, `is_original`)
 - `tags`: work tags **excluding derived format/language tags**
 
 The file's own format is already `file_type`; format tags are derived. This prevents the old
@@ -316,8 +333,10 @@ FB2 → EPUB now happens inside an edition:
 - preserve work, edition, tags, shelves, reviews, progress and bookings;
 - recompute derived format tags as the **union** of all files in the work;
 - rewrite the sidecar with work/edition UIDs and the EPUB format;
-- if an EPUB already exists in that edition, ask before replacing it; never create a second
-  silent work.
+- if an EPUB already exists in that edition, ask before replacing it (or keep the old one as a
+  copy); never create a second silent work;
+- the original FB2 is permanently removed after the EPUB is committed and validated — no
+  recoverable trash copy (standing product decision).
 
 The existing immediate tag swap (`fb2` → `epub`) remains, but only removes `fb2` when no other
 file in the work is still FB2. This is the multiformat-correct version of the current fix.
@@ -353,16 +372,19 @@ file in the work is still FB2. This is the multiformat-correct version of the cu
 - Cover, title, author, original language, series/year, status/rating.
 - Primary action: **Continue** (last read file) or **Read** (primary file).
 - **Editions & formats** section:
-  - per language/edition: label, translator/publisher/year, original marker;
-  - per file: format, size, words, progress, Read, Download, Set primary, Set cover,
+  - one section per language edition: translator/publisher/year, original marker;
+  - per format: Read, progress, main file, and a **Copies** sub-list if more than one file of
+    that format exists;
+  - each file: size, words, progress, Read, Download, Set as main, Set as default, Set cover,
     Convert (FB2), Remove file;
-  - Add format / Add edition (opens the merge picker or file attach).
+  - Add format / Add edition (opens the merge picker or file attach). Same-language files go
+    to the existing edition as formats/copies; a new language creates an edition.
 - Metadata/tags/shelves/reviews at work level.
 - Related works: same author/series/year, manual links if implemented.
 - Delete:
-  - **Delete work** deletes all files (via existing trash/delete semantics) and the work;
-  - **Remove file** only when the work has other files; last-file removal asks whether to keep
-    the work as a ghost or delete the work.
+  - **Delete work** permanently deletes all files and the work;
+  - **Remove file** deletes that file permanently; if it was the last file, the dialog asks
+    whether to keep the work as a ghost or delete the work.
 - Ghost works remain creatable/editable; attaching fills the ghost file or adds a format.
 
 ### 6.3 Library and batch bar
@@ -383,11 +405,13 @@ file in the work is still FB2. This is the multiformat-correct version of the cu
 
 ### 6.4 Bilingual reading
 
-In scope: keep original and translations under one work; per-language editions; per-language
-progress summary; choose language and format; remember last file per edition.
-Out of scope in this task: side-by-side parallel text, sentence alignment, automatic
-translation, synchronized scrolling. Those need a separate design and are not required to
-"keep books together".
+In scope in this task: keep the original and translations under one work; one edition per
+language; per-language progress summary; choose language and format; remember the last
+file/format per edition.
+
+Out of scope: side-by-side parallel text, sentence alignment, automatic translation,
+synchronized scrolling. Side-by-side reading is recorded in the roadmap as **possible, late,
+low priority**; it needs its own design. It is not required to "keep books together".
 
 ### 6.5 Daily use: open, delete, language, duplicates
 
@@ -395,8 +419,7 @@ translation, synchronized scrolling. Those need a separate design and are not re
 
 - A library card opens the **Work page**; it does not guess a format.
 - The work page shows:
-  - language/edition selector: `English (original)`, `Русский`, plus edition labels when there
-    are two same-language versions;
+  - language/edition selector: e.g. `English (original)`, `Русский`; one entry per language;
   - under the selected edition, one row per format: `EPUB · 42% · Read`, `PDF · Read`,
     `FB2 · Read`;
   - the primary button is labelled with what it will open, e.g.
@@ -408,8 +431,9 @@ translation, synchronized scrolling. Those need a separate design and are not re
   selected.
 - Per edition, the preferred format is the primary file (usually EPUB, then PDF, then FB2, then
   HTML; configurable with "Set primary"). "Continue" uses the last-read file, not a guess.
-- Same-language editions: if two Russian editions exist (different translator/annotated), the
-  edition selector shows their labels; newest/last-read is remembered, not arbitrarily merged.
+- Same-language extra files are formats or copies in the same edition, not separate editions:
+  same format = main + copies; different formats = format rows. The last-read file is
+  remembered; nothing is arbitrarily merged.
 
 **Deleting one unneeded file**
 
@@ -419,13 +443,13 @@ translation, synchronized scrolling. Those need a separate design and are not re
   formats, tags, shelves, reviews and progress stay. Format/language tags re-derive; if the
   removed file was the primary/cover, the next file becomes primary.
 - If it is the **last file** in the work, the dialog offers:
-  - **Keep work as ghost** (recommended default) — metadata/tags/reviews remain; attach a file
-    later;
-  - **Delete work** — removes the work and all its files.
-- **Delete work** always removes all editions/files after confirmation.
-- Recommended bytes handling: move removed files to `data/trash/removed/<fileID>/` (the same
-  recoverable mechanism conversion already uses), so a misclick does not destroy the only PDF.
-  If you want Remove to be an immediate permanent unlink like today's Delete, say so.
+  - **Keep work as ghost** (default) — metadata/tags/reviews remain; attach a file later;
+  - **Delete work** — permanently removes the work and all its files.
+- **Delete work** permanently deletes all editions/files after confirmation.
+- **No recoverable trash.** There is no trash folder, no undo, and no soft delete. File removal
+  and work deletion unlink files from disk, same as today's Delete. Conversion also stops
+  keeping a recoverable copy of the original FB2: the original is removed permanently after
+  the EPUB is committed and validated. (This is a standing product decision.)
 - Removing one file is not a "duplicate cleanup" operation; duplicates are handled by merge
   (below) or by simply removing the unneeded copy.
 
@@ -463,8 +487,9 @@ translation, synchronized scrolling. Those need a separate design and are not re
 - The old `/duplicates` page and its relation handlers are removed with the image relation
   stack; there will not be a second "duplicates" surface. The merge picker optionally shows
   suggestions from title+author+ISBN, but the user confirms each merge.
-- If two copies of the same format are genuinely wanted (e.g., original scan and cleaned copy),
-  keep both files in the edition, one marked primary; otherwise remove the unneeded file.
+- Two same-format files in one edition are **copies**: one main, others related copies. Keep
+  both only when genuinely wanted (original scan + cleaned copy); otherwise remove the copy or
+  make the other one main. There is no second edition for the same language in this task.
 
 ## 7. Migration
 
@@ -480,7 +505,7 @@ watcher starts.
    `file_id`. Keep the HTTP `/api/v1/images` alias. Create the new work tables and indexes.
 3. For every existing book/ghost file row (`MediaKind == "book"` or `is_ghost = 1`):
    - create one work (UUID, metadata from `book_metadata`; fallback filename/title);
-   - create one original edition (language from metadata; UID);
+   - create one original edition for that language (language from metadata; UID);
    - insert work_file (`is_primary = 1`, `is_format_primary = 1`; words/chars/chapters moved);
    - copy old file tags → `work_tags`; move source attributions to `work_tag_sources`;
      preserve tag IDs, aliases, implications, notes, rules, distinct pairs, global-tag state;
@@ -594,7 +619,7 @@ Relations:
 
 Sync/loader/export:
 - rename/move/rewrite of a file keeps its work/edition (watcher);
-- delete+restore file reattaches by UID/sidecar;
+- re-adding a previously removed file attaches by UID/sidecar;
 - import two formats with same `work_uid` → one work; old export → separate works;
 - conversion/transfer/ghost attach preserve grouping and sidecar UIDs.
 
@@ -618,11 +643,13 @@ Reader:
 
 ## 10. Non-goals
 
+- **No recoverable trash or undo.** File removal, work deletion and conversion cleanup are
+  permanent; there is no trash folder or soft delete.
+- **No full-text index/search** over book text or OCR text.
 - No side-by-side bilingual reader, sentence alignment, synchronized scrolling, or automatic
-  translation.
+  translation in this task (side-by-side is possible later, low priority).
 - No cross-format exact position mapping; progress is exact per file, summarized per edition.
 - No automatic merging of works; no destructive grouping without preview.
-- No full-text index or OCR text search.
 - No loader/download implementation here; only the file/edition/work contract it will write.
 - No OpenAPI cleanup in this task.
 - No rewrite of TTS/OCR/model systems; they stay file-level.
@@ -642,29 +669,26 @@ Reader:
 4. **One Merge works primitive** for both formats and translations, with preview. Recommended.
 5. **Manual grouping first**; suggestions by normalized title/author/ISBN later. Recommended.
 6. **Old relation stack deleted**, not reused; tables dropped after backup. Recommended.
-7. **Bilingual v1 = together + per-language progress**; parallel reader later. Recommended.
-8. **Last file removal** keeps the work as ghost unless the user chooses Delete work.
-   Recommended (protects reviews/tags/identity).
-9. **Sidecar carries work/edition UIDs**; loader/export grouping uses them. Required for
-   reliable sync/import.
-10. **Canonical `/works/{id}` + redirects from `/books/{fileID}`**; `/read/{fileID}` untouched.
+7. **Bilingual v1 = together + per-language progress**; side-by-side reader is possible later,
+   low priority. Decided.
+8. **One edition per language.** Extra same-language files are copies of that language edition:
+   set one as main, remove a copy permanently, or keep it as a related copy. Multiple
+   same-language editions are deferred. Decided.
+9. **No recoverable trash.** Remove file, Delete work and conversion cleanup are permanent;
+   no trash/undo. Last file removal keeps the work as ghost unless the user chooses Delete work.
+10. **Sidecar carries work/edition UIDs**; loader/export grouping uses them. Required for
+    reliable sync/import.
+11. **Canonical `/works/{id}` + redirects from `/books/{fileID}`**; `/read/{fileID}` untouched.
     Recommended.
-11. **Remove file → recoverable trash**; last file prompts Keep as ghost (default) or Delete
-    work. Recommended; permanent unlink available only via Delete work/empty trash.
 12. **Language from file metadata; manual translation linking**; manual Merge works replaces the
     old duplicates page. Recommended.
 
 Open questions for you before Phase 1:
 
-- Does "books in both languages together" mean only catalog/reading-together (this plan), or
-  do you expect parallel side-by-side reading in the same task?
-- Are same-language multiple editions (different translator/annotated/revised) needed now, or
-  only one edition per language? (Plan supports them with an edition label; UI can hide the
-  label until needed.)
-- Remove file: recoverable trash (recommended) or permanent delete like today?
 - Do you need file-specific tags (e.g. a tag that applies only to the scanned PDF), or is
   work-level tagging with derived format/language tags enough? Plan default: work-level only.
 - Is it acceptable to drop the dormant image relation data and `/duplicates` page after backup,
   with no migration?
-- Should the work page route be `/works/{id}` with redirects, or do you want to keep
-  `/books/{id}` as the visible canonical URL?
+- URL only (no behavior change): work page at `/works/{id}` with old `/books/{fileID}` links
+  redirecting, or do you want `/books/...` to remain the visible address? See the URL note in
+  the answer; recommended `/works/{id}`.
