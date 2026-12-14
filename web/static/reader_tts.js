@@ -149,26 +149,6 @@ function init() {
       }
       if (!voiceSel.querySelector(`option[value="${settings.voice}"]`)) settings.voice = "af_heart";
       voiceSel.value = settings.voice;
-    } else {
-      const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-      if (!voices.length) {
-        const o = document.createElement("option");
-        o.value = ""; o.textContent = "System default";
-        voiceSel.append(o);
-      }
-      for (const v of voices) {
-        const o = document.createElement("option");
-        o.value = v.name;
-        o.textContent = v.name + " · " + v.lang;
-        voiceSel.append(o);
-      }
-      if (settings.voice && voices.some((v) => v.name === settings.voice)) {
-        voiceSel.value = settings.voice;
-      } else if (!savedSettings && bookLanguage) {
-        const lang = bookLanguage.slice(0, 2);
-        const match = voices.find((v) => v.lang.toLowerCase().startsWith(lang));
-        if (match) { settings.voice = match.name; voiceSel.value = match.name; }
-      }
     }
     saveSettings();
   }
@@ -391,32 +371,6 @@ function init() {
     }
   }
 
-  async function speakSystem(text, words, run) {
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = settings.speed;
-    u.pitch = Math.pow(2, (Number(settings.pitch) || 0) / 12);
-    u.volume = settings.volume;
-    const voices = speechSynthesis.getVoices();
-    const v = voices.find((x) => x.name === settings.voice);
-    if (v) u.voice = v;
-    u.onboundary = (e) => {
-      if (run !== state.runId) return;
-      const before = text.slice(0, e.charIndex || 0);
-      const at = wordsOf(before).length;
-      updateMeter(at, words[Math.min(at, words.length - 1)] || "");
-    };
-    state.utter = u;
-    await new Promise((resolve) => {
-      u.onend = resolve;
-      u.onerror = resolve;
-      speechSynthesis.speak(u);
-    });
-    if (run === state.runId) {
-      state.wordsDone += words.length;
-      updateMeter(0, "");
-    }
-  }
-
   async function synthesizeSentence(sentence) {
     return modelSel.value === "kokoro-ru"
       ? synthesizeKokoroRu(sentence.text)
@@ -478,8 +432,7 @@ function init() {
       if (state.paused) {
         state.paused = false;
         playBtn.textContent = "Pause";
-        if (modelSel.value === "system") speechSynthesis.resume();
-        else if (state.audio) state.audio.resume();
+        if (state.audio) state.audio.resume();
       }
       return;
     }
@@ -493,18 +446,14 @@ function init() {
     const entry = currentEntry();
     state.startSection = entry ? entry.index : -1;
     playBtn.textContent = "Pause";
-    if (modelSel.value === "kokoro" || modelSel.value === "kokoro-ru") {
-      try {
-        if (modelSel.value === "kokoro-ru") await ensureKokoroRu();
-        else await ensureKokoro();
-      } catch (e) {
-        setStatus("Could not load model: " + e.message);
-        state.running = false;
-        playBtn.textContent = "Play";
-        return;
-      }
-    } else if (window.speechSynthesis) {
-      speechSynthesis.cancel();
+    try {
+      if (modelSel.value === "kokoro-ru") await ensureKokoroRu();
+      else await ensureKokoro();
+    } catch (e) {
+      setStatus("Could not load model: " + e.message);
+      state.running = false;
+      playBtn.textContent = "Play";
+      return;
     }
     if (run !== state.runId) return;
     try {
@@ -520,8 +469,7 @@ function init() {
     state.paused = true;
     playBtn.textContent = "Resume";
     setStatus("Paused.");
-    if (modelSel.value === "system") speechSynthesis.pause();
-    else if (state.audio) state.audio.suspend();
+    if (state.audio) state.audio.suspend();
   }
 
   function stop(message = "Stopped.") {
@@ -529,7 +477,6 @@ function init() {
     state.running = false;
     state.paused = false;
     if (state.source) { try { state.source.stop(); } catch (e) {} state.source = null; }
-    if (state.utter || window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} state.utter = null; }
     if (state.timer) { clearInterval(state.timer); state.timer = null; }
     clearHighlight();
     setSentence("");
@@ -574,9 +521,6 @@ function init() {
     volumeValue.textContent = Math.round(Number(volumeInput.value) * 100) + "%";
     if (state.gain) state.gain.gain.value = Number(volumeInput.value);
     saveSettings();
-  });
-  if (window.speechSynthesis) speechSynthesis.addEventListener("voiceschanged", () => {
-    if (modelSel.value === "system") fillVoices();
   });
   configure();
 }

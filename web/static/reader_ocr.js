@@ -65,36 +65,6 @@ function init() {
     }
   }
 
-  function paragraphsFromEntry(entry) {
-    const lines = (entry.boxes || []).filter((l) => (l.text || "").trim());
-    if (!lines.length) {
-      const flat = (entry.text || "").replace(/\s+/g, " ").trim();
-      return flat ? [flat] : [];
-    }
-    const sorted = lines.slice().sort((a, b) => (a.box.y - b.box.y) || (a.box.x - b.box.x));
-    const hs = sorted.map((l) => l.box.height || 1).sort((a, b) => a - b);
-    const medianH = hs[Math.floor(hs.length / 2)] || 1;
-    const paras = [];
-    let cur = [];
-    for (const line of sorted) {
-      if (cur.length) {
-        const prev = cur[cur.length - 1];
-        const gap = line.box.y - (prev.box.y + prev.box.height);
-        const indent = line.box.x - prev.box.x;
-        if (gap > Math.max(0.9, medianH * 1.15) || indent > medianH * 1.4) {
-          paras.push(cur);
-          cur = [];
-        }
-      }
-      cur.push(line);
-    }
-    if (cur.length) paras.push(cur);
-    return paras.map((linesInPara) => linesInPara.map((l) => l.text.trim()).join(" ")
-      .replace(/\s+/g, " ")
-      .replace(/\s+([,.;:!?…»”])/g, "$1")
-      .replace(/-\s+/, "-"));
-  }
-
   function readableText(text) {
     return String(text || "")
       .split(/\n+/)
@@ -163,11 +133,9 @@ function init() {
         layer.append(p);
       }
     } else {
-      for (const para of paragraphsFromEntry(entry)) {
-        const p = document.createElement("p");
-        p.textContent = para;
-        layer.append(p);
-      }
+      const p = document.createElement("p");
+      p.textContent = readableText(entry.text);
+      layer.append(p);
     }
     layer.hidden = false;
   }

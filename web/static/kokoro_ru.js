@@ -88,22 +88,26 @@ export class KokoroRu {
     return normalizeIpa(raw);
   }
 
-  // One eSpeak instance for a whole section: its output is one line per
-  // sentence, so the per-sentence WASM startup disappears.
+  // eSpeak-ng WASM overflows its stack on a whole chapter, so keep batches
+  // small. One instance per chunk still removes the per-sentence startup.
   async phonemizeBatch(texts) {
+    const CHUNK = 8;
     try {
-      const joined = texts.join(" ");
-      const instance = await ESpeakNg({
-        arguments: ["--phonout", "ipa.txt", "--ipa=3", "-q", "-v", "ru", JSON.stringify(joined)],
-      });
-      const lines = instance.FS.readFile("ipa.txt", { encoding: "utf8" })
-        .split(/\n+/).map((s) => s.trim()).filter(Boolean);
-      if (lines.length === texts.length) {
-        texts.forEach((text, i) => this.ipaCache.set(text, normalizeIpa(lines[i])));
-        return true;
+      for (let i = 0; i < texts.length; i += CHUNK) {
+        const chunk = texts.slice(i, i + CHUNK);
+        const joined = chunk.join(" ");
+        const instance = await ESpeakNg({
+          arguments: ["--phonout", "ipa.txt", "--ipa=3", "-q", "-v", "ru", JSON.stringify(joined)],
+        });
+        const lines = instance.FS.readFile("ipa.txt", { encoding: "utf8" })
+          .split(/\n+/).map((s) => s.trim()).filter(Boolean);
+        if (lines.length !== chunk.length) return false;
+        chunk.forEach((text, j) => this.ipaCache.set(text, normalizeIpa(lines[j])));
       }
-    } catch (e) {}
-    return false;
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   async speak(text, speed = 1) {

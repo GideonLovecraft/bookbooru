@@ -20,15 +20,14 @@ type modelFileSpec struct {
 }
 
 type modelSpec struct {
-	ID      string          `json:"id"`
-	Name    string          `json:"name"`
-	Kind    string          `json:"kind"`
-	Lang    string          `json:"lang"`
-	Note    string          `json:"note"`
-	Root    string          `json:"root"`
-	Files   []modelFileSpec `json:"-"`
-	Total   int64           `json:"total"`
-	Removal string          `json:"-"`
+	ID    string          `json:"id"`
+	Name  string          `json:"name"`
+	Kind  string          `json:"kind"`
+	Lang  string          `json:"lang"`
+	Note  string          `json:"note"`
+	Root  string          `json:"root"`
+	Files []modelFileSpec `json:"-"`
+	Total int64           `json:"total"`
 }
 
 var (
@@ -75,12 +74,12 @@ func modelSpecs() []modelSpec {
 		{"layout/PP-LCNet_x0_25_textline_ori.onnx", ocrBase + "correction/PP-LCNet_x0_25_textline_ori.onnx", 1048576},
 	}
 	out := []modelSpec{
-		{ID: "kokoro-en", Name: "Kokoro 82M English", Kind: "tts", Lang: "en", Note: "fp32 WebGPU · 28 voices", Root: "kokoro-en", Files: enFiles, Removal: "kokoro-en"},
-		{ID: "kokoro-en-voices", Name: "Kokoro English voices", Kind: "tts", Lang: "en", Note: "28 local voice packs", Root: "kokoro-en", Files: voices, Removal: "kokoro-en/voices"},
-		{ID: "kokoro-ru", Name: "Kokoro-ru", Kind: "tts", Lang: "ru", Note: "fp32 WebGPU · sveta/masha/dima", Root: "kokoro-ru", Files: ruFiles, Removal: "kokoro-ru"},
-		{ID: "ocr-en", Name: "PaddleOCR English", Kind: "ocr", Lang: "en", Note: "PP-OCRv5 mobile", Root: "ocr-en", Files: ocrEN, Removal: "ocr-en"},
-		{ID: "ocr-ru", Name: "PaddleOCR Russian", Kind: "ocr", Lang: "ru", Note: "PP-OCRv5 Cyrillic mobile", Root: "ocr-ru", Files: ocrRU, Removal: "ocr-ru"},
-		{ID: "ocr-layout", Name: "PaddleOCR document layout", Kind: "ocr", Lang: "any", Note: "PP-DocLayout · paragraphs/reading order", Root: "ocr-layout", Files: ocrLayout, Removal: "ocr-layout"},
+		{ID: "kokoro-en", Name: "Kokoro 82M English", Kind: "tts", Lang: "en", Note: "fp32 WebGPU · 28 voices", Root: "kokoro-en", Files: enFiles},
+		{ID: "kokoro-en-voices", Name: "Kokoro English voices", Kind: "tts", Lang: "en", Note: "28 local voice packs", Root: "kokoro-en", Files: voices},
+		{ID: "kokoro-ru", Name: "Kokoro-ru", Kind: "tts", Lang: "ru", Note: "fp32 WebGPU · sveta/masha/dima", Root: "kokoro-ru", Files: ruFiles},
+		{ID: "ocr-en", Name: "PaddleOCR English", Kind: "ocr", Lang: "en", Note: "PP-OCRv5 mobile", Root: "ocr-en", Files: ocrEN},
+		{ID: "ocr-ru", Name: "PaddleOCR Russian", Kind: "ocr", Lang: "ru", Note: "PP-OCRv5 Cyrillic mobile", Root: "ocr-ru", Files: ocrRU},
+		{ID: "ocr-layout", Name: "PaddleOCR document layout", Kind: "ocr", Lang: "any", Note: "PP-DocLayout · paragraphs/reading order", Root: "ocr-layout", Files: ocrLayout},
 	}
 	for i := range out {
 		for _, f := range out[i].Files {
@@ -272,7 +271,10 @@ func (s *Server) modelRemove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown model", http.StatusNotFound)
 		return
 	}
-	path := filepath.Join(s.modelRoot(), filepath.FromSlash(spec.Removal))
+	path := filepath.Join(s.modelRoot(), spec.Root)
+	if spec.ID == "kokoro-en-voices" {
+		path = filepath.Join(path, "voices")
+	}
 	if err := os.RemoveAll(path); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

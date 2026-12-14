@@ -104,6 +104,11 @@ export function createModels({ onStatus = () => {} } = {}) {
   async function ensureRU(voice) {
     if (ru && ruVoice === voice) return ru;
     if (ruPromise && ruVoice === voice) return ruPromise;
+    if (ru) {
+      try { await ru.session?.release?.(); } catch (e) {}
+      ru = null;
+      info.ru = null;
+    }
     ruVoice = voice;
     ruPromise = (async () => {
       if (!navigator.gpu) throw new Error("WebGPU is not available in this browser");
