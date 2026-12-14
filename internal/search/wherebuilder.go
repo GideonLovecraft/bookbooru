@@ -18,7 +18,6 @@ import (
 	"bookbooru/internal/lookup"
 	"bookbooru/internal/metadata"
 	"bookbooru/internal/models"
-	"bookbooru/internal/relations"
 	"bookbooru/internal/searchkw"
 	"bookbooru/internal/shared/contract"
 	"bookbooru/internal/tags"
@@ -243,12 +242,6 @@ func columnFilterIndexHint(expr Expr, sort string) string {
 		// never is the same anti-join. off stays unpinned: its OR reads two
 		// columns the sort index lacks, so a pinned walk fetches every row.
 		if strings.ToLower(f.Val) == "never" {
-			return sortHint()
-		}
-	case "relation":
-		// The named kinds seek one table and match few rows.
-		switch strings.ToLower(f.Val) {
-		case "collection", "shelf", "any", "none":
 			return sortHint()
 		}
 	}
@@ -560,21 +553,18 @@ type whereBuilder struct {
 	args             []any
 	hasMissingFilter bool
 	db               *db.DB
-	tree             *relations.BKTree
 	tallies          *counts.Tallies
 	ratingIDs        map[string]int64
 	ratingUsage      map[string]int64
 	ratingResolved   bool
 	// Keyed by leaf value, so blue does not silence blue*, nor
 	// character:miku artist:miku.
-	driverLeaves        map[Expr]bool
-	underOrNot          int
-	ceilingRewrote      bool
-	relPresence         relationPresence
-	relPresenceResolved bool
-	similarSeeds        map[int64]tags.OverlapSeed
-	lookupBackends      []string
-	perRow              bool
+	driverLeaves   map[Expr]bool
+	underOrNot     int
+	ceilingRewrote bool
+	similarSeeds   map[int64]tags.OverlapSeed
+	lookupBackends []string
+	perRow         bool
 }
 
 func (b *whereBuilder) similaritySeed(imageID int64) (tags.OverlapSeed, bool) {
@@ -653,7 +643,7 @@ func inlineImageTagsTagIDExists(ids []int64) string {
 }
 
 // Literals, not one parameter each: the planner sees a constant list, and a
-// wide wildcard or phash match stays under SQLite's 32766-variable cap.
+// wide wildcard match stays under SQLite's 32766-variable cap.
 func inlineIDs(ids []int64) string {
 	var b strings.Builder
 	for i, id := range ids {
@@ -707,7 +697,7 @@ func buildWherePerRow(expr Expr, src Source) (string, []any) {
 }
 
 func newWhereBuilder(src Source) *whereBuilder {
-	return &whereBuilder{db: src.DB, tree: src.Tree, tallies: src.Tallies, lookupBackends: src.LookupBackends}
+	return &whereBuilder{db: src.DB, tallies: src.Tallies, lookupBackends: src.LookupBackends}
 }
 
 func (b *whereBuilder) build(expr Expr) (string, []any, bool, bool) {
@@ -947,8 +937,6 @@ var filterBuilders = map[string]func(*whereBuilder, FilterExpr) string{
 	"id":       comp("i.id %s ?", parseIntValue),
 	// A token, not a time range: two batches can land in the same minute.
 	"batch":      intEq("i.upload_batch"),
-	"phash":      (*whereBuilder).buildPhashFilter,
-	"relation":   (*whereBuilder).buildRelationFilter,
 	"similar":    (*whereBuilder).buildSimilarFilter,
 	"comfyui":    (*whereBuilder).buildComfyUIFilter,
 	"prompt":     dual("prompt", "prompt"),

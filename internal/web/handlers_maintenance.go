@@ -514,24 +514,14 @@ func (s *Server) turnUpgradedThumbs() {
 	}()
 }
 
-// phash first: it reads small thumbnails, so a cancel during the md5 pass
-// over every original still leaves it done.
 func (s *Server) computeHashesPost(w http.ResponseWriter, r *http.Request) {
 	active := s.active()
 	s.goJob(w, models.JobTypeHashes, "Hash backfill started.", func(ctx context.Context) {
-		phashed, phashUpdated, err := active.BackfillPhashes(ctx, func(p, total int, _ string) {
-			s.jobs.Update(p, total, "Perceptual hashes…")
-		})
-		if err != nil || ctx.Err() != nil {
-			_ = s.jobs.Settle(ctx, err, fmt.Sprintf("hashes cancelled (%d phash, 0 md5)", phashUpdated), "")
-			return
-		}
 		summed, sumUpdated, err := active.BackfillMD5s(ctx, func(p, total int, _ string) {
 			s.jobs.Update(p, total, "MD5…")
 		})
-		_ = s.jobs.Settle(ctx, err, fmt.Sprintf("hashes cancelled (%d phash, %d md5)", phashUpdated, sumUpdated),
-			fmt.Sprintf("Computed %d perceptual %s of %d and %d md5 digest%s of %d.",
-				phashUpdated, models.Plural(phashUpdated, "hash", "hashes"), phashed, sumUpdated, plural(sumUpdated), summed))
+		_ = s.jobs.Settle(ctx, err, fmt.Sprintf("hashes cancelled (%d md5)", sumUpdated),
+			fmt.Sprintf("Computed %d md5 digest%s of %d.", sumUpdated, plural(sumUpdated), summed))
 	})
 }
 

@@ -178,7 +178,6 @@ func (s *Server) settingsSchedulePost(w http.ResponseWriter, r *http.Request) {
 		c.Schedule.SyncGallery = r.FormValue("sync_gallery") == "on"
 		c.Schedule.RemoveOrphans = r.FormValue("remove_orphans") == "on"
 		c.Schedule.RunAutoTaggers = r.FormValue("run_auto_taggers") == "on"
-		c.Schedule.FindRelationPairs = r.FormValue("find_relation_pairs") == "on"
 		// Drawn only while monloader is paired; a box never on the page was
 		// not unticked.
 		if r.FormValue("lookup_switches") != "" {

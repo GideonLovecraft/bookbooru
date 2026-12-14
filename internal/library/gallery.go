@@ -22,7 +22,6 @@ import (
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/jobs"
 	"bookbooru/internal/models"
-	"bookbooru/internal/relations"
 	"bookbooru/internal/search"
 	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/tags"
@@ -31,8 +30,7 @@ import (
 type Gallery struct {
 	gallery.Handle
 
-	RelationsSvc *relations.Service
-	Degraded     bool
+	Degraded bool
 
 	// Resolved once at open: the built-in row never changes.
 	GeneralCategoryID int64
@@ -40,18 +38,15 @@ type Gallery struct {
 	// A lazy read stamps what it stores with the generation it read before
 	// its query, so a value taken before an invalidation cannot outlive it.
 	cacheGen          atomic.Uint64
-	phashGen          atomic.Uint64
 	folderTreeAll     atomic.Pointer[stamped[[]gallery.FolderNode]]
 	sourceLabelCounts atomic.Pointer[stamped[[]gallery.SourceLabelCount]]
 
 	// Copy-on-write maps: readers hold no lock, so a stored map is never
 	// mutated.
 	inboxCountUnder        atomic.Pointer[stamped[map[string]int]]
-	phashMissingUnder      atomic.Pointer[stamped[map[string]int]]
 	folderTreeUnder        atomic.Pointer[stamped[map[string][]gallery.FolderNode]]
 	sourceLabelCountsUnder atomic.Pointer[stamped[map[string][]gallery.SourceLabelCount]]
 
-	bkTree  *relations.BKTree
 	tallies *counts.Tallies
 	cache   *search.AdjacencyCache
 
@@ -76,7 +71,7 @@ func (cx *Gallery) Sync(ctx context.Context, maxFileSizeMB int, naming gallery.N
 		changed()
 	}
 	cx.WaitIngests(ctx)
-	result, err := gallery.Sync(ctx, cx.Handle, maxFileSizeMB, naming, progress, onChange, cx.phashSink())
+	result, err := gallery.Sync(ctx, cx.Handle, maxFileSizeMB, naming, progress, onChange)
 	cx.InvalidateCaches()
 	return result, err
 }
@@ -87,11 +82,9 @@ func (cx *Gallery) InvalidateCaches() {
 		return
 	}
 	cx.cacheGen.Add(1)
-	cx.phashGen.Add(1)
 	cx.folderTreeAll.Store(nil)
 	cx.sourceLabelCounts.Store(nil)
 	cx.inboxCountUnder.Store(nil)
-	cx.phashMissingUnder.Store(nil)
 	cx.folderTreeUnder.Store(nil)
 	cx.sourceLabelCountsUnder.Store(nil)
 	if cx.tallies != nil {
@@ -193,25 +186,6 @@ func (cx *Gallery) InboxCountUnder(c *Ceiling) (int, error) {
 		func() (int, error) { return gallery.InboxCountUnder(cx.DB, c.RankFilter()) })
 }
 
-func (cx *Gallery) PhashMissingUnder(c *Ceiling) (int, error) {
-	return ceilingCached(c,
-		func() (int, error) { return okErr(cx.tallies.PhashMissing()) },
-		&cx.phashGen, &cx.phashMissingUnder,
-		func() (int, error) { return gallery.PhashMissingUnder(cx.DB, c.RankFilter()) })
-}
-
-// invalidatePhashMissing is for phash writes: they move no image in or out
-// of the folder tree or the tag counts.
-func (cx *Gallery) invalidatePhashMissing() {
-	if cx == nil {
-		return
-	}
-	cx.phashGen.Add(1)
-	cx.tallies.InvalidatePhashMissing()
-	cx.phashMissingUnder.Store(nil)
-	cx.cache.Drop()
-}
-
 func (cx *Gallery) FolderTreeUnder(c *Ceiling) ([]gallery.FolderNode, error) {
 	return ceilingCached(c, cx.folderTree, &cx.cacheGen, &cx.folderTreeUnder,
 		func() ([]gallery.FolderNode, error) { return gallery.FolderTreeUnder(cx.DB, c.RankFilter()) })
@@ -294,20 +268,16 @@ func New(h gallery.Handle) (*Gallery, error) {
 	cx := &Gallery{
 		Handle:            h,
 		GeneralCategoryID: generalID,
-		bkTree:            relations.NewBKTree(),
 		tallies:           counts.New(h.DB),
 		cache:             search.NewAdjacencyCache(),
 	}
 	cx.TagSvc = tags.New(h.DB, cx.InvalidateCaches)
-	cx.RelationsSvc = relations.New(h.DB, cx.TagSvc, cx.InvalidateCaches)
 	return cx, nil
 }
 
 func (cx *Gallery) Source() search.Source {
-	return search.Source{DB: cx.DB, Tree: cx.bkTree, Tallies: cx.tallies, Cache: cx.cache}
+	return search.Source{DB: cx.DB, Tallies: cx.tallies, Cache: cx.cache}
 }
-
-func (cx *Gallery) phashSink() gallery.PhashSink { return relations.PhashSink(cx.DB, cx.bkTree) }
 
 func (cx *Gallery) mangaCacheDir() string {
 	if cx == nil {
@@ -363,9 +333,6 @@ func (cx *Gallery) Optimize() error {
 
 func (cx *Gallery) ReleaseIdle(idle time.Duration) (dropped bool, err error) {
 	dropped = cx.tallies.ReleaseIdleCountedTags(idle)
-	if cx.bkTree.ReleaseIdle(idle) {
-		dropped = true
-	}
 	err = cmp.Or(cx.Optimize(), cx.ShrinkMemory())
 	cx.cache.Sweep()
 	return dropped, err
@@ -432,7 +399,6 @@ func (cx *Gallery) startWatcher(settings func() Background, jm *jobs.Manager) {
 	}
 	w.OnEvent = jm.SetWatcherMessage
 	w.OnChange = cx.InvalidateCaches
-	w.OnPhash = cx.phashSink()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	cx.watcher = w

@@ -51,15 +51,7 @@ func (s *Server) runMergeWorks(ids []int64) {
 		s.jobs.Fail(err.Error())
 		return
 	}
-	if _, err := s.tagSvc().RecalcCount(); err != nil {
-		logx.Warnf("merge works: recalc tags: %v", err)
-	}
-	if err := s.syncWorkDerivedTags(targetID); err != nil {
-		logx.Warnf("merge works: derived tags: %v", err)
-	}
-	if cx := s.active(); cx != nil {
-		cx.InvalidateCaches()
-	}
+	s.afterWorkChange(targetID)
 	s.jobs.Complete(fmt.Sprintf("Merged %d work%s into work #%d: %d file%s moved.",
 		res.SourceWorks, plural(res.SourceWorks), targetID, res.MovedFiles, plural(res.MovedFiles)))
 }
@@ -100,13 +92,11 @@ func (s *Server) setWorkFormatMain(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, fmt.Sprintf("/works/%d", workID), http.StatusSeeOther)
 }
 
-// removeWorkFile permanently deletes one file from a work. It is never a
-// recoverable trash operation. Other files keep the work alive; the last file
-// either becomes a ghost (keep_ghost=1) or deletes the whole work.
-func (s *Server) removeWorkFile(w http.ResponseWriter, r *http.Request) {
-	if !parseFormOK(w, r) {
-		return
-	}
+// deleteWorkFile permanently deletes one file's bytes and row. It is never a
+// recoverable trash operation. Other files keep the work alive; when this was
+// the last file, the work stays as a metadata-only ghost (Delete book removes
+// the work itself).
+func (s *Server) deleteWorkFile(w http.ResponseWriter, r *http.Request) {
 	workID := pathID(r, "id")
 	fileID := pathID(r, "fileID")
 	if workID == 0 || fileID == 0 || s.workIDForFile(fileID) != workID {
@@ -118,7 +108,6 @@ func (s *Server) removeWorkFile(w http.ResponseWriter, r *http.Request) {
 		s.notFoundHandler(w, r)
 		return
 	}
-	keepGhost := r.FormValue("keep_ghost") == "1"
 	last := len(wk.Files) <= 1
 	var target int64
 	if !last {
@@ -129,7 +118,7 @@ func (s *Server) removeWorkFile(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if last && keepGhost {
+	if last {
 		if err := s.ghostWorkFile(wk, fileID); err != nil {
 			logx.Warnf("keep ghost file %d: %v", fileID, err)
 			http.Error(w, "Could not keep the book as a ghost.", http.StatusInternalServerError)
@@ -156,13 +145,72 @@ func (s *Server) removeWorkFile(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = target
 	if last {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, fmt.Sprintf("/works/%d", workID), http.StatusSeeOther)
 		return
 	}
 	if err := s.syncWorkDerivedTags(workID); err != nil {
 		logx.Warnf("remove file: derived tags: %v", err)
 	}
 	http.Redirect(w, r, fmt.Sprintf("/works/%d", workID), http.StatusSeeOther)
+}
+
+// removeWorkFile unlinks a file from the work. The file is not deleted: it
+// becomes its own single-file work.
+func (s *Server) removeWorkFile(w http.ResponseWriter, r *http.Request) {
+	workID := pathID(r, "id")
+	fileID := pathID(r, "fileID")
+	if workID == 0 || fileID == 0 || s.workIDForFile(fileID) != workID {
+		s.notFoundHandler(w, r)
+		return
+	}
+	newID, err := works.DetachFile(s.db(), workID, fileID)
+	if err != nil {
+		logx.Warnf("detach file %d from work %d: %v", fileID, workID, err)
+		http.Error(w, "Could not remove the file from the book.", http.StatusBadRequest)
+		return
+	}
+	s.afterWorkChange(workID, newID)
+	http.Redirect(w, r, fmt.Sprintf("/works/%d", workID), http.StatusSeeOther)
+}
+
+// removeWorkEdition unlinks a language edition from the work. Its files are
+// kept; they become a new single-edition work.
+func (s *Server) removeWorkEdition(w http.ResponseWriter, r *http.Request) {
+	workID := pathID(r, "id")
+	editionID := pathID(r, "editionID")
+	if workID == 0 || editionID == 0 {
+		s.notFoundHandler(w, r)
+		return
+	}
+	newID, err := works.DetachEdition(s.db(), workID, editionID)
+	if err != nil {
+		logx.Warnf("detach edition %d from work %d: %v", editionID, workID, err)
+		http.Error(w, "Could not remove the edition from the book.", http.StatusBadRequest)
+		return
+	}
+	s.afterWorkChange(workID, newID)
+	http.Redirect(w, r, fmt.Sprintf("/works/%d", workID), http.StatusSeeOther)
+}
+
+// afterWorkChange refreshes derived tags, tag counts, sidecars and caches for
+// both sides of a detach.
+func (s *Server) afterWorkChange(workIDs ...int64) {
+	for _, id := range workIDs {
+		if id != 0 {
+			if err := s.syncWorkDerivedTags(id); err != nil {
+				logx.Warnf("derived tags for work %d: %v", id, err)
+			}
+			if wk, err := works.ByID(s.db(), id); err == nil {
+				s.ensureWorkSidecars(wk)
+			}
+		}
+	}
+	if _, err := s.tagSvc().RecalcCount(); err != nil {
+		logx.Warnf("recalc tags: %v", err)
+	}
+	if cx := s.active(); cx != nil {
+		cx.InvalidateCaches()
+	}
 }
 
 // ghostWorkFile keeps a work as a metadata-only ghost when its last file is

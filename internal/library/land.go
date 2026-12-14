@@ -202,7 +202,6 @@ func (cx *Gallery) land(ctx context.Context, path string, spec LandSpec, inPlace
 		}
 		return LandResult{}, landErr(LandIngest, err)
 	}
-	cx.phashSink().Landed(img)
 	res := LandResult{Image: img, Duplicate: dup, Path: path}
 	// A duplicate whose canonical is the landed path is a deleted file
 	// coming back, and stays.

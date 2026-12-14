@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "embed"
@@ -29,6 +30,9 @@ func Bootstrap(db *DB) error {
 		// A fresh library left at marker 0 by a later failure would be refused as too old.
 		b.execTx("bootstrapping schema", schemaSQL+fmt.Sprintf(";\nPRAGMA user_version = %d", MinUpgradeUserVersion))
 		db.Created = b.err == nil
+	}
+	if marker < 20 {
+		b.dropRelationStack()
 	}
 	b.exec("create idx_images_inbox_visible", `CREATE INDEX IF NOT EXISTS idx_images_inbox_visible ON images(is_inbox) WHERE is_missing = 0`)
 	if marker < 15 {
@@ -222,13 +226,6 @@ func Bootstrap(db *DB) error {
 	// can't serve; without this the planner walks idx_images_missing and
 	// temp-sorts.
 	b.exec("create idx_images_folder_nocase_visible", `CREATE INDEX IF NOT EXISTS idx_images_folder_nocase_visible ON images(folder_path COLLATE NOCASE) WHERE is_missing = 0`)
-	b.widenDerivativeEdgesKey()
-	// Bulk deletes before the relations hook left groups under two
-	// members, and an import replays whatever the export carried.
-	b.exec("dissolve degenerate dup groups",
-		`DELETE FROM dup_groups WHERE (SELECT COUNT(*) FROM dup_group_members m WHERE m.group_id = dup_groups.id) < 2`)
-	b.exec("dissolve degenerate alt groups",
-		`DELETE FROM alt_groups WHERE (SELECT COUNT(*) FROM alt_group_members m WHERE m.group_id = alt_groups.id) < 2`)
 	// 0 = opted out of that backend's scheduled lookup. The PTR flag is
 	// seeded from the single flag it split off.
 	b.ensureColumn("images", "scheduled_lookup", `ALTER TABLE images ADD COLUMN scheduled_lookup INTEGER NOT NULL DEFAULT 1`)
@@ -338,38 +335,6 @@ func Bootstrap(db *DB) error {
 			UPDATE collection_counts SET visible_count = MAX(0, visible_count - 1)
 			WHERE name IN (SELECT name FROM image_collections WHERE image_id = OLD.id);
 		END`)
-	b.exec("create trg_potential_pairs_hidden_ai", `CREATE TRIGGER IF NOT EXISTS trg_potential_pairs_hidden_ai
-		AFTER INSERT ON potential_relation_pairs
-		WHEN `+PairHiddenProbe("NEW.a_image_id", "NEW.b_image_id")+`
-		BEGIN
-			UPDATE potential_relation_pairs SET collection_hidden = 1
-			WHERE a_image_id = NEW.a_image_id AND b_image_id = NEW.b_image_id;
-		END`)
-	b.exec("create trg_image_collections_pairs_ai", `CREATE TRIGGER IF NOT EXISTS trg_image_collections_pairs_ai
-		AFTER INSERT ON image_collections
-		BEGIN
-			`+pairsResweepBody("a_image_id = NEW.image_id", "b_image_id = NEW.image_id")+`
-		END`)
-	b.exec("create trg_image_collections_pairs_ad", `CREATE TRIGGER IF NOT EXISTS trg_image_collections_pairs_ad
-		AFTER DELETE ON image_collections
-		BEGIN
-			`+pairsResweepBody("a_image_id = OLD.image_id", "b_image_id = OLD.image_id")+`
-		END`)
-	b.exec("create trg_image_collections_pairs_au", `CREATE TRIGGER IF NOT EXISTS trg_image_collections_pairs_au
-		AFTER UPDATE OF name ON image_collections
-		BEGIN
-			`+pairsResweepBody("a_image_id = NEW.image_id", "b_image_id = NEW.image_id")+`
-		END`)
-	b.exec("create trg_collection_find_relations_pairs_ai", `CREATE TRIGGER IF NOT EXISTS trg_collection_find_relations_pairs_ai
-		AFTER INSERT ON collection_find_relations
-		BEGIN
-			`+pairsResweepBody("a_image_id IN (SELECT image_id FROM image_collections WHERE name = NEW.name)", "b_image_id IN (SELECT image_id FROM image_collections WHERE name = NEW.name)")+`
-		END`)
-	b.exec("create trg_collection_find_relations_pairs_ad", `CREATE TRIGGER IF NOT EXISTS trg_collection_find_relations_pairs_ad
-		AFTER DELETE ON collection_find_relations
-		BEGIN
-			`+pairsResweepBody("a_image_id IN (SELECT image_id FROM image_collections WHERE name = OLD.name)", "b_image_id IN (SELECT image_id FROM image_collections WHERE name = OLD.name)")+`
-		END`)
 	// The position IS NULL key must match the member walks' ORDER BY, so
 	// a LIMIT stops early instead of sorting the whole label.
 	b.exec("create idx_image_collections_reading", `CREATE INDEX IF NOT EXISTS idx_image_collections_reading
@@ -461,26 +426,6 @@ func Bootstrap(db *DB) error {
 		WHEN OLD.tag_id IN (SELECT t.id FROM tags t JOIN tag_categories tc ON tc.id = t.category_id WHERE tc.name = 'rating')
 		BEGIN
 			UPDATE images SET rating_rank = `+ratingRankExpr("OLD.image_id")+` WHERE id = OLD.image_id;
-		END`)
-	b.exec("create trg_potential_pairs_rank_ai", `CREATE TRIGGER IF NOT EXISTS trg_potential_pairs_rank_ai
-		AFTER INSERT ON potential_relation_pairs
-		BEGIN
-			UPDATE potential_relation_pairs SET max_rating_rank = max(
-				(SELECT rating_rank FROM images WHERE id = NEW.a_image_id),
-				(SELECT rating_rank FROM images WHERE id = NEW.b_image_id))
-			WHERE a_image_id = NEW.a_image_id AND b_image_id = NEW.b_image_id;
-		END`)
-	b.exec("create trg_images_pairs_rank_au", `CREATE TRIGGER IF NOT EXISTS trg_images_pairs_rank_au
-		AFTER UPDATE OF rating_rank ON images
-		BEGIN
-			UPDATE potential_relation_pairs SET max_rating_rank = max(
-				NEW.rating_rank,
-				(SELECT rating_rank FROM images WHERE id = b_image_id))
-			WHERE a_image_id = NEW.id;
-			UPDATE potential_relation_pairs SET max_rating_rank = max(
-				NEW.rating_rank,
-				(SELECT rating_rank FROM images WHERE id = a_image_id))
-			WHERE b_image_id = NEW.id;
 		END`)
 	// Trigram FTS makes name: substrings a seek; a leading-% LIKE can't seek.
 	b.exec("create image_basename_canonical_fts", `CREATE VIRTUAL TABLE IF NOT EXISTS image_basename_canonical_fts USING fts5(basename, tokenize='trigram', content='', contentless_delete=1)`)
@@ -739,21 +684,6 @@ func sourceURLKeys(rows string) string {
 		GROUP BY image_id, key COLLATE NOCASE`
 }
 
-func pairsResweepBody(predA, predB string) string {
-	return `UPDATE potential_relation_pairs SET collection_hidden = ` + PairHiddenProbe("a_image_id", "b_image_id") + `
-			WHERE ` + predA + `;
-			UPDATE potential_relation_pairs SET collection_hidden = ` + PairHiddenProbe("a_image_id", "b_image_id") + `
-			WHERE ` + predB + `;`
-}
-
-func PairHiddenProbe(aCol, bCol string) string {
-	return `EXISTS (
-		SELECT 1 FROM image_collections ca
-		JOIN image_collections cb ON cb.name = ca.name AND cb.image_id = ` + bCol + `
-		WHERE ca.image_id = ` + aCol + `
-		  AND NOT EXISTS (SELECT 1 FROM collection_find_relations f WHERE f.name = ca.name))`
-}
-
 func (b *bootstrapper) triggers(stale bool, list []trigger) {
 	if stale {
 		for _, t := range list {
@@ -775,26 +705,56 @@ func (b *bootstrapper) ensureColumn(table, column, alterSQL string) {
 	b.exec("add column "+table+"."+column, alterSQL)
 }
 
-// Older libraries key derivative_edges on the derivative alone. SQLite
-// can't widen a primary key in place, and the DROP takes
-// idx_derivative_edges_source with it.
-func (b *bootstrapper) widenDerivativeEdgesKey() {
-	if b.queryInt("inspect derivative_edges key",
-		`SELECT COUNT(*) FROM pragma_table_info('derivative_edges') WHERE name = 'source_image_id' AND pk > 0`) > 0 {
+// relationTables are the retired image-relation graph, child tables first.
+var relationTables = []string{
+	"dup_group_members", "alt_group_members", "dup_groups", "alt_groups",
+	"version_edges", "derivative_edges", "not_related_pairs", "relation_session",
+	"potential_relation_pairs", "collection_find_relations",
+}
+
+// dropRelationStack removes the old image-relation graph once. A trigger on a
+// surviving table can reference a dropped one, so those go first; triggers
+// attached to the relation tables themselves go with their table.
+func (b *bootstrapper) dropRelationStack() {
+	if b.err != nil {
 		return
 	}
-	b.execTx("widen derivative_edges key", `
-		CREATE TABLE derivative_edges_wide (
-		    derivative_image_id INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
-		    source_image_id     INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
-		    created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-		    PRIMARY KEY (derivative_image_id, source_image_id)
-		);
-		INSERT INTO derivative_edges_wide (derivative_image_id, source_image_id, created_at)
-		    SELECT derivative_image_id, source_image_id, created_at FROM derivative_edges;
-		DROP TABLE derivative_edges;
-		ALTER TABLE derivative_edges_wide RENAME TO derivative_edges;
-		CREATE INDEX IF NOT EXISTS idx_derivative_edges_source ON derivative_edges(source_image_id);`)
+	rows, err := b.db.Write.Query(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL`)
+	if err != nil {
+		b.err = fmt.Errorf("list triggers before dropping relation tables: %w", err)
+		return
+	}
+	var drops []string
+	for rows.Next() {
+		var name, body string
+		if err := rows.Scan(&name, &body); err != nil {
+			b.err = fmt.Errorf("scan trigger before dropping relation tables: %w", err)
+			break
+		}
+		for _, table := range relationTables {
+			if strings.Contains(body, table) {
+				drops = append(drops, name)
+				break
+			}
+		}
+	}
+	if err := rows.Err(); err != nil && b.err == nil {
+		b.err = fmt.Errorf("read triggers before dropping relation tables: %w", err)
+	}
+	_ = rows.Close()
+	if b.err != nil {
+		return
+	}
+	var stmts strings.Builder
+	for _, name := range drops {
+		stmts.WriteString(`DROP TRIGGER IF EXISTS "`)
+		stmts.WriteString(strings.ReplaceAll(name, `"`, `""`))
+		stmts.WriteString("\";\n")
+	}
+	for _, table := range relationTables {
+		stmts.WriteString("DROP TABLE IF EXISTS " + table + ";\n")
+	}
+	b.execTx("drop relation tables", stmts.String())
 }
 
 // The DDL and its backfill commit together: a kill between them would

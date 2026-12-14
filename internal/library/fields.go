@@ -5,7 +5,6 @@ import (
 
 	"bookbooru/internal/db"
 	"bookbooru/internal/gallery"
-	"bookbooru/internal/relations"
 )
 
 // These fields feed a filter or a cached count, so each write drops the
@@ -47,27 +46,9 @@ func (cx *Gallery) Edit(write func(*db.DB) error) error {
 	return write(cx.DB)
 }
 
-// RecomputePhash also feeds the index and drops the missing-phash counts.
+// RecomputePhash re-derives the stored pHash from the thumbnail.
 func (cx *Gallery) RecomputePhash(ctx context.Context, id int64) (int64, error) {
-	h, err := gallery.RecomputeAndStorePhash(ctx, cx.DB, id, cx.ThumbnailsPath)
-	if err != nil {
-		return 0, err
-	}
-	cx.phashSink().Stored(id, &h)
-	cx.invalidatePhashMissing()
-	return h, nil
-}
-
-// BackfillPhashes leaves the index to rebuild on its next use, against the
-// fully hashed table.
-func (cx *Gallery) BackfillPhashes(ctx context.Context, progress relations.PhashBackfillProgress) (processed, updated int, err error) {
-	defer func() {
-		if cx.bkTree != nil {
-			cx.bkTree.Reset()
-		}
-		cx.invalidatePhashMissing()
-	}()
-	return relations.BackfillPhashes(ctx, cx.DB, cx.bkTree, cx.ThumbnailsPath, progress)
+	return gallery.RecomputeAndStorePhash(ctx, cx.DB, id, cx.ThumbnailsPath)
 }
 
 // StoreMD5 drops the caches only when it stored a digest: the image page
@@ -100,34 +81,21 @@ func (cx *Gallery) StampUploadBatch(ids []int64, token int64) error {
 	return gallery.StampUploadBatch(cx.DB, ids, token)
 }
 
-// FindPairs also stores the phashes it computes, so it drops the
-// missing-phash counts.
-func (cx *Gallery) FindPairs(ctx context.Context, opts relations.FindPairsOptions, progress relations.FindPairsProgress) (int, error) {
-	defer cx.invalidatePhashMissing()
-	opts.ThumbnailsPath = cx.ThumbnailsPath
-	opts.VisibleCount = cx.VisibleCount
-	return relations.FindPairs(ctx, cx.DB, cx.bkTree, opts, progress)
-}
-
-// ReplaceFile also feeds the index the new file's phash.
 func (cx *Gallery) ReplaceFile(id int64, staged, sha, md5, fileType string) error {
 	defer cx.InvalidateCaches()
-	phash, err := gallery.ApplyReplacedFile(cx.Handle, id, staged, sha, md5, fileType)
+	_, err := gallery.ApplyReplacedFile(cx.Handle, id, staged, sha, md5, fileType)
 	if err != nil {
 		return err
 	}
-	cx.phashSink().Stored(id, phash)
 	return nil
 }
 
-// ReadPlaceholder also feeds the index the file's phash.
 func (cx *Gallery) ReadPlaceholder(id int64, path string) error {
 	defer cx.InvalidateCaches()
-	phash, err := gallery.ReadPlaceholder(cx.Handle, path)
+	_, err := gallery.ReadPlaceholder(cx.Handle, path)
 	if err != nil {
 		return err
 	}
-	cx.phashSink().Stored(id, phash)
 	return nil
 }
 

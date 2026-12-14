@@ -1,0 +1,289 @@
+package works
+
+import (
+	"fmt"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+
+	"bookbooru/internal/db"
+)
+
+var testSHA atomic.Int64
+
+func newTestDB(t *testing.T) *db.DB {
+	t.Helper()
+	dir := t.TempDir()
+	database, err := db.Open(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Bootstrap(database); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = database.Read.Close()
+		_ = database.Write.Close()
+	})
+	return database
+}
+
+func addBook(t *testing.T, database *db.DB, fileType, title, author, language string) int64 {
+	t.Helper()
+	res, err := database.Write.Exec(
+		`INSERT INTO images (sha256, canonical_path, folder_path, file_type, file_size, is_inbox, is_ghost, origin)
+		 VALUES (?, ?, '', ?, 10, 0, 0, 'test')`,
+		fmt.Sprintf("sha-%s-%s-%d", title, fileType, testSHA.Add(1)),
+		filepath.Join("gallery", title+"."+fileType), fileType)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := res.LastInsertId()
+	if _, err := database.Write.Exec(
+		`INSERT INTO book_metadata (image_id, title, author, language, year) VALUES (?, ?, ?, ?, '2020')`,
+		id, title, author, language); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func addTag(t *testing.T, database *db.DB, imageID int64, name string) int64 {
+	t.Helper()
+	var tagID int64
+	err := database.Write.QueryRow(
+		`INSERT INTO tags (name, category_id) VALUES (?, (SELECT id FROM tag_categories WHERE name = 'general'))
+		 ON CONFLICT(name, category_id) DO UPDATE SET name = name RETURNING id`, name).Scan(&tagID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Write.Exec(
+		`INSERT OR IGNORE INTO image_tags (image_id, tag_id, tagger_name) VALUES (?, ?, 'test')`, imageID, tagID); err != nil {
+		t.Fatal(err)
+	}
+	return tagID
+}
+
+func TestNewBookGetsWorkEditionFile(t *testing.T) {
+	database := newTestDB(t)
+	id := addBook(t, database, "epub", "Alpha", "Author", "ru")
+	wk, err := ByFile(database, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wk.PrimaryFileID != id || len(wk.Files) != 1 || len(wk.Editions) != 1 {
+		t.Fatalf("work = %+v", wk)
+	}
+	if wk.Editions[0].Language != "ru" || !wk.Editions[0].IsOriginal {
+		t.Fatalf("edition = %+v", wk.Editions[0])
+	}
+	if wk.Files[0].Format != "epub" || !wk.Files[0].IsPrimary {
+		t.Fatalf("file = %+v", wk.Files[0])
+	}
+}
+
+func TestMergeSameLanguageAndBilingual(t *testing.T) {
+	database := newTestDB(t)
+	ru1 := addBook(t, database, "epub", "Русская книга", "Автор", "ru")
+	ru2 := addBook(t, database, "epub", "Русская книга", "Автор", "ru")
+	en := addBook(t, database, "pdf", "English Book", "Writer", "en")
+
+	tagA := addTag(t, database, ru1, "fantasy")
+	tagB := addTag(t, database, ru2, "adventure")
+	if _, err := database.Write.Exec(`INSERT INTO image_collections (image_id, name) VALUES (?, 'shelf1')`, ru2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Write.Exec(`INSERT INTO book_reviews (image_id, body) VALUES (?, 'good')`, ru2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Write.Exec(
+		`INSERT INTO book_progress (image_id, locator_type, locator, percent) VALUES (?, 'cfi', 'x', 0.25)`, ru2); err != nil {
+		t.Fatal(err)
+	}
+
+	target, err := ByFile(database, ru1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srcRu, _ := ByFile(database, ru2)
+	srcEn, _ := ByFile(database, en)
+	res, err := Merge(database, target.ID, []int64{srcRu.ID, srcEn.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.MovedFiles != 2 {
+		t.Fatalf("moved = %d", res.MovedFiles)
+	}
+	wk, err := ByID(database, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(wk.Editions) != 2 {
+		t.Fatalf("editions = %+v", wk.Editions)
+	}
+	if len(wk.Files) != 3 {
+		t.Fatalf("files = %+v", wk.Files)
+	}
+	if wk.PrimaryFileID != ru1 {
+		t.Fatalf("primary moved: %d", wk.PrimaryFileID)
+	}
+	// ru2 is a copy (ru1 already holds the EPUB format main).
+	for _, f := range wk.Files {
+		if f.FileID == ru2 && (f.IsPrimary || f.IsFormatPrimary) {
+			t.Fatalf("ru2 should be a copy: %+v", f)
+		}
+		if f.FileID == en && f.Format != "pdf" {
+			t.Fatalf("en file = %+v", f)
+		}
+	}
+	// tags union on the target primary, source cleared
+	for _, tagID := range []int64{tagA, tagB} {
+		var n int
+		if err := database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ? AND tag_id = ?`, ru1, tagID).Scan(&n); err != nil || n != 1 {
+			t.Fatalf("target missing tag %d: n=%d err=%v", tagID, n, err)
+		}
+	}
+	var srcTags int
+	if err := database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id IN (?, ?)`, ru2, en).Scan(&srcTags); err != nil || srcTags != 0 {
+		t.Fatalf("source tags remain: %d err=%v", srcTags, err)
+	}
+	var shelves, reviews int
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_collections WHERE image_id = ? AND name = 'shelf1'`, ru1).Scan(&shelves)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM book_reviews WHERE image_id = ?`, ru1).Scan(&reviews)
+	if shelves != 1 || reviews != 1 {
+		t.Fatalf("attachments shelves=%d reviews=%d", shelves, reviews)
+	}
+	// progress stays with the file and the edition summary exists
+	var pct float64
+	if err := database.Read.QueryRow(`SELECT percent FROM book_progress WHERE image_id = ?`, ru2).Scan(&pct); err != nil || pct != 0.25 {
+		t.Fatalf("file progress = %v err=%v", pct, err)
+	}
+	var ep int
+	if err := database.Read.QueryRow(`SELECT COUNT(*) FROM edition_progress WHERE edition_id = ?`, wk.Editions[0].ID).Scan(&ep); err != nil || ep != 1 {
+		t.Fatalf("edition progress count=%d err=%v", ep, err)
+	}
+}
+
+func TestSetPrimaryMovesMetadataAndTags(t *testing.T) {
+	database := newTestDB(t)
+	a := addBook(t, database, "epub", "Book A", "Author A", "ru")
+	b := addBook(t, database, "pdf", "Книга Б", "Автор Б", "ru")
+	target, _ := ByFile(database, a)
+	src, _ := ByFile(database, b)
+	if _, err := Merge(database, target.ID, []int64{src.ID}); err != nil {
+		t.Fatal(err)
+	}
+	tag := addTag(t, database, a, "tag-a")
+	if err := SetPrimary(database, target.ID, b); err != nil {
+		t.Fatal(err)
+	}
+	wk, _ := ByID(database, target.ID)
+	if wk.PrimaryFileID != b {
+		t.Fatalf("primary = %d", wk.PrimaryFileID)
+	}
+	var title string
+	if err := database.Read.QueryRow(`SELECT title FROM book_metadata WHERE image_id = ?`, b).Scan(&title); err != nil || title != "Book A" {
+		t.Fatalf("metadata not carried: %q err=%v", title, err)
+	}
+	var n int
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ? AND tag_id = ?`, b, tag).Scan(&n)
+	if n != 1 {
+		t.Fatalf("tag not carried: %d", n)
+	}
+}
+
+func TestPrepareRemovePromotesAndCarries(t *testing.T) {
+	database := newTestDB(t)
+	a := addBook(t, database, "epub", "Book A", "Author A", "ru")
+	b := addBook(t, database, "pdf", "Book B", "Author A", "ru")
+	target, _ := ByFile(database, a)
+	src, _ := ByFile(database, b)
+	if _, err := Merge(database, target.ID, []int64{src.ID}); err != nil {
+		t.Fatal(err)
+	}
+	tag := addTag(t, database, a, "tag-a")
+	next, err := PrepareRemove(database, target.ID, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next != b {
+		t.Fatalf("successor = %d", next)
+	}
+	wk, _ := ByID(database, target.ID)
+	if wk.PrimaryFileID != b {
+		t.Fatalf("primary = %d", wk.PrimaryFileID)
+	}
+	var n int
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ? AND tag_id = ?`, b, tag).Scan(&n)
+	if n != 1 {
+		t.Fatalf("tag not carried: %d", n)
+	}
+	var title string
+	if err := database.Read.QueryRow(`SELECT title FROM book_metadata WHERE image_id = ?`, b).Scan(&title); err != nil || title != "Book A" {
+		t.Fatalf("metadata not carried: %q err=%v", title, err)
+	}
+}
+
+func TestDetachFileAndEdition(t *testing.T) {
+	database := newTestDB(t)
+	ru1 := addBook(t, database, "epub", "Русская книга", "Автор", "ru")
+	ru2 := addBook(t, database, "epub", "Русская книга", "Автор", "ru")
+	en := addBook(t, database, "pdf", "English Book", "Writer", "en")
+	target, _ := ByFile(database, ru1)
+	srcRu, _ := ByFile(database, ru2)
+	srcEn, _ := ByFile(database, en)
+	if _, err := Merge(database, target.ID, []int64{srcRu.ID, srcEn.ID}); err != nil {
+		t.Fatal(err)
+	}
+	addTag(t, database, ru1, "shared-tag")
+
+	// Detach the Russian copy into its own work.
+	neww, err := DetachFile(database, target.ID, ru2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nw, err := ByID(database, neww)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(nw.Files) != 1 || nw.Files[0].FileID != ru2 || nw.PrimaryFileID != ru2 {
+		t.Fatalf("detached work = %+v", nw)
+	}
+	if len(nw.Editions) != 1 || nw.Editions[0].Language != "ru" || !nw.Editions[0].IsOriginal {
+		t.Fatalf("detached edition = %+v", nw.Editions)
+	}
+	var tags, oldTags int
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ?`, ru2).Scan(&tags)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE image_id = ?`, ru1).Scan(&oldTags)
+	if tags == 0 || oldTags == 0 {
+		t.Fatalf("detach must copy tags: new=%d old=%d", tags, oldTags)
+	}
+
+	// Detach the English edition into its own work.
+	old, _ := ByID(database, target.ID)
+	var enEdition int64
+	for _, e := range old.Editions {
+		if e.Language == "en" {
+			enEdition = e.ID
+		}
+	}
+	if enEdition == 0 {
+		t.Fatalf("missing en edition: %+v", old.Editions)
+	}
+	enWorkID, err := DetachEdition(database, target.ID, enEdition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enWork, _ := ByID(database, enWorkID)
+	if len(enWork.Editions) != 1 || enWork.Editions[0].Language != "en" {
+		t.Fatalf("english work = %+v", enWork)
+	}
+	var title string
+	_ = database.Read.QueryRow(`SELECT title FROM book_metadata WHERE image_id = ?`, en).Scan(&title)
+	if title != "English Book" {
+		t.Fatalf("english work title = %q", title)
+	}
+	old, _ = ByID(database, target.ID)
+	if len(old.Editions) != 1 || old.Editions[0].Language != "ru" {
+		t.Fatalf("old work editions = %+v", old.Editions)
+	}
+}

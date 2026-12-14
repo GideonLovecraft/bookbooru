@@ -145,7 +145,6 @@ type Export struct {
 	TagDistinctPairs []tagDistinctPairRow `json:"tag_distinct_pairs,omitempty"`
 	Images           []imageRow           `json:"images"`
 	ImageCollections []imageCollectionRow `json:"image_collections,omitempty"`
-	FindRelations    []findRelationsRow   `json:"collection_find_relations,omitempty"`
 	ImageSources     []imageSourceRow     `json:"image_sources,omitempty"`
 	ImageAnnotations []imageAnnotationRow `json:"image_annotations,omitempty"`
 	ImagePaths       []imagePathRow       `json:"image_paths"`
@@ -154,13 +153,6 @@ type Export struct {
 	SDMetadata       []sdMetadataRow      `json:"sd_metadata"`
 	ComfyUIMetadata  []comfyMetadataRow   `json:"comfyui_metadata"`
 	MangaMetadata    []mangaMetadataRow   `json:"manga_metadata,omitempty"`
-	DupGroups        []dupGroupRow        `json:"dup_groups,omitempty"`
-	DupGroupMembers  []dupGroupMemberRow  `json:"dup_group_members,omitempty"`
-	AltGroups        []altGroupRow        `json:"alt_groups,omitempty"`
-	AltGroupMembers  []altGroupMemberRow  `json:"alt_group_members,omitempty"`
-	VersionEdges     []versionEdgeRow     `json:"version_edges,omitempty"`
-	DerivativeEdges  []derivativeEdgeRow  `json:"derivative_edges,omitempty"`
-	NotRelatedPairs  []notRelatedPairRow  `json:"not_related_pairs,omitempty"`
 	SavedSearches    []savedSearchRow     `json:"saved_searches"`
 	ImageLookups     []imageLookupRow     `json:"image_lookups,omitempty"`
 }
@@ -219,10 +211,6 @@ type imageRow struct {
 	IngestedAt         string          `json:"ingested_at"`
 	ScheduledLookup    int             `json:"scheduled_lookup"`
 	ScheduledLookupPTR int             `json:"scheduled_lookup_ptr"`
-}
-
-type findRelationsRow struct {
-	Name string `json:"name"`
 }
 
 type imageLookupRow struct {
@@ -392,47 +380,6 @@ type savedSearchRow struct {
 	CreatedAt string `json:"created_at"`
 }
 
-type dupGroupRow struct {
-	ID              int64  `json:"id"`
-	OriginalImageID int64  `json:"original_image_id"`
-	CreatedAt       string `json:"created_at"`
-}
-
-type dupGroupMemberRow struct {
-	ImageID   int64  `json:"image_id"`
-	GroupID   int64  `json:"group_id"`
-	CreatedAt string `json:"created_at"`
-}
-
-type altGroupRow struct {
-	ID        int64  `json:"id"`
-	CreatedAt string `json:"created_at"`
-}
-
-type altGroupMemberRow struct {
-	ImageID   int64  `json:"image_id"`
-	GroupID   int64  `json:"group_id"`
-	CreatedAt string `json:"created_at"`
-}
-
-type versionEdgeRow struct {
-	ChildImageID  int64  `json:"child_image_id"`
-	ParentImageID int64  `json:"parent_image_id"`
-	CreatedAt     string `json:"created_at"`
-}
-
-type derivativeEdgeRow struct {
-	DerivativeImageID int64  `json:"derivative_image_id"`
-	SourceImageID     int64  `json:"source_image_id"`
-	CreatedAt         string `json:"created_at"`
-}
-
-type notRelatedPairRow struct {
-	AImageID  int64  `json:"a_image_id"`
-	BImageID  int64  `json:"b_image_id"`
-	CreatedAt string `json:"created_at"`
-}
-
 // VACUUM INTO gives a consistent, WAL-folded snapshot of the live gallery,
 // and it only reads, so the read pool runs it and writes carry on.
 func ExportGalleryDB(cx gallery.Handle, w io.Writer) error {
@@ -589,8 +536,6 @@ var exportTables = []tableIO{
 		}},
 	table[imageCollectionRow]{name: "image_collections", label: "image_collection", cols: `image_id, name, position`, scope: "image_id", order: `image_id, name`, orIgnore: true,
 		fields: func(r *imageCollectionRow) []any { return []any{&r.ImageID, &r.Name, &r.Position} }},
-	table[findRelationsRow]{name: "collection_find_relations", label: "collection_find_relations", cols: `name`, order: `name`, orIgnore: true,
-		fields: func(r *findRelationsRow) []any { return []any{&r.Name} }},
 	table[imageSourceRow]{name: "image_sources", label: "image_source", scope: "image_id", order: `rowid`, orIgnore: true,
 		cols: `image_id, site, post_id, url, md5, commentary, commentary_translated, original, similarity,
 		       md5_match, parent_url, upgrade_kept, post_width, post_height, post_size, post_ext, fetched_at`,
@@ -629,26 +574,6 @@ var exportTables = []tableIO{
 				&r.Year, &r.Month, &r.Day, &r.Writer, &r.Penciller, &r.Inker, &r.Colorist, &r.Letterer, &r.CoverArtist,
 				&r.Editor, &r.Publisher, &r.Imprint, &r.Genre, &r.Web, &r.LanguageISO, &r.Format, &r.Manga, &r.AgeRating,
 				&r.CommunityRating, &r.XMLPageCount, &r.RawXML}
-		}},
-	table[dupGroupRow]{name: "dup_groups", label: "dup_group", cols: `id, original_image_id, created_at`, order: `id`,
-		fields: func(r *dupGroupRow) []any { return []any{&r.ID, &r.OriginalImageID, &r.CreatedAt} }},
-	table[dupGroupMemberRow]{name: "dup_group_members", label: "dup_group_member", cols: `image_id, group_id, created_at`, scope: "image_id", order: `image_id`,
-		fields: func(r *dupGroupMemberRow) []any { return []any{&r.ImageID, &r.GroupID, &r.CreatedAt} }},
-	table[altGroupRow]{name: "alt_groups", label: "alt_group", cols: `id, created_at`, order: `id`,
-		fields: func(r *altGroupRow) []any { return []any{&r.ID, &r.CreatedAt} }},
-	table[altGroupMemberRow]{name: "alt_group_members", label: "alt_group_member", cols: `image_id, group_id, created_at`, scope: "image_id", order: `image_id`,
-		fields: func(r *altGroupMemberRow) []any { return []any{&r.ImageID, &r.GroupID, &r.CreatedAt} }},
-	table[versionEdgeRow]{name: "version_edges", label: "version_edge", cols: `child_image_id, parent_image_id, created_at`, scope: "child_image_id", order: `child_image_id`,
-		fields: func(r *versionEdgeRow) []any { return []any{&r.ChildImageID, &r.ParentImageID, &r.CreatedAt} }},
-	table[derivativeEdgeRow]{name: "derivative_edges", label: "derivative_edge", cols: `derivative_image_id, source_image_id, created_at`, scope: "derivative_image_id", order: `derivative_image_id, source_image_id`,
-		fields: func(r *derivativeEdgeRow) []any { return []any{&r.DerivativeImageID, &r.SourceImageID, &r.CreatedAt} }},
-	// The relations service only matches a < b, which an older or
-	// hand-written document may not follow; OR IGNORE for one that names
-	// both orientations.
-	table[notRelatedPairRow]{name: "not_related_pairs", label: "not_related_pair", cols: `a_image_id, b_image_id, created_at`, scope: "a_image_id", order: `a_image_id, b_image_id`, orIgnore: true,
-		fields: func(r *notRelatedPairRow) []any { return []any{&r.AImageID, &r.BImageID, &r.CreatedAt} },
-		args: func(r notRelatedPairRow) []any {
-			return []any{min(r.AImageID, r.BImageID), max(r.AImageID, r.BImageID), r.CreatedAt}
 		}},
 	table[savedSearchRow]{name: "saved_searches", label: "saved_search", cols: `id, name, query, sort, sort_order, seed, created_at`, order: `id`,
 		fields: func(r *savedSearchRow) []any {

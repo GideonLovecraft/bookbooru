@@ -28,8 +28,6 @@ type Tallies struct {
 	inboxCount       atomic.Pointer[stampedCount]
 	tagCount         atomic.Pointer[stampedCount]
 	collectionsCount atomic.Pointer[stampedCount]
-	phashGen         atomic.Uint64
-	phashMissing     atomic.Pointer[stampedCount]
 }
 
 type stampedCount struct {
@@ -125,19 +123,6 @@ func (c *Tallies) TagCount() (int, bool) {
 
 func (c *Tallies) CollectionsCount() (int, bool) {
 	return c.cachedCount(&c.collectionsCount, &c.gen, `SELECT COUNT(*) FROM collection_counts WHERE visible_count > 0`)
-}
-
-func (c *Tallies) PhashMissing() (int, bool) {
-	return c.cachedCount(&c.phashMissing, &c.phashGen,
-		`SELECT COUNT(*) FROM images i WHERE i.phash IS NULL AND i.is_missing = 0
-		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`)
-}
-
-// InvalidatePhashMissing is for phash writes that leave image membership
-// alone; anything else calls Invalidate.
-func (c *Tallies) InvalidatePhashMissing() {
-	c.phashGen.Add(1)
-	c.phashMissing.Store(nil)
 }
 
 // CountedTags keeps parallel id-sorted slices rather than a map: a million
@@ -250,7 +235,6 @@ func (c *Tallies) ReleaseIdleCountedTags(after time.Duration) bool {
 // Invalidate must follow every write that changes image_tags membership.
 func (c *Tallies) Invalidate() {
 	c.gen.Add(1)
-	c.phashGen.Add(1)
 	c.countedTags.Store(nil)
 	c.walkMu.Lock()
 	if c.countedWalk != nil {

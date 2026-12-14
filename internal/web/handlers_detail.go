@@ -145,7 +145,6 @@ type detailData struct {
 	HasStaleTags   bool
 	TagSidebar     tagSidebar
 	Lookup         lookupView
-	PhashDistance  int
 	NoPreview      bool
 	PreviewNote    string
 	PreviewScaled  bool
@@ -249,27 +248,27 @@ type bookBookmark struct {
 
 type bookPageData struct {
 	baseData
-	Image       models.Image
-	Book        models.BookMetadata
-	Tags        []models.ImageTag
-	Collections []models.Collection
-	AllShelves  []string
-	Reviews     []models.BookReview
-	Bookmarks   []bookBookmark
-	SameAuthor  []relatedBook
-	SameSeries  []relatedBook
-	SameYear    []relatedBook
-	YearLabel   string
+	Image           models.Image
+	Book            models.BookMetadata
+	Tags            []models.ImageTag
+	Collections     []models.Collection
+	AllShelves      []string
+	Reviews         []models.BookReview
+	Bookmarks       []bookBookmark
+	SameAuthor      []relatedBook
+	SameSeries      []relatedBook
+	SameYear        []relatedBook
+	YearLabel       string
 	Filename        string
 	FileStem        string
 	ProgressPercent int
 	CoverNotice     string
-	Notice      string
-	SidebarURL  string
-	Work        *workPageView
-	ReadFileID  int64
-	ReadProgress int
-	ReadLabel   string
+	Notice          string
+	SidebarURL      string
+	Work            *workPageView
+	ReadFileID      int64
+	ReadProgress    int
+	ReadLabel       string
 }
 
 func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.Image, imageTags []models.ImageTag, collections []models.Collection, current ...*works.Work) {
@@ -313,28 +312,28 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	wk := workOrNil(current)
 	readFileID, readProgress, readLabel := s.continueRead(wk, img.ID)
 	s.renderTemplate(w, "book_detail.html", bookPageData{
-		baseData:    s.base(r, "gallery", book.Title+" - "+s.booruName()),
-		Image:       *img,
-		Book:        *book,
-		Work:        s.buildWorkPageView(wk),
-		ReadFileID:  readFileID,
-		ReadProgress: readProgress,
-		ReadLabel:   readLabel,
-		Tags:        imageTags,
-		Collections: collections,
-		AllShelves:  shelfNames,
-		Reviews:     s.bookReviews(img.ID),
-		Bookmarks:   s.bookBookmarks(img.ID),
-		SameAuthor:  s.relatedBooks("author", book.Author, img.ID),
-		SameSeries:  s.relatedBooks("series", book.Series, img.ID),
-		SameYear:    s.relatedBooks("year", year, img.ID),
-		YearLabel:   year,
+		baseData:        s.base(r, "gallery", book.Title+" - "+s.booruName()),
+		Image:           *img,
+		Book:            *book,
+		Work:            s.buildWorkPageView(wk),
+		ReadFileID:      readFileID,
+		ReadProgress:    readProgress,
+		ReadLabel:       readLabel,
+		Tags:            imageTags,
+		Collections:     collections,
+		AllShelves:      shelfNames,
+		Reviews:         s.bookReviews(img.ID),
+		Bookmarks:       s.bookBookmarks(img.ID),
+		SameAuthor:      s.relatedBooks("author", book.Author, img.ID),
+		SameSeries:      s.relatedBooks("series", book.Series, img.ID),
+		SameYear:        s.relatedBooks("year", year, img.ID),
+		YearLabel:       year,
 		Filename:        filename,
 		FileStem:        strings.TrimSuffix(filename, filepath.Ext(filename)),
 		ProgressPercent: int(math.Round(progress * 100)),
 		CoverNotice:     coverNotice,
-		Notice:      notice,
-		SidebarURL:  buildSidebarURL("", []int64{img.ID}) + "&book=1",
+		Notice:          notice,
+		SidebarURL:      buildSidebarURL("", []int64{img.ID}) + "&book=1",
 	})
 }
 

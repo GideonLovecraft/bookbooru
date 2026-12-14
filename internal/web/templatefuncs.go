@@ -162,12 +162,6 @@ func templateFuncs() template.FuncMap {
 			}
 			return h[:8] + "..." + h[len(h)-8:]
 		},
-		"phashHex": func(p *int64) string {
-			if p == nil {
-				return ""
-			}
-			return fmt.Sprintf("%016x", uint64(*p))
-		},
 		"upgradable":     upgrade.Eligible,
 		"upgradeCompare": upgradeCompare,
 		"isPTRSite": func(site string) bool {
@@ -221,9 +215,8 @@ func templateFuncs() template.FuncMap {
 			}
 			return "no match"
 		},
-		"browseSortLabel": browseSortLabel,
-		"tokenHint":       tokenHint,
-		"addedViaLabel":   addedViaLabel,
+		"tokenHint":     tokenHint,
+		"addedViaLabel": addedViaLabel,
 		"isLongValue": func(s string) bool {
 			return len(s) > 200 || strings.ContainsAny(s, "\n\r")
 		},
@@ -284,7 +277,6 @@ var cancelTitles = map[string]string{
 	"hashes":          "Stop hash backfill",
 	"meta-tags":       "Stop the meta tag pass",
 	"index-workflows": "Stop workflow indexing",
-	"relations":       "Stop find-pairs",
 	"lookup":          "Stop the lookup",
 	"move":            "Stop moving",
 	"tag":             "Stop tagging",
@@ -307,7 +299,6 @@ var runningJobNames = map[string]string{
 	"hashes":          "A hash backfill",
 	"meta-tags":       "A meta tag pass",
 	"index-workflows": "A workflow indexing run",
-	"relations":       "A find-pairs run",
 	"lookup":          "A lookup",
 	"move":            "A move",
 	"tag":             "A tagging job",
@@ -345,23 +336,12 @@ var jobLabels = map[string]string{
 	"prune-dirs":      "empty folders",
 	"meta-tags":       "meta tags",
 	"index-workflows": "workflow index",
-	"relations":       "find pairs",
 	"free-memory":     "free memory",
 	"fold":            "old spellings",
 	"check":           "name check",
 }
 
 func jobLabel(jobType string) string { return cmp.Or(jobLabels[jobType], jobType) }
-
-var browseSortLabels = map[string]string{
-	"recent":         "Recent",
-	"size":           "Size",
-	"original_added": "Original added",
-	"length":         "Length",
-	"newest_member":  "Newest member",
-}
-
-func browseSortLabel(s string) string { return cmp.Or(browseSortLabels[s], s) }
 
 var tokenHints = map[string]string{
 	"{name}":    "current file name, no extension",

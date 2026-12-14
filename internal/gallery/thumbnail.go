@@ -676,7 +676,7 @@ func writeJPEGAtomic(img image.Image, path string, quality int) error {
 	})
 }
 
-// The caller hands the returned phash to the in-memory index.
+// The row is updated here; the returned phash is for callers that use it.
 func regenerateDerived(database *db.DB, thumbnailsPath, path string, imageID int64, fileType, logCtx string) *int64 {
 	if err := generate(path, thumbnailsPath, imageID, fileType); err != nil {
 		logx.Warnf("%s: thumbnail for %q: %v", logCtx, path, err)

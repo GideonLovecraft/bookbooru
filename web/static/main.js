@@ -11,7 +11,6 @@ var chordMap = {
       o: '/collections',
     },
     t: '/tags',
-    r: '/relations',
     s: '/settings',
   },
   t: {
@@ -33,7 +32,6 @@ var chordMap = {
     c: ['.btn-add-collection'],
     n: ['.btn-edit-note'],
     a: ['.btn-add-annotation'],
-    r: ['[data-relations-add]'],
     t: ['#remove-tags-btn'],
     g: ['#transfer-image-btn'],
   },
@@ -380,7 +378,6 @@ function activeSurfaces() {
   if (isCategoriesPage()) s.push('categories');
   if (isSettingsPage())   s.push('settings');
   if (document.getElementById('pages-grid-page')) s.push('pages');
-  if (document.getElementById('relations-session-page')) s.push('relations');
   if (document.getElementById('viewer-btn')) s.push('viewer');
   return s;
 }
@@ -3120,18 +3117,6 @@ document.body.addEventListener('htmx:afterSettle', function(e) {
   if (isDone && finishedAt && finishedAt !== _lastReloadedFinishedAt) {
     _lastReloadedFinishedAt = finishedAt;
     if (firstSettle) return;
-
-    // The relations hub computes its counters at render time, so only a
-    // reload updates them.
-    if (document.getElementById('relations-page') && (jobType === 'relations' || jobType === 'phash')) {
-      window.location.reload();
-      return;
-    }
-    // A walker's delete-all runs as a job that can outlast its form's reload.
-    if (document.getElementById('relations-walker-page') && jobType === 'delete') {
-      window.location.reload();
-      return;
-    }
 
     // A check changes nothing, so the grid is left alone.
     var grid = jobType === 'check' ? null : document.getElementById('gallery-grid');

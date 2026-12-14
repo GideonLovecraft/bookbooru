@@ -122,18 +122,6 @@ func ImageIDBySHA(q db.RowQuerier, sha string) (int64, error) {
 	return id, err
 }
 
-func ImageIDBySourceURL(database *db.DB, url string) (int64, bool) {
-	var id int64
-	err := database.Read.QueryRow(
-		`SELECT image_id FROM image_sources WHERE url = ? ORDER BY image_id LIMIT 1`, url).Scan(&id)
-	return id, err == nil
-}
-
-func ChildIDsByParentURL(database *db.DB, url string) ([]int64, error) {
-	return db.QueryIDs(database.Read,
-		`SELECT DISTINCT image_id FROM image_sources WHERE parent_url = ? ORDER BY image_id`, url)
-}
-
 // SetSourceSimilarity keeps the stored score on zero: the mark spares
 // later refetches an md5 verify this file fails by design.
 func SetSourceSimilarity(database *db.DB, imageID int64, site, postID string, score float64) error {

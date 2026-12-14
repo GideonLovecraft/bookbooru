@@ -23,6 +23,25 @@ import (
 	"bookbooru/internal/tags"
 )
 
+func parseIDList(raw []string) []int64 {
+	seen := map[int64]bool{}
+	out := make([]int64, 0, len(raw))
+	for _, field := range raw {
+		// One id per field or comma-joined: htmx flattens arrays that
+		// way, and the batch bar joins its selection to stay under
+		// net/url's 10000-parameter cap.
+		for _, s := range strings.Split(field, ",") {
+			v, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+			if err != nil || seen[v] {
+				continue
+			}
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 func (s *Server) resolveBatchScope(w http.ResponseWriter, r *http.Request, errLabel string, viewOrder bool) ([]int64, bool) {
 	scope := strings.TrimSpace(r.FormValue("scope"))
 	switch scope {
@@ -553,11 +572,11 @@ func (s *Server) batchCollection(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.startScopedJob(w, r, "batch-collection", models.JobTypeTag, false, func(ids []int64) {
-		s.runBatchCollection(ids, collectionVal, mode, false)
+		s.runBatchCollection(ids, collectionVal, mode)
 	})
 }
 
-func (s *Server) runBatchCollection(ids []int64, label, mode string, dissolve bool) {
+func (s *Server) runBatchCollection(ids []int64, label, mode string) {
 	ctx := s.jobs.Context()
 	const chunkSize = 500
 	total := len(ids)
@@ -576,12 +595,6 @@ func (s *Server) runBatchCollection(ids []int64, label, mode string, dissolve bo
 			return gallery.AddCollectionToImages(d, chunk, label)
 		})
 	})
-	// So a later collection reusing the label starts opted out.
-	if dissolve && err == nil && !cancelled {
-		if e := cx.Edit(func(d *db.DB) error { return gallery.SetCollectionFindRelations(d, label, false) }); e != nil {
-			logx.Debugf("dissolve collection find-relations flag: %v", e)
-		}
-	}
 	done := fmt.Sprintf("Added %d image%s to collection.", processed, plural(processed))
 	if remove {
 		done = fmt.Sprintf("Removed %d image%s from collection.", processed, plural(processed))

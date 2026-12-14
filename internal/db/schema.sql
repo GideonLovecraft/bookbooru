@@ -115,14 +115,9 @@ CREATE TABLE IF NOT EXISTS image_collections (
     PRIMARY KEY (image_id, name)
 );
 
--- Opt-ins: other collections' internal pairs stay hidden from find-relations.
 CREATE TABLE IF NOT EXISTS shelves (
     name       TEXT PRIMARY KEY COLLATE NOCASE,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
-);
-
-CREATE TABLE IF NOT EXISTS collection_find_relations (
-    name TEXT PRIMARY KEY COLLATE NOCASE
 );
 
 -- images.source / url mirror each image's first origin.
@@ -266,78 +261,6 @@ CREATE TABLE IF NOT EXISTS manga_metadata (
     raw_xml          TEXT
 );
 
--- No ON DELETE on original_image_id: deleting that image must first pick
--- a new original or dissolve the group.
-CREATE TABLE IF NOT EXISTS dup_groups (
-    id                INTEGER PRIMARY KEY,
-    original_image_id INTEGER NOT NULL REFERENCES images(id),
-    created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-);
-
-CREATE TABLE IF NOT EXISTS dup_group_members (
-    image_id   INTEGER PRIMARY KEY REFERENCES images(id)     ON DELETE CASCADE,
-    group_id   INTEGER NOT NULL    REFERENCES dup_groups(id) ON DELETE CASCADE,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-);
-
-CREATE TABLE IF NOT EXISTS alt_groups (
-    id         INTEGER PRIMARY KEY,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-);
-
-CREATE TABLE IF NOT EXISTS alt_group_members (
-    image_id   INTEGER PRIMARY KEY REFERENCES images(id)     ON DELETE CASCADE,
-    group_id   INTEGER NOT NULL    REFERENCES alt_groups(id) ON DELETE CASCADE,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-);
-
--- A strict chain: one parent and one child per image; a branch is a derivative.
-CREATE TABLE IF NOT EXISTS version_edges (
-    child_image_id  INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
-    parent_image_id INTEGER NOT NULL UNIQUE REFERENCES images(id) ON DELETE CASCADE,
-    created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-);
-
--- Keyed on the pair: a composite derives from several sources.
-CREATE TABLE IF NOT EXISTS derivative_edges (
-    derivative_image_id INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
-    source_image_id     INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
-    created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    PRIMARY KEY (derivative_image_id, source_image_id)
-);
-
--- Canonicalised a < b.
-CREATE TABLE IF NOT EXISTS not_related_pairs (
-    a_image_id INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
-    b_image_id INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    PRIMARY KEY (a_image_id, b_image_id)
-);
-
-CREATE TABLE IF NOT EXISTS relation_session (
-    id         INTEGER PRIMARY KEY CHECK (id = 1),
-    order_mode TEXT NOT NULL DEFAULT 'smallest_distance_first',
-    detector   TEXT NOT NULL DEFAULT 'both',
-    started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    paused_at  TEXT
-);
-
--- find-pairs candidates, a < b; skipped_at sends a row to the back.
--- Bootstrap's triggers store collection_hidden (the pair shares a
--- non-opted-in collection) and max_rating_rank (the higher member rank).
-CREATE TABLE IF NOT EXISTS potential_relation_pairs (
-    a_image_id INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
-    b_image_id INTEGER NOT NULL REFERENCES images(id) ON DELETE CASCADE,
-    distance   INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    skipped_at TEXT,
-    source     TEXT NOT NULL DEFAULT 'phash',
-    score      REAL,
-    collection_hidden INTEGER NOT NULL DEFAULT 0,
-    max_rating_rank   INTEGER NOT NULL DEFAULT -1,
-    PRIMARY KEY (a_image_id, b_image_id)
-);
-
 CREATE TABLE IF NOT EXISTS saved_searches (
     id         INTEGER PRIMARY KEY,
     name       TEXT NOT NULL UNIQUE,
@@ -420,16 +343,7 @@ CREATE INDEX IF NOT EXISTS idx_sd_metadata_seed         ON sd_metadata(seed)    
 CREATE INDEX IF NOT EXISTS idx_comfyui_metadata_seed    ON comfyui_metadata(seed)            WHERE seed IS NOT NULL;
 -- NOCASE so a lowercase comfyui: query seeks the stored CamelCase term.
 CREATE INDEX IF NOT EXISTS idx_comfyui_terms_term ON comfyui_terms(term COLLATE NOCASE, image_id);
--- Every image delete's FK check seeks it, or scans dup_groups per row.
-CREATE INDEX IF NOT EXISTS idx_dup_groups_original ON dup_groups(original_image_id);
-CREATE INDEX IF NOT EXISTS idx_dup_group_members_group ON dup_group_members(group_id, image_id);
-CREATE INDEX IF NOT EXISTS idx_alt_group_members_group ON alt_group_members(group_id, image_id);
-CREATE INDEX IF NOT EXISTS idx_derivative_edges_source ON derivative_edges(source_image_id);
-CREATE INDEX IF NOT EXISTS idx_not_related_b           ON not_related_pairs(b_image_id, a_image_id);
 CREATE INDEX IF NOT EXISTS idx_tag_distinct_pairs_b    ON tag_distinct_pairs(b_tag_id, a_tag_id);
-CREATE INDEX IF NOT EXISTS idx_potential_pairs_distance ON potential_relation_pairs(skipped_at, distance, a_image_id);
--- b-side seek for the resweep triggers; the a side rides the primary key.
-CREATE INDEX IF NOT EXISTS idx_potential_pairs_b        ON potential_relation_pairs(b_image_id);
 CREATE INDEX IF NOT EXISTS idx_image_lookups_due        ON image_lookups(backend, next_due_at);
 -- Keeps the reconcile sweep proportional to in-flight rows, not the table.
 CREATE INDEX IF NOT EXISTS idx_image_lookups_inflight   ON image_lookups(queued_at) WHERE queued_at IS NOT NULL;
@@ -596,5 +510,4 @@ CREATE TABLE IF NOT EXISTS edition_progress (
     finished     INTEGER NOT NULL DEFAULT 0,
     updated_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
-
 

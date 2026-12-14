@@ -142,7 +142,8 @@ Partial unique indexes:
   the format's main file; the others are related copies. Each copy can be:
   - **Set as main** (becomes the file that Read opens for that format; optionally also the
     work's default via Set as default);
-  - **Remove file** (permanent delete);
+  - **Remove** (unlink from the work; the file stays as its own book);
+  - **Delete file** (permanent delete from disk);
   - **kept as a related copy** (e.g., original scan + cleaned copy).
 - Exact same bytes cannot be two rows (`sha256` unique); copies are different bytes.
 - Same-language extra files of different formats are just formats, not copies.
@@ -296,7 +297,7 @@ One operation covers both requirements:
 - Empty source works are removed only after a final preview; source entries are not silently
   destroyed.
 - Preview before commit: show resulting work, editions, files, and what merges where.
-- Undo in v1 = detach/ungroup before deleting sources; no full undo log required if the preview
+- Undo in v1 = Remove (unlink a file/edition) before deleting sources; no full undo log required if the preview
   is clear.
 
 This replaces separate "group formats" and "add translation" primitives. It also works from
@@ -376,15 +377,17 @@ file in the work is still FB2. This is the multiformat-correct version of the cu
   - per format: Read, progress, main file, and a **Copies** sub-list if more than one file of
     that format exists;
   - each file: size, words, progress, Read, Download, Set as main, Set as default, Set cover,
-    Convert (FB2), Remove file;
+    Convert (FB2), Remove (unlink from the book), Delete file;
   - Add format / Add edition (opens the merge picker or file attach). Same-language files go
     to the existing edition as formats/copies; a new language creates an edition.
 - Metadata/tags/shelves/reviews at work level.
 - Related works: same author/series/year, manual links if implemented.
 - Delete:
   - **Delete work** permanently deletes all files and the work;
-  - **Remove file** deletes that file permanently; if it was the last file, the dialog asks
-    whether to keep the work as a ghost or delete the work.
+  - **Delete file** deletes that file permanently; if it was the last file, the work stays as a
+    ghost;
+  - **Remove** unlinks a copy/edition from the work without deleting the file; it becomes its
+    own book.
 - Ghost works remain creatable/editable; attaching fills the ghost file or adds a format.
 
 ### 6.3 Library and batch bar
@@ -413,7 +416,7 @@ Out of scope: side-by-side parallel text, sentence alignment, automatic translat
 synchronized scrolling. Side-by-side reading is recorded in the roadmap as **possible, late,
 low priority**; it needs its own design. It is not required to "keep books together".
 
-### 6.5 Daily use: open, delete, language, duplicates
+### 6.5 Daily use: open, remove vs delete, language, duplicates
 
 **Opening the right file and language**
 
@@ -435,23 +438,27 @@ low priority**; it needs its own design. It is not required to "keep books toget
   same format = main + copies; different formats = format rows. The last-read file is
   remembered; nothing is arbitrarily merged.
 
-**Deleting one unneeded file**
+**Remove (unlink) vs Delete (remove bytes)**
 
-- On the work page, each file row has **Remove file**. Confirmation names the file and says
-  what remains, e.g. `Remove The Blade Itself (PDF)? The work keeps EPUB.`
-- Removing a file removes only that file's row and bytes from the library; the work, its other
-  formats, tags, shelves, reviews and progress stay. Format/language tags re-derive; if the
-  removed file was the primary/cover, the next file becomes primary.
-- If it is the **last file** in the work, the dialog offers:
-  - **Keep work as ghost** (default) — metadata/tags/reviews remain; attach a file later;
-  - **Delete work** — permanently removes the work and all its files.
-- **Delete work** permanently deletes all editions/files after confirmation.
-- **No recoverable trash.** There is no trash folder, no undo, and no soft delete. File removal
-  and work deletion unlink files from disk, same as today's Delete. Conversion also stops
-  keeping a recoverable copy of the original FB2: the original is removed permanently after
-  the EPUB is committed and validated. (This is a standing product decision.)
-- Removing one file is not a "duplicate cleanup" operation; duplicates are handled by merge
-  (below) or by simply removing the unneeded copy.
+- **Remove** = unlink a copy/edition from the book. The file is **not deleted**; it becomes its
+  own book (own work) with a copy of the book's metadata, tags, shelves and reviews. Use this
+  when a file was attached to the wrong book or the relation should be undone.
+- **Delete file** = permanently delete that file's bytes and row. Confirmation names the file:
+  `Delete The Blade Itself (PDF)? This cannot be undone.` The work, its other formats, tags,
+  shelves, reviews and progress stay. Format/language tags re-derive; if the deleted file was
+  the primary/cover, the next file becomes primary.
+- If it is the **last file**, Delete file deletes the bytes and keeps the work as a **ghost**
+  (metadata/tags/reviews remain; attach a file later). Use **Delete book** to remove the work
+  and all its files entirely.
+- **Delete book** permanently deletes all editions/files and the work after confirmation.
+- **Remove edition** unlinks a whole language edition from the work; its files stay together as
+  a separate book.
+- **No recoverable trash.** There is no trash folder, no undo, and no soft delete. **Delete
+  file**, **Delete book** and conversion cleanup permanently unlink files from disk.
+  Conversion stops keeping a recoverable copy of the original FB2: the original is removed
+  permanently after the EPUB is committed and validated. **Remove** never touches bytes.
+- Neither Remove nor Delete is a duplicate-cleanup operation; duplicates are handled by merge
+  (below).
 
 **Language at ingest**
 
@@ -643,8 +650,9 @@ Reader:
 
 ## 10. Non-goals
 
-- **No recoverable trash or undo.** File removal, work deletion and conversion cleanup are
-  permanent; there is no trash folder or soft delete.
+- **No recoverable trash or undo.** Delete file, Delete book and conversion cleanup are
+  permanent; there is no trash folder or soft delete. Remove only unlinks from the work and does
+  not delete bytes.
 - **No full-text index/search** over book text or OCR text.
 - No side-by-side bilingual reader, sentence alignment, synchronized scrolling, or automatic
   translation in this task (side-by-side is possible later, low priority).
@@ -674,8 +682,9 @@ Reader:
 8. **One edition per language.** Extra same-language files are copies of that language edition:
    set one as main, remove a copy permanently, or keep it as a related copy. Multiple
    same-language editions are deferred. Decided.
-9. **No recoverable trash.** Remove file, Delete work and conversion cleanup are permanent;
-   no trash/undo. Last file removal keeps the work as ghost unless the user chooses Delete work.
+9. **No recoverable trash.** Delete file, Delete book and conversion cleanup are permanent;
+   no trash/undo. **Remove** unlinks a copy/edition from the work without deleting bytes.
+   Deleting the last file keeps the work as a ghost; Delete book removes the work.
 10. **Sidecar carries work/edition UIDs**; loader/export grouping uses them. Required for
     reliable sync/import.
 11. **Canonical `/works/{id}` + redirects from `/books/{fileID}`**; `/read/{fileID}` untouched.

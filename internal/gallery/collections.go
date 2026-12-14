@@ -197,10 +197,9 @@ func rebindHomeTx(tx *sql.Tx, imageID int64, changedName string) error {
 }
 
 type CollectionSummary struct {
-	Name          string
-	Count         int
-	FindRelations bool
-	Samples       []CollectionSample
+	Name    string
+	Count   int
+	Samples []CollectionSample
 }
 
 type CollectionSample struct {
@@ -225,8 +224,7 @@ func ListCollections(database *db.DB, nameFilter, sort string, limit, offset int
 		if sort == "name" {
 			orderBy = "s.name ASC"
 		}
-		query = `SELECT s.name, COALESCE(cc.visible_count, 0),
-		        EXISTS (SELECT 1 FROM collection_find_relations f WHERE f.name = s.name)
+		query = `SELECT s.name, COALESCE(cc.visible_count, 0)
 		 FROM shelves s LEFT JOIN collection_counts cc ON cc.name = s.name
 		 WHERE 1 = 1` + where + `
 		 ORDER BY ` + orderBy + ` LIMIT ? OFFSET ?`
@@ -237,8 +235,7 @@ func ListCollections(database *db.DB, nameFilter, sort string, limit, offset int
 		if sort == "name" {
 			orderBy = "s.name ASC"
 		}
-		query = `SELECT s.name, SUM(CASE WHEN i.id IS NULL THEN 0 ELSE 1 END) cnt,
-		        EXISTS (SELECT 1 FROM collection_find_relations f WHERE f.name = s.name)
+		query = `SELECT s.name, SUM(CASE WHEN i.id IS NULL THEN 0 ELSE 1 END) cnt
 		 FROM shelves s
 		 LEFT JOIN image_collections c ON c.name = s.name
 		 LEFT JOIN images i ON i.id = c.image_id AND i.is_missing = 0` + under + `
@@ -247,19 +244,8 @@ func ListCollections(database *db.DB, nameFilter, sort string, limit, offset int
 		args = append(append(underArgs, filterArgs...), limit, offset)
 	}
 	return db.QueryAll(database.Read, db.ScanRow(func(c *CollectionSummary) []any {
-		return []any{&c.Name, &c.Count, &c.FindRelations}
+		return []any{&c.Name, &c.Count}
 	}), query, args...)
-}
-
-func SetCollectionFindRelations(database *db.DB, name string, enabled bool) error {
-	if enabled {
-		_, err := database.Write.Exec(
-			`INSERT OR IGNORE INTO collection_find_relations (name) VALUES (?)`, name)
-		return err
-	}
-	_, err := database.Write.Exec(
-		`DELETE FROM collection_find_relations WHERE name = ?`, name)
-	return err
 }
 
 func CountCollections(database *db.DB, nameFilter string, ceiling RankCeiling) (int, error) {
@@ -294,9 +280,6 @@ func CreateShelf(database *db.DB, name string) error {
 func DeleteShelf(database *db.DB, name string) error {
 	return db.InWriteTx(database.Write, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`DELETE FROM image_collections WHERE name = ?`, name); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`DELETE FROM collection_find_relations WHERE name = ?`, name); err != nil {
 			return err
 		}
 		_, err := tx.Exec(`DELETE FROM shelves WHERE name = ?`, name)

@@ -21,7 +21,6 @@ import (
 	"bookbooru/internal/jobs"
 	"bookbooru/internal/library"
 	"bookbooru/internal/models"
-	"bookbooru/internal/relations"
 	"bookbooru/internal/shared/fsx"
 	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/tagger"
@@ -399,9 +398,6 @@ func (s *Scheduler) RunNow() bool {
 		if phase(runs(config.ActionRunAutoTaggers) && tagger.IsAvailable(s.host.Config()), "autotag "+name, func() error { return s.autotag(r, cx) }) {
 			return true
 		}
-		if phase(runs(config.ActionFindRelationPairs), "find-pairs "+name, func() error { return s.findRelationPairs(r, cx) }) {
-			return true
-		}
 		if phase(runs(config.ActionLookupPTR), "ptr-lookup "+name, func() error {
 			switch {
 			case !s.lookups.Usable():
@@ -451,24 +447,6 @@ func (s *Scheduler) lookup(r *jobs.Reservation, cx *library.Gallery, phase strin
 	lines, err := run(ctx, cx)
 	s.recordLookup(lines...)
 	return err
-}
-
-func (s *Scheduler) findRelationPairs(r *jobs.Reservation, cx *library.Gallery) error {
-	ctx, err := s.startPhase(r, models.JobTypeRelations, "find-pairs", cx.Name)
-	if err != nil {
-		return err
-	}
-	rc := s.host.Config().Relations
-	opts := relations.FindPairsOptions{
-		Distance:         int(relations.IncrementalProbeDistance.Load()),
-		Replace:          false,
-		TagPairs:         rc.TagPairs,
-		TagPairThreshold: config.ClampTagPairThreshold(rc.TagPairThreshold),
-	}
-	added, err := cx.FindPairs(ctx, opts, s.jobs.Update)
-	return s.jobs.Settle(ctx, err,
-		fmt.Sprintf("[%s] find-pairs cancelled (%d added)", cx.Name, added),
-		fmt.Sprintf("[%s] find-pairs added %d %s.", cx.Name, added, models.Plural(added, "candidate", "candidates")))
 }
 
 func (s *Scheduler) sync(r *jobs.Reservation, cx *library.Gallery) error {

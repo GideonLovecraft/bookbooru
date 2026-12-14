@@ -113,30 +113,6 @@ func (s *Server) renameCollectionPost(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) collectionFindRelationsPost(w http.ResponseWriter, r *http.Request) {
-	if !parseFormOK(w, r) {
-		return
-	}
-	name, ok := requiredFormFlash(w, r, "collection", "Collection label required.")
-	if !ok {
-		return
-	}
-	enabled := r.FormValue("enabled") == "1"
-	if err := s.active().Edit(func(d *db.DB) error { return gallery.SetCollectionFindRelations(d, name, enabled) }); err != nil {
-		flashStatus(w, http.StatusInternalServerError, "Could not update the collection.")
-		return
-	}
-	verb := "enabled"
-	if !enabled {
-		verb = "disabled"
-	}
-	setFlashHeader(w, "Find relations "+verb+" for "+name+".", "ok", nil)
-	s.renderTemplate(w, "partials/collection_find_relations.html", map[string]any{
-		"Name":          name,
-		"FindRelations": enabled,
-	})
-}
-
 func (s *Server) collectionOrderDialog(w http.ResponseWriter, r *http.Request) {
 	if !isHTMXRequest(r) {
 		http.Redirect(w, r, "/collections", http.StatusSeeOther)
@@ -309,9 +285,6 @@ func (s *Server) runRenameCollection(ids []int64, oldName, newName string) {
 		})
 	})
 	if err == nil && !cancelled {
-		if e := cx.Edit(func(d *db.DB) error { return gallery.RenameCollectionFindRelations(d, oldName, newName, merging) }); e != nil {
-			logx.Debugf("rename collection find-relations flag: %v", e)
-		}
 		if e := cx.Edit(func(d *db.DB) error { return gallery.RenameShelf(d, oldName, newName) }); e != nil {
 			logx.Debugf("rename shelf: %v", e)
 		}

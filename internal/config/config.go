@@ -39,7 +39,6 @@ type Config struct {
 	UI        UIConfig        `toml:"ui"`
 	Log       LogConfig       `toml:"log"`
 	Schedule  ScheduleConfig  `toml:"schedule"`
-	Relations RelationsConfig `toml:"relations"`
 	Desktop   DesktopConfig   `toml:"desktop"`
 	// Omitted when empty: TOML refuses a hand-added [[plugin]] block once
 	// `plugin = []` is written.
@@ -60,35 +59,7 @@ type envPin struct {
 // key) at load, or "" when the file's value stands.
 func (cfg *Config) EnvPinned(key string) string { return cfg.envPins[key].variable }
 
-// 0.85 keeps the tag-pair queue proportional to the library; below 0.7 it
-// offers more pairs than anyone can decide.
-const (
-	DefaultTagPairThreshold = 0.85
-	MinTagPairThreshold     = 0.7
-)
-
-const (
-	MaxPhashDistance           = 12
-	DefaultConfidenceThreshold = 0.4
-)
-
-func ClampTagPairThreshold(v float64) float64 {
-	switch {
-	case v < MinTagPairThreshold:
-		return MinTagPairThreshold
-	case v > 1:
-		return 1
-	}
-	return v
-}
-
-type RelationsConfig struct {
-	DefaultDistance     int     `toml:"default_distance"`
-	DefaultSessionOrder string  `toml:"default_session_order"`
-	IncrementalOnIngest bool    `toml:"incremental_on_ingest"`
-	TagPairs            bool    `toml:"tag_pairs"`
-	TagPairThreshold    float64 `toml:"tag_pair_threshold"`
-}
+const DefaultConfidenceThreshold = 0.4
 
 type ServerConfig struct {
 	BindAddress string `toml:"bind_address"`
@@ -415,28 +386,26 @@ func IsValidScheduleMode(v string) bool { return slices.Contains(ScheduleModes, 
 
 // Spelled as their [schedule] keys, which also key [schedule.galleries].
 const (
-	ActionSyncGallery       = "sync_gallery"
-	ActionRemoveOrphans     = "remove_orphans"
-	ActionRunAutoTaggers    = "run_auto_taggers"
-	ActionFindRelationPairs = "find_relation_pairs"
-	ActionLookupPTR         = "lookup_ptr"
-	ActionLookupBooru       = "lookup_booru"
+	ActionSyncGallery    = "sync_gallery"
+	ActionRemoveOrphans  = "remove_orphans"
+	ActionRunAutoTaggers = "run_auto_taggers"
+	ActionLookupPTR      = "lookup_ptr"
+	ActionLookupBooru    = "lookup_booru"
 )
 
 var ScheduleActions = []string{
 	ActionSyncGallery, ActionRemoveOrphans, ActionRunAutoTaggers,
-	ActionFindRelationPairs, ActionLookupPTR, ActionLookupBooru,
+	ActionLookupPTR, ActionLookupBooru,
 }
 
 type ScheduleConfig struct {
-	Time              string `toml:"time"`
-	Mode              string `toml:"mode"`
-	SyncGallery       bool   `toml:"sync_gallery"`
-	RemoveOrphans     bool   `toml:"remove_orphans"`
-	RunAutoTaggers    bool   `toml:"run_auto_taggers"`
-	FindRelationPairs bool   `toml:"find_relation_pairs"`
-	LookupPTR         bool   `toml:"lookup_ptr"`
-	LookupBooru       bool   `toml:"lookup_booru"`
+	Time           string `toml:"time"`
+	Mode           string `toml:"mode"`
+	SyncGallery    bool   `toml:"sync_gallery"`
+	RemoveOrphans  bool   `toml:"remove_orphans"`
+	RunAutoTaggers bool   `toml:"run_auto_taggers"`
+	LookupPTR      bool   `toml:"lookup_ptr"`
+	LookupBooru    bool   `toml:"lookup_booru"`
 	// Writers replace the map and its lists rather than write through
 	// them: a config copy shares them.
 	Galleries map[string][]string `toml:"galleries,omitempty"`
@@ -498,8 +467,6 @@ func (sc ScheduleConfig) Enabled(action string) bool {
 		return sc.RemoveOrphans
 	case ActionRunAutoTaggers:
 		return sc.RunAutoTaggers
-	case ActionFindRelationPairs:
-		return sc.FindRelationPairs
 	case ActionLookupPTR:
 		return sc.LookupPTR
 	case ActionLookupBooru:
@@ -578,22 +545,14 @@ func Default() *Config {
 			Level: "warn",
 		},
 		Schedule: ScheduleConfig{
-			Time:              defaultScheduleTime,
-			Mode:              ScheduleAtTime,
-			SyncGallery:       true,
-			RemoveOrphans:     true,
-			RunAutoTaggers:    false,
-			FindRelationPairs: false,
+			Time:           defaultScheduleTime,
+			Mode:           ScheduleAtTime,
+			SyncGallery:    true,
+			RemoveOrphans:  true,
+			RunAutoTaggers: false,
 		},
 		Desktop: DesktopConfig{
 			Tray: true,
-		},
-		Relations: RelationsConfig{
-			DefaultDistance:     defaultRelationsDistance,
-			DefaultSessionOrder: "smallest_distance_first",
-			IncrementalOnIngest: true,
-			TagPairs:            true,
-			TagPairThreshold:    DefaultTagPairThreshold,
 		},
 	}
 }
@@ -960,7 +919,6 @@ const (
 	defaultTaggerParallel      = 4
 	defaultIdleReleaseMinutes  = 15
 	defaultMinHitFraction      = 0.05
-	defaultRelationsDistance   = 4
 )
 
 func validate(cfg *Config) error {
@@ -1052,9 +1010,6 @@ func validate(cfg *Config) error {
 	// Zero would reach net/http as MaxAge 0, which means a session cookie.
 	if cfg.Auth.SessionLifetimeDays <= 0 {
 		cfg.Auth.SessionLifetimeDays = defaultSessionLifetimeDays
-	}
-	if cfg.Relations.DefaultDistance < 0 || cfg.Relations.DefaultDistance > MaxPhashDistance {
-		cfg.Relations.DefaultDistance = defaultRelationsDistance
 	}
 	if cfg.Tagger.PrepareParallel < 0 {
 		logx.Warnf("config: tagger.prepare_parallel %d is negative; using 0", cfg.Tagger.PrepareParallel)

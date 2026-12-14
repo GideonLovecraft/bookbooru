@@ -31,7 +31,6 @@ type Watcher struct {
 	jobs        *jobs.Manager
 	OnEvent     func(msg string)
 	OnChange    func()
-	OnPhash     PhashSink
 	// Read at each ingest, so a Settings save reaches a running watcher.
 	Settings func() (maxFileSizeMB int, naming Naming)
 	// Read at every event, so a gallery added inside this one is left
@@ -556,13 +555,6 @@ func (w *Watcher) ingestFile(path string) {
 		verb = "restored"
 	case ingestEdited:
 		verb = "re-read"
-	}
-	// A failed thumbnail after an edit leaves the phash NULL, and the
-	// index must drop the old bytes' entry too.
-	if out == ingestEdited {
-		w.OnPhash.Stored(img.ID, img.Phash)
-	} else {
-		w.OnPhash.Landed(img)
 	}
 	logx.Infof("watcher: %s %q", verb, path)
 	w.event(verb + " " + filepath.Base(path))

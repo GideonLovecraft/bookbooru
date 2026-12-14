@@ -141,7 +141,7 @@ type Image struct {
 	DurationSec    *float64 // seconds; nil unless a video probe measured it
 	Series         string
 	SeriesOrder    *int
-	Phash          *int64 // nil until backfilled, or when no thumbnail decodes
+	Phash          *int64 // nil until computed, or when no thumbnail decodes
 	IngestedAt     time.Time
 	UploadBatch    *int64 // shared by the files of one web-UI upload; nil otherwise
 
@@ -427,7 +427,6 @@ const (
 	JobTypeHashes        = "hashes"
 	JobTypeMetaTags      = "meta-tags"
 	JobTypeIndexWork     = "index-workflows"
-	JobTypeRelations     = "relations"
 	JobTypeFold          = "fold"
 	JobTypeLookup        = "lookup"
 	JobTypeCheck         = "check"

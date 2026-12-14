@@ -7,7 +7,6 @@ import (
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/search"
 	"bookbooru/internal/shared/contract"
-	"bookbooru/internal/shared/logx"
 )
 
 // Ceiling is shared by one request's goroutines; mu guards the lazy cache.
@@ -75,29 +74,6 @@ func (c *Ceiling) WhereOne(col string) (string, []any) {
 	return notExistsRatingPredicate(col, in), args
 }
 
-func (c *Ceiling) WhereTwo(leftCol, rightCol string) (string, []any) {
-	ids := c.ExcludedTagIDs()
-	if len(ids) == 0 {
-		return "", nil
-	}
-	in, a := db.InPlaceholders(ids)
-	args := append(append([]any{}, a...), a...)
-	return notExistsRatingPredicate(leftCol, in) + " AND " + notExistsRatingPredicate(rightCol, in), args
-}
-
-func (c *Ceiling) WhereGroupClean(membersTable, groupCol string) (string, []any) {
-	ids := c.ExcludedTagIDs()
-	if len(ids) == 0 {
-		return "", nil
-	}
-	in, args := db.InPlaceholders(ids)
-	return `NOT EXISTS (
-		SELECT 1 FROM ` + membersTable + ` mr
-		JOIN image_tags it ON it.image_id = mr.image_id
-		WHERE mr.group_id = ` + groupCol + ` AND it.tag_id IN (` + in + `)
-	)`, args
-}
-
 // Rows pass with rank_col <= rank, so the unrated -1 passes every level.
 func (c *Ceiling) RankCeiling() (int, bool) {
 	if c == nil || !c.IsActive() {
@@ -111,29 +87,7 @@ func (c *Ceiling) RankFilter() gallery.RankCeiling {
 	return gallery.RankCeiling{Rank: rank, Active: active}
 }
 
-// TaintedAmong reads, in one query, the over-ceiling ids among the
-// endpoints of table's colA and colB. A read error keeps every row visible
-// rather than failing the page.
-func (c *Ceiling) TaintedAmong(table, colA, colB string) map[int64]bool {
-	rank, active := c.RankCeiling()
-	if !active || c.cx == nil || c.cx.DB == nil {
-		return nil
-	}
-	tainted := map[int64]bool{}
-	err := db.QueryIDsFunc(c.cx.DB.Read, func(id int64) bool {
-		tainted[id] = true
-		return true
-	}, `SELECT id FROM images WHERE rating_rank > ? AND id IN (
-		SELECT `+colA+` FROM `+table+` UNION SELECT `+colB+` FROM `+table+`)`, rank)
-	if err != nil {
-		logx.Debugf("ceiling tainted read: %v", err)
-		return nil
-	}
-	return tainted
-}
-
-// g may be nil: Apply still works, ExcludedTagIDs and TaintedAmong
-// return nil.
+// g may be nil: Apply still works and ExcludedTagIDs returns nil.
 func NewCeiling(level string, g *Gallery) *Ceiling {
 	return &Ceiling{level: level, cx: g}
 }

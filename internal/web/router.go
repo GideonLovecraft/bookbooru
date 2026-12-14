@@ -173,7 +173,6 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
 	jobManager.OnEnd(func() { s.applyGlobalChanges(true) })
 
-	applyRelationsConfig(cfg.Relations)
 	gallery.MetaTagsEnabled.Store(cfg.Gallery.AutoMetaTags)
 
 	if s.set, err = library.OpenSet(setHost{s}, jobManager, cfg.Galleries, cfg.DefaultGallery); err != nil {
@@ -444,6 +443,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /works/{id}/files/{fileID}/primary", s.setWorkPrimary)
 	rt.read("POST /works/{id}/files/{fileID}/format-main", s.setWorkFormatMain)
 	rt.read("POST /works/{id}/files/{fileID}/remove", s.removeWorkFile)
+	rt.read("POST /works/{id}/files/{fileID}/delete", s.deleteWorkFile)
+	rt.read("POST /works/{id}/editions/{editionID}/remove", s.removeWorkEdition)
 	rt.read("GET /authors", s.authorsHandler)
 	rt.read("GET /authors/{name}", s.authorBooksHandler)
 	rt.read("GET /series", s.seriesListHandler)

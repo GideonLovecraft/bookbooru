@@ -44,8 +44,6 @@ var keywordTable = []struct{ key, desc string }{
 	{"sampler", "SD / ComfyUI sampler"},
 	{"seed", "SD / ComfyUI seed"},
 	{"via", "added via"},
-	{"phash", "perceptual hash (16-hex; ~d for Hamming distance)"},
-	{"relation", "declared relation"},
 	{"similar", "tag similarity to image id (~score 0..1 for a threshold)"},
 	{"id", "image id"},
 	{"batch", "upload batch id"},
@@ -103,7 +101,6 @@ var Expansions = map[string][]string{
 	"id":         {">=", "<=", ">", "<", "=", ".."},
 	"mime":       {"jpeg", "png", "webp", "avif", "jxl", "gif", "mp4", "webm", "cbz"},
 	"via":        {"ingest", "upload", "extract", "generate"},
-	"relation":   {"duplicate", "original", "alternate", "version", "derivative", "source", "collection", "any", "none"},
 	"lookup":     {"never", "due", "missed", "exhausted", "off"},
 	"upgrade":    {"any", "bigger", "none", "unknown", "sample", "kept"},
 }

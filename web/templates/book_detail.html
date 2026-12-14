@@ -107,6 +107,12 @@
           {{if .Translator}}<span class="work-edition-meta">translated by {{.Translator}}</span>{{end}}
           {{if .Publisher}}<span class="work-edition-meta">{{.Publisher}}{{if .Year}} · {{.Year}}{{end}}</span>{{else if .Year}}<span class="work-edition-meta">{{.Year}}</span>{{end}}
           {{if .Progress}}<span class="work-edition-meta">{{.Progress}}% read</span>{{end}}
+          {{if gt (len $.Work.Editions) 1}}
+          <form method="post" action="/works/{{$.Work.ID}}/editions/{{.ID}}/remove" class="work-file-action"
+                onsubmit="return confirm('Remove this language edition from the book? Its files stay as a separate book.')">
+            <button type="submit" title="Remove this edition from the book; its files stay as a separate book">Remove edition</button>
+          </form>
+          {{end}}
         </div>
         <div class="work-file-list">
           {{range .Files}}
@@ -126,16 +132,16 @@
               <button type="submit" title="Make this the main file for its format">Set main</button>
             </form>
             {{end}}
+            {{if gt $.Work.FileCount 1}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/remove" class="work-file-action"
-                  onsubmit="return confirm('Permanently remove this file?{{if eq $.Work.FileCount 1}} It is the last file, so the work will be deleted too.{{end}}')">
-              <button type="submit" class="btn-link-danger" title="Permanently delete this file">Remove</button>
-            </form>
-            {{if eq $.Work.FileCount 1}}
-            <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/remove" class="work-file-action">
-              <input type="hidden" name="keep_ghost" value="1">
-              <button type="submit" title="Delete the bytes but keep metadata/tags/reviews as a ghost book">Keep ghost</button>
+                  onsubmit="return confirm('Remove this copy from the book? The file stays as its own book.')">
+              <button type="submit" title="Unlink this copy from the book; the file stays as its own book">Remove</button>
             </form>
             {{end}}
+            <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/delete" class="work-file-action"
+                  onsubmit="return confirm('Permanently delete this file from disk? This cannot be undone.{{if eq $.Work.FileCount 1}} It is the last file, so the book will remain as a ghost without a file.{{end}}')">
+              <button type="submit" class="btn-link-danger" title="Permanently delete this file">Delete</button>
+            </form>
           </div>
           {{end}}
         </div>

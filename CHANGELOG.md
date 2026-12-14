@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Added
+- **Work / Edition / File model:** one work links formats/copies; one edition per language; Work page at `/works/{id}` with default/main files, per-file Read, Continue-by-last-read-file, language editions and translation overrides; `/books/{id}` redirects.
+- **Merge works** in the Books selection bar: first selected is target; same language → formats/copies, different language → editions; tags, shelves and reviews union onto the target.
+- **Remove vs Delete:** Remove unlinks a copy/edition into its own work; Delete permanently deletes a file; deleting the last file keeps the work as a ghost; Delete book removes the work. Remove edition unlinks a whole language edition.
+- Migration backfills works/editions/files for existing books; sidecars carry `work_uid` and `edition_uid`.
 - Pinned chapter panel in EPUB/FB2/HTML readers with current-chapter highlight; the text column stays centered and the panel never covers it.
 - Ctrl+wheel zooms reader text (EPUB/FB2/HTML) or the PDF page instead of browser zoom.
 - Backspace returns to the previous location after following an internal link/footnote, including footnotes without a backlink.
@@ -10,6 +14,8 @@
 - Bulk **Generate tags** on the Books page: select books and generate author/series/year/language/format tags in one job.
 
 ### Changed
+- Work-level booru tags: tags/shelves/reviews live on the work's primary file; format and language tags are derived unions; search/library/tag counts dedupe to primary files.
+- Removed the legacy image relation stack: `internal/relations`, relation handlers/templates/API, review session, duplicate page, pHash/tag-pair queues, and ten relation tables (migration drops them). Merge works replaces duplicates.
 - Book detail page is book-only; legacy image detail, manga pages and screenshot-reader UI removed.
 - Removed CBZ collection generation and manga page routes.
 - Removed unused monbooru AppImage/Flatpak/AUR/Windows installer packaging, old EPUB/JSZip vendor files and unused screenshots.

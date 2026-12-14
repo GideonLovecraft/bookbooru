@@ -9,7 +9,6 @@ import (
 
 	"bookbooru/internal/db"
 	"bookbooru/internal/gallery"
-	"bookbooru/internal/relations"
 	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/tags"
 )
@@ -151,10 +150,6 @@ func (cx *Gallery) deleteChunk(chunk []int64, opts DeleteOptions) ([]DeletedImag
 				visible = append(visible, r.ID)
 			}
 		}
-		// First: dup_groups.original_image_id has no ON DELETE.
-		if err := cx.RelationsSvc.OnImagesDeleteTx(tx, ids); err != nil {
-			return err
-		}
 		if err := tags.ImagesVisibilityChangedTx(tx, visible, false); err != nil {
 			return err
 		}
@@ -173,7 +168,6 @@ func (cx *Gallery) deleteChunk(chunk []int64, opts DeleteOptions) ([]DeletedImag
 	out := make([]DeletedImage, 0, len(rows))
 	changed := 0
 	for _, r := range rows {
-		relations.PhashCleared(cx.bkTree, r.ID)
 		gallery.RemoveImageArtifacts(cx.ThumbnailsPath, r.ID, r.fileType)
 		if !opts.FilesGone {
 			if !r.IsMissing && gallery.UnlinkImageFile(b, r.CanonicalPath, r.rec, r.ID) {

@@ -37,10 +37,6 @@ func InboxCountUnder(database *db.DB, ceiling RankCeiling) (int, error) {
 	return scalarCountUnder(database, "i.is_missing = 0 AND i.is_inbox = 1", ceiling)
 }
 
-func PhashMissingUnder(database *db.DB, ceiling RankCeiling) (int, error) {
-	return scalarCountUnder(database, "i.phash IS NULL AND i.is_missing = 0", ceiling)
-}
-
 // SourceLabelCountsUnderQuery counts secondary origins too, since the
 // source: filter matches any of an image's sources.
 func SourceLabelCountsUnderQuery(database *db.DB, limit int, ceiling RankCeiling) ([]SourceLabelCount, error) {

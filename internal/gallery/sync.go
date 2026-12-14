@@ -91,7 +91,7 @@ type syncBySHARow struct {
 
 // Sync flags missing the rows whose file is gone or outside bound;
 // maxFileSizeMB <= 0 means no size cap.
-func Sync(ctx context.Context, h Handle, maxFileSizeMB int, naming Naming, progress func(processed, total int, message string), onChange func(), onPhash PhashSink) (SyncResult, error) {
+func Sync(ctx context.Context, h Handle, maxFileSizeMB int, naming Naming, progress func(processed, total int, message string), onChange func()) (SyncResult, error) {
 	var result SyncResult
 	database, bound := h.DB, h.Boundary()
 	galleryPath := bound.Root()
@@ -166,7 +166,7 @@ func Sync(ctx context.Context, h Handle, maxFileSizeMB int, naming Naming, progr
 				continue
 			}
 		}
-		if id := reconcileFile(h, bound, fi, known, bySHA, &result, onPhash); id != 0 {
+		if id := reconcileFile(h, bound, fi, known, bySHA, &result); id != 0 {
 			ingested = append(ingested, id)
 		}
 	}
@@ -382,7 +382,7 @@ func loadImagesBySHA(database *db.DB) (map[string]syncBySHARow, error) {
 
 // Every branch updates bySHA, or a later file with the same SHA acts on
 // the stale entry: a moved image would be moved again.
-func reconcileFile(h Handle, bound *Boundary, fi syncFileInfo, known map[string]syncKnownEntry, bySHA map[string]syncBySHARow, result *SyncResult, onPhash PhashSink) int64 {
+func reconcileFile(h Handle, bound *Boundary, fi syncFileInfo, known map[string]syncKnownEntry, bySHA map[string]syncBySHARow, result *SyncResult) int64 {
 	database := h.DB
 	if k, knownPath := known[fi.path]; knownPath && k.sha256 != fi.sha256 && !k.canonical {
 		// A rewritten copy: its image keeps its own file, and the path is
@@ -405,7 +405,7 @@ func reconcileFile(h Handle, bound *Boundary, fi syncFileInfo, known map[string]
 			result.Conflicts++
 			return 0
 		}
-		phash, err := applyInPlaceEdit(h, fi.path, fi.sha256, fi.md5, fi.mtime, fi.mtimeNano, fi.size)
+		_, err := applyInPlaceEdit(h, fi.path, fi.sha256, fi.md5, fi.mtime, fi.mtimeNano, fi.size)
 		if err != nil {
 			logx.Warnf("sync: in-place edit %q: %v", fi.path, err)
 			return 0
@@ -413,7 +413,6 @@ func reconcileFile(h Handle, bound *Boundary, fi syncFileInfo, known map[string]
 		result.Edited++
 		if imgID, err := ImageIDBySHA(database.Read, fi.sha256); err == nil {
 			bySHA[fi.sha256] = syncBySHARow{id: imgID, canonicalPath: fi.path, isMissing: 0, fileSize: fi.size}
-			onPhash.Stored(imgID, phash)
 		}
 		delete(bySHA, k.sha256)
 		known[fi.path] = syncKnownEntry{size: fi.size, sha256: fi.sha256, mtime: fi.mtime}
@@ -422,18 +421,18 @@ func reconcileFile(h Handle, bound *Boundary, fi syncFileInfo, known map[string]
 
 	row, ok := bySHA[fi.sha256]
 	if !ok {
-		return reconcileNewFile(h, fi, bySHA, result, onPhash)
+		return reconcileNewFile(h, fi, bySHA, result)
 	}
 	reconcileExistingSHA(database, bound, fi, row, bySHA, known, result)
 	// file_size 0 marks a row whose bytes were never read: an import placeholder.
 	if row.fileSize == 0 {
-		readPlaceholder(h, fi, bySHA, onPhash)
+		readPlaceholder(h, fi, bySHA)
 	}
 	return 0
 }
 
-func readPlaceholder(h Handle, fi syncFileInfo, bySHA map[string]syncBySHARow, onPhash PhashSink) {
-	phash, err := applyInPlaceEdit(h, fi.path, fi.sha256, fi.md5, fi.mtime, fi.mtimeNano, fi.size)
+func readPlaceholder(h Handle, fi syncFileInfo, bySHA map[string]syncBySHARow) {
+	_, err := applyInPlaceEdit(h, fi.path, fi.sha256, fi.md5, fi.mtime, fi.mtimeNano, fi.size)
 	if err != nil {
 		logx.Warnf("sync: read restored %q: %v", fi.path, err)
 		return
@@ -441,7 +440,6 @@ func readPlaceholder(h Handle, fi syncFileInfo, bySHA map[string]syncBySHARow, o
 	row := bySHA[fi.sha256]
 	row.fileSize = fi.size
 	bySHA[fi.sha256] = row
-	onPhash.Stored(row.id, phash)
 }
 
 // ReadPlaceholder reads an import placeholder's file, now on disk at its
@@ -462,7 +460,7 @@ func ReadPlaceholder(h Handle, path string) (*int64, error) {
 	return applyInPlaceEdit(h, path, sha, sum, fi.ModTime().Unix(), fi.ModTime().UnixNano(), fi.Size())
 }
 
-func reconcileNewFile(h Handle, fi syncFileInfo, bySHA map[string]syncBySHARow, result *SyncResult, onPhash PhashSink) int64 {
+func reconcileNewFile(h Handle, fi syncFileInfo, bySHA map[string]syncBySHARow, result *SyncResult) int64 {
 	// The size and mtime shortcut carries no md5: the row it matched keeps
 	// its own, but a split-off alias becomes a new row needing one.
 	if fi.md5 == "" {
@@ -482,7 +480,6 @@ func reconcileNewFile(h Handle, fi syncFileInfo, bySHA map[string]syncBySHARow, 
 	if img == nil {
 		return 0
 	}
-	onPhash.Landed(img)
 	bySHA[fi.sha256] = syncBySHARow{id: img.ID, canonicalPath: fi.path, isMissing: 0, fileSize: img.FileSize}
 	return img.ID
 }

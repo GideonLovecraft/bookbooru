@@ -242,7 +242,7 @@
 <dialog id="batch-transfer-dialog">
   <p class="dlg-title">Transfer {{template "batch_count" "batch-transfer"}} to another library{{template "webui/dialog_x"}}</p>
   <p class="field-hint">Each image is copied with its tags, sources and notes.</p>
-  <p class="field-hint" style="color:var(--error)">Relations and collections are not carried over.</p>
+  <p class="field-hint" style="color:var(--error)">Collections are not carried over.</p>
   <form id="batch-transfer-form" onsubmit="event.preventDefault(); confirmBatchTransfer();">
     <input type="hidden" id="batch-transfer-scope">
     <div class="field">

@@ -176,6 +176,330 @@ func copyBookMetadataTx(tx *sql.Tx, from, to int64) error {
 	return err
 }
 
+// copyBookAttachments gives target a copy of the work-level attachments while
+// leaving the source ownership in place. Used when ungrouping a file/edition.
+func copyBookAttachments(tx *sql.Tx, target, source int64) error {
+	if target == source {
+		return nil
+	}
+	if _, err := tx.Exec(
+		`INSERT OR IGNORE INTO image_tags
+		 (image_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
+		 SELECT ?, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale
+		 FROM image_tags WHERE image_id = ?`, target, source); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(
+		`INSERT OR IGNORE INTO image_tag_sources (image_id, tag_id, source, created_at)
+		 SELECT ?, tag_id, source, created_at FROM image_tag_sources WHERE image_id = ?`,
+		target, source); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(
+		`INSERT OR IGNORE INTO image_collections (image_id, name, position)
+		 SELECT ?, name, position FROM image_collections WHERE image_id = ?`, target, source); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(
+		`INSERT OR IGNORE INTO collection_items (collection_id, image_id, position)
+		 SELECT collection_id, ?, position FROM collection_items WHERE image_id = ?`, target, source); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(
+		`INSERT INTO book_reviews (image_id, rating, body, created_at, updated_at)
+		 SELECT ?, rating, body, created_at, updated_at FROM book_reviews WHERE image_id = ?`, target, source); err != nil {
+		return err
+	}
+	return nil
+}
+
+// DetachFile splits one file out of a work into its own single-file work. The
+// new work gets a copy of the work's metadata/tags/shelves/reviews; the old
+// work keeps its own. The old work promotes another file when the detached one
+// was its primary. A work with only one file cannot be detached.
+func DetachFile(database *db.DB, workID, fileID int64) (int64, error) {
+	wk, err := ByID(database, workID)
+	if err != nil {
+		return 0, err
+	}
+	var detached *File
+	for i := range wk.Files {
+		if wk.Files[i].FileID == fileID {
+			detached = &wk.Files[i]
+			break
+		}
+	}
+	if detached == nil {
+		return 0, errors.New("file is not in this work")
+	}
+	if len(wk.Files) <= 1 {
+		return 0, errors.New("already its own work")
+	}
+	edition := wk.EditionForFile(fileID)
+	if edition == nil {
+		return 0, errors.New("file has no edition")
+	}
+	oldPrimary := wk.PrimaryFileID
+	successor := int64(0)
+	for _, f := range wk.Files {
+		if f.FileID == fileID {
+			continue
+		}
+		if successor == 0 || f.FileID == oldPrimary || f.IsFormatPrimary {
+			successor = f.FileID
+		}
+	}
+	if successor == 0 {
+		return 0, errors.New("no remaining file")
+	}
+	var newWorkID int64
+	err = db.InWriteTx(database.Write, func(tx *sql.Tx) error {
+		if oldPrimary == fileID {
+			if _, err := tx.Exec(`UPDATE works SET primary_file_id = ? WHERE id = ?`, successor, workID); err != nil {
+				return err
+			}
+		}
+		if err := tx.QueryRow(
+			`INSERT INTO works (uid, primary_file_id, original_language)
+			 VALUES (lower(hex(randomblob(16))), ?, ?) RETURNING id`,
+			fileID, edition.Language,
+		).Scan(&newWorkID); err != nil {
+			return err
+		}
+		var newEditionID int64
+		if err := tx.QueryRow(
+			`INSERT INTO editions (uid, work_id, language, title_override, author_override,
+			 translator, publisher, year, isbn, is_original, position)
+			 VALUES (lower(hex(randomblob(16))), ?, ?, ?, ?, ?, ?, ?, ?, 1, 0) RETURNING id`,
+			newWorkID, edition.Language, edition.TitleOverride, edition.AuthorOverride,
+			edition.Translator, edition.Publisher, edition.Year, edition.ISBN,
+		).Scan(&newEditionID); err != nil {
+			return err
+		}
+		// New work keeps the work-level catalog. A translation gets its
+		// edition title/author as the new work's own metadata.
+		if oldPrimary != fileID {
+			if err := copyBookMetadataTx(tx, oldPrimary, fileID); err != nil {
+				return err
+			}
+			if err := copyBookAttachments(tx, fileID, oldPrimary); err != nil {
+				return err
+			}
+			if edition.TitleOverride != "" || edition.AuthorOverride != "" {
+				if _, err := tx.Exec(
+					`UPDATE book_metadata SET title = CASE WHEN ? != '' THEN ? ELSE title END,
+					 author = CASE WHEN ? != '' THEN ? ELSE author END WHERE image_id = ?`,
+					edition.TitleOverride, edition.TitleOverride, edition.AuthorOverride, edition.AuthorOverride, fileID); err != nil {
+					return err
+				}
+			}
+		} else {
+			// New work is the old primary: keep its catalog, and give the old
+			// work's successor a copy before detaching.
+			if err := copyBookMetadataTx(tx, fileID, successor); err != nil {
+				return err
+			}
+			if err := copyBookAttachments(tx, successor, fileID); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(
+			`UPDATE work_files SET work_id = ?, edition_id = ?, is_primary = 1, is_format_primary = 1 WHERE file_id = ?`,
+			newWorkID, newEditionID, fileID); err != nil {
+			return err
+		}
+		// Remove the file's old format-main competition before promoting.
+		if _, err := tx.Exec(`UPDATE work_files SET is_format_primary = 0 WHERE edition_id = ? AND format = ? AND file_id != ? AND is_format_primary = 1`,
+			edition.ID, detached.Format, fileID); err != nil {
+			return err
+		}
+		if oldPrimary == fileID {
+			if _, err := tx.Exec(`UPDATE work_files SET is_primary = 0 WHERE work_id = ?`, workID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE work_files SET is_primary = 1 WHERE file_id = ?`, successor); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE works SET primary_file_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?`, successor, workID); err != nil {
+				return err
+			}
+		}
+		// The old edition may now be empty.
+		var left int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM work_files WHERE edition_id = ?`, edition.ID).Scan(&left); err != nil {
+			return err
+		}
+		if left == 0 {
+			if _, err := tx.Exec(`DELETE FROM editions WHERE id = ?`, edition.ID); err != nil {
+				return err
+			}
+		} else {
+			var otherMain int
+			_ = tx.QueryRow(`SELECT COUNT(*) FROM work_files WHERE edition_id = ? AND format = ? AND is_format_primary = 1`,
+				edition.ID, detached.Format).Scan(&otherMain)
+			if otherMain == 0 {
+				var pick int64
+				if err := tx.QueryRow(`SELECT file_id FROM work_files WHERE edition_id = ? AND format = ? ORDER BY file_id LIMIT 1`,
+					edition.ID, detached.Format).Scan(&pick); err == nil {
+					if _, err := tx.Exec(`UPDATE work_files SET is_format_primary = 1 WHERE file_id = ?`, pick); err != nil {
+						return err
+					}
+				}
+			}
+			if _, err := tx.Exec(`UPDATE edition_progress SET last_file_id = ? WHERE edition_id = ? AND last_file_id = ?`, successor, edition.ID, fileID); err != nil {
+				return err
+			}
+		}
+		// Seed the new edition summary from the detached file's progress.
+		_, _ = tx.Exec(
+			`INSERT OR IGNORE INTO edition_progress (edition_id, last_file_id, percent, finished, updated_at)
+			 SELECT ?, ?, percent, 0, updated_at FROM book_progress WHERE image_id = ?`,
+			newEditionID, fileID, fileID)
+		return nil
+	})
+	return newWorkID, err
+}
+
+// DetachEdition splits a whole language edition out of a work into its own
+// work. The new work gets a copy of the work's catalog; the old work keeps its
+// other editions. A work with only one edition cannot detach one.
+func DetachEdition(database *db.DB, workID, editionID int64) (int64, error) {
+	wk, err := ByID(database, workID)
+	if err != nil {
+		return 0, err
+	}
+	if len(wk.Editions) <= 1 {
+		return 0, errors.New("already its own work")
+	}
+	var edition *Edition
+	for i := range wk.Editions {
+		if wk.Editions[i].ID == editionID {
+			edition = &wk.Editions[i]
+			break
+		}
+	}
+	if edition == nil {
+		return 0, errors.New("edition is not in this work")
+	}
+	var files []File
+	for _, f := range wk.Files {
+		if f.EditionID == editionID {
+			files = append(files, f)
+		}
+	}
+	if len(files) == 0 {
+		return 0, errors.New("edition has no files")
+	}
+	oldPrimary := wk.PrimaryFileID
+	newPrimary := files[0].FileID
+	primaryMoved := false
+	for _, f := range files {
+		if f.FileID == oldPrimary {
+			newPrimary = f.FileID
+			primaryMoved = true
+		}
+	}
+	successor := int64(0)
+	for _, f := range wk.Files {
+		if f.EditionID == editionID {
+			continue
+		}
+		if successor == 0 || f.FileID == oldPrimary || f.IsFormatPrimary {
+			successor = f.FileID
+		}
+	}
+	if primaryMoved && successor == 0 {
+		return 0, errors.New("no remaining file")
+	}
+	var newWorkID int64
+	err = db.InWriteTx(database.Write, func(tx *sql.Tx) error {
+		if primaryMoved {
+			if _, err := tx.Exec(`UPDATE works SET primary_file_id = ? WHERE id = ?`, successor, workID); err != nil {
+				return err
+			}
+		}
+		if err := tx.QueryRow(
+			`INSERT INTO works (uid, primary_file_id, original_language)
+			 VALUES (lower(hex(randomblob(16))), ?, ?) RETURNING id`,
+			newPrimary, edition.Language,
+		).Scan(&newWorkID); err != nil {
+			return err
+		}
+		var newEditionID int64
+		if err := tx.QueryRow(
+			`INSERT INTO editions (uid, work_id, language, title_override, author_override,
+			 translator, publisher, year, isbn, is_original, position)
+			 VALUES (lower(hex(randomblob(16))), ?, ?, ?, ?, ?, ?, ?, ?, 1, 0) RETURNING id`,
+			newWorkID, edition.Language, edition.TitleOverride, edition.AuthorOverride,
+			edition.Translator, edition.Publisher, edition.Year, edition.ISBN,
+		).Scan(&newEditionID); err != nil {
+			return err
+		}
+		if !primaryMoved {
+			if err := copyBookMetadataTx(tx, oldPrimary, newPrimary); err != nil {
+				return err
+			}
+			if err := copyBookAttachments(tx, newPrimary, oldPrimary); err != nil {
+				return err
+			}
+			if edition.TitleOverride != "" || edition.AuthorOverride != "" {
+				_, err := tx.Exec(
+					`UPDATE book_metadata SET title = CASE WHEN ? != '' THEN ? ELSE title END,
+					 author = CASE WHEN ? != '' THEN ? ELSE author END WHERE image_id = ?`,
+					edition.TitleOverride, edition.TitleOverride, edition.AuthorOverride, edition.AuthorOverride, newPrimary)
+				if err != nil {
+					return err
+				}
+			}
+		} else {
+			if err := copyBookMetadataTx(tx, oldPrimary, successor); err != nil {
+				return err
+			}
+			if err := copyBookAttachments(tx, successor, oldPrimary); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE work_files SET is_primary = 0 WHERE work_id = ?`, workID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE work_files SET is_primary = 1 WHERE file_id = ?`, successor); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE works SET primary_file_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?`, successor, workID); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(`UPDATE work_files SET work_id = ?, edition_id = ?, is_primary = 0 WHERE edition_id = ?`,
+			newWorkID, newEditionID, editionID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE work_files SET is_primary = 1 WHERE file_id = ?`, newPrimary); err != nil {
+			return err
+		}
+		// The old edition is gone; its progress row cascades with the delete.
+		if _, err := tx.Exec(`DELETE FROM editions WHERE id = ?`, editionID); err != nil {
+			return err
+		}
+		if primaryMoved {
+			var otherMain int
+			var format string
+			_ = tx.QueryRow(`SELECT format FROM work_files WHERE file_id = ?`, successor).Scan(&format)
+			_ = tx.QueryRow(`SELECT COUNT(*) FROM work_files WHERE edition_id = (SELECT edition_id FROM work_files WHERE file_id = ?) AND format = ? AND is_format_primary = 1`,
+				successor, format).Scan(&otherMain)
+			if otherMain == 0 {
+				if _, err := tx.Exec(`UPDATE work_files SET is_format_primary = 1 WHERE file_id = ?`, successor); err != nil {
+					return err
+				}
+			}
+		}
+		_, _ = tx.Exec(
+			`INSERT OR IGNORE INTO edition_progress (edition_id, last_file_id, percent, finished, updated_at)
+			 SELECT ?, ?, percent, 0, updated_at FROM book_progress WHERE image_id = ?`,
+			newEditionID, newPrimary, newPrimary)
+		return nil
+	})
+	return newWorkID, err
+}
+
 // Verify a work file belongs to the given work.
 func fileInWork(tx *sql.Tx, workID, fileID int64) error {
 	var n int

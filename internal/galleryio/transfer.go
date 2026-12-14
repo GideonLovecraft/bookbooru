@@ -137,8 +137,8 @@ func TransferOneImage(srcCx, dstCx *library.Gallery, id int64, removeAfter bool)
 			if err != nil {
 				return err
 			}
-			// The new row stays in the inbox even on a move: relations and
-			// collections don't travel.
+			// The new row stays in the inbox even on a move: collections
+			// don't travel.
 			dstID = landed.Image.ID
 		}
 		if _, err := applyTransferTags(dstCx.DB, dstCx.TagSvc, dstID, groups, generalID); err != nil {
