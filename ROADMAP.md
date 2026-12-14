@@ -4,9 +4,9 @@ Plans only. Shipped work lives in [CHANGELOG.md](CHANGELOG.md).
 
 ## Nearest
 
-1. **Multiformat books** — one work links EPUB, PDF, FB2 and HTML copies instead of separate rows.
-2. **Bilingual books** — keep the original and translations together under one work, with language/edition metadata and per-language reading progress.
-3. **Relations rework** — turn the old image-booru relation graph into book/work relations: editions, formats, translations, duplicates, derivatives. Reuse or delete the old stack. See [current relation model](docs/relations.md).
+1. **Work / Edition / File model** — one task covering multiformat books, bilingual books and
+   the relations rework. Full plan: [docs/work-model-plan.md](docs/work-model-plan.md).
+   Current relation mechanics: [docs/relations.md](docs/relations.md).
 
 ## Next
 
