@@ -7,6 +7,8 @@
 - **Merge works** in the Books selection bar: first selected is target; same language → formats/copies, different language → editions; tags, shelves and reviews union onto the target.
 - **Remove vs Delete:** Remove unlinks a copy/edition into its own work; Delete permanently deletes a file; deleting the last file keeps the work as a ghost; Delete book removes the work. Remove edition unlinks a whole language edition.
 - Migration backfills works/editions/files for existing books; sidecars carry `work_uid` and `edition_uid`.
+- JSON/archive export/import now carries works, editions, work files, edition progress, book metadata, progress, bookmarks, annotations, reviews and book history; work triggers are suspended during import and restored afterwards. Grouping survives export/import.
+- `/api/v1/images*` responses add `work_id`, `edition_id`, `work_uid`, `edition_uid`, `edition_language`, `is_work_primary`, `is_format_primary` (file-level endpoint stays compatible).
 - Pinned chapter panel in EPUB/FB2/HTML readers with current-chapter highlight; the text column stays centered and the panel never covers it.
 - Ctrl+wheel zooms reader text (EPUB/FB2/HTML) or the PDF page instead of browser zoom.
 - Backspace returns to the previous location after following an internal link/footnote, including footnotes without a backlink.

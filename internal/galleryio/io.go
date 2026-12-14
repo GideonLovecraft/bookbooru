@@ -48,7 +48,7 @@ func SafeArchiveDest(root, rel string) (string, error) {
 
 // Bump ExportVersion when the document gains a field; loadExportStream
 // must still read every version down to ExportMinSupported.
-const ExportVersion = 15
+const ExportVersion = 16
 
 const ExportMinSupported = 1
 
@@ -155,6 +155,19 @@ type Export struct {
 	MangaMetadata    []mangaMetadataRow   `json:"manga_metadata,omitempty"`
 	SavedSearches    []savedSearchRow     `json:"saved_searches"`
 	ImageLookups     []imageLookupRow     `json:"image_lookups,omitempty"`
+	// Work/Edition/File and book tables are exported unscoped: gallery export
+	// callers pass nil ids today. A scoped export would need to include every
+	// file/edition of the selected works.
+	Works           []workRow            `json:"works,omitempty"`
+	Editions        []editionRow         `json:"editions,omitempty"`
+	WorkFiles       []workFileRow        `json:"work_files,omitempty"`
+	EditionProgress []editionProgressRow `json:"edition_progress,omitempty"`
+	BookMetadata    []bookMetadataRow    `json:"book_metadata,omitempty"`
+	BookProgress    []bookProgressRow    `json:"book_progress,omitempty"`
+	BookBookmarks   []bookBookmarkRow    `json:"book_bookmarks,omitempty"`
+	BookAnnotations []bookAnnotationRow  `json:"book_annotations,omitempty"`
+	BookReviews     []bookReviewRow      `json:"book_reviews,omitempty"`
+	BookHistory     []bookHistoryRow     `json:"book_history,omitempty"`
 }
 
 type tagCategoryRow struct {
@@ -223,6 +236,122 @@ type imageLookupRow struct {
 	LastResult string         `json:"last_result"`
 	NextDueAt  sql.NullString `json:"next_due_at"`
 	PTRCursor  sql.NullInt64  `json:"ptr_cursor"`
+}
+
+type workRow struct {
+	ID               int64         `json:"id"`
+	UID              string        `json:"uid"`
+	PrimaryFileID    sql.NullInt64 `json:"primary_file_id"`
+	OriginalLanguage string        `json:"original_language"`
+	CreatedAt        string        `json:"created_at"`
+	UpdatedAt        string        `json:"updated_at"`
+}
+
+type editionRow struct {
+	ID             int64  `json:"id"`
+	UID            string `json:"uid"`
+	WorkID         int64  `json:"work_id"`
+	Language       string `json:"language"`
+	TitleOverride  string `json:"title_override"`
+	AuthorOverride string `json:"author_override"`
+	Translator     string `json:"translator"`
+	Publisher      string `json:"publisher"`
+	Year           string `json:"year"`
+	ISBN           string `json:"isbn"`
+	IsOriginal     int    `json:"is_original"`
+	Position       int    `json:"position"`
+	CreatedAt      string `json:"created_at"`
+	UpdatedAt      string `json:"updated_at"`
+}
+
+type workFileRow struct {
+	FileID          int64  `json:"file_id"`
+	WorkID          int64  `json:"work_id"`
+	EditionID       int64  `json:"edition_id"`
+	IsPrimary       int    `json:"is_primary"`
+	IsFormatPrimary int    `json:"is_format_primary"`
+	Format          string `json:"format"`
+	Words           int64  `json:"words"`
+	Characters      int64  `json:"characters"`
+	Chapters        string `json:"chapters"`
+	CreatedAt       string `json:"created_at"`
+}
+
+type editionProgressRow struct {
+	EditionID  int64           `json:"edition_id"`
+	LastFileID sql.NullInt64   `json:"last_file_id"`
+	Percent    float64         `json:"percent"`
+	Finished   int             `json:"finished"`
+	UpdatedAt  string          `json:"updated_at"`
+}
+
+type bookMetadataRow struct {
+	ImageID     int64  `json:"image_id"`
+	Title       string `json:"title"`
+	Author      string `json:"author"`
+	BookType    string `json:"book_type"`
+	Year        string `json:"year"`
+	Series      string `json:"series"`
+	SeriesIndex string `json:"series_index"`
+	Language    string `json:"language"`
+	Summary     string `json:"summary"`
+	Rating      string `json:"rating"`
+	Warnings    string `json:"warnings"`
+	Category    string `json:"category"`
+	Status      string `json:"status"`
+	Words       int64  `json:"words"`
+	Characters  int64  `json:"characters"`
+	Chapters    string `json:"chapters"`
+	Kudos       int64  `json:"kudos"`
+	Hits        int64  `json:"hits"`
+	Bookmarks   int64  `json:"bookmarks"`
+	Comments    int64  `json:"comments"`
+	Published   string `json:"published"`
+	Updated     string `json:"updated"`
+	Source      string `json:"source"`
+	Extra       string `json:"extra"`
+}
+
+type bookProgressRow struct {
+	ImageID     int64   `json:"image_id"`
+	LocatorType string  `json:"locator_type"`
+	Locator     string  `json:"locator"`
+	Percent     float64 `json:"percent"`
+	UpdatedAt   string  `json:"updated_at"`
+}
+
+type bookBookmarkRow struct {
+	ID          int64  `json:"id"`
+	ImageID     int64  `json:"image_id"`
+	LocatorType string `json:"locator_type"`
+	Locator     string `json:"locator"`
+	Note        string `json:"note"`
+	CreatedAt   string `json:"created_at"`
+}
+
+type bookAnnotationRow struct {
+	ID          int64  `json:"id"`
+	ImageID     int64  `json:"image_id"`
+	LocatorType string `json:"locator_type"`
+	Locator     string `json:"locator"`
+	Quote       string `json:"quote"`
+	Note        string `json:"note"`
+	Color       string `json:"color"`
+	CreatedAt   string `json:"created_at"`
+}
+
+type bookReviewRow struct {
+	ID        int64  `json:"id"`
+	ImageID   int64  `json:"image_id"`
+	Rating    int    `json:"rating"`
+	Body      string `json:"body"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+type bookHistoryRow struct {
+	ImageID  int64  `json:"image_id"`
+	OpenedAt string `json:"opened_at"`
 }
 
 type imageCollectionRow struct {
@@ -583,6 +712,54 @@ var exportTables = []tableIO{
 		fields: func(r *imageLookupRow) []any {
 			return []any{&r.ImageID, &r.Backend, &r.Attempts, &r.QueuedAt, &r.JobID, &r.LastAt, &r.LastResult, &r.NextDueAt, &r.PTRCursor}
 		}},
+	// Work/Edition/File and book tables. Full-gallery exports only; see the
+	// Export struct comment.
+	table[workRow]{name: "works", label: "work", cols: `id, uid, primary_file_id, original_language, created_at, updated_at`, order: `id`,
+		fields: func(r *workRow) []any {
+			return []any{&r.ID, &r.UID, &r.PrimaryFileID, &r.OriginalLanguage, &r.CreatedAt, &r.UpdatedAt}
+		}},
+	table[editionRow]{name: "editions", label: "edition", cols: `id, uid, work_id, language, title_override, author_override, translator, publisher, year, isbn, is_original, position, created_at, updated_at`, order: `id`,
+		fields: func(r *editionRow) []any {
+			return []any{&r.ID, &r.UID, &r.WorkID, &r.Language, &r.TitleOverride, &r.AuthorOverride,
+				&r.Translator, &r.Publisher, &r.Year, &r.ISBN, &r.IsOriginal, &r.Position, &r.CreatedAt, &r.UpdatedAt}
+		}},
+	table[workFileRow]{name: "work_files", label: "work_file", cols: `file_id, work_id, edition_id, is_primary, is_format_primary, format, words, characters, chapters, created_at`, order: `file_id`,
+		fields: func(r *workFileRow) []any {
+			return []any{&r.FileID, &r.WorkID, &r.EditionID, &r.IsPrimary, &r.IsFormatPrimary,
+				&r.Format, &r.Words, &r.Characters, &r.Chapters, &r.CreatedAt}
+		}},
+	table[editionProgressRow]{name: "edition_progress", label: "edition_progress", cols: `edition_id, last_file_id, percent, finished, updated_at`, order: `edition_id`,
+		fields: func(r *editionProgressRow) []any {
+			return []any{&r.EditionID, &r.LastFileID, &r.Percent, &r.Finished, &r.UpdatedAt}
+		}},
+	table[bookMetadataRow]{name: "book_metadata", label: "book_metadata",
+		cols: `image_id, title, author, book_type, year, series, series_index, language, summary, rating,
+		       warnings, category, status, words, characters, chapters, kudos, hits, bookmarks, comments,
+		       published, updated, source, extra`, order: `image_id`,
+		fields: func(r *bookMetadataRow) []any {
+			return []any{&r.ImageID, &r.Title, &r.Author, &r.BookType, &r.Year, &r.Series, &r.SeriesIndex,
+				&r.Language, &r.Summary, &r.Rating, &r.Warnings, &r.Category, &r.Status, &r.Words,
+				&r.Characters, &r.Chapters, &r.Kudos, &r.Hits, &r.Bookmarks, &r.Comments, &r.Published,
+				&r.Updated, &r.Source, &r.Extra}
+		}},
+	table[bookProgressRow]{name: "book_progress", label: "book_progress", cols: `image_id, locator_type, locator, percent, updated_at`, order: `image_id`,
+		fields: func(r *bookProgressRow) []any {
+			return []any{&r.ImageID, &r.LocatorType, &r.Locator, &r.Percent, &r.UpdatedAt}
+		}},
+	table[bookBookmarkRow]{name: "book_bookmarks", label: "book_bookmark", cols: `id, image_id, locator_type, locator, note, created_at`, order: `id`,
+		fields: func(r *bookBookmarkRow) []any {
+			return []any{&r.ID, &r.ImageID, &r.LocatorType, &r.Locator, &r.Note, &r.CreatedAt}
+		}},
+	table[bookAnnotationRow]{name: "book_annotations", label: "book_annotation", cols: `id, image_id, locator_type, locator, quote, note, color, created_at`, order: `id`,
+		fields: func(r *bookAnnotationRow) []any {
+			return []any{&r.ID, &r.ImageID, &r.LocatorType, &r.Locator, &r.Quote, &r.Note, &r.Color, &r.CreatedAt}
+		}},
+	table[bookReviewRow]{name: "book_reviews", label: "book_review", cols: `id, image_id, rating, body, created_at, updated_at`, order: `id`,
+		fields: func(r *bookReviewRow) []any {
+			return []any{&r.ID, &r.ImageID, &r.Rating, &r.Body, &r.CreatedAt, &r.UpdatedAt}
+		}},
+	table[bookHistoryRow]{name: "book_history", label: "book_history", cols: `image_id, opened_at`, order: `image_id`,
+		fields: func(r *bookHistoryRow) []any { return []any{&r.ImageID, &r.OpenedAt} }},
 }
 
 var tableByKey = func() map[string]tableIO {
@@ -967,8 +1144,18 @@ func replaceDBFromJSON(srcPath, dbPath, thumbsPath string, b *gallery.Boundary, 
 		if err := db.Bootstrap(database); err != nil {
 			return fmt.Errorf("bootstrap: %w", err)
 		}
+		// Images would auto-create default works while streaming; drop the
+		// work triggers until the exported works/editions/files are loaded.
+		if err := db.DropWorkModelTriggers(database); err != nil {
+			return fmt.Errorf("prepare work import: %w", err)
+		}
 		if err := loadExportStream(database, f); err != nil {
 			return err
+		}
+		// Recreate triggers and backfill works for older exports without
+		// work sections.
+		if err := db.Bootstrap(database); err != nil {
+			return fmt.Errorf("bootstrap after import: %w", err)
 		}
 		if err := db.BackfillTaggerRuns(database.Write); err != nil {
 			return fmt.Errorf("backfill tagger runs: %w", err)

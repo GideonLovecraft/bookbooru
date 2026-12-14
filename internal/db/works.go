@@ -191,3 +191,19 @@ DELETE FROM works WHERE NOT EXISTS (SELECT 1 FROM work_files wf WHERE wf.work_id
 		b.err = fmt.Errorf("work model: %w", b.err)
 	}
 }
+
+// DropWorkModelTriggers removes the work-model triggers while a JSON import
+// streams explicit works/editions/files rows. Bootstrap recreates them after
+// the import; without this, inserting images would auto-create conflicting
+// works before the exported rows arrive.
+func DropWorkModelTriggers(database *DB) error {
+	_, err := database.Write.Exec(`
+DROP TRIGGER IF EXISTS trg_work_after_image_insert;
+DROP TRIGGER IF EXISTS trg_work_after_image_type_update;
+DROP TRIGGER IF EXISTS trg_work_after_image_delete;
+DROP TRIGGER IF EXISTS trg_work_after_bookmeta_insert;
+DROP TRIGGER IF EXISTS trg_work_after_bookmeta_update;
+DROP TRIGGER IF EXISTS trg_edition_progress_after_insert;
+DROP TRIGGER IF EXISTS trg_edition_progress_after_update;`)
+	return err
+}

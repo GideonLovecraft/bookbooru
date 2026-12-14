@@ -896,7 +896,13 @@ func fileTypeInClause(seen, tautologyCap map[string]bool) string {
 	for _, ft := range slices.Sorted(maps.Keys(seen)) {
 		quoted = append(quoted, "'"+ft+"'")
 	}
-	return "i.file_type IN (" + strings.Join(quoted, ", ") + ")"
+	in := strings.Join(quoted, ", ")
+	// The primary file carries the work's metadata, but a format filter must
+	// match any file/format of the work: type:pdf finds a work whose PDF is a
+	// secondary format beside the primary EPUB.
+	return "(i.file_type IN (" + in + ") OR EXISTS (" +
+		"SELECT 1 FROM work_files wf JOIN work_files self ON self.work_id = wf.work_id " +
+		"WHERE self.file_id = i.id AND wf.format IN (" + in + ")))"
 }
 
 var filterBuilders = map[string]func(*whereBuilder, FilterExpr) string{

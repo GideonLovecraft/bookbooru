@@ -196,6 +196,15 @@ type imageResponse struct {
 	ScheduledLookup    *bool                 `json:"scheduled_lookup,omitempty"`
 	ScheduledLookupPTR *bool                 `json:"scheduled_lookup_ptr,omitempty"`
 	Lookup             map[string]lookupJSON `json:"lookup,omitempty"`
+	// Work/Edition identity for loaders and clients. The image endpoint stays
+	// file-level; formats/translations share work_uid and differ by edition_uid.
+	WorkID          int64  `json:"work_id,omitempty"`
+	EditionID       int64  `json:"edition_id,omitempty"`
+	WorkUID         string `json:"work_uid,omitempty"`
+	EditionUID      string `json:"edition_uid,omitempty"`
+	EditionLanguage string `json:"edition_language,omitempty"`
+	IsWorkPrimary   bool   `json:"is_work_primary,omitempty"`
+	IsFormatPrimary bool   `json:"is_format_primary,omitempty"`
 }
 
 type lookupJSON struct {
@@ -293,7 +302,7 @@ func makeImageResponse(g *library.Gallery, img models.Image, tags []imageTagJSON
 	if aliases == nil {
 		aliases = []string{}
 	}
-	return imageResponse{
+	resp := imageResponse{
 		ID:             img.ID,
 		SHA256:         img.SHA256,
 		MD5:            img.MD5,
@@ -321,6 +330,15 @@ func makeImageResponse(g *library.Gallery, img models.Image, tags []imageTagJSON
 		ThumbnailURL:   "/thumbnails/" + g.Name + "/" + strconv.FormatInt(img.ID, 10) + ".jpg",
 		Tags:           tags,
 	}
+	_ = g.DB.Read.QueryRow(
+		`SELECT wf.work_id, wf.edition_id, w.uid, e.uid, e.language, wf.is_primary, wf.is_format_primary
+		 FROM work_files wf
+		 JOIN works w ON w.id = wf.work_id
+		 JOIN editions e ON e.id = wf.edition_id
+		 WHERE wf.file_id = ?`, img.ID,
+	).Scan(&resp.WorkID, &resp.EditionID, &resp.WorkUID, &resp.EditionUID, &resp.EditionLanguage,
+		&resp.IsWorkPrimary, &resp.IsFormatPrimary)
+	return resp
 }
 
 func phashHexPtr(p *int64) *string {
