@@ -164,12 +164,13 @@ func NovelURL(slugURL string) string {
 }
 
 type Chapter struct {
-	ID       int64    `json:"id"`
-	Index    int      `json:"index"`
-	Volume   string   `json:"volume"`
-	Number   string   `json:"number"`
-	Name     string   `json:"name"`
-	Branches []Branch `json:"branches"`
+	ID              int64    `json:"id"`
+	Index           int      `json:"index"`
+	Volume          string   `json:"volume"`
+	Number          string   `json:"number"`
+	NumberSecondary string   `json:"number_secondary"`
+	Name            string   `json:"name"`
+	Branches        []Branch `json:"branches"`
 }
 
 type Branch struct {

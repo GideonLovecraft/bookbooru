@@ -337,12 +337,46 @@ type downloadJobStatus struct {
 	WaitReason string              `json:"wait_reason,omitempty"`
 	Queue      []downloadQueueItem `json:"queue,omitempty"`
 	QueueCount int                 `json:"queue_count"`
+	Last       *downloadLastResult `json:"last,omitempty"`
 }
 
 type downloadQueueItem struct {
 	Slug     string `json:"slug"`
 	Title    string `json:"title,omitempty"`
 	Chapters int    `json:"chapters"`
+}
+
+type downloadLastResult struct {
+	Status     string `json:"status"`
+	Title      string `json:"title,omitempty"`
+	Summary    string `json:"summary,omitempty"`
+	Error      string `json:"error,omitempty"`
+	Total      int    `json:"total"`
+	Processed  int    `json:"processed"`
+	FinishedAt int64  `json:"finished_at"`
+}
+
+func (s *Server) ranobeLastResult() *downloadLastResult {
+	s.ranobeQueueMu.Lock()
+	defer s.ranobeQueueMu.Unlock()
+	if s.ranobeLast == nil {
+		return nil
+	}
+	copy := *s.ranobeLast
+	return &copy
+}
+
+func (s *Server) recordRanobeResult(status, summary, errMsg string, req downloadRequest, total, processed int) {
+	title := req.Title
+	if title == "" {
+		title = req.Slug
+	}
+	s.ranobeQueueMu.Lock()
+	s.ranobeLast = &downloadLastResult{
+		Status: status, Title: title, Summary: summary, Error: errMsg,
+		Total: total, Processed: processed, FinishedAt: time.Now().UnixMilli(),
+	}
+	s.ranobeQueueMu.Unlock()
 }
 
 func (s *Server) ranobeQueueItems() []downloadQueueItem {
@@ -359,6 +393,7 @@ func (s *Server) downloadsStatus(w http.ResponseWriter, r *http.Request) {
 	st := s.jobs.Get()
 	out := downloadJobStatus{Queue: s.ranobeQueueItems()}
 	out.QueueCount = len(out.Queue)
+	out.Last = s.ranobeLastResult()
 	if until, kind, reason := ranobelib.DefaultLimiters().WaitInfo(); !until.IsZero() {
 		out.WaitUntil, out.WaitKind, out.WaitReason = until.UnixMilli(), kind, reason
 	}
@@ -408,14 +443,25 @@ func (s *Server) launchRanobeDownloadLocked(req downloadRequest) error {
 		defer func() {
 			if v := recover(); v != nil {
 				logx.Errorf("RanobeLIB download panic: %v", v)
+				total, processed := 0, 0
+				if st := s.jobs.Get(); st != nil {
+					total, processed = st.Total, st.Processed
+				}
+				s.recordRanobeResult("failed", "", "download failed unexpectedly", req, total, processed)
 				s.jobs.Fail("download failed unexpectedly")
 			}
 		}()
 		if err := s.runRanobeDownload(ctx, req); err != nil {
+			total, processed := 0, 0
+			if st := s.jobs.Get(); st != nil {
+				total, processed = st.Total, st.Processed
+			}
 			if ctx.Err() != nil {
+				s.recordRanobeResult("cancelled", "Download cancelled", "", req, total, processed)
 				s.jobs.Complete("Download cancelled")
 				return
 			}
+			s.recordRanobeResult("failed", "", err.Error(), req, total, processed)
 			s.jobs.Fail(err.Error())
 		}
 	}()
@@ -552,6 +598,24 @@ func ranobeResolveImage(raw string) string {
 		return strings.TrimRight(ranobelib.SiteURL, "/") + raw
 	}
 	return raw
+}
+
+func ranobeChapterTitle(ch ranobelib.Chapter) string {
+	name := strings.TrimSpace(ch.Name)
+	num := strings.TrimSpace(ch.Number)
+	if num == "" {
+		if name == "" {
+			return "Chapter"
+		}
+		return name
+	}
+	if name == "" {
+		return "Chapter " + num
+	}
+	if strings.HasPrefix(name, num) {
+		return name
+	}
+	return num + ". " + name
 }
 
 func ranobeStatus(raw string) string {
@@ -702,10 +766,7 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 				return fmt.Errorf("chapter %s.%s: %w", ch.Volume, ch.Number, err)
 			}
 			htmlBody := ranobelib.RenderDoc(content.Content, content.Attachments, ranobeResolveImage)
-			chapterTitle := strings.TrimSpace(ch.Name)
-			if chapterTitle == "" {
-				chapterTitle = "Chapter " + ch.Number
-			}
+			chapterTitle := ranobeChapterTitle(ch)
 			ebookChapters = append(ebookChapters, ranobelib.EbookChapter{Title: chapterTitle, HTML: htmlBody})
 			processed++
 			s.jobs.Update(processed, totalChapters, fmt.Sprintf("Volume %s: chapter %s (%d/%d)", vol, ch.Number, processed, totalChapters))
@@ -773,11 +834,12 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if written == 0 {
-		s.jobs.Complete("No new volumes: already in the library or nothing selected.")
-	} else {
-		s.jobs.Complete(fmt.Sprintf("Saved %d EPUB%s into %s; the library watcher will ingest them.", written, plural(written), req.Gallery))
+	doneSummary := "No new volumes: already in the library or nothing selected."
+	if written > 0 {
+		doneSummary = fmt.Sprintf("Saved %d EPUB%s into %s; the library watcher will ingest them.", written, plural(written), req.Gallery)
 	}
+	s.recordRanobeResult("completed", doneSummary, "", req, totalChapters, processed)
+	s.jobs.Complete(doneSummary)
 	return nil
 }
 

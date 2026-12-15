@@ -249,6 +249,9 @@ func (c *Client) GetChapters(ctx context.Context, slug string) ([]Chapter, error
 	// reference client drops (rejected / closed restricted views).
 	out := make([]Chapter, 0, len(raw))
 	for _, ch := range raw {
+		if strings.TrimSpace(ch.Number) == "" && strings.TrimSpace(ch.NumberSecondary) != "" {
+			ch.Number = ch.NumberSecondary
+		}
 		if branches := ch.ValidBranches(); len(branches) > 0 {
 			ch.Branches = branches
 			out = append(out, ch)

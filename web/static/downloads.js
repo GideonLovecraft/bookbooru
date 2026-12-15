@@ -178,7 +178,11 @@
         cb.dataset.key = vol + '|' + ch.number;
         cb.addEventListener('change', function () { updateCount(); saveSelection(); });
         var name = document.createElement('span');
-        name.textContent = ch.number + ' · ' + (ch.name || '');
+        var label = (ch.name || '').trim();
+        if (ch.number) {
+          if (!label || label.indexOf(ch.number) !== 0) label = ch.number + ' · ' + label;
+        }
+        name.textContent = label || 'Chapter';
         row.appendChild(cb); row.appendChild(name);
         details.appendChild(row);
       });
@@ -304,6 +308,14 @@
     var hasJob = st.running || st.message || st.summary || st.error || st.total > 0;
     if (hasJob) {
       $('dl-job').hidden = false;
+      var heading = 'Downloading';
+      if (!st.running) {
+        if (st.error) heading = 'Download failed';
+        else if (st.summary && /cancel/i.test(st.summary)) heading = 'Download cancelled';
+        else if (st.summary) heading = 'Completed';
+        else heading = 'Download';
+      }
+      $('dl-job-title').textContent = heading;
       $('dl-job-msg').textContent = st.message || '';
       $('dl-job-summary').textContent = st.summary || '';
       $('dl-job-error').textContent = st.error || '';
@@ -318,6 +330,21 @@
       $('dl-cancel').disabled = !st.running;
     } else {
       $('dl-cancel').disabled = true;
+    }
+    if (st.last) {
+      $('dl-last').hidden = false;
+      var label = st.last.status || '';
+      if (label === 'completed') label = 'Completed';
+      else if (label === 'failed') label = 'Failed';
+      else if (label === 'cancelled') label = 'Cancelled';
+      $('dl-last-status').textContent = label + (st.last.title ? ': ' + st.last.title : '');
+      $('dl-last-status').className = st.last.status === 'failed' ? 'dl-error' : 'dl-ok';
+      var detail = '';
+      if (st.last.total > 0) detail = (st.last.processed || 0) + ' / ' + st.last.total + ' chapters — ';
+      detail += st.last.error || st.last.summary || '';
+      $('dl-last-detail').textContent = detail;
+    } else {
+      $('dl-last').hidden = true;
     }
     renderQueue(st.queue || []);
   }

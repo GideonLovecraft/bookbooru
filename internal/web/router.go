@@ -122,6 +122,7 @@ type Server struct {
 	ranobeAuth    *ranobelib.Auth
 	ranobeQueueMu sync.Mutex
 	ranobeQueue   []downloadRequest
+	ranobeLast    *downloadLastResult
 }
 
 // Desktop.LogDir is not derived from the config: the command opens the
