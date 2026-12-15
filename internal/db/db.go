@@ -77,7 +77,7 @@ const NormalizeWindowsFolderPathSQL = `UPDATE files SET folder_path = ltrim(repl
 
 // Bump bootstrapSchemaVersion for a new one-shot or an index the planner
 // needs stats for: ANALYZE runs once per bump.
-const bootstrapSchemaVersion = 21
+const bootstrapSchemaVersion = 22
 
 // A library below MinUpgradeUserVersion was last opened outside the
 // two-minor upgrade window; UpgradeVia is a release that still upgrades

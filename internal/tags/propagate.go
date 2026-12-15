@@ -41,7 +41,7 @@ func (s *Service) PropagateImplication(ctx context.Context, parentID int64, prog
 	return s.walkParent(ctx, parentID, progress, func(tx *sql.Tx, fileID int64) error {
 		var isAuto int
 		switch err := tx.QueryRow(
-			`SELECT is_auto FROM image_tags WHERE file_id = ? AND tag_id = ?`, fileID, parentID,
+			`SELECT is_auto FROM work_tags WHERE file_id = ? AND tag_id = ?`, fileID, parentID,
 		).Scan(&isAuto); {
 		case err == sql.ErrNoRows:
 			return nil
@@ -57,8 +57,8 @@ func (s *Service) PropagateImplication(ctx context.Context, parentID int64, prog
 func (s *Service) ImplicationUnapplied(parentID, impliedID int64) (bool, error) {
 	var unapplied bool
 	err := s.db.Read.QueryRow(
-		`SELECT EXISTS (SELECT 1 FROM image_tags p WHERE p.tag_id = ?
-		   AND NOT EXISTS (SELECT 1 FROM image_tags c WHERE c.file_id = p.file_id AND c.tag_id = ?))`,
+		`SELECT EXISTS (SELECT 1 FROM work_tags p WHERE p.tag_id = ?
+		   AND NOT EXISTS (SELECT 1 FROM work_tags c WHERE c.file_id = p.file_id AND c.tag_id = ?))`,
 		parentID, impliedID,
 	).Scan(&unapplied)
 	return unapplied, err
@@ -76,7 +76,7 @@ func (s *Service) SweepImplicationRemoval(ctx context.Context, parentID int64, c
 
 func (s *Service) walkParent(ctx context.Context, parentID int64, progress func(done, total int), perImage func(*sql.Tx, int64) error) (Propagation, error) {
 	ids, err := db.QueryIDsContext(ctx, s.db.Read,
-		`SELECT file_id FROM image_tags WHERE tag_id = ? ORDER BY file_id`, parentID)
+		`SELECT file_id FROM work_tags WHERE tag_id = ? ORDER BY file_id`, parentID)
 	if err != nil {
 		return Propagation{}, err
 	}

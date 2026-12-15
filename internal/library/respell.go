@@ -81,12 +81,12 @@ func respellRelativeRows(database *db.DB, root string) error {
 // A relative root gave a file landed by absolute path no folder. Its scan
 // runs only beside a respell, so once.
 func refileRootRows(tx *sql.Tx, root string) error {
-	type imageRow struct {
+	type fileRow struct {
 		id   int64
 		path string
 	}
 	sep := filepath.Separator
-	rows, err := db.QueryAll(tx, db.ScanRow(func(r *imageRow) []any { return []any{&r.id, &r.path} }),
+	rows, err := db.QueryAll(tx, db.ScanRow(func(r *fileRow) []any { return []any{&r.id, &r.path} }),
 		`SELECT id, canonical_path FROM files WHERE folder_path = '' AND canonical_path >= ? AND canonical_path < ?`,
 		root+string(sep), root+string(sep+1))
 	if err != nil {

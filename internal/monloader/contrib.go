@@ -24,7 +24,7 @@ func ContribTag(tagSvc func() *tags.Service, id int64) (*models.Tag, bool) {
 }
 
 func (l *Link) ImageContribPreview(rctx context.Context, tagSvc func() *tags.Service, id int64, sha string) (*ContribPreview, error) {
-	_, imageTags, err := tagSvc().GetImageTags(id)
+	_, workTags, err := tagSvc().GetWorkTags(id)
 	if err != nil {
 		return nil, err
 	}
@@ -32,8 +32,8 @@ func (l *Link) ImageContribPreview(rctx context.Context, tagSvc func() *tags.Ser
 	if err != nil {
 		logx.Warnf("TagSourcesForImage: %v", err)
 	}
-	storage, implied := tags.StorageForms(imageTags, ledger)
-	byTag, byAlias := imageTagAliases(tagSvc, imageTags)
+	storage, implied := tags.StorageForms(workTags, ledger)
+	byTag, byAlias := workTagAliases(tagSvc, workTags)
 	ctx, cancel := context.WithTimeout(rctx, 8*time.Second)
 	defer cancel()
 	sent, local := l.ptrSubmitSpellings(ctx, storage, byTag)
@@ -114,9 +114,9 @@ func foldAliasedPTRTags(preview *ContribPreview, byAlias map[string]string) {
 	}
 }
 
-func imageTagAliases(tagSvc func() *tags.Service, imageTags []models.ImageTag) (byTag map[string][]string, byAlias map[string]string) {
-	ids := make([]int64, 0, len(imageTags))
-	for _, t := range imageTags {
+func workTagAliases(tagSvc func() *tags.Service, workTags []models.WorkTag) (byTag map[string][]string, byAlias map[string]string) {
+	ids := make([]int64, 0, len(workTags))
+	for _, t := range workTags {
 		ids = append(ids, t.TagID)
 	}
 	byTag, byAlias, err := tagSvc().AliasForms(ids)
@@ -142,12 +142,12 @@ func (l *Link) PTRUnattributed(rctx context.Context, tagSvc func() *tags.Service
 	if err != nil {
 		return nil
 	}
-	_, imageTags, err := tagSvc().GetImageTags(id)
+	_, workTags, err := tagSvc().GetWorkTags(id)
 	if err != nil {
 		return nil
 	}
 	var out []string
-	for _, t := range imageTags {
+	for _, t := range workTags {
 		name := contract.TagForm(t.Category, t.TagName)
 		if !known[name] || slices.ContainsFunc(ledger[t.TagID], isPTRSource) {
 			continue

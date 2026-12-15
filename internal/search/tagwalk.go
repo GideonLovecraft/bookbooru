@@ -50,7 +50,7 @@ func (p *postingList) seek(ctx context.Context, database *db.DB, target int64) (
 		cmpOp, dir = ">=", "ASC"
 	}
 	ids, err := db.QueryIDsContext(ctx, database.Read,
-		`SELECT file_id FROM image_tags INDEXED BY idx_image_tags_tag_image
+		`SELECT file_id FROM work_tags INDEXED BY idx_work_tags_tag_image
 		 WHERE tag_id = ? AND file_id `+cmpOp+` ? ORDER BY file_id `+dir+` LIMIT ?`,
 		p.tagID, target, postingChunk)
 	if err != nil {
@@ -63,7 +63,7 @@ func (p *postingList) seek(ctx context.Context, database *db.DB, target int64) (
 	return ids[0], true, nil
 }
 
-// tagWalk reads a newest-sort tag query off idx_image_tags_tag_image, whose
+// tagWalk reads a newest-sort tag query off idx_work_tags_tag_image, whose
 // per-tag id order is ingest order: one leg per ANDed term, the union of
 // its canonicals' lists, stepped together until every leg agrees on an id.
 type tagWalk struct {

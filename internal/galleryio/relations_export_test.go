@@ -61,15 +61,15 @@ func TestLoadExportIgnoresRetiredRelationSections(t *testing.T) {
 		"tags": [],
 		"tag_implications": [],
 		"images": [],
-		"image_collections": [],
+		"work_shelves": [],
 		"collection_find_relations": [{"name": "Shelf"}],
-		"dup_groups": [{"id": 1, "original_image_id": 1, "created_at": ""}],
-		"dup_group_members": [{"image_id": 1, "group_id": 1, "created_at": ""}],
+		"dup_groups": [{"id": 1, "original_file_id": 1, "created_at": ""}],
+		"dup_group_members": [{"file_id": 1, "group_id": 1, "created_at": ""}],
 		"alt_groups": [{"id": 1, "created_at": ""}],
-		"alt_group_members": [{"image_id": 1, "group_id": 1, "created_at": ""}],
-		"version_edges": [{"child_image_id": 1, "parent_image_id": 2, "created_at": ""}],
-		"derivative_edges": [{"derivative_image_id": 2, "source_image_id": 1, "created_at": ""}],
-		"not_related_pairs": [{"a_image_id": 1, "b_image_id": 2, "created_at": ""}],
+		"alt_group_members": [{"file_id": 1, "group_id": 1, "created_at": ""}],
+		"version_edges": [{"child_file_id": 1, "parent_file_id": 2, "created_at": ""}],
+		"derivative_edges": [{"derivative_file_id": 2, "source_file_id": 1, "created_at": ""}],
+		"not_related_pairs": [{"a_file_id": 1, "b_file_id": 2, "created_at": ""}],
 		"saved_searches": []
 	}`
 	if err := loadExportStream(database, strings.NewReader(doc)); err != nil {

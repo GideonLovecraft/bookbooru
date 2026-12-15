@@ -128,13 +128,13 @@ func BackfillMetaTags(ctx context.Context, h Handle, progress func(processed, to
 
 func RemoveMetaTags(ctx context.Context, h Handle, progress func(processed, total int, message string)) (processed, removed int, err error) {
 	ids, err := db.QueryIDs(h.DB.Read,
-		`SELECT DISTINCT file_id FROM image_tag_sources WHERE source = ? ORDER BY file_id`, models.TagSourceBookbooru)
+		`SELECT DISTINCT file_id FROM work_tag_sources WHERE source = ? ORDER BY file_id`, models.TagSourceBookbooru)
 	if err != nil {
 		return 0, 0, err
 	}
 	dropped := 0
 	processed, _, err = BackfillWalk(ctx, ids, progress, "removing meta tags", "Meta tags…", func(id int64) error {
-		_, n, err := h.TagSvc.DropSourceFromImageTags(id, models.TagSourceBookbooru, nil)
+		_, n, err := h.TagSvc.DropSourceFromWorkTags(id, models.TagSourceBookbooru, nil)
 		dropped += n
 		return err
 	})
@@ -205,7 +205,7 @@ func applyMetaTags(database *db.DB, tagSvc *tags.Service, metaCatID int64, thumb
 		}
 	}
 	if len(drop) > 0 {
-		if _, _, err := tagSvc.DropSourceFromImageTags(fileID, models.TagSourceBookbooru, drop); err != nil {
+		if _, _, err := tagSvc.DropSourceFromWorkTags(fileID, models.TagSourceBookbooru, drop); err != nil {
 			return false, err
 		}
 	}
@@ -216,7 +216,7 @@ func applyMetaTags(database *db.DB, tagSvc *tags.Service, metaCatID int64, thumb
 // is the whole claim.
 func heldMetaTags(database *db.DB, fileID int64) (map[int64]bool, error) {
 	ids, err := db.QueryIDs(database.Read,
-		`SELECT tag_id FROM image_tag_sources WHERE file_id = ? AND source = ?`, fileID, models.TagSourceBookbooru)
+		`SELECT tag_id FROM work_tag_sources WHERE file_id = ? AND source = ?`, fileID, models.TagSourceBookbooru)
 	if err != nil {
 		return nil, err
 	}
@@ -250,8 +250,8 @@ func SilentVideos(database *db.DB, ids []int64) ([]int64, error) {
 	err = db.Chunked(ids, 500, func(chunk []int64) error {
 		in, args := db.InPlaceholders(chunk)
 		got, err := db.QueryIDs(database.Read,
-			`SELECT s.file_id FROM image_tag_sources s WHERE s.source = ? AND s.tag_id = ? AND s.file_id IN (`+in+`)
-			 AND NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.tag_id = ? AND it.file_id = s.file_id)`,
+			`SELECT s.file_id FROM work_tag_sources s WHERE s.source = ? AND s.tag_id = ? AND s.file_id IN (`+in+`)
+			 AND NOT EXISTS (SELECT 1 FROM work_tags it WHERE it.tag_id = ? AND it.file_id = s.file_id)`,
 			append([]any{models.TagSourceBookbooru, video}, append(args, resolved["sound"])...)...)
 		out = append(out, got...)
 		return err

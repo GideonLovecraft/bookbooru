@@ -182,7 +182,7 @@ func (s *Server) updateGhost(id int64, bm models.BookMetadata) error {
 }
 
 func (s *Server) setBookTags(id int64, raw string) {
-	_, current, _ := s.tagSvc().GetImageTags(id)
+	_, current, _ := s.tagSvc().GetWorkTags(id)
 	wanted := map[string]bool{}
 	var names []string
 	for _, part := range strings.Split(raw, ",") {
@@ -227,7 +227,7 @@ func (s *Server) writeBookSidecar(img *models.File, bm models.BookMetadata, form
 	if img.IsGhost || img.CanonicalPath == "" {
 		return
 	}
-	_, imageTags, _ := s.tagSvc().GetImageTags(img.ID)
+	_, workTags, _ := s.tagSvc().GetWorkTags(img.ID)
 	meta := book.Metadata{
 		ID:          img.ID,
 		Title:       bm.Title,
@@ -270,7 +270,7 @@ func (s *Server) writeBookSidecar(img *models.File, bm models.BookMetadata, form
 		override = strings.ToLower(strings.TrimSpace(formatOverride[0]))
 	}
 	hasFormat := false
-	for _, t := range imageTags {
+	for _, t := range workTags {
 		if override != "" {
 			known := false
 			for _, f := range bookFormatTags {
@@ -350,8 +350,8 @@ func (s *Server) bookEditForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var tags []string
-	if _, imageTags, err := s.tagSvc().GetImageTags(img.ID); err == nil {
-		for _, t := range imageTags {
+	if _, workTags, err := s.tagSvc().GetWorkTags(img.ID); err == nil {
+		for _, t := range workTags {
 			tags = append(tags, t.TagName)
 		}
 	}
@@ -407,16 +407,16 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, fmt.Sprintf("/books/%d", img.ID), http.StatusSeeOther)
 }
 
-func (s *Server) bookReviews(id int64) []models.BookReview {
+func (s *Server) workReviews(id int64) []models.WorkReview {
 	rows, err := s.db().Read.Query(
-		`SELECT id, file_id, rating, body, created_at, updated_at FROM book_reviews WHERE file_id = ? ORDER BY created_at DESC`, id)
+		`SELECT id, file_id, rating, body, created_at, updated_at FROM work_reviews WHERE file_id = ? ORDER BY created_at DESC`, id)
 	if err != nil {
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
-	out := []models.BookReview{}
+	out := []models.WorkReview{}
 	for rows.Next() {
-		var rev models.BookReview
+		var rev models.WorkReview
 		if err := rows.Scan(&rev.ID, &rev.FileID, &rev.Rating, &rev.Body, &rev.CreatedAt, &rev.UpdatedAt); err != nil {
 			break
 		}
@@ -425,7 +425,7 @@ func (s *Server) bookReviews(id int64) []models.BookReview {
 	return out
 }
 
-func (s *Server) bookReviewPost(w http.ResponseWriter, r *http.Request) {
+func (s *Server) workReviewPost(w http.ResponseWriter, r *http.Request) {
 	img, ok := s.loadBookRecord(w, r)
 	if !ok {
 		return
@@ -441,11 +441,11 @@ func (s *Server) bookReviewPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = s.db().Write.Exec(
-		`INSERT INTO book_reviews (file_id, rating, body) VALUES (?, ?, ?)`, img.ID, rating, body)
+		`INSERT INTO work_reviews (file_id, rating, body) VALUES (?, ?, ?)`, img.ID, rating, body)
 	http.Redirect(w, r, fmt.Sprintf("/books/%d#reviews", img.ID), http.StatusSeeOther)
 }
 
-func (s *Server) bookReviewDelete(w http.ResponseWriter, r *http.Request) {
+func (s *Server) workReviewDelete(w http.ResponseWriter, r *http.Request) {
 	img, ok := s.loadBookRecord(w, r)
 	if !ok {
 		return
@@ -455,6 +455,6 @@ func (s *Server) bookReviewDelete(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	_, _ = s.db().Write.Exec(`DELETE FROM book_reviews WHERE id = ? AND file_id = ?`, reviewID, img.ID)
+	_, _ = s.db().Write.Exec(`DELETE FROM work_reviews WHERE id = ? AND file_id = ?`, reviewID, img.ID)
 	http.Redirect(w, r, fmt.Sprintf("/books/%d#reviews", img.ID), http.StatusSeeOther)
 }

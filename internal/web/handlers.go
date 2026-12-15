@@ -152,8 +152,8 @@ func loadComfyMeta(ctx context.Context, database *db.DB, id int64) *models.Comfy
 	return &m
 }
 
-func userAndStaleTags(imageTags []models.ImageTag) (hasUser, hasStale bool) {
-	for _, t := range imageTags {
+func userAndStaleTags(workTags []models.WorkTag) (hasUser, hasStale bool) {
+	for _, t := range workTags {
 		if !t.IsAuto && t.TaggerName == "" && !t.IsImplied {
 			hasUser = true
 		}

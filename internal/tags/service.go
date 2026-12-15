@@ -194,7 +194,7 @@ func RecalcDBCount(database *db.DB) (int64, error) {
 			WHERE usage_count != 0
 			  AND id >= ? AND id < ?
 			  AND NOT EXISTS (
-			      SELECT 1 FROM image_tags it
+			      SELECT 1 FROM work_tags it
 			      JOIN files i ON i.id = it.file_id
 			      WHERE it.tag_id = tags.id AND i.is_missing = 0
 			  )
@@ -209,7 +209,7 @@ func RecalcDBCount(database *db.DB) (int64, error) {
 		res, err = database.Write.Exec(`
 			UPDATE tags SET usage_count = c.cnt
 			FROM (
-			    SELECT it.tag_id, COUNT(*) AS cnt FROM image_tags it
+			    SELECT it.tag_id, COUNT(*) AS cnt FROM work_tags it
 			    JOIN files i ON i.id = it.file_id
 			    WHERE i.is_missing = 0 AND it.tag_id >= ? AND it.tag_id < ?
 			    GROUP BY it.tag_id

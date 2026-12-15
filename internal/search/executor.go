@@ -111,7 +111,7 @@ func Execute(ctx context.Context, src Source, q Query) (*models.SearchResult, er
 				targetOffset := (page * limit) * driverIDBoundMargin
 				var bound int64
 				err := database.Read.QueryRowContext(ctx,
-					`SELECT id FROM files INDEXED BY idx_images_ingested_visible
+					`SELECT id FROM files INDEXED BY idx_files_ingested_visible
 					 WHERE is_missing = 0
 					 ORDER BY ingested_at DESC, id DESC
 					 LIMIT 1 OFFSET ?`, targetOffset,
@@ -675,7 +675,7 @@ func buildAdjacencyPlan(ctx context.Context, src Source, q Query, currentID int6
 		// No membership reads as a NULL position, which sorts in the
 		// trailing group.
 		_ = database.Read.QueryRowContext(ctx,
-			`SELECT position FROM image_collections WHERE file_id = ? AND name = ?`,
+			`SELECT position FROM work_shelves WHERE file_id = ? AND name = ?`,
 			currentID, q.OrderCollection).Scan(&pcPos)
 	}
 
@@ -698,7 +698,7 @@ func buildAdjacencyPlan(ctx context.Context, src Source, q Query, currentID int6
 
 // CROSS JOIN drives from the membership, so the walk rides the label's reading index.
 func (p adjacencyPlan) collectionRows(sel string, leg collectionLeg, tail string) (string, []any) {
-	query := "SELECT " + sel + " FROM image_collections pc CROSS JOIN files i ON i.id = pc.file_id WHERE pc.name = ? AND " +
+	query := "SELECT " + sel + " FROM work_shelves pc CROSS JOIN files i ON i.id = pc.file_id WHERE pc.name = ? AND " +
 		p.where + " AND " + leg.cmp + tail
 	return query, slices.Concat([]any{p.collName}, p.args, leg.args)
 }
@@ -810,11 +810,11 @@ func ExecuteAdjacent(ctx context.Context, src Source, q Query, currentID int64) 
 		var sql string
 		var qargs []any
 		if p.folderActive {
-			// Two seeks on idx_images_folder_nocase_visible; SQLite plans
+			// Two seeks on idx_files_folder_nocase_visible; SQLite plans
 			// the OR of the equality and the range as a full index scan
 			// plus a temp sort.
 			outer := strings.ReplaceAll(strings.ReplaceAll(sort, p.keyCol, "k"), "i.id", "id")
-			legSQL := "SELECT i.id AS id, " + p.keyCol + " AS k FROM files i INDEXED BY idx_images_folder_nocase_visible WHERE %s AND " + p.where + " AND " + cursorCmp + " " + sort + " LIMIT 1"
+			legSQL := "SELECT i.id AS id, " + p.keyCol + " AS k FROM files i INDEXED BY idx_files_folder_nocase_visible WHERE %s AND " + p.where + " AND " + cursorCmp + " " + sort + " LIMIT 1"
 			sql = "SELECT id FROM (SELECT * FROM (" + fmt.Sprintf(legSQL, "i.folder_path = ? COLLATE NOCASE") +
 				") UNION ALL SELECT * FROM (" + fmt.Sprintf(legSQL, "i.folder_path >= ? COLLATE NOCASE AND i.folder_path < ? COLLATE NOCASE") +
 				")) " + outer + " LIMIT 1"
@@ -910,7 +910,7 @@ func RankInQuery(ctx context.Context, src Source, q Query, currentID int64) (int
 	if p.collOrder {
 		rows, qargs = p.collectionPreceding()
 	} else if p.folderActive {
-		legSQL := "SELECT 1 FROM files i INDEXED BY idx_images_folder_nocase_visible WHERE %s AND " + p.where + " AND " + p.prevCmp
+		legSQL := "SELECT 1 FROM files i INDEXED BY idx_files_folder_nocase_visible WHERE %s AND " + p.where + " AND " + p.prevCmp
 		rows = fmt.Sprintf(legSQL, "i.folder_path = ? COLLATE NOCASE") +
 			" UNION ALL " +
 			fmt.Sprintf(legSQL, "i.folder_path >= ? COLLATE NOCASE AND i.folder_path < ? COLLATE NOCASE")
@@ -1072,7 +1072,7 @@ func SidebarTagsWithGlobalCount(src Source, fileIDs []int64) ([]models.Tag, erro
 			     SELECT t.id AS tag_id, t.name AS tag_name, tc.name AS cat_name,
 			            tc.color AS cat_color, tc.position AS cat_pos, t.usage_count,
 			            COUNT(DISTINCT it.file_id) AS page_count
-			     FROM image_tags it INDEXED BY idx_image_tags_image
+			     FROM work_tags it INDEXED BY idx_work_tags_image
 			     JOIN tags t ON t.id = it.tag_id
 			     JOIN tag_categories tc ON tc.id = t.category_id
 			     WHERE it.file_id IN (%s) AND t.is_alias = 0
@@ -1123,7 +1123,7 @@ func SuggestTagsWithFilter(src Source, expr Expr, prefix, categoryName string, l
 	            cand AS (%[2]s),
 	            own AS (
 	                SELECT it.tag_id, COUNT(*) AS n
-	                FROM image_tags it CROSS JOIN files i ON i.id = it.file_id
+	                FROM work_tags it CROSS JOIN files i ON i.id = it.file_id
 	                WHERE (SELECT COUNT(*) FROM ctx) > ?
 	                  AND it.tag_id IN (SELECT id FROM cand WHERE usage_count <= ?)
 	                  AND %[3]s
@@ -1133,7 +1133,7 @@ func SuggestTagsWithFilter(src Source, expr Expr, prefix, categoryName string, l
 	                SELECT c.id, c.name, tc.name AS cat, tc.color, c.usage_count, c.via_alias,
 	                    c.usage_count > ? AND (SELECT COUNT(*) FROM ctx) > ? AS sampled, MAX(
 	                    COALESCE(own.n, 0),
-	                    (SELECT COUNT(*) FROM image_tags it
+	                    (SELECT COUNT(*) FROM work_tags it
 	                      WHERE it.tag_id = c.id AND it.file_id IN (SELECT file_id FROM ctx))) AS combo
 	                FROM cand c
 	                JOIN tag_categories tc ON tc.id = c.category_id
@@ -1167,7 +1167,7 @@ func sqlDir(order, def string) string {
 // pinned one's position, not its home order.
 func collectionOrderClause(name, order string) (string, []any) {
 	dir := sqlDir(order, "ASC")
-	sub := "(SELECT position FROM image_collections WHERE file_id = i.id AND name = ?)"
+	sub := "(SELECT position FROM work_shelves WHERE file_id = i.id AND name = ?)"
 	clause := "ORDER BY " + sub + " IS NULL, " + sub + " " + dir + ", i.id " + dir
 	return clause, []any{name, name}
 }

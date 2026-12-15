@@ -45,7 +45,7 @@ func SourceLabelCountsUnderQuery(database *db.DB, limit int, ceiling RankCeiling
 	return db.QueryAll(database.Read, db.ScanRow(func(c *SourceLabelCount) []any {
 		return []any{&c.Source, &c.Count}
 	}),
-		`SELECT s.site, COUNT(DISTINCT s.file_id) c FROM image_sources s
+		`SELECT s.site, COUNT(DISTINCT s.file_id) c FROM file_sources s
 		 WHERE s.site != '' AND EXISTS (SELECT 1 FROM files i WHERE i.id = s.file_id AND i.is_missing = 0`+under+`)
 		 GROUP BY s.site ORDER BY c DESC, s.site ASC LIMIT ?`,
 		args...)

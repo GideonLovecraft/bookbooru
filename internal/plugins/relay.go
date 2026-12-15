@@ -28,7 +28,7 @@ type RelayRequest struct {
 	Gallery   string  `json:"gallery"`
 	Slot      string  `json:"slot"`
 	Button    string  `json:"button"`
-	FileIDs   []int64 `json:"image_ids"`
+	FileIDs   []int64 `json:"file_ids"`
 }
 
 // The rows of ids whose media b names; fileTypes reads them.

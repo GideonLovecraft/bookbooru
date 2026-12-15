@@ -23,24 +23,24 @@ func ValidExternalURL(s string) bool {
 // values first: this writes whatever it is given.
 func updateSourceField(database *db.DB, fileID int64, site, postID, col string, val any) error {
 	_, err := database.Write.Exec(
-		fmt.Sprintf(`UPDATE image_sources SET %s = ? WHERE file_id = ? AND site = ? AND post_id = ?`, col),
+		fmt.Sprintf(`UPDATE file_sources SET %s = ? WHERE file_id = ? AND site = ? AND post_id = ?`, col),
 		val, fileID, strings.TrimSpace(site), strings.TrimSpace(postID))
 	return err
 }
 
 // files.source and files.url mirror the primary origin, the
-// lowest-rowid image_sources row. A write that can change that row, or
+// lowest-rowid file_sources row. A write that can change that row, or
 // its site or url, runs in sourceTx.
 
-func SourcesForImage(database *db.DB, fileID int64) ([]models.ImageSource, error) {
-	return db.QueryAll(database.Read, db.ScanRow(func(s *models.ImageSource) []any {
+func SourcesForImage(database *db.DB, fileID int64) ([]models.FileSource, error) {
+	return db.QueryAll(database.Read, db.ScanRow(func(s *models.FileSource) []any {
 		return []any{&s.Site, &s.PostID, &s.URL, &s.Commentary, &s.CommentaryTranslated, &s.Original,
 			&s.Similarity, &s.MD5, &s.MD5Match,
 			&s.UpgradeKept, &s.PostWidth, &s.PostHeight, &s.PostSize, &s.PostExt}
 	}),
 		`SELECT site, post_id, url, commentary, commentary_translated, original, similarity, md5, md5_match,
 		        upgrade_kept, post_width, post_height, post_size, post_ext
-		 FROM image_sources WHERE file_id = ? ORDER BY rowid`, fileID)
+		 FROM file_sources WHERE file_id = ? ORDER BY rowid`, fileID)
 }
 
 // AddSourceMembership never clears a stored url with an empty one: a
@@ -57,14 +57,14 @@ func AddSourceMembership(database *db.DB, fileID int64, site, postID, url string
 			// Adopt an older (site, "") row with this url, or a refetch
 			// would leave a twin row for the post.
 			if _, err := tx.Exec(
-				`UPDATE OR IGNORE image_sources SET post_id = ?
+				`UPDATE OR IGNORE file_sources SET post_id = ?
 				 WHERE file_id = ? AND site = ? AND post_id = '' AND url = ?`,
 				postID, fileID, site, url); err != nil {
 				return err
 			}
 		}
 		_, err := tx.Exec(
-			`INSERT INTO image_sources (file_id, site, post_id, url) VALUES (?, ?, ?, ?)
+			`INSERT INTO file_sources (file_id, site, post_id, url) VALUES (?, ?, ?, ?)
 			 ON CONFLICT(file_id, site, post_id) DO UPDATE SET
 			   url = CASE WHEN excluded.url != '' THEN excluded.url ELSE url END`,
 			fileID, site, postID, url)
@@ -137,7 +137,7 @@ func SetSourceSimilarity(database *db.DB, fileID int64, site, postID string, sco
 func SetSourceMD5Match(database *db.DB, fileID int64, site, postID, verdict string) error {
 	site = strings.TrimSpace(site)
 	res, err := database.Write.Exec(
-		`UPDATE image_sources SET md5_match = ? WHERE file_id = ? AND site = ? AND post_id = ?`,
+		`UPDATE file_sources SET md5_match = ? WHERE file_id = ? AND site = ? AND post_id = ?`,
 		verdict, fileID, site, strings.TrimSpace(postID))
 	if err != nil {
 		return err
@@ -146,7 +146,7 @@ func SetSourceMD5Match(database *db.DB, fileID int64, site, postID, verdict stri
 		return nil
 	}
 	_, err = database.Write.Exec(
-		`UPDATE image_sources SET md5_match = ? WHERE file_id = ? AND site = ? AND post_id = ''`,
+		`UPDATE file_sources SET md5_match = ? WHERE file_id = ? AND site = ? AND post_id = ''`,
 		verdict, fileID, site)
 	return err
 }
@@ -155,7 +155,7 @@ func SetSourceMD5Match(database *db.DB, fileID int64, site, postID, verdict stri
 // writes past the setters' keep-stored guards on purpose.
 func MarkSourceExact(database *db.DB, fileID int64, site, postID, md5 string) error {
 	_, err := database.Write.Exec(
-		`UPDATE image_sources SET similarity = 0, md5 = ?, md5_match = 'match'
+		`UPDATE file_sources SET similarity = 0, md5 = ?, md5_match = 'match'
 		 WHERE file_id = ? AND site = ? AND post_id = ?`,
 		strings.TrimSpace(md5), fileID, strings.TrimSpace(site), strings.TrimSpace(postID))
 	return err
@@ -167,13 +167,13 @@ func MarkSourceExact(database *db.DB, fileID int64, site, postID, md5 string) er
 func MarkSourceRescued(database *db.DB, fileID int64, site, postID, upstreamMD5 string) error {
 	site, postID = strings.TrimSpace(site), strings.TrimSpace(postID)
 	if _, err := database.Write.Exec(
-		`UPDATE image_sources SET similarity = 100, md5 = ?
+		`UPDATE file_sources SET similarity = 100, md5 = ?
 		 WHERE file_id = ? AND site = ? AND post_id = ?`,
 		strings.TrimSpace(upstreamMD5), fileID, site, postID); err != nil {
 		return err
 	}
 	_, err := database.Write.Exec(
-		`UPDATE image_sources SET upgrade_kept = 1 WHERE file_id = ? AND site = ? AND post_id = ?`,
+		`UPDATE file_sources SET upgrade_kept = 1 WHERE file_id = ? AND site = ? AND post_id = ?`,
 		fileID, site, postID)
 	return err
 }
@@ -192,7 +192,7 @@ func setSourcePostFile(database *db.DB, fileID int64, site, postID string, f Pos
 		return nil
 	}
 	_, err := database.Write.Exec(
-		`UPDATE image_sources SET
+		`UPDATE file_sources SET
 		   post_width  = CASE WHEN ? > 0 THEN ? ELSE post_width END,
 		   post_height = CASE WHEN ? > 0 THEN ? ELSE post_height END,
 		   post_size   = CASE WHEN ? > 0 THEN ? ELSE post_size END,
@@ -208,7 +208,7 @@ func setSourcePostFile(database *db.DB, fileID int64, site, postID string, f Pos
 // claims a new md5.
 func SetSourceUpgradeKept(database *db.DB, fileID int64, site, postID string, kept bool) error {
 	res, err := database.Write.Exec(
-		`UPDATE image_sources SET upgrade_kept = ? WHERE file_id = ? AND site = ? AND post_id = ?`,
+		`UPDATE file_sources SET upgrade_kept = ? WHERE file_id = ? AND site = ? AND post_id = ?`,
 		kept, fileID, strings.TrimSpace(site), strings.TrimSpace(postID))
 	return requireAffected(res, err, ErrSourceNotFound)
 }
@@ -216,7 +216,7 @@ func SetSourceUpgradeKept(database *db.DB, fileID int64, site, postID string, ke
 func SourceSimilarityMatched(database *db.DB, fileID int64, site, postID string) bool {
 	var matched bool
 	err := database.Read.QueryRow(
-		`SELECT similarity > 0 FROM image_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
+		`SELECT similarity > 0 FROM file_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
 		fileID, strings.TrimSpace(site), strings.TrimSpace(postID)).Scan(&matched)
 	return err == nil && matched
 }
@@ -236,11 +236,11 @@ func RenameSourceMembership(database *db.DB, fileID int64, prevSite, prevPost, s
 	return sourceTx(database, fileID, func(tx *sql.Tx) error {
 		var prevRid int64
 		switch err := tx.QueryRow(
-			`SELECT rowid FROM image_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
+			`SELECT rowid FROM file_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
 			fileID, prevSite, prevPost).Scan(&prevRid); {
 		case errors.Is(err, sql.ErrNoRows):
 			if _, err := tx.Exec(
-				`INSERT INTO image_sources (file_id, site, post_id, url) VALUES (?, ?, ?, ?)
+				`INSERT INTO file_sources (file_id, site, post_id, url) VALUES (?, ?, ?, ?)
 				 ON CONFLICT(file_id, site, post_id) DO UPDATE SET url = excluded.url`,
 				fileID, site, postID, url); err != nil {
 				return err
@@ -250,11 +250,11 @@ func RenameSourceMembership(database *db.DB, fileID int64, prevSite, prevPost, s
 		default:
 			var targetRid int64
 			switch err := tx.QueryRow(
-				`SELECT rowid FROM image_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
+				`SELECT rowid FROM file_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
 				fileID, site, postID).Scan(&targetRid); {
 			case errors.Is(err, sql.ErrNoRows):
 				if _, err := tx.Exec(
-					`UPDATE image_sources SET site = ?, post_id = ?, url = ? WHERE rowid = ?`,
+					`UPDATE file_sources SET site = ?, post_id = ?, url = ? WHERE rowid = ?`,
 					site, postID, url, prevRid); err != nil {
 					return err
 				}
@@ -262,15 +262,15 @@ func RenameSourceMembership(database *db.DB, fileID int64, prevSite, prevPost, s
 				return err
 			default:
 				if _, err := tx.Exec(
-					`UPDATE image_sources SET url = ?,
-					        commentary = CASE WHEN commentary = '' THEN (SELECT commentary FROM image_sources WHERE rowid = ?) ELSE commentary END,
-					        commentary_translated = CASE WHEN commentary_translated = '' THEN (SELECT commentary_translated FROM image_sources WHERE rowid = ?) ELSE commentary_translated END,
-					        original = CASE WHEN original = '' THEN (SELECT original FROM image_sources WHERE rowid = ?) ELSE original END
+					`UPDATE file_sources SET url = ?,
+					        commentary = CASE WHEN commentary = '' THEN (SELECT commentary FROM file_sources WHERE rowid = ?) ELSE commentary END,
+					        commentary_translated = CASE WHEN commentary_translated = '' THEN (SELECT commentary_translated FROM file_sources WHERE rowid = ?) ELSE commentary_translated END,
+					        original = CASE WHEN original = '' THEN (SELECT original FROM file_sources WHERE rowid = ?) ELSE original END
 					 WHERE rowid = ?`,
 					url, prevRid, prevRid, prevRid, targetRid); err != nil {
 					return err
 				}
-				if _, err := tx.Exec(`DELETE FROM image_sources WHERE rowid = ?`, prevRid); err != nil {
+				if _, err := tx.Exec(`DELETE FROM file_sources WHERE rowid = ?`, prevRid); err != nil {
 					return err
 				}
 			}
@@ -288,7 +288,7 @@ func RemoveSourceMembership(database *db.DB, fileID int64, site, postID string) 
 	site = strings.TrimSpace(site)
 	postID = strings.TrimSpace(postID)
 	return sourceTx(database, fileID, func(tx *sql.Tx) error {
-		res, err := tx.Exec(`DELETE FROM image_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
+		res, err := tx.Exec(`DELETE FROM file_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
 			fileID, site, postID)
 		if err := requireAffected(res, err, ErrSourceNotFound); err != nil {
 			return err
@@ -309,12 +309,12 @@ func setSourceTextField(database *db.DB, fileID int64, site, postID, col, value 
 	return sourceTx(database, fileID, func(tx *sql.Tx) error {
 		if value == "" {
 			_, err := tx.Exec(
-				fmt.Sprintf(`UPDATE image_sources SET %s = '' WHERE file_id = ? AND site = ? AND post_id = ?`, col),
+				fmt.Sprintf(`UPDATE file_sources SET %s = '' WHERE file_id = ? AND site = ? AND post_id = ?`, col),
 				fileID, site, postID)
 			return err
 		}
 		_, err := tx.Exec(
-			fmt.Sprintf(`INSERT INTO image_sources (file_id, site, post_id, %[1]s) VALUES (?, ?, ?, ?)
+			fmt.Sprintf(`INSERT INTO file_sources (file_id, site, post_id, %[1]s) VALUES (?, ?, ?, ?)
 			 ON CONFLICT(file_id, site, post_id) DO UPDATE SET %[1]s = excluded.%[1]s`, col),
 			fileID, site, postID, value)
 		return err
@@ -347,12 +347,12 @@ func SetPrimarySource(database *db.DB, fileID int64, site, url string) error {
 	return sourceTx(database, fileID, func(tx *sql.Tx) error {
 		var rid int64
 		var curSite, curPost string
-		err := tx.QueryRow(`SELECT rowid, site, post_id FROM image_sources WHERE file_id = ? ORDER BY rowid LIMIT 1`, fileID).Scan(&rid, &curSite, &curPost)
+		err := tx.QueryRow(`SELECT rowid, site, post_id FROM file_sources WHERE file_id = ? ORDER BY rowid LIMIT 1`, fileID).Scan(&rid, &curSite, &curPost)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			if site != "" || url != "" {
 				if _, err := tx.Exec(
-					`INSERT INTO image_sources (file_id, site, post_id, url) VALUES (?, ?, '', ?)`,
+					`INSERT INTO file_sources (file_id, site, post_id, url) VALUES (?, ?, '', ?)`,
 					fileID, site, url); err != nil {
 					return err
 				}
@@ -360,7 +360,7 @@ func SetPrimarySource(database *db.DB, fileID int64, site, url string) error {
 		case err != nil:
 			return err
 		case site == "" && url == "":
-			if _, err := tx.Exec(`DELETE FROM image_sources WHERE rowid = ?`, rid); err != nil {
+			if _, err := tx.Exec(`DELETE FROM file_sources WHERE rowid = ?`, rid); err != nil {
 				return err
 			}
 			if err := deletePulledAnnotationsTx(tx, fileID, curSite, curPost); err != nil {
@@ -369,14 +369,14 @@ func SetPrimarySource(database *db.DB, fileID int64, site, url string) error {
 		default:
 			var clash bool
 			if err := tx.QueryRow(
-				`SELECT EXISTS(SELECT 1 FROM image_sources WHERE file_id = ? AND site = ? AND post_id = ? AND rowid != ?)`,
+				`SELECT EXISTS(SELECT 1 FROM file_sources WHERE file_id = ? AND site = ? AND post_id = ? AND rowid != ?)`,
 				fileID, site, curPost, rid).Scan(&clash); err != nil {
 				return err
 			}
 			if clash {
 				return ErrSourceIdentityExists
 			}
-			if _, err := tx.Exec(`UPDATE image_sources SET site = ?, url = ? WHERE rowid = ?`,
+			if _, err := tx.Exec(`UPDATE file_sources SET site = ?, url = ? WHERE rowid = ?`,
 				site, url, rid); err != nil {
 				return err
 			}
@@ -397,7 +397,7 @@ func MakeSourcePrimary(database *db.DB, fileID int64, site, postID string) error
 	postID = strings.TrimSpace(postID)
 	return sourceTx(database, fileID, func(tx *sql.Tx) error {
 		res, err := tx.Exec(
-			`UPDATE image_sources SET rowid = (SELECT MIN(rowid) - 1 FROM image_sources)
+			`UPDATE file_sources SET rowid = (SELECT MIN(rowid) - 1 FROM file_sources)
 			 WHERE file_id = ? AND site = ? AND post_id = ?`,
 			fileID, site, postID)
 		return requireAffected(res, err, ErrSourceNotFound)
@@ -432,13 +432,13 @@ func CopySourcesTx(tx *sql.Tx, target int64, from []SourceRef) (int, error) {
 	added := 0
 	for _, r := range from {
 		res, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_sources (file_id, site, post_id, url, md5, commentary, commentary_translated,
+			`INSERT OR IGNORE INTO file_sources (file_id, site, post_id, url, md5, commentary, commentary_translated,
 			        original, similarity, parent_url, upgrade_kept, post_width, post_height, post_size, post_ext, fetched_at)
 			 SELECT t.id, s.site, s.post_id, s.url, s.md5, s.commentary, s.commentary_translated, s.original,
 			        CASE WHEN s.md5 != '' AND lower(s.md5) = lower(t.md5) THEN s.similarity
 			             WHEN s.similarity > 0 THEN s.similarity ELSE 100 END,
 			        s.parent_url, 1, s.post_width, s.post_height, s.post_size, s.post_ext, s.fetched_at
-			 FROM image_sources s JOIN files t ON t.id = ?
+			 FROM file_sources s JOIN files t ON t.id = ?
 			 WHERE s.file_id = ? AND s.site = ? AND s.post_id = ?`,
 			target, r.FileID, r.Site, r.PostID)
 		if err != nil {
@@ -452,14 +452,14 @@ func CopySourcesTx(tx *sql.Tx, target int64, from []SourceRef) (int, error) {
 		// pixels, so pulled ones are scaled to target's size, and skipped
 		// when either size is unknown.
 		if _, err := tx.Exec(
-			`INSERT INTO image_annotations (file_id, site, post_id, x, y, w, h, body, manual, fetched_at)
+			`INSERT INTO file_annotations (file_id, site, post_id, x, y, w, h, body, manual, fetched_at)
 			 SELECT o.id, a.site, a.post_id,
 			        CAST(round(a.x * o.width * 1.0 / d.width) AS INTEGER),
 			        CAST(round(a.y * o.height * 1.0 / d.height) AS INTEGER),
 			        CAST(round(a.w * o.width * 1.0 / d.width) AS INTEGER),
 			        CAST(round(a.h * o.height * 1.0 / d.height) AS INTEGER),
 			        a.body, 0, a.fetched_at
-			 FROM image_annotations a
+			 FROM file_annotations a
 			 JOIN files d ON d.id = a.file_id
 			 JOIN files o ON o.id = ?
 			 WHERE a.file_id = ? AND a.site = ? AND a.post_id = ? AND a.manual = 0
@@ -476,7 +476,7 @@ func CopySourcesTx(tx *sql.Tx, target int64, from []SourceRef) (int, error) {
 
 func rebindPrimarySourceTx(tx *sql.Tx, fileID int64) error {
 	var site, url string
-	err := tx.QueryRow(`SELECT site, url FROM image_sources WHERE file_id = ? ORDER BY rowid LIMIT 1`, fileID).Scan(&site, &url)
+	err := tx.QueryRow(`SELECT site, url FROM file_sources WHERE file_id = ? ORDER BY rowid LIMIT 1`, fileID).Scan(&site, &url)
 	if errors.Is(err, sql.ErrNoRows) {
 		_, e := tx.Exec(`UPDATE files SET source = '', url = '' WHERE id = ?`, fileID)
 		return e

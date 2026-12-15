@@ -131,7 +131,7 @@ func (s *Server) tagDetailHandler(w http.ResponseWriter, r *http.Request) {
 		data.NoteLinks = buildTagLinkViews(note.Links)
 		// Newest by image id: that order streams off the index where created_at
 		// would temp-sort. CROSS JOIN keeps images from driving the plan.
-		recentQ := `SELECT it.file_id FROM image_tags it INDEXED BY idx_image_tags_tag_image
+		recentQ := `SELECT it.file_id FROM work_tags it INDEXED BY idx_work_tags_tag_image
 			 CROSS JOIN files i ON i.id = it.file_id
 			 WHERE it.tag_id = ? AND i.is_missing = 0
 			   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`
@@ -233,7 +233,7 @@ type usageBar struct {
 
 const usageBarMaxWidth = 24
 
-// Lazy, one pass: aggregating a big tag's image_tags rows takes seconds.
+// Lazy, one pass: aggregating a big tag's work_tags rows takes seconds.
 func (s *Server) tagUsagePanelHandler(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathInt64(w, r, "id")
 	if !ok {

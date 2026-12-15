@@ -29,21 +29,21 @@ func TestBootstrapDropsRetiredRelationStack(t *testing.T) {
 	// Put the library back on the last marker and restore the retired graph
 	// and the triggers the previous release left on surviving tables.
 	setup := []string{
-		`CREATE TABLE potential_relation_pairs (a_image_id INTEGER, b_image_id INTEGER, max_rating_rank INTEGER, collection_hidden INTEGER)`,
+		`CREATE TABLE potential_relation_pairs (a_file_id INTEGER, b_file_id INTEGER, max_rating_rank INTEGER, collection_hidden INTEGER)`,
 		`CREATE TABLE collection_find_relations (name TEXT)`,
 		`CREATE TABLE dup_group_members (file_id INTEGER PRIMARY KEY, group_id INTEGER)`,
 		`CREATE TABLE alt_group_members (file_id INTEGER PRIMARY KEY, group_id INTEGER)`,
-		`CREATE TABLE dup_groups (id INTEGER PRIMARY KEY, original_image_id INTEGER)`,
+		`CREATE TABLE dup_groups (id INTEGER PRIMARY KEY, original_file_id INTEGER)`,
 		`CREATE TABLE alt_groups (id INTEGER PRIMARY KEY)`,
-		`CREATE TABLE version_edges (child_image_id INTEGER PRIMARY KEY, parent_image_id INTEGER)`,
-		`CREATE TABLE derivative_edges (derivative_image_id INTEGER, source_image_id INTEGER, PRIMARY KEY (derivative_image_id, source_image_id))`,
-		`CREATE TABLE not_related_pairs (a_image_id INTEGER, b_image_id INTEGER, PRIMARY KEY (a_image_id, b_image_id))`,
+		`CREATE TABLE version_edges (child_file_id INTEGER PRIMARY KEY, parent_file_id INTEGER)`,
+		`CREATE TABLE derivative_edges (derivative_file_id INTEGER, source_file_id INTEGER, PRIMARY KEY (derivative_file_id, source_file_id))`,
+		`CREATE TABLE not_related_pairs (a_file_id INTEGER, b_file_id INTEGER, PRIMARY KEY (a_file_id, b_file_id))`,
 		`CREATE TABLE relation_session (id INTEGER PRIMARY KEY)`,
-		`CREATE TRIGGER trg_images_pairs_rank_au AFTER UPDATE OF rating_rank ON files BEGIN
-			UPDATE potential_relation_pairs SET max_rating_rank = NEW.rating_rank WHERE b_image_id = NEW.id;
+		`CREATE TRIGGER trg_files_pairs_rank_au AFTER UPDATE OF rating_rank ON files BEGIN
+			UPDATE potential_relation_pairs SET max_rating_rank = NEW.rating_rank WHERE b_file_id = NEW.id;
 		END`,
-		`CREATE TRIGGER trg_image_collections_pairs_ai AFTER INSERT ON image_collections BEGIN
-			UPDATE potential_relation_pairs SET collection_hidden = 1 WHERE a_image_id = NEW.file_id;
+		`CREATE TRIGGER trg_work_shelves_pairs_ai AFTER INSERT ON work_shelves BEGIN
+			UPDATE potential_relation_pairs SET collection_hidden = 1 WHERE a_file_id = NEW.file_id;
 		END`,
 		`PRAGMA user_version = 19`,
 	}
@@ -68,7 +68,7 @@ func TestBootstrapDropsRetiredRelationStack(t *testing.T) {
 			t.Errorf("retired table %q still exists", table)
 		}
 	}
-	for _, trigger := range []string{"trg_images_pairs_rank_au", "trg_image_collections_pairs_ai"} {
+	for _, trigger := range []string{"trg_files_pairs_rank_au", "trg_work_shelves_pairs_ai"} {
 		var n int
 		if err := database.Read.QueryRow(
 			`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = ?`, trigger,
@@ -81,7 +81,7 @@ func TestBootstrapDropsRetiredRelationStack(t *testing.T) {
 	}
 	var live int
 	if err := database.Read.QueryRow(
-		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_image_collections_count_ai'`,
+		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_work_shelves_count_ai'`,
 	).Scan(&live); err != nil {
 		t.Fatal(err)
 	}
@@ -102,11 +102,11 @@ func TestBootstrapDropsRetiredRelationStack(t *testing.T) {
 		t.Fatalf("update files after drop: %v", err)
 	}
 	if _, err := database.Write.Exec(
-		`INSERT INTO image_collections (file_id, name) SELECT id, 'Shelf' FROM files WHERE sha256 = 'old-sha'`,
+		`INSERT INTO work_shelves (file_id, name) SELECT id, 'Shelf' FROM files WHERE sha256 = 'old-sha'`,
 	); err != nil {
-		t.Fatalf("insert image_collections after drop: %v", err)
+		t.Fatalf("insert work_shelves after drop: %v", err)
 	}
-	if _, err := database.Write.Exec(`UPDATE image_collections SET name = 'Shelf 2'`); err != nil {
+	if _, err := database.Write.Exec(`UPDATE work_shelves SET name = 'Shelf 2'`); err != nil {
 		t.Fatalf("rename collection after drop: %v", err)
 	}
 

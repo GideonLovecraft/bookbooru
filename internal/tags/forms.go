@@ -233,8 +233,8 @@ func (s *Service) AliasForms(tagIDs []int64) (byTag map[string][]string, byAlias
 
 // StorageForms keeps apart the tags an image's owner may speak for: an
 // implied row, a rating and a tag only derived from the file are context.
-func StorageForms(imageTags []models.ImageTag, ledger map[int64][]TagSource) (storage, context []string) {
-	for _, t := range imageTags {
+func StorageForms(workTags []models.WorkTag, ledger map[int64][]TagSource) (storage, context []string) {
+	for _, t := range workTags {
 		if t.IsImplied || t.Category == "rating" || derivedOnly(t, ledger[t.TagID]) {
 			context = append(context, contract.TagForm(t.Category, t.TagName))
 			continue
@@ -244,7 +244,7 @@ func StorageForms(imageTags []models.ImageTag, ledger map[int64][]TagSource) (st
 	return storage, context
 }
 
-func derivedOnly(t models.ImageTag, ledger []TagSource) bool {
+func derivedOnly(t models.WorkTag, ledger []TagSource) bool {
 	if len(ledger) == 0 {
 		return t.TaggerName == models.TagSourceBookbooru
 	}

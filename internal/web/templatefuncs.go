@@ -411,7 +411,7 @@ func groupByOriginStale[T, G any](items []T, origin func(T) string, stale func(T
 
 // The result carries its own separator: a bare space when the post
 // published nothing.
-func upgradeCompare(s models.ImageSource, img models.File) string {
+func upgradeCompare(s models.FileSource, img models.File) string {
 	post := fileFacts(s.PostWidth, s.PostHeight, s.PostExt, s.PostSize)
 	if post == "" {
 		return " "

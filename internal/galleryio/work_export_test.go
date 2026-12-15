@@ -33,7 +33,7 @@ func TestExportImportPreservesWorkGrouping(t *testing.T) {
 	if _, err := works.Merge(database, wa.ID, []int64{wb.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := database.Write.Exec(`INSERT INTO book_reviews (file_id, body) VALUES (?, 'note')`, a); err != nil {
+	if _, err := database.Write.Exec(`INSERT INTO work_reviews (file_id, body) VALUES (?, 'note')`, a); err != nil {
 		t.Fatal(err)
 	}
 
@@ -42,7 +42,7 @@ func TestExportImportPreservesWorkGrouping(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := buf.String()
-	for _, key := range []string{"works", "editions", "work_files", "book_metadata", "book_reviews"} {
+	for _, key := range []string{"works", "editions", "work_files", "book_metadata", "work_reviews"} {
 		if !strings.Contains(doc, `"`+key+`"`) {
 			t.Errorf("export missing %q", key)
 		}
@@ -65,7 +65,7 @@ func TestExportImportPreservesWorkGrouping(t *testing.T) {
 	_ = dest.Read.QueryRow(`SELECT COUNT(*) FROM editions`).Scan(&editionsN)
 	_ = dest.Read.QueryRow(`SELECT COUNT(*) FROM work_files`).Scan(&filesN)
 	_ = dest.Read.QueryRow(`SELECT COUNT(*) FROM book_metadata`).Scan(&booksN)
-	_ = dest.Read.QueryRow(`SELECT COUNT(*) FROM book_reviews`).Scan(&reviewsN)
+	_ = dest.Read.QueryRow(`SELECT COUNT(*) FROM work_reviews`).Scan(&reviewsN)
 	if worksN != 1 || editionsN != 1 || filesN != 2 || booksN != 2 || reviewsN != 1 {
 		t.Fatalf("imported grouping works=%d editions=%d files=%d books=%d reviews=%d",
 			worksN, editionsN, filesN, booksN, reviewsN)

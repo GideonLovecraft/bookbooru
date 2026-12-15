@@ -84,14 +84,14 @@ func buildSpec(baseURL string) map[string]any {
 				}),
 				"Gallery": objectSchema(nil, map[string]any{
 					"name":   map[string]any{"type": "string"},
-					"images": map[string]any{"type": "integer", "description": "Visible (non-missing) image count"},
+					"files": map[string]any{"type": "integer", "description": "Visible (non-missing) file count"},
 					"tags":   map[string]any{"type": "integer", "description": "Non-alias tag count"},
 					"active": map[string]any{"type": "boolean", "description": "True for the gallery used when no ?gallery= selector is given"},
 				}),
 				"Folder": objectSchema(nil, map[string]any{
 					"path":    map[string]any{"type": "string", "description": "Relative to the gallery, /-separated; what a folder field and path take"},
 					"name":    map[string]any{"type": "string", "description": "The last path segment"},
-					"images":  map[string]any{"type": "integer", "description": "Visible (non-missing) images in this folder and every folder under it"},
+					"files":  map[string]any{"type": "integer", "description": "Visible (non-missing) files in this folder and every folder under it"},
 					"folders": map[string]any{"type": "integer", "description": "How many subfolders it has; 0 for a leaf"},
 				}),
 				"Tagger": objectSchema(nil, map[string]any{
@@ -106,7 +106,7 @@ func buildSpec(baseURL string) map[string]any {
 					"finished": map[string]any{"type": "integer", "description": "Jobs finished since the server started. It only grows, so a poller that saw it below this value knows a job ended even after the status bar dropped it"},
 					"queued":   map[string]any{"type": "integer", "description": "Images waiting in the auto-tag queue for the slot"},
 					"job": objectSchema(nil, map[string]any{
-						"type":        map[string]any{"type": "string", "description": "sync, autotag, tag, delete, move, relations, ..."},
+					"type":        map[string]any{"type": "string", "description": "sync, autotag, tag, delete, move, ..."},
 						"processed":   map[string]any{"type": "integer"},
 						"total":       map[string]any{"type": "integer"},
 						"message":     map[string]any{"type": "string", "description": "The progress line"},
@@ -151,16 +151,16 @@ func buildSpec(baseURL string) map[string]any {
 					"status": map[string]any{"type": "string", "enum": []string{"pending", "approved", "denied"}},
 					"token":  map[string]any{"type": "string", "description": "The issued token, on the first poll after approval only"},
 				}),
-				"DeleteImageResponse": objectSchema(nil, map[string]any{
+				"DeleteFileResponse": objectSchema(nil, map[string]any{
 					"folder_deleted":     map[string]any{"type": "boolean", "description": "True when delete_empty_folder removed the emptied folder"},
 					"folder":             map[string]any{"type": "string", "description": "The removed folder, relative to the gallery root"},
 					"kept_changed_files": map[string]any{"type": "integer", "description": "The image's files kept on disk because they no longer hold its bytes"},
 				}),
 				"AutotagResponse": objectSchema(nil, map[string]any{
 					"autotag": map[string]any{"type": "string", "description": "autotag job started, or autotag queued while another job holds the slot"},
-					"images":  map[string]any{"type": "integer", "description": "How many images were queued"},
+					"files":  map[string]any{"type": "integer", "description": "How many files were queued"},
 				}),
-				"CreateImageResponse": map[string]any{
+				"CreateFileResponse": map[string]any{
 					"type":        "object",
 					"description": "Bare Image on success; wrapped in {image, tag_warnings?, rejected_tags?, autotag?} when a tag was refused, a name is rejected in the gallery or autotag was requested.",
 					"properties": map[string]any{
@@ -170,7 +170,7 @@ func buildSpec(baseURL string) map[string]any {
 						"autotag":       map[string]any{"type": "string", "nullable": true, "description": "Human-readable status about the auto-tag job"},
 					},
 				},
-				"DuplicateImageResponse": map[string]any{
+				"DuplicateFileResponse": map[string]any{
 					"type":        "object",
 					"description": "Returned when the posted file's SHA-256 is already known. The existing image is returned with the pushed tags and provenance merged in. A multipart upload's redundant copy is discarded; a JSON path-reference at a new path is recorded as an alias.",
 					"properties": map[string]any{
@@ -208,6 +208,13 @@ func buildSpec(baseURL string) map[string]any {
 				},
 				"Image": objectSchema(nil, map[string]any{
 					"id":                   map[string]any{"type": "integer"},
+					"work_id":              map[string]any{"type": "integer", "description": "Work this file belongs to; formats and translations share it."},
+					"edition_id":           map[string]any{"type": "integer", "description": "Language edition of the work this file belongs to."},
+					"work_uid":             map[string]any{"type": "string", "description": "Stable work UID, also written to the sidecar."},
+					"edition_uid":          map[string]any{"type": "string", "description": "Stable edition UID, also written to the sidecar."},
+					"edition_language":     map[string]any{"type": "string", "description": "Language code of the edition; empty when unknown."},
+					"is_work_primary":      map[string]any{"type": "boolean", "description": "True when this file is the work's default/primary file."},
+					"is_format_primary":    map[string]any{"type": "boolean", "description": "True when this file is the main file for its format in the edition."},
 					"sha256":               map[string]any{"type": "string"},
 					"md5":                  map[string]any{"type": "string", "description": "md5 of the stored file, \"\" until computed. The local digest, not the md5 an origin claims"},
 					"canonical_path":       map[string]any{"type": "string"},
@@ -286,33 +293,6 @@ func buildSpec(baseURL string) map[string]any {
 						"additionalProperties": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 					},
 				}),
-				"ImageRelations": map[string]any{
-					"type":        "object",
-					"description": "Declared relations centred on one image. duplicate_group / alternate_group are null when the image is not part of a group; version_parent / version_child are null and derivative_sources / derivatives empty when no edge exists.",
-					"properties": map[string]any{
-						"duplicate_group": map[string]any{
-							"type":     "object",
-							"nullable": true,
-							"properties": map[string]any{
-								"id":                map[string]any{"type": "integer"},
-								"original_image_id": map[string]any{"type": "integer"},
-								"member_ids":        map[string]any{"type": "array", "items": map[string]any{"type": "integer"}},
-							},
-						},
-						"alternate_group": map[string]any{
-							"type":     "object",
-							"nullable": true,
-							"properties": map[string]any{
-								"id":         map[string]any{"type": "integer"},
-								"member_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}},
-							},
-						},
-						"version_parent":     map[string]any{"type": "integer", "nullable": true, "description": "id of the older revision; null when this image is the chain root."},
-						"version_child":      map[string]any{"type": "integer", "nullable": true, "description": "id of the newer revision; null when this image is the chain leaf."},
-						"derivative_sources": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "ids of the images this image is based on; empty when it is based on none."},
-						"derivatives":        map[string]any{"type": "array", "items": map[string]any{"type": "integer"}},
-					},
-				},
 			},
 		},
 		"security": []map[string]any{
@@ -341,7 +321,7 @@ func buildSpec(baseURL string) map[string]any {
 									"folder":                      map[string]any{"type": "string", "description": "Destination subfolder under the gallery root; missing directories are created. Blank uses gallery.default_upload_folder (the gallery root when that is unset)."},
 									"autotag":                     map[string]any{"type": "string", "description": "Set to \"true\" to auto-tag the new image, queued while another job runs"},
 									"tagger_name":                 map[string]any{"type": "string", "description": "Optional auto-tagger name; when set with autotag, restricts the job to that tagger"},
-									"via":                         map[string]any{"type": "string", "description": "Optional caller-supplied identifier (app name, URL...). Stored as images.origin and attached to each initial tag via image_tags.tagger_name, unless a non-empty source is sent, which takes the attribution instead so each source owns a prunable slice. Blank defaults images.origin to 'upload' for multipart mode."},
+									"via":                         map[string]any{"type": "string", "description": "Optional caller-supplied identifier (app name, URL...). Stored as images.origin and attached to each initial tag via work_tags_by_file.tagger_name, unless a non-empty source is sent, which takes the attribution instead so each source owns a prunable slice. Blank defaults images.origin to 'upload' for multipart mode."},
 									"source":                      map[string]any{"type": "string", "description": "Optional site label for the image's origin (site name, scraper...). Recorded as a source; on a duplicate-SHA push its tags and provenance merge into the existing image instead of being discarded."},
 									"url":                         map[string]any{"type": "string", "description": "Optional canonical web URL the image came from. Must start with http:// or https://. Recorded on the same origin as 'source'."},
 									"md5":                         map[string]any{"type": "string", "description": "Optional md5 the source claims for the file (<=64 chars). Recorded on the origin row as an audit trail; never a dedup key."},
@@ -396,8 +376,8 @@ func buildSpec(baseURL string) map[string]any {
 						},
 					},
 					map[string]any{
-						"200": resp("Duplicate SHA-256: existing image returned with the pushed tags and provenance merged; alias_added is true only when a JSON path-reference recorded a new alias", "#/components/schemas/DuplicateImageResponse"),
-						"201": resp("Image created", "#/components/schemas/CreateImageResponse"),
+						"200": resp("Duplicate SHA-256: existing image returned with the pushed tags and provenance merged; alias_added is true only when a JSON path-reference recorded a new alias", "#/components/schemas/DuplicateFileResponse"),
+						"201": resp("Image created", "#/components/schemas/CreateFileResponse"),
 						"400": resp("Invalid request or unsupported file type", "#/components/schemas/Error"),
 						"413": resp("File exceeds max size", "#/components/schemas/Error"),
 						"415": resp("The file does not decode as an image", "#/components/schemas/Error"),
@@ -459,7 +439,7 @@ func buildSpec(baseURL string) map[string]any {
 						queryParam("delete_empty_folder", "Remove containing folder if empty after deletion"),
 					},
 					map[string]any{
-						"200": resp("Deleted, with what else the delete did", "#/components/schemas/DeleteImageResponse"),
+						"200": resp("Deleted, with what else the delete did", "#/components/schemas/DeleteFileResponse"),
 						"204": map[string]any{"description": "Deleted"},
 						"404": resp("Not found", "#/components/schemas/Error"),
 						"500": resp("Delete failed server-side", "#/components/schemas/Error"),
@@ -538,14 +518,14 @@ func buildSpec(baseURL string) map[string]any {
 					autotagResponses("An id names no image")),
 			},
 			"/images/{id}/tags": map[string]any{
-				"get": op("List image tags", "listImageTags",
+				"get": op("List image tags", "listWorkTags",
 					[]map[string]any{pathParam("id", "Image ID"), galleryParam()},
 					map[string]any{
 						"200": resp("Image tag list", "#/components/schemas/TagArray"),
 						"404": resp("Not found", "#/components/schemas/Error"),
 						"500": resp("Database read failed", "#/components/schemas/Error"),
 					}),
-				"post": opBody("Add tags to image", "addImageTags",
+				"post": opBody("Add tags to image", "addWorkTags",
 					[]map[string]any{pathParam("id", "Image ID"), galleryParam()},
 					jsonBodySchema(true, objectSchema([]string{"tags"}, map[string]any{
 						"tags": map[string]any{
@@ -555,7 +535,7 @@ func buildSpec(baseURL string) map[string]any {
 						},
 						"via": map[string]any{
 							"type":        "string",
-							"description": "Optional caller-supplied identifier attached to each added tag (app name, URL...); stored in image_tags.tagger_name so the detail page can surface which third party contributed them",
+							"description": "Optional caller-supplied identifier attached to each added tag (app name, URL...); stored in work_tags_by_file.tagger_name so the detail page can surface which third party contributed them",
 						},
 					})),
 					map[string]any{
@@ -580,7 +560,7 @@ func buildSpec(baseURL string) map[string]any {
 							},
 						},
 					}),
-				"delete": opBody("Remove tags from image", "removeImageTags",
+				"delete": opBody("Remove tags from image", "removeWorkTags",
 					[]map[string]any{pathParam("id", "Image ID"), galleryParam()},
 					jsonBodySchema(true, objectSchema([]string{"tags"}, map[string]any{
 						"tags": map[string]any{
@@ -692,46 +672,6 @@ func buildSpec(baseURL string) map[string]any {
 						"500": resp("Database read failed", "#/components/schemas/Error"),
 					}),
 			},
-			"/images/{id}/relations": map[string]any{
-				"get": op("Get declared relations for an image", "getImageRelations",
-					[]map[string]any{pathParam("id", "Image ID"), galleryParam()},
-					map[string]any{
-						"200": resp("Declared relations", "#/components/schemas/ImageRelations"),
-						"404": resp("Image not found", "#/components/schemas/Error"),
-						"500": resp("Database read failed", "#/components/schemas/Error"),
-					}),
-			},
-			"/relations": map[string]any{
-				"post": opBody("Declare a relation", "addRelation",
-					[]map[string]any{galleryParam()},
-					jsonBodySchema(true, objectSchema([]string{"type", "a", "b"}, map[string]any{
-						"type":      map[string]any{"type": "string", "description": "One of: duplicate, alternate, version, derivative, not_related"},
-						"a":         map[string]any{"type": "integer", "description": "Left image id. For directed types (version, derivative), `a` is the parent / source (older revision, derived-from)."},
-						"b":         map[string]any{"type": "integer", "description": "Right image id. For directed types, the child / derivative."},
-						"direction": map[string]any{"type": "string", "description": "Optional `ba` swaps left/right; default `ab` treats `a` as the parent/source side."},
-					})),
-					map[string]any{
-						"201": map[string]any{"description": "Relation created"},
-						"400": resp("Invalid request (self-relation, unknown type, missing ids)", "#/components/schemas/Error"),
-						"404": resp("a or b names no image", "#/components/schemas/Error"),
-						"500": resp("Database read failed", "#/components/schemas/Error"),
-						"409": resp("Pair carries a conflicting relation already; remove it first.", "#/components/schemas/Error"),
-					}),
-				"delete": opBody("Remove a declared relation", "removeRelation",
-					[]map[string]any{galleryParam()},
-					jsonBodySchema(true, objectSchema([]string{"type"}, map[string]any{
-						"type":     map[string]any{"type": "string", "description": "One of: duplicate, alternate, version, derivative, not_related, dissolve_dup, dissolve_alt, dissolve_version, dissolve_derivative, promote_original"},
-						"image_id": map[string]any{"type": "integer", "description": "Required for duplicate / alternate (the member to unlink); the new original for promote_original."},
-						"a":        map[string]any{"type": "integer", "description": "Required for version / derivative / not_related; either order is accepted."},
-						"b":        map[string]any{"type": "integer", "description": "Pair partner for a."},
-						"group_id": map[string]any{"type": "integer", "description": "Required for dissolve_dup / dissolve_alt / promote_original."},
-						"root_id":  map[string]any{"type": "integer", "description": "Required for dissolve_version / dissolve_derivative; any chain or tree member id (the walker locates the root)."},
-					})),
-					map[string]any{
-						"204": map[string]any{"description": "Removed (idempotent)"},
-						"400": resp("Invalid request", "#/components/schemas/Error"),
-					}),
-			},
 			"/tags": map[string]any{
 				"get": op("List tags", "listTags",
 					[]map[string]any{
@@ -803,7 +743,7 @@ func buildSpec(baseURL string) map[string]any {
 						"201": resp("The alias row", "#/components/schemas/TagRow"),
 						"400": resp("Missing fields or an invalid alias target", "#/components/schemas/Error"),
 						"404": resp("Canonical tag not found", "#/components/schemas/Error"),
-						"409": resp("The name already names a tag with image_tags rows, merge it instead; or an alias of another tag, repoint it instead; or rejected for a rejected tag", "#/components/schemas/Error"),
+						"409": resp("The name already names a tag with work_tags_by_file rows, merge it instead; or an alias of another tag, repoint it instead; or rejected for a rejected tag", "#/components/schemas/Error"),
 					}),
 			},
 			"/tags/suggest": map[string]any{
@@ -849,7 +789,7 @@ func buildSpec(baseURL string) map[string]any {
 				"post": opBody("Merge one tag into another", "mergeTags",
 					[]map[string]any{galleryParam()},
 					jsonBodySchema(true, objectSchema([]string{"alias_id", "canonical_id"}, map[string]any{
-						"alias_id":     map[string]any{"type": "integer", "description": "Tag to retire; becomes an alias of canonical_id and its image_tags move onto it."},
+						"alias_id":     map[string]any{"type": "integer", "description": "Tag to retire; becomes an alias of canonical_id and its work_tags_by_file move onto it."},
 						"canonical_id": map[string]any{"type": "integer", "description": "Surviving tag."},
 					})),
 					map[string]any{

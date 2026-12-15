@@ -155,20 +155,20 @@ func (s *Service) ensureYearRangeTx(tx *sql.Tx, tag *models.Tag) (int64, error) 
 // bucket width, after the edges have been rewritten.
 func pruneYearRangesTx(tx *sql.Tx) error {
 	if _, err := tx.Exec(
-		`DELETE FROM image_tags
+		`DELETE FROM work_tags
 		 WHERE is_implied = 1
 		   AND tag_id IN (SELECT id FROM tags WHERE origin = ?)
 		   AND NOT EXISTS (
 		     SELECT 1 FROM tag_implications ti
-		     JOIN image_tags p ON p.file_id = image_tags.file_id AND p.tag_id = ti.parent_tag_id
-		     WHERE ti.implied_tag_id = image_tags.tag_id)`,
+		     JOIN work_tags p ON p.file_id = work_tags.file_id AND p.tag_id = ti.parent_tag_id
+		     WHERE ti.implied_tag_id = work_tags.tag_id)`,
 		yearRangeOrigin,
 	); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
 		`UPDATE tags SET usage_count = (
-		   SELECT COUNT(*) FROM image_tags it JOIN files i ON i.id = it.file_id
+		   SELECT COUNT(*) FROM work_tags it JOIN files i ON i.id = it.file_id
 		   WHERE it.tag_id = tags.id AND i.is_missing = 0)
 		 WHERE origin IN (?, ?)`, yearRangeOrigin, defaultYearRangeOrigin,
 	); err != nil {
@@ -177,7 +177,7 @@ func pruneYearRangesTx(tx *sql.Tx) error {
 	if _, err := tx.Exec(
 		`DELETE FROM tags
 		 WHERE origin = ? AND usage_count = 0
-		   AND NOT EXISTS (SELECT 1 FROM image_tags WHERE tag_id = tags.id)
+		   AND NOT EXISTS (SELECT 1 FROM work_tags WHERE tag_id = tags.id)
 		   AND NOT EXISTS (SELECT 1 FROM tag_implications WHERE implied_tag_id = tags.id)`, yearRangeOrigin,
 	); err != nil {
 		return err
@@ -190,7 +190,7 @@ func pruneYearRangesTx(tx *sql.Tx) error {
 	_, err := tx.Exec(
 		`DELETE FROM tags
 		 WHERE origin = ? AND name NOT IN (`+placeholders+`) AND usage_count = 0
-		   AND NOT EXISTS (SELECT 1 FROM image_tags WHERE tag_id = tags.id)
+		   AND NOT EXISTS (SELECT 1 FROM work_tags WHERE tag_id = tags.id)
 		   AND NOT EXISTS (SELECT 1 FROM tag_implications WHERE implied_tag_id = tags.id)`,
 		args...,
 	)
@@ -246,9 +246,9 @@ func (s *Service) backfillYearRanges() error {
 			}
 			var missing int
 			if err := tx.QueryRow(
-				`SELECT COUNT(*) FROM image_tags yt
+				`SELECT COUNT(*) FROM work_tags yt
 				 WHERE yt.tag_id = ?
-				   AND NOT EXISTS (SELECT 1 FROM image_tags rt
+				   AND NOT EXISTS (SELECT 1 FROM work_tags rt
 				                   WHERE rt.file_id = yt.file_id AND rt.tag_id = ?)`,
 				tag.ID, rangeID,
 			).Scan(&missing); err != nil {
@@ -258,10 +258,10 @@ func (s *Service) backfillYearRanges() error {
 				return nil
 			}
 			if _, err := tx.Exec(
-				`INSERT OR IGNORE INTO image_tags (file_id, tag_id, is_auto, is_implied)
-				 SELECT yt.file_id, ?, 0, 1 FROM image_tags yt
+				`INSERT OR IGNORE INTO work_tags (file_id, tag_id, is_auto, is_implied)
+				 SELECT yt.file_id, ?, 0, 1 FROM work_tags yt
 				 WHERE yt.tag_id = ?
-				   AND NOT EXISTS (SELECT 1 FROM image_tags rt
+				   AND NOT EXISTS (SELECT 1 FROM work_tags rt
 				                   WHERE rt.file_id = yt.file_id AND rt.tag_id = ?)`,
 				rangeID, tag.ID, rangeID,
 			); err != nil {

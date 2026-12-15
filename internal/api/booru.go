@@ -444,8 +444,8 @@ type booruPost struct {
 	Source              string          `json:"source"`
 	MD5                 string          `json:"md5"`
 	Rating              string          `json:"rating"`
-	ImageWidth          int             `json:"image_width"`
-	ImageHeight         int             `json:"image_height"`
+	FileWidth          int             `json:"file_width"`
+	FileHeight         int             `json:"file_height"`
 	FileExt             string          `json:"file_ext"`
 	FileSize            int64           `json:"file_size"`
 	TagString           string          `json:"tag_string"`
@@ -488,8 +488,8 @@ type booruMediaAsset struct {
 	MD5         string        `json:"md5"`
 	FileExt     string        `json:"file_ext"`
 	FileSize    int64         `json:"file_size"`
-	ImageWidth  int           `json:"image_width"`
-	ImageHeight int           `json:"image_height"`
+	FileWidth  int           `json:"file_width"`
+	FileHeight int           `json:"file_height"`
 	Duration    *booruSeconds `json:"duration"`
 	Status      string        `json:"status"`
 	FileKey     string        `json:"file_key"`
@@ -513,7 +513,7 @@ type booruVariant struct {
 // file of an image that has none, but a video's thumbnail, as Danbooru's is
 // a still.
 func booruVariants(p booruPost, video bool, mid string) []booruVariant {
-	w, h := p.ImageWidth, p.ImageHeight
+	w, h := p.FileWidth, p.FileHeight
 	tw, th := gallery.ThumbSize(w, h)
 	thumb := booruVariant{URL: p.PreviewFileURL, Width: tw, Height: th, FileExt: "jpg"}
 	large := booruVariant{URL: p.FileURL, Width: w, Height: h, FileExt: p.FileExt}
@@ -577,41 +577,41 @@ func notedImages(g *library.Gallery, ids []int64) (map[int64]bool, error) {
 	}
 	in, args := db.InPlaceholders(ids)
 	err := db.QueryIDsFunc(g.DB.Read, func(id int64) bool { out[id] = true; return true },
-		`SELECT DISTINCT file_id FROM image_annotations WHERE file_id IN (`+in+`)`, args...)
+		`SELECT DISTINCT file_id FROM file_annotations WHERE file_id IN (`+in+`)`, args...)
 	return out, err
 }
 
-func booruPostOf(base string, img models.File, imageTags []imageTagJSON, noted bool) booruPost {
+func booruPostOf(base string, img models.File, workTags []workTagJSON, noted bool) booruPost {
 	created := img.IngestedAt.Format(booruTimeLayout)
 	id := strconv.FormatInt(img.ID, 10)
 	ext := booruExt(img.FileType)
 	p := booruPost{
 		ID: img.ID, CreatedAt: created, UpdatedAt: created,
 		Source: img.URL, MD5: img.MD5,
-		ImageWidth: derefInt(img.Width), ImageHeight: derefInt(img.Height),
+		FileWidth: derefInt(img.Width), FileHeight: derefInt(img.Height),
 		FileExt: ext, FileSize: img.FileSize,
 		FileURL:        base + "/file/" + id + "." + ext,
 		PreviewFileURL: base + "/thumb/" + id + ".jpg",
 	}
 	p.LargeFileURL = p.FileURL
-	if booruSampled(img.FileType, p.ImageWidth, p.ImageHeight) {
+	if booruSampled(img.FileType, p.FileWidth, p.FileHeight) {
 		p.LargeFileURL, p.HasLarge = base+"/sample/"+id+".jpg", true
 	}
 	if noted {
 		p.LastNotedAt = &created
 	}
 	mid := ""
-	if booruMidSized(img.FileType, p.ImageWidth, p.ImageHeight) {
+	if booruMidSized(img.FileType, p.FileWidth, p.FileHeight) {
 		mid = base + "/mid/" + id + ".jpg"
 	}
 	p.MediaAsset = booruMediaAsset{
 		ID: img.ID, CreatedAt: created, UpdatedAt: created, MD5: img.MD5, FileExt: ext, FileSize: img.FileSize,
-		ImageWidth: p.ImageWidth, ImageHeight: p.ImageHeight, Duration: (*booruSeconds)(img.DurationSec), Status: "active", IsPublic: true,
+		FileWidth: p.FileWidth, FileHeight: p.FileHeight, Duration: (*booruSeconds)(img.DurationSec), Status: "active", IsPublic: true,
 		Variants: booruVariants(p, gallery.IsVideoType(img.FileType), mid),
 	}
 
 	rating := -1
-	for _, t := range imageTags {
+	for _, t := range workTags {
 		if t.Category == "rating" {
 			// The highest rating wins, as bookbooru's own rating: filter reads it.
 			rating = max(rating, contract.RatingRank(t.Name))
@@ -619,7 +619,7 @@ func booruPostOf(base string, img models.File, imageTags []imageTagJSON, noted b
 	}
 	byCategory := map[int][]string{}
 	var all []string
-	for _, t := range booruOnePerName(imageTags, func(t imageTagJSON) (string, string) { return t.Name, t.Category }) {
+	for _, t := range booruOnePerName(workTags, func(t workTagJSON) (string, string) { return t.Name, t.Category }) {
 		c := booruCategories[t.Category]
 		byCategory[c] = append(byCategory[c], t.Name)
 		all = append(all, t.Name)
@@ -970,7 +970,7 @@ func booruVocabularyOf(g *library.Gallery) booruVocabulary {
 		collection: func(name string) string {
 			for _, n := range []string{name, strings.ReplaceAll(name, "_", " ")} {
 				var found sql.NullString
-				if err := g.DB.Read.QueryRow(`SELECT MIN(name) FROM image_collections WHERE name = ?`, n).Scan(&found); err == nil && found.Valid {
+				if err := g.DB.Read.QueryRow(`SELECT MIN(name) FROM work_shelves WHERE name = ?`, n).Scan(&found); err == nil && found.Valid {
 					return found.String
 				}
 			}

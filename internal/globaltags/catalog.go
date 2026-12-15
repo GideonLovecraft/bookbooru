@@ -68,7 +68,7 @@ func load(side Side) (*catalog, error) {
 		t := &row{}
 		return t, r.Scan(&t.id, &t.key.Name, &t.key.Category, &t.alias, &t.canon, &t.global, &t.rejected, &t.usage, &t.origin, &t.carried)
 	}, `SELECT t.id, t.name, c.name, t.is_alias, COALESCE(t.canonical_tag_id, 0), t.is_global, t.rejected, t.usage_count, t.origin,
-	           EXISTS (SELECT 1 FROM image_tags it WHERE it.tag_id = t.id)
+	           EXISTS (SELECT 1 FROM work_tags it WHERE it.tag_id = t.id)
 	      FROM tags t JOIN tag_categories c ON c.id = t.category_id ORDER BY t.id`)
 	if err != nil {
 		return nil, err

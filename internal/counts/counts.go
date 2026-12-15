@@ -51,7 +51,7 @@ func (c *Tallies) cachedCount(slot *atomic.Pointer[stampedCount], stamp *atomic.
 }
 
 // UntaggedBound holds every image that carries only derived meta rows,
-// so it bounds the untagged ones to idx_images_tag_count_visible.
+// so it bounds the untagged ones to idx_files_tag_count_visible.
 var UntaggedBound = fmt.Sprintf("i.tag_count <= %d", models.MaxDerivedMetaTags)
 
 // UntaggedVisibleCount must leave out the derived meta rows exactly as
@@ -61,7 +61,7 @@ func (c *Tallies) UntaggedVisibleCount() (int, bool) {
 		`SELECT COUNT(*) FROM files i
 		 WHERE is_missing = 0 AND `+UntaggedBound+`
 		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
-		   AND NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.file_id = i.id
+		   AND NOT EXISTS (SELECT 1 FROM work_tags it WHERE it.file_id = i.id
 		                    AND it.tagger_name IS NOT '`+models.TagSourceBookbooru+`')`)
 }
 
@@ -86,9 +86,9 @@ func (c *Tallies) VisibleCount() (int, bool) {
 		   AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)`)
 }
 
-const AutoTagged = `(EXISTS (SELECT 1 FROM image_tags it WHERE it.file_id = i.id AND it.is_auto = 1)
-	OR EXISTS (SELECT 1 FROM image_tagger_runs r
-	           JOIN image_tag_sources s ON s.file_id = r.file_id AND s.source = r.tagger_name
+const AutoTagged = `(EXISTS (SELECT 1 FROM work_tags it WHERE it.file_id = i.id AND it.is_auto = 1)
+	OR EXISTS (SELECT 1 FROM file_tagger_runs r
+	           JOIN work_tag_sources s ON s.file_id = r.file_id AND s.source = r.tagger_name
 	           WHERE r.file_id = i.id))`
 
 func (c *Tallies) AutoUntaggedVisibleCount() (int, bool) {
@@ -142,10 +142,10 @@ func (c *CountedTags) Total(id int64) int32 {
 	return 0
 }
 
-// CROSS JOIN keeps image_tags leading in key order: started from the
+// CROSS JOIN keeps work_tags leading in key order: started from the
 // categories, a large library sorts every row in a temp b-tree.
 const countedTagTotalsSQL = `SELECT it.file_id, count(*)
-	   FROM image_tags it
+	   FROM work_tags it
 	   CROSS JOIN tags t ON t.id = it.tag_id
 	   CROSS JOIN tag_categories tc ON tc.id = t.category_id
 	  WHERE tc.name != 'meta' AND t.usage_count <= ?
@@ -232,7 +232,7 @@ func (c *Tallies) ReleaseIdleCountedTags(after time.Duration) bool {
 	return c.countedTags.CompareAndSwap(t, nil)
 }
 
-// Invalidate must follow every write that changes image_tags membership.
+// Invalidate must follow every write that changes work_tags membership.
 func (c *Tallies) Invalidate() {
 	c.gen.Add(1)
 	c.countedTags.Store(nil)

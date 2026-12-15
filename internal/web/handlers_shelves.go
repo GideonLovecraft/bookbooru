@@ -169,7 +169,7 @@ func (s *Server) runShelfTagConsolidation(ids []int64, name string) {
 	placeholders, args := db.InPlaceholders(ids)
 	rows, err := s.db().Read.Query(
 		`SELECT DISTINCT it.tag_id
-		 FROM image_tags it
+		 FROM work_tags it
 		 JOIN tags t ON t.id = it.tag_id
 		 JOIN tag_categories tc ON tc.id = t.category_id
 		 WHERE it.file_id IN (`+placeholders+`) AND LOWER(tc.name) NOT IN ('rating', 'year')`, args...)

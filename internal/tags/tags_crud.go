@@ -170,7 +170,7 @@ func lookupTag(q db.RowQuerier, name string, categoryID int64) (*models.Tag, err
 
 	// One hop: write paths never leave an alias pointing at another
 	// alias. A dangling canonical is an error, not a fallback that keys
-	// image_tags on the alias.
+	// work_tags on the alias.
 	if tag.IsAlias && canonicalID.Valid {
 		var canon models.Tag
 		var canonCreated string
@@ -238,7 +238,7 @@ func tagFilterWhere(filter TagFilter) (string, []any) {
 	if filter.UsedBy != "" {
 		// EXISTS stops at the first ledger row; the IN-subquery form
 		// materialises every row the source ever wrote instead.
-		where += ` AND EXISTS (SELECT 1 FROM image_tag_sources s WHERE s.source = ? AND s.tag_id = t.id)`
+		where += ` AND EXISTS (SELECT 1 FROM work_tag_sources s WHERE s.source = ? AND s.tag_id = t.id)`
 		args = append(args, filter.UsedBy)
 	}
 	if filter.CreatedAfter != "" {
@@ -255,7 +255,7 @@ func tagFilterWhere(filter TagFilter) (string, []any) {
 	// stale, so live implied usage keeps a tag out of "full".
 	switch filter.Stale {
 	case "has":
-		where += ` AND t.id IN (SELECT tag_id FROM image_tags WHERE stale = 1)`
+		where += ` AND t.id IN (SELECT tag_id FROM work_tags WHERE stale = 1)`
 	case "full":
 		where += ` AND ` + fullyStaleWhere
 	}
@@ -335,7 +335,7 @@ func (s *Service) ListTags(filter TagFilter) ([]models.Tag, int, error) {
 		`SELECT t.id, t.name, t.category_id, tc.name, tc.color,
 		        t.usage_count, t.is_alias, t.canonical_tag_id, t.created_at,
 		        t.origin, t.last_used_at, t.rejected, t.rejected_drops, COALESCE((SELECT g.is_global FROM tags g WHERE g.id = t.canonical_tag_id), t.is_global),
-		        (SELECT COUNT(*) FROM image_tags it WHERE it.tag_id = t.id AND it.stale = 1),
+		        (SELECT COUNT(*) FROM work_tags it WHERE it.tag_id = t.id AND it.stale = 1),
 		        %s,
 		        c.name, cc.name, cc.color
 		 FROM (SELECT t.* FROM tags t WHERE %s ORDER BY %s LIMIT ? OFFSET ?) t
@@ -377,13 +377,13 @@ func (s *Service) ListTags(filter TagFilter) ([]models.Tag, int, error) {
 
 func (s *Service) StaleUsageCount() (int, error) {
 	var n int
-	err := s.db.Read.QueryRow(`SELECT COUNT(DISTINCT tag_id) FROM image_tags WHERE stale = 1`).Scan(&n)
+	err := s.db.Read.QueryRow(`SELECT COUNT(DISTINCT tag_id) FROM work_tags WHERE stale = 1`).Scan(&n)
 	return n, err
 }
 
 // usage_count counts visible images only, so the stale side must too.
-const fullyStaleWhere = `t.usage_count > 0 AND t.id IN (SELECT tag_id FROM image_tags WHERE stale = 1)
-	AND (SELECT COUNT(*) FROM image_tags it JOIN files mi ON mi.id = it.file_id AND mi.is_missing = 0
+const fullyStaleWhere = `t.usage_count > 0 AND t.id IN (SELECT tag_id FROM work_tags WHERE stale = 1)
+	AND (SELECT COUNT(*) FROM work_tags it JOIN files mi ON mi.id = it.file_id AND mi.is_missing = 0
 	     WHERE it.tag_id = t.id AND it.stale = 1) = t.usage_count`
 
 func (s *Service) FullyStaleCount() (int, error) { return s.countTagsWhere(fullyStaleWhere) }
@@ -420,10 +420,10 @@ func (s *Service) AutoTaggerLabels(labels []string) (map[string]struct{}, error)
 		return set, nil
 	}
 	placeholders, args := db.InPlaceholders(wanted)
-	// The IS NOT NULL and != '' terms restate idx_image_tags_auto_tagger's
-	// partial predicate, without which the planner scans image_tags.
+	// The IS NOT NULL and != '' terms restate idx_work_tags_auto_tagger's
+	// partial predicate, without which the planner scans work_tags.
 	labels, err := db.QueryStrings(s.db.Read,
-		`SELECT DISTINCT tagger_name FROM image_tags
+		`SELECT DISTINCT tagger_name FROM work_tags
 		 WHERE is_auto = 1 AND tagger_name IS NOT NULL AND tagger_name != ''
 		   AND tagger_name IN (`+placeholders+`)`,
 		args...)
@@ -459,7 +459,7 @@ func (s *Service) UnusedTags() (plain, kept []int64, err error) {
 		        OR t.is_global = 1
 		   FROM tags t
 		  WHERE t.is_alias = 0 AND t.rejected = 0 AND t.category_id != ?
-		    AND NOT EXISTS (SELECT 1 FROM image_tags it WHERE it.tag_id = t.id)
+		    AND NOT EXISTS (SELECT 1 FROM work_tags it WHERE it.tag_id = t.id)
 		  ORDER BY t.id`, s.ratingCatID)
 	if err != nil {
 		return nil, nil, err
@@ -708,7 +708,7 @@ func (s *Service) UsageBreakdown(tagID int64) ([]AppliedByCount, []UsageMonth, e
 		`SELECT CASE WHEN it.is_implied = 1 THEN '' ELSE COALESCE(it.tagger_name, '') END AS label,
 		        CASE WHEN it.is_implied = 1 THEN 0 ELSE it.is_auto END AS auto,
 		        it.is_implied, strftime('%Y-%m', it.created_at) AS month, COUNT(*)
-		 FROM image_tags it JOIN files i ON i.id = it.file_id AND i.is_missing = 0
+		 FROM work_tags it JOIN files i ON i.id = it.file_id AND i.is_missing = 0
 		 WHERE it.tag_id = ?
 		 GROUP BY label, auto, it.is_implied, month`,
 		tagID,
@@ -751,15 +751,15 @@ func (s *Service) UsageBreakdown(tagID int64) ([]AppliedByCount, []UsageMonth, e
 	return applied, months, nil
 }
 
-// GetImageTags also returns the image's folder_path, empty for an unknown
+// GetWorkTags also returns the image's folder_path, empty for an unknown
 // image.
-func (s *Service) GetImageTags(fileID int64) (string, []models.ImageTag, error) {
+func (s *Service) GetWorkTags(fileID int64) (string, []models.WorkTag, error) {
 	rows, err := s.db.Read.Query(
 		`SELECT i.folder_path,
 		        it.file_id, it.tag_id, t.name, tc.name, tc.color, tc.position, t.usage_count,
 		        it.is_auto, it.is_implied, it.confidence, it.tagger_name, it.stale, it.created_at
 		 FROM files i
-		 LEFT JOIN image_tags it ON it.file_id = i.id
+		 LEFT JOIN work_tags it ON it.file_id = i.id
 		 LEFT JOIN tags t ON t.id = it.tag_id
 		 LEFT JOIN tag_categories tc ON tc.id = t.category_id
 		 WHERE i.id = ?
@@ -771,7 +771,7 @@ func (s *Service) GetImageTags(fileID int64) (string, []models.ImageTag, error) 
 	defer func() { _ = rows.Close() }()
 
 	var folder string
-	var result []models.ImageTag
+	var result []models.WorkTag
 	for rows.Next() {
 		var (
 			folderPath sql.NullString
@@ -800,7 +800,7 @@ func (s *Service) GetImageTags(fileID int64) (string, []models.ImageTag, error) 
 		if !imgID.Valid || !tagID.Valid {
 			continue
 		}
-		it := models.ImageTag{
+		it := models.WorkTag{
 			FileID:           imgID.Int64,
 			TagID:            tagID.Int64,
 			TagName:          tagName.String,
@@ -866,9 +866,9 @@ func stripTagsTx(tx *sql.Tx, ids []int64) error {
 	}
 	var carriers []int64
 	for _, id := range ids {
-		got, err := db.QueryIDs(tx, `DELETE FROM image_tags WHERE tag_id = ? RETURNING file_id`, id)
+		got, err := db.QueryIDs(tx, `DELETE FROM work_tags WHERE tag_id = ? RETURNING file_id`, id)
 		if err != nil {
-			return fmt.Errorf("strip parent image_tags: %w", err)
+			return fmt.Errorf("strip parent work_tags: %w", err)
 		}
 		carriers = append(carriers, got...)
 	}

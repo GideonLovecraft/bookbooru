@@ -28,7 +28,7 @@ type InFlight struct {
 func Enqueued(database *db.DB, fileID int64, backends []string, jobID int64, now time.Time) error {
 	for _, backend := range backends {
 		if _, err := database.Write.Exec(
-			`INSERT INTO image_lookups (file_id, backend, queued_at, job_id)
+			`INSERT INTO file_lookups (file_id, backend, queued_at, job_id)
 			 VALUES (?, ?, ?, NULLIF(?, 0))
 			 ON CONFLICT(file_id, backend) DO UPDATE SET queued_at = excluded.queued_at, job_id = excluded.job_id`,
 			fileID, backend, stamp(now), jobID,
@@ -45,7 +45,7 @@ func Enqueued(database *db.DB, fileID int64, backends []string, jobID int64, now
 func Record(database *db.DB, fileID int64, backend, result string, cursor uint64, now time.Time) error {
 	if result != ResultHit && result != ResultMiss {
 		_, err := database.Write.Exec(
-			`INSERT INTO image_lookups (file_id, backend, next_due_at) VALUES (?, ?, ?)
+			`INSERT INTO file_lookups (file_id, backend, next_due_at) VALUES (?, ?, ?)
 			 ON CONFLICT(file_id, backend) DO UPDATE SET
 			   queued_at = NULL, job_id = NULL, next_due_at = excluded.next_due_at`,
 			fileID, backend, stamp(now))
@@ -66,7 +66,7 @@ func Record(database *db.DB, fileID int64, backend, result string, cursor uint64
 		ptrCursor = int64(cursor)
 	}
 	_, err = database.Write.Exec(
-		`INSERT INTO image_lookups (file_id, backend, attempts, last_at, last_result, next_due_at, ptr_cursor)
+		`INSERT INTO file_lookups (file_id, backend, attempts, last_at, last_result, next_due_at, ptr_cursor)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(file_id, backend) DO UPDATE SET
 		   queued_at = NULL, job_id = NULL, attempts = excluded.attempts,
@@ -82,7 +82,7 @@ func nextAttempts(database *db.DB, fileID int64, backend, result string) (int, e
 	}
 	var attempts int
 	err := database.Read.QueryRow(
-		`SELECT attempts FROM image_lookups WHERE file_id = ? AND backend = ?`, fileID, backend).Scan(&attempts)
+		`SELECT attempts FROM file_lookups WHERE file_id = ? AND backend = ?`, fileID, backend).Scan(&attempts)
 	if err != nil && err != sql.ErrNoRows {
 		return 0, err
 	}
@@ -93,7 +93,7 @@ func nextAttempts(database *db.DB, fileID int64, backend, result string) (int, e
 // cannot conclude a lookup that never ran. An empty backend matches any.
 func RecordInFlight(database *db.DB, fileID int64, backend, result string, now time.Time) error {
 	backends, err := db.QueryStrings(database.Read,
-		`SELECT backend FROM image_lookups
+		`SELECT backend FROM file_lookups
 		 WHERE file_id = ? AND queued_at IS NOT NULL AND (? = '' OR backend = ?)`,
 		fileID, backend, backend)
 	if err != nil {
@@ -110,7 +110,7 @@ func RecordInFlight(database *db.DB, fileID int64, backend, result string, now t
 func Waiting(database *db.DB, cutoff time.Time) ([]InFlight, error) {
 	return db.QueryAll(database.Read, db.ScanRow(func(f *InFlight) []any {
 		return []any{&f.FileID, &f.Backend, &f.JobID}
-	}), `SELECT file_id, backend, COALESCE(job_id, 0) FROM image_lookups
+	}), `SELECT file_id, backend, COALESCE(job_id, 0) FROM file_lookups
 		 WHERE queued_at IS NOT NULL AND queued_at <= ?`, stamp(cutoff))
 }
 
@@ -125,7 +125,7 @@ func Reset(database *db.DB, fileID int64, backend string, now time.Time) error {
 func ResetFor(e db.Execer, whereIDs string, args []any, backends []string, now time.Time) error {
 	in, backendArgs := db.InPlaceholders(backends)
 	_, err := e.Exec(
-		`UPDATE image_lookups SET attempts = 0, next_due_at = ?, ptr_cursor = NULL
+		`UPDATE file_lookups SET attempts = 0, next_due_at = ?, ptr_cursor = NULL
 		 WHERE file_id IN (`+whereIDs+`) AND backend IN (`+in+`)`,
 		append(append([]any{stamp(now)}, args...), backendArgs...)...)
 	return err
@@ -134,14 +134,14 @@ func ResetFor(e db.Execer, whereIDs string, args []any, backends []string, now t
 // DeleteForImage must run whenever an image's bytes change: its misses
 // were about the old bytes.
 func DeleteForImage(e db.Execer, fileID int64) error {
-	_, err := e.Exec(`DELETE FROM image_lookups WHERE file_id = ?`, fileID)
+	_, err := e.Exec(`DELETE FROM file_lookups WHERE file_id = ?`, fileID)
 	return err
 }
 
 func ForImage(database *db.DB, fileID int64) (map[string]Row, error) {
 	rows, err := database.Read.Query(
 		`SELECT backend, attempts, queued_at, last_at, last_result, next_due_at
-		 FROM image_lookups WHERE file_id = ?`, fileID)
+		 FROM file_lookups WHERE file_id = ?`, fileID)
 	if err != nil {
 		return nil, err
 	}

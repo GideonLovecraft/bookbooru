@@ -305,7 +305,7 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.File, ing
 		`INSERT INTO file_paths (file_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix) VALUES (?, ?, 1, ?, ?, ?)`,
 		imgID, path, fi.ModTime().Unix(), fi.ModTime().UnixNano(), fileCreatedUnix(fi),
 	); err != nil {
-		return nil, ingestCreated, fmt.Errorf("inserting image_path: %w", err)
+		return nil, ingestCreated, fmt.Errorf("inserting file_path: %w", err)
 	}
 	if sc, err := os.Stat(book.SidecarPath(path)); err == nil {
 		_, _ = tx.Exec(`UPDATE files SET meta_mtime = ? WHERE id = ?`,
@@ -329,10 +329,10 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.File, ing
 	}
 	if prefilledSeries != "" {
 		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_collections (file_id, name, position) VALUES (?, ?, NULL)`,
+			`INSERT OR IGNORE INTO work_shelves (file_id, name, position) VALUES (?, ?, NULL)`,
 			imgID, prefilledSeries,
 		); err != nil {
-			return nil, ingestCreated, fmt.Errorf("inserting image_collection: %w", err)
+			return nil, ingestCreated, fmt.Errorf("inserting work_shelf: %w", err)
 		}
 	}
 

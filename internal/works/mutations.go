@@ -183,31 +183,31 @@ func copyBookAttachments(tx *sql.Tx, target, source int64) error {
 		return nil
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_tags
+		`INSERT OR IGNORE INTO work_tags
 		 (file_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
 		 SELECT ?, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale
-		 FROM image_tags WHERE file_id = ?`, target, source); err != nil {
+		 FROM work_tags WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source, created_at)
-		 SELECT ?, tag_id, source, created_at FROM image_tag_sources WHERE file_id = ?`,
+		`INSERT OR IGNORE INTO work_tag_sources (file_id, tag_id, source, created_at)
+		 SELECT ?, tag_id, source, created_at FROM work_tag_sources WHERE file_id = ?`,
 		target, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_collections (file_id, name, position)
-		 SELECT ?, name, position FROM image_collections WHERE file_id = ?`, target, source); err != nil {
+		`INSERT OR IGNORE INTO work_shelves (file_id, name, position)
+		 SELECT ?, name, position FROM work_shelves WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO collection_items (collection_id, file_id, position)
-		 SELECT collection_id, ?, position FROM collection_items WHERE file_id = ?`, target, source); err != nil {
+		`INSERT OR IGNORE INTO collection_works (collection_id, file_id, position)
+		 SELECT collection_id, ?, position FROM collection_works WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO book_reviews (file_id, rating, body, created_at, updated_at)
-		 SELECT ?, rating, body, created_at, updated_at FROM book_reviews WHERE file_id = ?`, target, source); err != nil {
+		`INSERT INTO work_reviews (file_id, rating, body, created_at, updated_at)
+		 SELECT ?, rating, body, created_at, updated_at FROM work_reviews WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	return nil

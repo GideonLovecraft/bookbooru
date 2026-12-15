@@ -199,7 +199,7 @@ func (l *Link) enqueueSourceFetches(ctx context.Context, cx *library.Gallery, id
 	// All or nothing: queueing what a partial read reached would go unreported.
 	origins, err := db.QueryAll(cx.DB.Read, db.ScanRow(func(o *origin) []any {
 		return []any{&o.site, &o.url}
-	}), `SELECT site, url FROM image_sources WHERE file_id = ? ORDER BY rowid`, id)
+	}), `SELECT site, url FROM file_sources WHERE file_id = ? ORDER BY rowid`, id)
 	if err != nil {
 		logx.Warnf("source fetch origins for image %d: %v", id, err)
 		return 0, nil

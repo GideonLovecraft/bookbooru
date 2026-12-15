@@ -12,7 +12,7 @@ import (
 // makes the candidate GROUP BY slow on a large library.
 const relatedMaxTagUsage = 10000
 
-// Candidates are ranked from image_tags alone under an inner LIMIT;
+// Candidates are ranked from work_tags alone under an inner LIMIT;
 // images is joined last, so the is_missing filter only sees that buffer.
 func (s *Service) RelatedImages(fileID int64, limit int, excluded []int64) ([]models.File, error) {
 	var sourceFileType string
@@ -29,7 +29,7 @@ func (s *Service) RelatedImages(fileID int64, limit int, excluded []int64) ([]mo
 	if len(excluded) > 0 {
 		placeholders, excludedArgs := db.InPlaceholders(excluded)
 		candidatesExtra = ` AND NOT EXISTS (
-		         SELECT 1 FROM image_tags x
+		         SELECT 1 FROM work_tags x
 		         WHERE x.file_id = theirs.file_id
 		           AND x.tag_id IN (` + placeholders + `)
 		     )`
@@ -43,7 +43,7 @@ func (s *Service) RelatedImages(fileID int64, limit int, excluded []int64) ([]mo
 		         SELECT it.tag_id, tc.name AS cat_name,
 		                ROW_NUMBER() OVER (PARTITION BY tc.name
 		                                   ORDER BY t.usage_count ASC, t.id ASC) AS rn
-		         FROM image_tags it
+		         FROM work_tags it
 		         JOIN tags t ON t.id = it.tag_id
 		         JOIN tag_categories tc ON tc.id = t.category_id
 		         WHERE it.file_id = ? AND tc.name != 'meta'
@@ -53,7 +53,7 @@ func (s *Service) RelatedImages(fileID int64, limit int, excluded []int64) ([]mo
 		 ),
 		 candidates AS (
 		     SELECT theirs.file_id, COUNT(*) AS shared
-		     FROM image_tags theirs
+		     FROM work_tags theirs
 		     WHERE theirs.tag_id IN (SELECT tag_id FROM my_tags)
 		       AND theirs.file_id != ?`+candidatesExtra+`
 		     GROUP BY theirs.file_id

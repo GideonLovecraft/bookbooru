@@ -16,10 +16,10 @@ func FlagColumn(backend string) string {
 	return "scheduled_lookup"
 }
 
-const SourcedClause = `EXISTS (SELECT 1 FROM image_sources s WHERE s.file_id = i.id AND s.url <> '')`
+const SourcedClause = `EXISTS (SELECT 1 FROM file_sources s WHERE s.file_id = i.id AND s.url <> '')`
 
 func SourcedIDs(q db.Querier) ([]int64, error) {
-	return db.QueryIDs(q, `SELECT DISTINCT file_id FROM image_sources WHERE url <> ''`)
+	return db.QueryIDs(q, `SELECT DISTINCT file_id FROM file_sources WHERE url <> ''`)
 }
 
 // CandidateClause expects images aliased as i. Only a source with a URL
@@ -46,7 +46,7 @@ func DueClause(backend string, now time.Time) (string, []any) {
 			args = append(args, int64(cursor))
 		}
 	}
-	return `NOT EXISTS (SELECT 1 FROM image_lookups l
+	return `NOT EXISTS (SELECT 1 FROM file_lookups l
 	          WHERE l.file_id = i.id AND l.backend = ? AND (` + blocked + `))`, args
 }
 
@@ -83,7 +83,7 @@ func dueSelect(columns, backend string, now time.Time) (string, []any) {
 	due, args := DueClause(backend, now)
 	return `SELECT ` + columns + `
 		 FROM files i
-		 LEFT JOIN image_lookups l ON l.file_id = i.id AND l.backend = ?
+		 LEFT JOIN file_lookups l ON l.file_id = i.id AND l.backend = ?
 		 WHERE ` + CandidateClause(backend) + ` AND ` + due, append([]any{backend}, args...)
 }
 

@@ -173,7 +173,7 @@ type transferTagGroup struct {
 func transferTagGroups(srcCx, dstCx gallery.Handle, id int64) ([]transferTagGroup, error) {
 	rows, err := srcCx.DB.Read.Query(
 		`SELECT t.name, tc.name, tc.color, tc.is_builtin, it.is_auto, it.tagger_name, it.confidence
-		 FROM image_tags it
+		 FROM work_tags it
 		 JOIN tags t ON t.id = it.tag_id
 		 JOIN tag_categories tc ON tc.id = t.category_id
 		 WHERE it.file_id = ? AND t.is_alias = 0 AND it.is_implied = 0`, id)

@@ -5,13 +5,13 @@ type JobAccepted struct {
 }
 
 type ImageJobRequest struct {
-	FileID  int64  `json:"image_id"`
+	FileID  int64  `json:"file_id"`
 	Gallery string `json:"gallery"`
 	URL     string `json:"url"`
 }
 
 type LookupRequest struct {
-	FileID     int64  `json:"image_id"`
+	FileID     int64  `json:"file_id"`
 	Gallery    string `json:"gallery"`
 	Backend    string `json:"backend"`
 	MD5        string `json:"md5"`
@@ -22,7 +22,7 @@ type LookupRequest struct {
 
 type Gallery struct {
 	Name   string `json:"name"`
-	Images int    `json:"images"`
+	Images int    `json:"files"`
 	Tags   int    `json:"tags"`
 	Active bool   `json:"active"`
 }
@@ -33,7 +33,7 @@ type Gallery struct {
 type Folder struct {
 	Path    string `json:"path"`
 	Name    string `json:"name"`
-	Images  int    `json:"images"`
+	Images  int    `json:"files"`
 	Folders int    `json:"folders"`
 }
 
@@ -67,12 +67,12 @@ type GalleryRename struct {
 }
 
 type PTRLookupImage struct {
-	FileID int64  `json:"image_id"`
+	FileID int64  `json:"file_id"`
 	SHA256 string `json:"sha256"`
 }
 
 type PTRLookupRequest struct {
-	Images    []PTRLookupImage `json:"images"`
+	Images    []PTRLookupImage `json:"files"`
 	Gallery   string           `json:"gallery"`
 	Scheduled bool             `json:"scheduled"`
 }

@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	ErrAliasNameInUse = errors.New("a tag with this name already has image_tags rows; merge it instead")
+	ErrAliasNameInUse = errors.New("a tag with this name already has work_tags rows; merge it instead")
 	ErrAliasToAlias   = errors.New("cannot alias to a tag that is itself an alias")
 	ErrAliasToItself  = errors.New("cannot alias a tag to itself")
 	ErrMergeIntoSelf  = errors.New("cannot merge a tag into itself")
@@ -83,14 +83,14 @@ func (s *Service) createAlias(name string, categoryID int64, origin string, cano
 			return ErrAliasToRejected
 		}
 
-		// Test for image_tags rows, not usage_count: a tag whose images
+		// Test for work_tags rows, not usage_count: a tag whose images
 		// all went missing reads 0 but still has rows, which an alias
 		// would strand.
 		var existingID int64
 		var existingCanonID sql.NullInt64
 		var existingIsAlias, existingCarried, existingRejected int
 		err = tx.QueryRow(
-			`SELECT id, is_alias, canonical_tag_id, EXISTS (SELECT 1 FROM image_tags WHERE tag_id = tags.id), rejected
+			`SELECT id, is_alias, canonical_tag_id, EXISTS (SELECT 1 FROM work_tags WHERE tag_id = tags.id), rejected
 			 FROM tags WHERE name = ? AND category_id = ?`,
 			normalized, categoryID,
 		).Scan(&existingID, &existingIsAlias, &existingCanonID, &existingCarried, &existingRejected)
@@ -192,8 +192,8 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 		// Images that gain the canonical here need its implications
 		// fanned out below.
 		newCarriers, err := db.QueryAll(tx, db.ScanRow(func(c *carrier) []any { return []any{&c.fileID, &c.isAuto} }),
-			`SELECT file_id, is_auto FROM image_tags WHERE tag_id = ?
-			 AND file_id NOT IN (SELECT file_id FROM image_tags WHERE tag_id = ?)`,
+			`SELECT file_id, is_auto FROM work_tags WHERE tag_id = ?
+			 AND file_id NOT IN (SELECT file_id FROM work_tags WHERE tag_id = ?)`,
 			aliasID, canonicalID,
 		)
 		if err != nil {
@@ -201,9 +201,9 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 		}
 
 		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_tags (file_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
+			`INSERT OR IGNORE INTO work_tags (file_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
 			 SELECT file_id, ?, is_auto, is_implied, confidence, tagger_name, created_at, stale
-			 FROM image_tags WHERE tag_id = ?`,
+			 FROM work_tags WHERE tag_id = ?`,
 			canonicalID, aliasID,
 		); err != nil {
 			return fmt.Errorf("merge insert canonical rows: %w", err)
@@ -212,9 +212,9 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 		// the canonical takes that ownership, or removing its parent
 		// would sweep it.
 		if _, err := tx.Exec(
-			`UPDATE image_tags AS c
+			`UPDATE work_tags AS c
 			 SET is_implied = 0, is_auto = a.is_auto, confidence = a.confidence, tagger_name = a.tagger_name, stale = a.stale
-			 FROM image_tags AS a
+			 FROM work_tags AS a
 			 WHERE c.file_id = a.file_id
 			   AND c.tag_id = ?
 			   AND a.tag_id = ?
@@ -226,14 +226,14 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 		}
 		// Before the delete below: its trigger drops the alias rows' ledger.
 		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source, created_at)
-			 SELECT file_id, ?, source, created_at FROM image_tag_sources WHERE tag_id = ?`,
+			`INSERT OR IGNORE INTO work_tag_sources (file_id, tag_id, source, created_at)
+			 SELECT file_id, ?, source, created_at FROM work_tag_sources WHERE tag_id = ?`,
 			canonicalID, aliasID,
 		); err != nil {
 			return fmt.Errorf("merge move tag sources: %w", err)
 		}
 		if _, err := tx.Exec(
-			`DELETE FROM image_tags WHERE tag_id = ?`, aliasID,
+			`DELETE FROM work_tags WHERE tag_id = ?`, aliasID,
 		); err != nil {
 			return fmt.Errorf("merge drop alias rows: %w", err)
 		}
@@ -244,7 +244,7 @@ func (s *Service) MergeTags(aliasID, canonicalID int64) error {
 
 		if _, err := tx.Exec(
 			`UPDATE tags SET usage_count = (
-				SELECT COUNT(*) FROM image_tags it
+				SELECT COUNT(*) FROM work_tags it
 				JOIN files i ON i.id = it.file_id
 				WHERE it.tag_id = ? AND i.is_missing = 0
 			) WHERE id = ?`,

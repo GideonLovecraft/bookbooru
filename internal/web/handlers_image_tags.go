@@ -242,10 +242,10 @@ func (s *Server) renderTagListWithSidebar(w http.ResponseWriter, r *http.Request
 
 // A non-nil input replaces the add box's text; nil leaves it as typed.
 func (s *Server) renderTagList(w http.ResponseWriter, r *http.Request, id int64, errMsg, warnMsg, okMsg string, input *string, rejectedRows []*models.Tag) {
-	folderPath, imageTags, _ := s.tagSvc().GetImageTags(id)
+	folderPath, workTags, _ := s.tagSvc().GetWorkTags(id)
 	tagMode := tagModePref.resolve(w, r, "tagmode")
 	impliedMode := impliedModePref.resolve(w, r, "implied")
-	hasUserTags, hasStaleTags := userAndStaleTags(imageTags)
+	hasUserTags, hasStaleTags := userAndStaleTags(workTags)
 	// The tag routes carry no back context; the page they were sent from does.
 	pageQuery := r.URL.Query()
 	if u, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && u.RawQuery != "" {
@@ -273,15 +273,15 @@ func (s *Server) renderTagList(w http.ResponseWriter, r *http.Request, id int64,
 	}
 	s.renderTemplate(w, "partials/tag_list.html", map[string]any{
 		"FileID":           id,
-		"ImageTags":        imageTags,
-		"TagSidebar":       s.buildTagSidebar(id, tagMode, impliedMode, imageTags),
+		"WorkTags":        workTags,
+		"TagSidebar":       s.buildTagSidebar(id, tagMode, impliedMode, workTags),
 		"SidebarTags":      true,
 		"SidebarCollapsed": sidebarCollapsed(r),
 		"DangerZone":       true,
 		"HasUserTags":      hasUserTags,
 		"HasStaleTags":     hasStaleTags,
-		"ImageTaggers":     distinctTaggerNames(imageTags, true),
-		"ImageSources":     distinctTaggerNames(imageTags, false),
+		"WorkTaggers":     distinctTaggerNames(workTags, true),
+		"FileSources":     distinctTaggerNames(workTags, false),
 		"CanTransfer":      len(s.galleryList()) > 1,
 		"BackQuery":        back.Q,
 		"BackKVQS":         back.QueryString("&"),
@@ -313,7 +313,7 @@ func trimmedValues(raw []string) []string {
 
 func (s *Server) removeAutoTagsFromImageHandler(w http.ResponseWriter, r *http.Request) {
 	names := trimmedValues(r.URL.Query()["taggers"])
-	s.removeImageTagsHandler(w, r, func(id int64) (int, error) {
+	s.removeWorkTagsHandler(w, r, func(id int64) (int, error) {
 		return s.tagSvc().RemoveAutoTagsFromImage(id, names)
 	})
 }
@@ -324,14 +324,14 @@ func (s *Server) removeSourceTagsFromImageHandler(w http.ResponseWriter, r *http
 	if stale != "0" && stale != "1" {
 		stale = ""
 	}
-	s.removeImageTagsHandler(w, r, func(id int64) (int, error) {
+	s.removeWorkTagsHandler(w, r, func(id int64) (int, error) {
 		return s.tagSvc().RemoveSourceTagsFromImage(id, names, stale)
 	})
 }
 
 func (s *Server) removeCategoryTagsFromImageHandler(w http.ResponseWriter, r *http.Request) {
 	category := strings.TrimSpace(r.URL.Query().Get("cat"))
-	s.removeImageTagsHandler(w, r, func(id int64) (int, error) {
+	s.removeWorkTagsHandler(w, r, func(id int64) (int, error) {
 		if category == "" {
 			return 0, nil
 		}
@@ -342,11 +342,11 @@ func (s *Server) removeCategoryTagsFromImageHandler(w http.ResponseWriter, r *ht
 func (s *Server) dropSourceContributionHandler(w http.ResponseWriter, r *http.Request) {
 	source := strings.TrimSpace(r.URL.Query().Get("source"))
 	tagIDs := parseIDList(r.URL.Query()["tag"])
-	s.removeImageTagsWithMsg(w, r, func(id int64) (string, error) {
+	s.removeWorkTagsWithMsg(w, r, func(id int64) (string, error) {
 		if source == "" {
 			return "", nil
 		}
-		covered, removed, err := s.tagSvc().DropSourceFromImageTags(id, source, tagIDs)
+		covered, removed, err := s.tagSvc().DropSourceFromWorkTags(id, source, tagIDs)
 		return droppedSourceMsg(source, covered, removed), err
 	})
 }
@@ -366,13 +366,13 @@ func droppedSourceMsg(source string, covered, removed int) string {
 }
 
 func (s *Server) removeUserTagsFromImageHandler(w http.ResponseWriter, r *http.Request) {
-	s.removeImageTagsHandler(w, r, s.tagSvc().RemoveUserTagsFromImage)
+	s.removeWorkTagsHandler(w, r, s.tagSvc().RemoveUserTagsFromImage)
 }
 
 func (s *Server) removeAllTagsFromImageHandler(w http.ResponseWriter, r *http.Request) {
-	s.removeImageTagsHandler(w, r, func(id int64) (int, error) {
+	s.removeWorkTagsHandler(w, r, func(id int64) (int, error) {
 		var n int
-		if err := s.db().Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ?`, id).Scan(&n); err != nil {
+		if err := s.db().Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ?`, id).Scan(&n); err != nil {
 			return 0, err
 		}
 		return n, s.tagSvc().RemoveAllTagsFromImage(id)
@@ -380,7 +380,7 @@ func (s *Server) removeAllTagsFromImageHandler(w http.ResponseWriter, r *http.Re
 }
 
 func (s *Server) removeStaleTagsFromImageHandler(w http.ResponseWriter, r *http.Request) {
-	s.removeImageTagsHandler(w, r, s.tagSvc().RemoveStaleTagsFromImage)
+	s.removeWorkTagsHandler(w, r, s.tagSvc().RemoveStaleTagsFromImage)
 }
 
 func removedTagsMsg(removed int) string {
@@ -390,14 +390,14 @@ func removedTagsMsg(removed int) string {
 	return fmt.Sprintf("removed %d tag%s", removed, plural(removed))
 }
 
-func (s *Server) removeImageTagsHandler(w http.ResponseWriter, r *http.Request, remove func(int64) (int, error)) {
-	s.removeImageTagsWithMsg(w, r, func(id int64) (string, error) {
+func (s *Server) removeWorkTagsHandler(w http.ResponseWriter, r *http.Request, remove func(int64) (int, error)) {
+	s.removeWorkTagsWithMsg(w, r, func(id int64) (string, error) {
 		removed, err := remove(id)
 		return removedTagsMsg(removed), err
 	})
 }
 
-func (s *Server) removeImageTagsWithMsg(w http.ResponseWriter, r *http.Request, remove func(int64) (string, error)) {
+func (s *Server) removeWorkTagsWithMsg(w http.ResponseWriter, r *http.Request, remove func(int64) (string, error)) {
 	id, ok := pathInt64(w, r, "id")
 	if !ok {
 		return
@@ -433,7 +433,7 @@ func (s *Server) removeTagFromImage(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	s.removeImageTagsWithMsg(w, r, func(id int64) (string, error) {
+	s.removeWorkTagsWithMsg(w, r, func(id int64) (string, error) {
 		var name string
 		_ = s.db().Read.QueryRow(`SELECT name FROM tags WHERE id = ?`, tagID).Scan(&name)
 		removed, err := s.tagSvc().RemoveTagFromImage(id, tagID)
@@ -445,9 +445,9 @@ func (s *Server) removeTagFromImage(w http.ResponseWriter, r *http.Request) {
 		}
 		parents, err := db.QueryStrings(s.db().Read,
 			`SELECT p.name FROM tag_implications ti
-			 JOIN image_tags it ON it.file_id = ? AND it.tag_id = ti.parent_tag_id
+			 JOIN work_tags it ON it.file_id = ? AND it.tag_id = ti.parent_tag_id
 			 JOIN tags p ON p.id = ti.parent_tag_id
-			 WHERE ti.implied_tag_id = ? AND EXISTS (SELECT 1 FROM image_tags WHERE file_id = ? AND tag_id = ?)
+			 WHERE ti.implied_tag_id = ? AND EXISTS (SELECT 1 FROM work_tags WHERE file_id = ? AND tag_id = ?)
 			 ORDER BY p.name`, id, tagID, id, tagID)
 		if err != nil || len(parents) == 0 {
 			return "", err
@@ -554,7 +554,7 @@ func (s *Server) changeTagCategory(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/tags", http.StatusSeeOther)
 }
 
-func (s *Server) getImageTagsHandler(w http.ResponseWriter, r *http.Request) {
+func (s *Server) getWorkTagsHandler(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathInt64(w, r, "id")
 	if !ok {
 		return

@@ -33,7 +33,7 @@ type LightManifestImage = compatibility.ManifestImage
 
 type LightManifest struct {
 	Version int                  `json:"version"`
-	Images  []LightManifestImage `json:"images"`
+	Images  []LightManifestImage `json:"files"`
 }
 
 func readLightManifest(path string) (LightManifest, error) {
@@ -187,7 +187,7 @@ const (
 	lightRowsSelect = `
 	SELECT i.id, i.sha256, i.folder_path, i.canonical_path, i.is_missing, t.name, tc.name, it.is_auto, it.tagger_name, it.confidence
 	FROM files i
-	LEFT JOIN image_tags it ON it.file_id = i.id`
+	LEFT JOIN work_tags it ON it.file_id = i.id`
 	lightRowsJoins = `
 	LEFT JOIN tags t ON t.id = it.tag_id AND t.is_alias = 0
 	LEFT JOIN tag_categories tc ON tc.id = t.category_id`
@@ -654,8 +654,8 @@ func mergeFromSourceDB(ctx context.Context, cx *library.Gallery, src *db.DB, fil
 	// An uploaded .db is not upgraded, and one older than the column has
 	// only direct rows.
 	var hasImplied bool
-	if err := src.Read.QueryRow(`SELECT COUNT(*) > 0 FROM pragma_table_xinfo('image_tags') WHERE name = 'is_implied'`).Scan(&hasImplied); err != nil {
-		return MergeResult{}, fmt.Errorf("probe image_tags: %w", err)
+	if err := src.Read.QueryRow(`SELECT COUNT(*) > 0 FROM pragma_table_xinfo('work_tags') WHERE name = 'is_implied'`).Scan(&hasImplied); err != nil {
+		return MergeResult{}, fmt.Errorf("probe work_tags: %w", err)
 	}
 	if err := createMissingCategories(src, cx); err != nil {
 		return MergeResult{}, err

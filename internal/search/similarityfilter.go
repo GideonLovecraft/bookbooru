@@ -24,7 +24,7 @@ func (b *whereBuilder) buildSimilarFilter(e FilterExpr) string {
 	placeholders, idArgs := db.InPlaceholders(seed.TagIDs)
 	b.args = append(b.args, idArgs...)
 	b.args = append(b.args, seedID)
-	member := "i.id IN (SELECT it.file_id FROM image_tags it" +
+	member := "i.id IN (SELECT it.file_id FROM work_tags it" +
 		" WHERE it.tag_id IN (" + placeholders + ") AND it.file_id != ?"
 	if threshold < 0 {
 		return member + ")"
@@ -192,7 +192,7 @@ func fanSimilarityIDs(ctx context.Context, src Source, seed tags.OverlapSeed, or
 func sharedTagCounts(ctx context.Context, database *db.DB, seed tags.OverlapSeed) (map[int64]int32, error) {
 	placeholders, args := db.InPlaceholders(seed.TagIDs)
 	rows, err := database.Read.QueryContext(ctx,
-		"SELECT it.file_id, count(*) FROM image_tags it WHERE it.tag_id IN ("+
+		"SELECT it.file_id, count(*) FROM work_tags it WHERE it.tag_id IN ("+
 			placeholders+") GROUP BY it.file_id", args...)
 	if err != nil {
 		return nil, err

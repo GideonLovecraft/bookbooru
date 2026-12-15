@@ -269,7 +269,7 @@ func (s *Server) runRenameCollection(ids []int64, oldName, newName string) {
 	if merging {
 		var spelled sql.NullString
 		if err := s.db().Read.QueryRow(
-			`SELECT COALESCE(MAX(position), 0), MIN(name) FROM image_collections WHERE name = ?`, newName,
+			`SELECT COALESCE(MAX(position), 0), MIN(name) FROM work_shelves WHERE name = ?`, newName,
 		).Scan(&posOffset, &spelled); err != nil {
 			logx.Debugf("rename collection position offset: %v", err)
 		}

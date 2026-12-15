@@ -279,7 +279,7 @@ func (w *Watcher) linkWorthFollowing(dir string) bool {
 }
 
 // SuppressesIngest names the jobs the watcher pauses for. They write
-// file_paths and image_tags in their own transactions; an ingest beside them
+// file_paths and work_tags in their own transactions; an ingest beside them
 // would race their UNIQUE constraints. prune-dirs: every directory it unlinks
 // fires a Remove with no row behind it.
 func SuppressesIngest(jobType string) bool {

@@ -29,7 +29,7 @@ func validateMaxLen(field, s string, max int) error {
 	return nil
 }
 
-func validateImageSource(s string) error { return validateMaxLen("source", s, contract.MaxSourceLabel) }
+func validateFileSource(s string) error { return validateMaxLen("source", s, contract.MaxSourceLabel) }
 
 func validateImageURL(s string) error {
 	if s == "" {
@@ -120,7 +120,7 @@ func (p provenanceJSON) read() (provenance, error) {
 		withheld:   gallery.Withheld{Categories: p.WithheldCategories, Tags: p.WithheldTags},
 	}
 	v.notes = annotationsFromInput(p.Notes, v.url)
-	if err := validateImageSource(v.source); err != nil {
+	if err := validateFileSource(v.source); err != nil {
 		return v, err
 	}
 	if err := validateMaxLen("post_id", v.postID, contract.MaxPostID); err != nil {
@@ -162,7 +162,7 @@ func validateCollection(collection string, order *int) error {
 	return nil
 }
 
-type imageResponse struct {
+type fileResponse struct {
 	ID                 int64                 `json:"id"`
 	SHA256             string                `json:"sha256"`
 	MD5                string                `json:"md5"`
@@ -191,7 +191,7 @@ type imageResponse struct {
 	Phash              *string               `json:"phash"`
 	IngestedAt         time.Time             `json:"ingested_at"`
 	ThumbnailURL       string                `json:"thumbnail_url"`
-	Tags               []imageTagJSON        `json:"tags"`
+	Tags               []workTagJSON        `json:"tags"`
 	TagSources         map[string][]string   `json:"tag_sources,omitempty"`
 	ScheduledLookup    *bool                 `json:"scheduled_lookup,omitempty"`
 	ScheduledLookupPTR *bool                 `json:"scheduled_lookup_ptr,omitempty"`
@@ -287,7 +287,7 @@ func annotationsFromInput(in []contract.NoteBox, postURL string) []models.Annota
 	return out
 }
 
-type imageTagJSON struct {
+type workTagJSON struct {
 	Name       string   `json:"name"`
 	Category   string   `json:"category"`
 	IsAuto     bool     `json:"is_auto"`
@@ -295,14 +295,14 @@ type imageTagJSON struct {
 	TaggerName *string  `json:"tagger_name"`
 }
 
-func makeImageResponse(g *library.Gallery, img models.File, tags []imageTagJSON, aliases []string) imageResponse {
+func makeFileResponse(g *library.Gallery, img models.File, tags []workTagJSON, aliases []string) fileResponse {
 	if tags == nil {
-		tags = []imageTagJSON{}
+		tags = []workTagJSON{}
 	}
 	if aliases == nil {
 		aliases = []string{}
 	}
-	resp := imageResponse{
+	resp := fileResponse{
 		ID:             img.ID,
 		SHA256:         img.SHA256,
 		MD5:            img.MD5,

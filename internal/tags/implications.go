@@ -273,7 +273,7 @@ func applyImpliedClosureTx(tx *sql.Tx, fileID int64, implied []int64, ratingCatI
 	insertedRating := false
 	for _, id := range implied {
 		res, err := tx.Exec(
-			`INSERT OR IGNORE INTO image_tags (file_id, tag_id, is_auto, is_implied, confidence, tagger_name)
+			`INSERT OR IGNORE INTO work_tags (file_id, tag_id, is_auto, is_implied, confidence, tagger_name)
 			 VALUES (?, ?, ?, 1, NULL, NULL)`,
 			fileID, id, isAutoInt,
 		)
@@ -307,7 +307,7 @@ func applyImpliedClosureTx(tx *sql.Tx, fileID int64, implied []int64, ratingCatI
 func impliedByParentOnImage(tx *sql.Tx, fileID, tagID int64) (bool, error) {
 	var isImplied int
 	switch err := tx.QueryRow(
-		`SELECT is_implied FROM image_tags WHERE file_id = ? AND tag_id = ?`, fileID, tagID,
+		`SELECT is_implied FROM work_tags WHERE file_id = ? AND tag_id = ?`, fileID, tagID,
 	).Scan(&isImplied); {
 	case err == sql.ErrNoRows:
 		return false, nil
@@ -317,11 +317,11 @@ func impliedByParentOnImage(tx *sql.Tx, fileID, tagID int64) (bool, error) {
 	if isImplied != 1 {
 		return false, nil
 	}
-	rows, err := db.QueryAll(tx, func(rows *sql.Rows) (models.ImageTag, error) {
-		t := models.ImageTag{FileID: fileID}
+	rows, err := db.QueryAll(tx, func(rows *sql.Rows) (models.WorkTag, error) {
+		t := models.WorkTag{FileID: fileID}
 		err := rows.Scan(&t.TagID, &t.IsImplied)
 		return t, err
-	}, `SELECT tag_id, is_implied FROM image_tags WHERE file_id = ?`, fileID)
+	}, `SELECT tag_id, is_implied FROM work_tags WHERE file_id = ?`, fileID)
 	if err != nil {
 		return false, err
 	}
@@ -329,8 +329,8 @@ func impliedByParentOnImage(tx *sql.Tx, fileID, tagID int64) (bool, error) {
 	edges, err := db.QueryAll(tx, db.ScanRow(func(e *edge) []any {
 		return []any{&e.parent, &e.child}
 	}), `SELECT ti.parent_tag_id, ti.implied_tag_id FROM tag_implications ti
-		 JOIN image_tags p ON p.file_id = ?1 AND p.tag_id = ti.parent_tag_id
-		 JOIN image_tags c ON c.file_id = ?1 AND c.tag_id = ti.implied_tag_id AND c.is_implied = 1`, fileID)
+		 JOIN work_tags p ON p.file_id = ?1 AND p.tag_id = ti.parent_tag_id
+		 JOIN work_tags c ON c.file_id = ?1 AND c.tag_id = ti.implied_tag_id AND c.is_implied = 1`, fileID)
 	if err != nil {
 		return false, err
 	}
@@ -345,7 +345,7 @@ func impliedByParentOnImage(tx *sql.Tx, fileID, tagID int64) (bool, error) {
 
 // JustifiedImplied lists the implied rows reached from the image's own rows
 // through implied (parent -> implied tags on the image); the rest are orphans.
-func JustifiedImplied(imageTags []models.ImageTag, implied map[int64][]int64) map[int64]bool {
+func JustifiedImplied(workTags []models.WorkTag, implied map[int64][]int64) map[int64]bool {
 	justified := map[int64]bool{}
 	var walk func(parent int64)
 	walk = func(parent int64) {
@@ -357,7 +357,7 @@ func JustifiedImplied(imageTags []models.ImageTag, implied map[int64][]int64) ma
 			walk(child)
 		}
 	}
-	for _, t := range imageTags {
+	for _, t := range workTags {
 		if !t.IsImplied {
 			walk(t.TagID)
 		}
@@ -369,7 +369,7 @@ func implicationParentsOnImageExcluding(tx *sql.Tx, fileID, impliedID, excludePa
 	return db.QueryIDs(tx,
 		`SELECT ti.parent_tag_id
 		 FROM tag_implications ti
-		 JOIN image_tags it ON it.tag_id = ti.parent_tag_id
+		 JOIN work_tags it ON it.tag_id = ti.parent_tag_id
 		 WHERE ti.implied_tag_id = ? AND it.file_id = ? AND ti.parent_tag_id != ?`,
 		impliedID, fileID, excludeParent,
 	)

@@ -22,7 +22,7 @@ import (
 const maxTagDepth = 3
 
 type tagSidebarRow struct {
-	models.ImageTag
+	models.WorkTag
 	Depth      int
 	Marker     string
 	MarkerKind string
@@ -105,22 +105,22 @@ func (p viewPref) resolve(w http.ResponseWriter, r *http.Request, param string) 
 	return mode
 }
 
-func (s *Server) buildTagSidebar(fileID int64, mode, impliedMode string, imageTags []models.ImageTag) tagSidebar {
+func (s *Server) buildTagSidebar(fileID int64, mode, impliedMode string, workTags []models.WorkTag) tagSidebar {
 	sb := tagSidebar{FileID: fileID, Mode: mode, Implied: impliedMode}
-	if len(imageTags) == 0 {
+	if len(workTags) == 0 {
 		return sb
 	}
 	ledger, err := s.tagSvc().TagSourcesForImage(fileID)
 	if err != nil {
 		logx.Warnf("TagSourcesForImage(%d): %v", fileID, err)
 	}
-	taggerNames := distinctTaggerNames(imageTags, true)
-	aliases := s.aliasNames(imageTags)
+	taggerNames := distinctTaggerNames(workTags, true)
+	aliases := s.aliasNames(workTags)
 
-	rows := make(map[int64]tagSidebarRow, len(imageTags))
-	for _, t := range imageTags {
+	rows := make(map[int64]tagSidebarRow, len(workTags))
+	for _, t := range workTags {
 		r := tagSidebarRow{
-			ImageTag:  t,
+			WorkTag:  t,
 			NameHint:  nameHint(t.TagName, aliases[t.TagID]),
 			Source:    rowSource(t),
 			RemoveURL: fmt.Sprintf("/images/%d/tags/%d", fileID, t.TagID),
@@ -132,23 +132,23 @@ func (s *Server) buildTagSidebar(fileID int64, mode, impliedMode string, imageTa
 		sb.HasImplied = sb.HasImplied || t.IsImplied
 		rows[t.TagID] = r
 	}
-	implied := s.impliedUnder(imageTags)
+	implied := s.impliedUnder(workTags)
 	if mode == tagModeSource {
-		sb.Sections = groupTagRowsBySource(fileID, imageTags, rows, implied, ledger, taggerNames)
+		sb.Sections = groupTagRowsBySource(fileID, workTags, rows, implied, ledger, taggerNames)
 	} else {
-		sb.Sections = groupTagRowsByCategory(fileID, imageTags, rows, implied, impliedMode == impliedOwn)
+		sb.Sections = groupTagRowsByCategory(fileID, workTags, rows, implied, impliedMode == impliedOwn)
 	}
 	return sb
 }
 
 // A tag several sources vouch for lists under each, so its xN marker goes.
-func groupTagRowsBySource(fileID int64, imageTags []models.ImageTag,
+func groupTagRowsBySource(fileID int64, workTags []models.WorkTag,
 	rows map[int64]tagSidebarRow, implied map[int64][]int64,
 	ledger map[int64][]tags.TagSource, taggerNames []string) []tagSidebarSection {
 
-	byLabel := map[string][]models.ImageTag{}
+	byLabel := map[string][]models.WorkTag{}
 	shared := map[string]int{}
-	for _, t := range imageTags {
+	for _, t := range workTags {
 		if t.IsImplied {
 			continue
 		}
@@ -198,7 +198,7 @@ func groupTagRowsBySource(fileID int64, imageTags []models.ImageTag,
 		}
 		out = append(out, section)
 	}
-	if orphans := orphanedImplied(imageTags, implied); len(orphans) > 0 {
+	if orphans := orphanedImplied(workTags, implied); len(orphans) > 0 {
 		sortForDisplay(orphans)
 		section := tagSidebarSection{Name: "implied"}
 		for _, t := range orphans {
@@ -229,7 +229,7 @@ func nameHint(name, aliases string) string {
 	return name + "\naliases: " + aliases
 }
 
-func rowSource(t models.ImageTag) string {
+func rowSource(t models.WorkTag) string {
 	switch {
 	case t.IsImplied:
 		return "implied"
@@ -247,14 +247,14 @@ func annotateTagRow(r *tagSidebarRow, sources []tags.TagSource, taggerNames []st
 	switch {
 	case r.Stale:
 		r.Marker, r.MarkerKind = "stale", "stale"
-	case autoOnly(r.ImageTag, sources, taggerNames) && r.Confidence != nil:
+	case autoOnly(r.WorkTag, sources, taggerNames) && r.Confidence != nil:
 		r.Marker, r.MarkerKind = strconv.Itoa(int(*r.Confidence*100))+"%", "conf"
 	case len(sources) > 1:
 		r.Marker, r.MarkerKind = "x"+strconv.Itoa(len(sources)), "sources"
 	}
 }
 
-func autoOnly(t models.ImageTag, sources []tags.TagSource, taggerNames []string) bool {
+func autoOnly(t models.WorkTag, sources []tags.TagSource, taggerNames []string) bool {
 	return t.IsAuto && !slices.ContainsFunc(sources, func(src tags.TagSource) bool { return !slices.Contains(taggerNames, src.Source) })
 }
 
@@ -276,11 +276,11 @@ func sourceHint(sources []tags.TagSource, taggerName string, confidence *float64
 
 // own lists each implied row in its own category, naming the parents that
 // imply it, instead of nesting it under them.
-func groupTagRowsByCategory(fileID int64, imageTags []models.ImageTag,
+func groupTagRowsByCategory(fileID int64, workTags []models.WorkTag,
 	rows map[int64]tagSidebarRow, implied map[int64][]int64, own bool) []tagSidebarSection {
 
-	tops := make([]models.ImageTag, 0, len(imageTags))
-	for _, t := range imageTags {
+	tops := make([]models.WorkTag, 0, len(workTags))
+	for _, t := range workTags {
 		if !t.IsImplied {
 			tops = append(tops, t)
 		}
@@ -289,9 +289,9 @@ func groupTagRowsByCategory(fileID int64, imageTags []models.ImageTag,
 	// shows under both.
 	subtrees := make(map[int64][]tagSidebarRow, len(tops))
 	if own {
-		justified := tags.JustifiedImplied(imageTags, implied)
+		justified := tags.JustifiedImplied(workTags, implied)
 		parents := impliedParents(rows, implied)
-		for _, t := range imageTags {
+		for _, t := range workTags {
 			if t.IsImplied && justified[t.TagID] {
 				r := rows[t.TagID]
 				r.ImpliedBy = strings.Join(parents[t.TagID], ", ")
@@ -305,7 +305,7 @@ func groupTagRowsByCategory(fileID int64, imageTags []models.ImageTag,
 			subtrees[t.TagID] = nestImplied(nil, t.TagID, 1, rows, implied, map[int64]bool{})
 		}
 	}
-	orphans := orphanedImplied(imageTags, implied)
+	orphans := orphanedImplied(workTags, implied)
 	orphaned := make(map[int64]bool, len(orphans))
 	for _, t := range orphans {
 		orphaned[t.TagID] = true
@@ -336,10 +336,10 @@ func groupTagRowsByCategory(fileID int64, imageTags []models.ImageTag,
 }
 
 // Each grouping must list these, or the tag is on the image but not the page.
-func orphanedImplied(imageTags []models.ImageTag, implied map[int64][]int64) []models.ImageTag {
-	justified := tags.JustifiedImplied(imageTags, implied)
-	var out []models.ImageTag
-	for _, t := range imageTags {
+func orphanedImplied(workTags []models.WorkTag, implied map[int64][]int64) []models.WorkTag {
+	justified := tags.JustifiedImplied(workTags, implied)
+	var out []models.WorkTag
+	for _, t := range workTags {
 		if t.IsImplied && !justified[t.TagID] {
 			out = append(out, t)
 		}
@@ -377,7 +377,7 @@ func nestImplied(out []tagSidebarRow, parentID int64, depth int,
 	return out
 }
 
-func sortForDisplay(list []models.ImageTag) {
+func sortForDisplay(list []models.WorkTag) {
 	sort.SliceStable(list, func(i, j int) bool {
 		if pi, pj := list[i].CategoryPosition, list[j].CategoryPosition; pi != pj {
 			return pi < pj
@@ -389,9 +389,9 @@ func sortForDisplay(list []models.ImageTag) {
 	})
 }
 
-func (s *Server) aliasNames(imageTags []models.ImageTag) map[int64]string {
-	ids := make([]int64, 0, len(imageTags))
-	for _, t := range imageTags {
+func (s *Server) aliasNames(workTags []models.WorkTag) map[int64]string {
+	ids := make([]int64, 0, len(workTags))
+	for _, t := range workTags {
 		if !t.IsImplied {
 			ids = append(ids, t.TagID)
 		}
@@ -416,10 +416,10 @@ func (s *Server) aliasNames(imageTags []models.ImageTag) map[int64]string {
 	return out
 }
 
-func (s *Server) impliedUnder(imageTags []models.ImageTag) map[int64][]int64 {
-	onImage := make(map[int64]bool, len(imageTags))
-	ids := make([]int64, 0, len(imageTags))
-	for _, t := range imageTags {
+func (s *Server) impliedUnder(workTags []models.WorkTag) map[int64][]int64 {
+	onImage := make(map[int64]bool, len(workTags))
+	ids := make([]int64, 0, len(workTags))
+	for _, t := range workTags {
 		onImage[t.TagID] = t.IsImplied
 		ids = append(ids, t.TagID)
 	}

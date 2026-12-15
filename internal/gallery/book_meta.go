@@ -152,7 +152,7 @@ func RefreshBookMeta(h Handle, path string) error {
 
 // ApplyBookTags replaces the book-file-derived tags, keeping manual tags.
 func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag) error {
-	if _, _, err := h.TagSvc.DropSourceFromImageTags(fileID, models.TagSourceBook, nil); err != nil {
+	if _, _, err := h.TagSvc.DropSourceFromWorkTags(fileID, models.TagSourceBook, nil); err != nil {
 		return fmt.Errorf("drop old book tags: %w", err)
 	}
 	if len(bookTags) == 0 {

@@ -496,7 +496,7 @@ type autotagGroup struct {
 // is the final one taken; it is 0 when nothing was cut.
 func autotagBacklog(d *db.DB, ffmpeg bool, taggers []string, limit int, after int64) (_ []autotagGroup, last int64, _ error) {
 	q := `SELECT id FROM files i WHERE is_missing = 0
-		AND NOT EXISTS (SELECT 1 FROM image_tagger_runs r WHERE r.file_id = i.id AND r.tagger_name = ?)`
+		AND NOT EXISTS (SELECT 1 FROM file_tagger_runs r WHERE r.file_id = i.id AND r.tagger_name = ?)`
 	// Without ffmpeg the tagger skips the types only it frames and records
 	// no run, so they are left out rather than retried nightly.
 	if !ffmpeg {

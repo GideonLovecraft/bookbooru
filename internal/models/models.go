@@ -162,7 +162,7 @@ type Collection struct {
 	Order *int // nil = unordered
 }
 
-type ImageSource struct {
+type FileSource struct {
 	Site                 string
 	PostID               string // "" for a manually added origin
 	URL                  string
@@ -257,7 +257,7 @@ type BookMetadata struct {
 	Extra       string
 }
 
-type BookReview struct {
+type WorkReview struct {
 	ID        int64
 	FileID    int64
 	Rating    int
@@ -290,7 +290,7 @@ type Tag struct {
 	Origin                 string    // creation provenance label; "" when not recorded
 	LastUsedAt             time.Time // zero when never applied to an image
 	Stale                  bool      // alias rows: the PTR's latest refresh no longer listed this spelling
-	StaleUsage             int       // count of this tag's image_tags rows a source dropped (stale=1)
+	StaleUsage             int       // count of this tag's work_tags rows a source dropped (stale=1)
 	FoldedInto             string    // corrected spelling on the folded-duplicates view; "" otherwise
 	Rejected               bool      // a name mapped to nothing: every add path drops it
 	RejectedDrops          int       // arrivals dropped since the reject
@@ -305,7 +305,7 @@ type TagCategory struct {
 	Position  int
 }
 
-type ImageTag struct {
+type WorkTag struct {
 	FileID           int64
 	TagID            int64
 	TagName          string

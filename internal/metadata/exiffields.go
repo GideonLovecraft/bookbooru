@@ -5,7 +5,7 @@ package metadata
 // changes what the metadata panel prints.
 
 var exifTagNames = map[uint16]string{
-	0x0100: "ImageWidth",
+	0x0100: "FileWidth",
 	0x0101: "ImageLength",
 	0x0102: "BitsPerSample",
 	0x0103: "Compression",

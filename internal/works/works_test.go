@@ -57,7 +57,7 @@ func addTag(t *testing.T, database *db.DB, fileID int64, name string) int64 {
 		t.Fatal(err)
 	}
 	if _, err := database.Write.Exec(
-		`INSERT OR IGNORE INTO image_tags (file_id, tag_id, tagger_name) VALUES (?, ?, 'test')`, fileID, tagID); err != nil {
+		`INSERT OR IGNORE INTO work_tags (file_id, tag_id, tagger_name) VALUES (?, ?, 'test')`, fileID, tagID); err != nil {
 		t.Fatal(err)
 	}
 	return tagID
@@ -89,10 +89,10 @@ func TestMergeSameLanguageAndBilingual(t *testing.T) {
 
 	tagA := addTag(t, database, ru1, "fantasy")
 	tagB := addTag(t, database, ru2, "adventure")
-	if _, err := database.Write.Exec(`INSERT INTO image_collections (file_id, name) VALUES (?, 'shelf1')`, ru2); err != nil {
+	if _, err := database.Write.Exec(`INSERT INTO work_shelves (file_id, name) VALUES (?, 'shelf1')`, ru2); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := database.Write.Exec(`INSERT INTO book_reviews (file_id, body) VALUES (?, 'good')`, ru2); err != nil {
+	if _, err := database.Write.Exec(`INSERT INTO work_reviews (file_id, body) VALUES (?, 'good')`, ru2); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := database.Write.Exec(
@@ -138,17 +138,17 @@ func TestMergeSameLanguageAndBilingual(t *testing.T) {
 	// tags union on the target primary, source cleared
 	for _, tagID := range []int64{tagA, tagB} {
 		var n int
-		if err := database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ? AND tag_id = ?`, ru1, tagID).Scan(&n); err != nil || n != 1 {
+		if err := database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ? AND tag_id = ?`, ru1, tagID).Scan(&n); err != nil || n != 1 {
 			t.Fatalf("target missing tag %d: n=%d err=%v", tagID, n, err)
 		}
 	}
 	var srcTags int
-	if err := database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id IN (?, ?)`, ru2, en).Scan(&srcTags); err != nil || srcTags != 0 {
+	if err := database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id IN (?, ?)`, ru2, en).Scan(&srcTags); err != nil || srcTags != 0 {
 		t.Fatalf("source tags remain: %d err=%v", srcTags, err)
 	}
 	var shelves, reviews int
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_collections WHERE file_id = ? AND name = 'shelf1'`, ru1).Scan(&shelves)
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM book_reviews WHERE file_id = ?`, ru1).Scan(&reviews)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_shelves WHERE file_id = ? AND name = 'shelf1'`, ru1).Scan(&shelves)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_reviews WHERE file_id = ?`, ru1).Scan(&reviews)
 	if shelves != 1 || reviews != 1 {
 		t.Fatalf("attachments shelves=%d reviews=%d", shelves, reviews)
 	}
@@ -185,7 +185,7 @@ func TestSetPrimaryMovesMetadataAndTags(t *testing.T) {
 		t.Fatalf("metadata not carried: %q err=%v", title, err)
 	}
 	var n int
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ? AND tag_id = ?`, b, tag).Scan(&n)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ? AND tag_id = ?`, b, tag).Scan(&n)
 	if n != 1 {
 		t.Fatalf("tag not carried: %d", n)
 	}
@@ -213,7 +213,7 @@ func TestPrepareRemovePromotesAndCarries(t *testing.T) {
 		t.Fatalf("primary = %d", wk.PrimaryFileID)
 	}
 	var n int
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ? AND tag_id = ?`, b, tag).Scan(&n)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ? AND tag_id = ?`, b, tag).Scan(&n)
 	if n != 1 {
 		t.Fatalf("tag not carried: %d", n)
 	}
@@ -252,8 +252,8 @@ func TestDetachFileAndEdition(t *testing.T) {
 		t.Fatalf("detached edition = %+v", nw.Editions)
 	}
 	var tags, oldTags int
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ?`, ru2).Scan(&tags)
-	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM image_tags WHERE file_id = ?`, ru1).Scan(&oldTags)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ?`, ru2).Scan(&tags)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ?`, ru1).Scan(&oldTags)
 	if tags == 0 || oldTags == 0 {
 		t.Fatalf("detach must copy tags: new=%d old=%d", tags, oldTags)
 	}

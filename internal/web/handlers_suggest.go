@@ -87,7 +87,7 @@ func (s *Server) queryDistinctLabels(table, col, prefix string, limit int, logLa
 }
 
 // The ledger holds a handful of labels at any size; matching them here
-// spares a per-keystroke scan of image_tag_sources.
+// spares a per-keystroke scan of work_tag_sources.
 func (s *Server) queryTaggerLabels(prefix string, limit int, auto bool) []string {
 	svc := s.tagSvc()
 	if svc == nil {
@@ -135,11 +135,11 @@ func matchLabelPrefix(labels []string, prefix string, limit int) []string {
 }
 
 func (s *Server) querySourceLabels(prefix string, limit int) []string {
-	return s.queryDistinctLabels("image_sources", "site", prefix, limit, "source")
+	return s.queryDistinctLabels("file_sources", "site", prefix, limit, "source")
 }
 
 func (s *Server) queryCollectionLabels(prefix string, limit int) []string {
-	return s.queryDistinctLabels("image_collections", "name", prefix, limit, "collection")
+	return s.queryDistinctLabels("work_shelves", "name", prefix, limit, "collection")
 }
 
 // Prefix-only, unlike the name: filter, so it seeks the basename_lower
@@ -151,7 +151,7 @@ func (s *Server) queryNameBasenames(prefix string, limit int) []string {
 	}
 	low := db.ASCIILower(prefix)
 	return s.suggestLabels(d.Read, "name",
-		`SELECT DISTINCT basename_lower FROM files INDEXED BY idx_images_basename_lower_visible
+		`SELECT DISTINCT basename_lower FROM files INDEXED BY idx_files_basename_lower_visible
 		 WHERE is_missing = 0 AND basename_lower != ''
 		   AND basename_lower >= ? AND basename_lower < ?
 		 ORDER BY basename_lower LIMIT ?`,

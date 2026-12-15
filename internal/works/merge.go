@@ -238,38 +238,38 @@ func insertEdition(tx *sql.Tx, workID int64, se Edition, titleOverride, authorOv
 // usage counts are recalculated by the caller after the merge.
 func moveBookAttachments(tx *sql.Tx, target, source int64) error {
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_tags
+		`INSERT OR IGNORE INTO work_tags
 		 (file_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale)
 		 SELECT ?, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale
-		 FROM image_tags WHERE file_id = ?`, target, source); err != nil {
+		 FROM work_tags WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source, created_at)
-		 SELECT ?, tag_id, source, created_at FROM image_tag_sources WHERE file_id = ?`,
+		`INSERT OR IGNORE INTO work_tag_sources (file_id, tag_id, source, created_at)
+		 SELECT ?, tag_id, source, created_at FROM work_tag_sources WHERE file_id = ?`,
 		target, source); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM image_tags WHERE file_id = ?`, source); err != nil {
+	if _, err := tx.Exec(`DELETE FROM work_tags WHERE file_id = ?`, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_collections (file_id, name, position)
-		 SELECT ?, name, position FROM image_collections WHERE file_id = ?`, target, source); err != nil {
+		`INSERT OR IGNORE INTO work_shelves (file_id, name, position)
+		 SELECT ?, name, position FROM work_shelves WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM image_collections WHERE file_id = ?`, source); err != nil {
+	if _, err := tx.Exec(`DELETE FROM work_shelves WHERE file_id = ?`, source); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(
-		`INSERT OR IGNORE INTO collection_items (collection_id, file_id, position)
-		 SELECT collection_id, ?, position FROM collection_items WHERE file_id = ?`, target, source); err != nil {
+		`INSERT OR IGNORE INTO collection_works (collection_id, file_id, position)
+		 SELECT collection_id, ?, position FROM collection_works WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM collection_items WHERE file_id = ?`, source); err != nil {
+	if _, err := tx.Exec(`DELETE FROM collection_works WHERE file_id = ?`, source); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE book_reviews SET file_id = ? WHERE file_id = ?`, target, source); err != nil {
+	if _, err := tx.Exec(`UPDATE work_reviews SET file_id = ? WHERE file_id = ?`, target, source); err != nil {
 		return err
 	}
 	return nil

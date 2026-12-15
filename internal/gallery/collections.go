@@ -19,7 +19,7 @@ const membershipOrder = `position IS NULL, position, name`
 func CollectionsForImage(database *db.DB, fileID int64) ([]models.Collection, error) {
 	return db.QueryAll(database.Read, db.ScanRow(func(c *models.Collection) []any {
 		return []any{&c.Name, &c.Order}
-	}), `SELECT name, position FROM image_collections WHERE file_id = ?
+	}), `SELECT name, position FROM work_shelves WHERE file_id = ?
 		 ORDER BY `+membershipOrder, fileID)
 }
 
@@ -36,7 +36,7 @@ func AddCollectionMembership(database *db.DB, fileID int64, name string, order *
 
 func ExistingLabelTx(tx *sql.Tx, name string) (string, error) {
 	var existing sql.NullString
-	if err := tx.QueryRow(`SELECT MIN(name) FROM image_collections WHERE name = ?`, name).Scan(&existing); err != nil {
+	if err := tx.QueryRow(`SELECT MIN(name) FROM work_shelves WHERE name = ?`, name).Scan(&existing); err != nil {
 		return "", err
 	}
 	if existing.Valid {
@@ -54,7 +54,7 @@ func addMembershipTx(tx *sql.Tx, fileID int64, name string, order *int) (string,
 		return "", err
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO image_collections (file_id, name, position) VALUES (?, ?, ?)
+		`INSERT INTO work_shelves (file_id, name, position) VALUES (?, ?, ?)
 		 ON CONFLICT(file_id, name) DO UPDATE SET position = excluded.position`,
 		fileID, name, order); err != nil {
 		return "", err
@@ -81,7 +81,7 @@ func RemoveCollectionMembership(database *db.DB, fileID int64, name string) erro
 }
 
 func removeMembershipTx(tx *sql.Tx, fileID int64, name string) error {
-	if _, err := tx.Exec(`DELETE FROM image_collections WHERE file_id = ? AND name = ?`,
+	if _, err := tx.Exec(`DELETE FROM work_shelves WHERE file_id = ? AND name = ?`,
 		fileID, name); err != nil {
 		return err
 	}
@@ -131,7 +131,7 @@ func SetHomeCollection(database *db.DB, fileID int64, name string, order *int) e
 		if relabel && name != "" {
 			var x int
 			switch err := tx.QueryRow(
-				`SELECT 1 FROM image_collections WHERE file_id = ? AND name = ?`, fileID, name).Scan(&x); {
+				`SELECT 1 FROM work_shelves WHERE file_id = ? AND name = ?`, fileID, name).Scan(&x); {
 			case err == nil:
 				relabel = false
 			case !errors.Is(err, sql.ErrNoRows):
@@ -139,7 +139,7 @@ func SetHomeCollection(database *db.DB, fileID int64, name string, order *int) e
 			}
 		}
 		if relabel {
-			if _, err := tx.Exec(`DELETE FROM image_collections WHERE file_id = ? AND name = ?`,
+			if _, err := tx.Exec(`DELETE FROM work_shelves WHERE file_id = ? AND name = ?`,
 				fileID, oldHome); err != nil {
 				return err
 			}
@@ -148,7 +148,7 @@ func SetHomeCollection(database *db.DB, fileID int64, name string, order *int) e
 			return rebindHomeTx(tx, fileID, oldHome)
 		}
 		if _, err := tx.Exec(
-			`INSERT INTO image_collections (file_id, name, position) VALUES (?, ?, ?)
+			`INSERT INTO work_shelves (file_id, name, position) VALUES (?, ?, ?)
 			 ON CONFLICT(file_id, name) DO UPDATE SET position = excluded.position`,
 			fileID, name, order); err != nil {
 			return err
@@ -182,7 +182,7 @@ func rebindHomeTx(tx *sql.Tx, fileID int64, changedName string) error {
 	var name sql.NullString
 	var pos sql.NullInt64
 	err = tx.QueryRow(
-		`SELECT name, position FROM image_collections WHERE file_id = ?
+		`SELECT name, position FROM work_shelves WHERE file_id = ?
 		 ORDER BY `+membershipOrder+` LIMIT 1`, fileID).Scan(&name, &pos)
 	if errors.Is(err, sql.ErrNoRows) {
 		_, e := tx.Exec(`UPDATE files SET series = '', series_order = NULL WHERE id = ?`, fileID)
@@ -237,7 +237,7 @@ func ListCollections(database *db.DB, nameFilter, sort string, limit, offset int
 		}
 		query = `SELECT s.name, SUM(CASE WHEN i.id IS NULL THEN 0 ELSE 1 END) cnt
 		 FROM shelves s
-		 LEFT JOIN image_collections c ON c.name = s.name
+		 LEFT JOIN work_shelves c ON c.name = s.name
 		 LEFT JOIN files i ON i.id = c.file_id AND i.is_missing = 0` + under + `
 		 WHERE 1 = 1` + where + `
 		 GROUP BY s.name ORDER BY ` + orderBy + ` LIMIT ? OFFSET ?`
@@ -279,7 +279,7 @@ func CreateShelf(database *db.DB, name string) error {
 
 func DeleteShelf(database *db.DB, name string) error {
 	return db.InWriteTx(database.Write, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`DELETE FROM image_collections WHERE name = ?`, name); err != nil {
+		if _, err := tx.Exec(`DELETE FROM work_shelves WHERE name = ?`, name); err != nil {
 			return err
 		}
 		_, err := tx.Exec(`DELETE FROM shelves WHERE name = ?`, name)
@@ -313,9 +313,9 @@ func CollectionSamples(database *db.DB, names []string, per int, ceiling RankCei
 	return out, nil
 }
 
-// CollectionMembers' ORDER BY matches idx_image_collections_reading, so
+// CollectionMembers' ORDER BY matches idx_work_shelves_reading, so
 // the LIMIT stops the scan early instead of sorting the whole label. The
-// member walks CROSS JOIN so stats can't start them at idx_images_missing.
+// member walks CROSS JOIN so stats can't start them at idx_files_missing.
 func CollectionMembers(database *db.DB, name string, ceiling RankCeiling, limit, offset int) ([]CollectionSample, error) {
 	under, args := ceiling.and("i")
 	args = append([]any{name}, args...)
@@ -324,7 +324,7 @@ func CollectionMembers(database *db.DB, name string, ceiling RankCeiling, limit,
 		return []any{&sample.ID, &sample.Order, &sample.Filename}
 	}),
 		`SELECT c.file_id, c.position, basename(i.canonical_path)
-		 FROM image_collections c CROSS JOIN files i ON i.id = c.file_id
+		 FROM work_shelves c CROSS JOIN files i ON i.id = c.file_id
 		 WHERE c.name = ? AND i.is_missing = 0`+under+`
 		 ORDER BY c.position IS NULL, c.position, c.file_id LIMIT ? OFFSET ?`, args...)
 }
@@ -361,7 +361,7 @@ const readingKey = `(c.position IS NULL, COALESCE(c.position, 0), c.file_id)`
 
 func collectionNav(database *db.DB, fileID int64, m models.Collection, ceiling RankCeiling, size int) (CollectionNav, error) {
 	under, underArgs := ceiling.and("i")
-	from := ` FROM image_collections c CROSS JOIN files i ON i.id = c.file_id
+	from := ` FROM work_shelves c CROSS JOIN files i ON i.id = c.file_id
 		 WHERE c.name = ? AND (c.file_id = ? OR (i.is_missing = 0` + under + `))`
 	fromArgs := append([]any{m.Name, fileID}, underArgs...)
 	selfNull, selfPos := 1, 0
@@ -410,10 +410,10 @@ func collectionNav(database *db.DB, fileID int64, m models.Collection, ceiling R
 // one chunk the writes are split, so a large reorder is not atomic.
 func ReorderCollection(database *db.DB, name string, ids []int64) error {
 	const chunkSize = 500
-	const clearAll = `UPDATE image_collections SET position = NULL WHERE name = ?`
-	const setPos = `UPDATE image_collections SET position = ? WHERE file_id = ? AND name = ?`
+	const clearAll = `UPDATE work_shelves SET position = NULL WHERE name = ?`
+	const setPos = `UPDATE work_shelves SET position = ? WHERE file_id = ? AND name = ?`
 	const resync = `UPDATE files SET series_order =
-		   (SELECT position FROM image_collections WHERE file_id = files.id AND name = ?)
+		   (SELECT position FROM work_shelves WHERE file_id = files.id AND name = ?)
 		 WHERE series = ? COLLATE NOCASE`
 
 	if len(ids) <= chunkSize {
@@ -464,7 +464,7 @@ func SortCollectionByFilename(database *db.DB, name string) error {
 	members, err := db.QueryAll(database.Read, db.ScanRow(func(m *member) []any {
 		return []any{&m.id, &m.filename}
 	}), `SELECT c.file_id, basename(i.canonical_path)
-		 FROM image_collections c CROSS JOIN files i ON i.id = c.file_id
+		 FROM work_shelves c CROSS JOIN files i ON i.id = c.file_id
 		 WHERE c.name = ?
 		 ORDER BY c.file_id`, name)
 	if err != nil {
@@ -496,7 +496,7 @@ func CollectionCeilingHidden(database *db.DB, name string, ceiling RankCeiling) 
 	under, underArgs := ceiling.and("i")
 	var filtered int
 	if err := database.Read.QueryRow(
-		`SELECT COUNT(*) FROM image_collections c
+		`SELECT COUNT(*) FROM work_shelves c
 		 WHERE c.name = ? AND EXISTS (SELECT 1 FROM files i WHERE i.id = c.file_id AND i.is_missing = 0`+under+`)`,
 		append([]any{name}, underArgs...)...).Scan(&filtered); err != nil {
 		return 0, err
@@ -516,7 +516,7 @@ func CollectionHiddenOrderedIDs(database *db.DB, name string, ceiling RankCeilin
 		overCeiling, args = " OR i.rating_rank > ?", append(args, ceiling.Rank)
 	}
 	return db.QueryIDs(database.Read,
-		`SELECT c.file_id FROM image_collections c CROSS JOIN files i ON i.id = c.file_id
+		`SELECT c.file_id FROM work_shelves c CROSS JOIN files i ON i.id = c.file_id
 		 WHERE c.name = ? AND c.position IS NOT NULL AND (i.is_missing = 1`+overCeiling+`)
 		 ORDER BY c.position, c.file_id`, args...)
 }
@@ -525,7 +525,7 @@ func CollectionHiddenOrderedIDs(database *db.DB, name string, ceiling RankCeilin
 // reaches the whole collection.
 func CollectionMemberIDs(database *db.DB, name string) ([]int64, error) {
 	return db.QueryIDs(database.Read,
-		`SELECT file_id FROM image_collections WHERE name = ? COLLATE NOCASE`, name)
+		`SELECT file_id FROM work_shelves WHERE name = ? COLLATE NOCASE`, name)
 }
 
 func AddCollectionToImages(database *db.DB, ids []int64, name string) error {
@@ -540,7 +540,7 @@ func AddCollectionToImages(database *db.DB, ids []int64, name string) error {
 		}
 		labelArgs := append([]any{name}, args...)
 		if _, err := tx.Exec(
-			`INSERT INTO image_collections (file_id, name, position)
+			`INSERT INTO work_shelves (file_id, name, position)
 			 SELECT id, ?, NULL FROM files WHERE id IN (`+placeholders+`)
 			 ON CONFLICT(file_id, name) DO NOTHING`,
 			labelArgs...,
@@ -561,16 +561,16 @@ func RemoveCollectionFromImages(database *db.DB, ids []int64, name string) error
 	labelArgs := append([]any{name}, args...)
 	return db.InWriteTx(database.Write, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(
-			`DELETE FROM image_collections WHERE name = ? AND file_id IN (`+placeholders+`)`,
+			`DELETE FROM work_shelves WHERE name = ? AND file_id IN (`+placeholders+`)`,
 			labelArgs...,
 		); err != nil {
 			return err
 		}
 		_, err := tx.Exec(
 			`UPDATE files SET
-			   series = COALESCE((SELECT name FROM image_collections c WHERE c.file_id = files.id
+			   series = COALESCE((SELECT name FROM work_shelves c WHERE c.file_id = files.id
 			                      ORDER BY `+membershipOrder+` LIMIT 1), ''),
-			   series_order = (SELECT position FROM image_collections c WHERE c.file_id = files.id
+			   series_order = (SELECT position FROM work_shelves c WHERE c.file_id = files.id
 			                   ORDER BY `+membershipOrder+` LIMIT 1)
 			 WHERE series = ? COLLATE NOCASE AND id IN (`+placeholders+`)`,
 			labelArgs...,
@@ -587,16 +587,16 @@ func RenameCollectionForImages(database *db.DB, ids []int64, oldName, newName st
 	return db.InWriteTx(database.Write, func(tx *sql.Tx) error {
 		if merging {
 			if _, err := tx.Exec(
-				`DELETE FROM image_collections
+				`DELETE FROM work_shelves
 				 WHERE name = ? AND file_id IN (`+placeholders+`)
-				   AND file_id IN (SELECT file_id FROM image_collections WHERE name = ?)`,
+				   AND file_id IN (SELECT file_id FROM work_shelves WHERE name = ?)`,
 				append(append([]any{oldName}, args...), newName)...,
 			); err != nil {
 				return err
 			}
 		}
 		if _, err := tx.Exec(
-			`UPDATE image_collections SET name = ?, position = position + ?
+			`UPDATE work_shelves SET name = ?, position = position + ?
 			 WHERE name = ? AND file_id IN (`+placeholders+`)`,
 			append([]any{newName, posOffset, oldName}, args...)...,
 		); err != nil {
@@ -610,7 +610,7 @@ func RenameCollectionForImages(database *db.DB, ids []int64, oldName, newName st
 		}
 		_, err := tx.Exec(
 			`UPDATE files SET series_order =
-			   (SELECT position FROM image_collections WHERE file_id = files.id AND name = ?)
+			   (SELECT position FROM work_shelves WHERE file_id = files.id AND name = ?)
 			 WHERE series = ? COLLATE NOCASE AND id IN (`+placeholders+`)`,
 			append([]any{newName, newName}, args...)...,
 		)

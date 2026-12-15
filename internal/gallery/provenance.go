@@ -119,7 +119,7 @@ func MergeSource(database *db.DB, tagSvc *tags.Service, fileID int64, source, po
 		// post the merge is add-only.
 		var origins int
 		if err := database.Read.QueryRow(
-			`SELECT COUNT(*) FROM image_sources WHERE file_id = ? AND site = ?`, fileID, source,
+			`SELECT COUNT(*) FROM file_sources WHERE file_id = ? AND site = ?`, fileID, source,
 		).Scan(&origins); err != nil {
 			return sum, warnings, err
 		}

@@ -94,9 +94,9 @@ func fastCountCeiling(src Source, expr Expr) (int, bool) {
 	}
 	// Pinned: rating_rank has five values, which the sampled sqlite_stat1
 	// underestimates, and unpinned the planner counts through
-	// idx_images_missing, reading every visible row.
+	// idx_files_missing, reading every visible row.
 	return countRow(src,
-		`SELECT COUNT(*) FROM files INDEXED BY idx_images_rating_rank_visible
+		`SELECT COUNT(*) FROM files INDEXED BY idx_files_rating_rank_visible
 		 WHERE is_missing = 0 AND rating_rank <= ?`, rank,
 	)
 }
@@ -153,7 +153,7 @@ func HiddenByCeiling(ctx context.Context, src Source, text, level string) (int, 
 	return n, nil
 }
 
-// A lone literal drives from image_tags rather than walking every visible
+// A lone literal drives from work_tags rather than walking every visible
 // row with an EXISTS.
 func exactCountWhere(src Source, expr Expr) (string, []any) {
 	driverLegs, _ := pickAndDriverTag(src.DB, expr, true)
@@ -357,7 +357,7 @@ func fastCountLookup(src Source, e FilterExpr) (int, bool) {
 		return 0, false
 	}
 	recorded, ok := countRow(src,
-		`SELECT COUNT(*) FROM (SELECT DISTINCT file_id FROM image_lookups) l
+		`SELECT COUNT(*) FROM (SELECT DISTINCT file_id FROM file_lookups) l
 		 JOIN files i ON i.id = l.file_id AND i.is_missing = 0`,
 	)
 	if !ok {
@@ -439,7 +439,7 @@ func fastCountFolder(src Source, e FilterExpr) (int, bool) {
 		`SELECT (
 		     (SELECT COUNT(*) FROM files
 		        WHERE folder_path = ? COLLATE NOCASE AND is_missing = 0)
-		   + (SELECT COUNT(*) FROM files INDEXED BY idx_images_folder_nocase_visible
+		   + (SELECT COUNT(*) FROM files INDEXED BY idx_files_folder_nocase_visible
 		        WHERE folder_path >= ? COLLATE NOCASE
 		          AND folder_path < ? COLLATE NOCASE
 		          AND is_missing = 0)
@@ -506,7 +506,7 @@ func fastCountTagged(src Source, e FilterExpr) (int, bool) {
 	return max(visible-untagged, 0), true
 }
 
-// Ungated: idx_images_inbox_visible is exact at any size.
+// Ungated: idx_files_inbox_visible is exact at any size.
 func fastCountInbox(src Source, e FilterExpr) (int, bool) {
 	val, ok := searchkw.ParseBool(e.Val)
 	if !ok {

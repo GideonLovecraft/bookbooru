@@ -19,16 +19,16 @@ type TagSource struct {
 func recordTagSourceTx(tx *sql.Tx, fileID, tagID int64, source string) error {
 	source = cmp.Or(source, "user")
 	_, err := tx.Exec(
-		`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source) VALUES (?, ?, ?)`,
+		`INSERT OR IGNORE INTO work_tag_sources (file_id, tag_id, source) VALUES (?, ?, ?)`,
 		fileID, tagID, source,
 	)
 	return err
 }
 
-// DISTINCT skip-scans idx_image_tag_sources_source, so this is cheap at
+// DISTINCT skip-scans idx_work_tag_sources_source, so this is cheap at
 // any size.
 func (s *Service) UsedByLabels() ([]string, error) {
-	return db.QueryStrings(s.db.Read, `SELECT DISTINCT source FROM image_tag_sources ORDER BY source`)
+	return db.QueryStrings(s.db.Read, `SELECT DISTINCT source FROM work_tag_sources ORDER BY source`)
 }
 
 // One EXISTS per (tag, label): grouping the ledger would walk every row
@@ -50,7 +50,7 @@ func (s *Service) UsedByForTags(tagIDs []int64, labels []string) (map[int64][]st
 			 SELECT t.id, src.label
 			 FROM tags t, src
 			 WHERE t.id IN (`+placeholders+`)
-			   AND EXISTS (SELECT 1 FROM image_tag_sources s WHERE s.source = src.label AND s.tag_id = t.id)
+			   AND EXISTS (SELECT 1 FROM work_tag_sources s WHERE s.source = src.label AND s.tag_id = t.id)
 			 ORDER BY t.id, src.label`,
 			append(append([]any{}, labelArgs...), args...)...,
 		)
@@ -76,7 +76,7 @@ func (s *Service) UsedByForTags(tagIDs []int64, labels []string) (map[int64][]st
 
 func (s *Service) TagSourcesForImage(fileID int64) (map[int64][]TagSource, error) {
 	rows, err := s.db.Read.Query(
-		`SELECT tag_id, source, created_at FROM image_tag_sources
+		`SELECT tag_id, source, created_at FROM work_tag_sources
 		 WHERE file_id = ? ORDER BY tag_id, created_at, source`, fileID,
 	)
 	if err != nil {

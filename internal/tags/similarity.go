@@ -65,7 +65,7 @@ func LoadSimilaritySeed(database *db.DB, fileID int64, visibleCount int) (Simila
 	}
 	rows, err := database.Read.Query(
 		`SELECT it.tag_id, t.usage_count, tc.name, it.is_implied
-		   FROM image_tags it
+		   FROM work_tags it
 		   JOIN tags t ON t.id = it.tag_id
 		   JOIN tag_categories tc ON tc.id = t.category_id
 		  WHERE it.file_id = ? AND tc.name != 'meta'
@@ -108,7 +108,7 @@ func LoadSimilarityCorpus(database *db.DB, minTagCount, visibleCount int) ([]Sim
 	if visible <= 0 {
 		return nil, nil
 	}
-	// Weights and eligibility are read once; image_tags streams in key
+	// Weights and eligibility are read once; work_tags streams in key
 	// order rather than repeating the same lookups per row.
 	weights, countedRows, err := loadTagWeights(database, visible)
 	if err != nil {
@@ -119,7 +119,7 @@ func LoadSimilarityCorpus(database *db.DB, minTagCount, visibleCount int) ([]Sim
 		return nil, err
 	}
 	rows, err := database.Read.Query(
-		`SELECT file_id, tag_id, is_implied FROM image_tags ORDER BY file_id, tag_id`)
+		`SELECT file_id, tag_id, is_implied FROM work_tags ORDER BY file_id, tag_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +235,7 @@ func LoadOverlapSeed(database *db.DB, fileID int64, visibleCount int) (OverlapSe
 	}
 	ids, err := db.QueryIDs(database.Read,
 		`SELECT it.tag_id
-		   FROM image_tags it
+		   FROM work_tags it
 		   JOIN tags t ON t.id = it.tag_id
 		   JOIN tag_categories tc ON tc.id = t.category_id
 		  WHERE it.file_id = ? AND tc.name != 'meta' AND t.usage_count <= ?
@@ -259,7 +259,7 @@ func OverlapScore(shared, seedTags, candidateTags int) float64 {
 // A candidate's tags must be counted with the filter and cap the seed was
 // loaded with.
 func countedJoin(alias string) string {
-	return " FROM image_tags " + alias +
+	return " FROM work_tags " + alias +
 		" JOIN tags t ON t.id = " + alias + ".tag_id" +
 		" JOIN tag_categories tc ON tc.id = t.category_id" +
 		" WHERE tc.name != 'meta' AND t.usage_count <= ?"
@@ -276,7 +276,7 @@ func (s OverlapSeed) MinShared(score float64) int {
 	return len(s.TagIDs) + 1
 }
 
-// alias must differ from any enclosing image_tags alias.
+// alias must differ from any enclosing work_tags alias.
 func (s OverlapSeed) ScoreExpr(imageCol, alias string) (string, []any) {
 	placeholders, args := db.InPlaceholders(s.TagIDs)
 	expr := "(SELECT 2.0 * sum(CASE WHEN " + alias + ".tag_id IN (" + placeholders + ") THEN 1 ELSE 0 END)" +
@@ -353,7 +353,7 @@ func SharedTags(database *db.DB, a, b int64, limit, visibleCount int) ([]SharedT
 		}, nil
 	},
 		`SELECT it.tag_id, t.name, COALESCE(tc.name, ''), COALESCE(tc.color, '')
-		   FROM image_tags it
+		   FROM work_tags it
 		   JOIN tags t ON t.id = it.tag_id
 		   LEFT JOIN tag_categories tc ON tc.id = t.category_id
 		  WHERE it.file_id = ? AND it.tag_id IN (`+placeholders+`)`,

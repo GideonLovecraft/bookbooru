@@ -102,7 +102,7 @@ func FileIDsBySourceURL(database *db.DB, urls []string) map[string]int64 {
 	}
 	hits, err := db.QueryAll(database.Read, db.ScanRow(func(h *hit) []any {
 		return []any{&h.url, &h.id}
-	}), `SELECT url, MIN(file_id) FROM image_sources WHERE url IN (`+placeholders+`) GROUP BY url`, args...)
+	}), `SELECT url, MIN(file_id) FROM file_sources WHERE url IN (`+placeholders+`) GROUP BY url`, args...)
 	if err != nil {
 		return out
 	}

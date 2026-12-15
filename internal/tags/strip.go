@@ -76,32 +76,32 @@ func stripChunkTx(tx *sql.Tx, chunk []int64, pred string, extra []any) (removed,
 	var demotedRows [][2]int64
 	if pred != "" {
 		demotedRows, err = db.QueryAll(tx, db.ScanRow(func(r *[2]int64) []any { return []any{&r[0], &r[1]} }),
-			`UPDATE image_tags SET is_implied = 1, confidence = NULL, tagger_name = NULL, stale = 0
+			`UPDATE work_tags SET is_implied = 1, confidence = NULL, tagger_name = NULL, stale = 0
 			 WHERE file_id IN (`+in+`)`+pred+` AND is_implied = 0 AND `+parentOnImage+`
 			 RETURNING file_id, tag_id`, args...)
 		if err != nil {
 			return 0, 0, 0, fmt.Errorf("demote implied: %w", err)
 		}
 		for _, r := range demotedRows {
-			if _, err := tx.Exec(`DELETE FROM image_tag_sources WHERE file_id = ? AND tag_id = ?`, r[0], r[1]); err != nil {
+			if _, err := tx.Exec(`DELETE FROM work_tag_sources WHERE file_id = ? AND tag_id = ?`, r[0], r[1]); err != nil {
 				return 0, 0, 0, fmt.Errorf("drop tag sources: %w", err)
 			}
 		}
 	}
-	if err := tx.QueryRow(`SELECT COUNT(DISTINCT file_id) FROM image_tags WHERE file_id IN (`+in+`)`+pred, args...).Scan(&touched); err != nil {
+	if err := tx.QueryRow(`SELECT COUNT(DISTINCT file_id) FROM work_tags WHERE file_id IN (`+in+`)`+pred, args...).Scan(&touched); err != nil {
 		return 0, 0, 0, fmt.Errorf("count images: %w", err)
 	}
 	if _, err := tx.Exec(`UPDATE tags SET usage_count = MAX(0, usage_count - d.n)
-		FROM (SELECT tag_id, COUNT(*) AS n FROM image_tags
+		FROM (SELECT tag_id, COUNT(*) AS n FROM work_tags
 		      WHERE file_id IN (`+in+`)`+pred+`
-		        AND EXISTS (SELECT 1 FROM files i WHERE i.id = image_tags.file_id AND i.is_missing = 0)
+		        AND EXISTS (SELECT 1 FROM files i WHERE i.id = work_tags.file_id AND i.is_missing = 0)
 		      GROUP BY tag_id) d
 		WHERE tags.id = d.tag_id`, args...); err != nil {
 		return 0, 0, 0, fmt.Errorf("drop usage: %w", err)
 	}
-	res, err := tx.Exec(`DELETE FROM image_tags WHERE file_id IN (`+in+`)`+pred, args...)
+	res, err := tx.Exec(`DELETE FROM work_tags WHERE file_id IN (`+in+`)`+pred, args...)
 	if err != nil {
-		return 0, 0, 0, fmt.Errorf("strip image_tags: %w", err)
+		return 0, 0, 0, fmt.Errorf("strip work_tags: %w", err)
 	}
 	deleted, _ := res.RowsAffected()
 	orphans, err := pruneOrphanedImpliedTx(tx, chunk, nil)
@@ -111,7 +111,7 @@ func stripChunkTx(tx *sql.Tx, chunk []int64, pred string, extra []any) (removed,
 	// A demoted row whose parent the strip also took went with the sweep.
 	for _, r := range demotedRows {
 		var kept bool
-		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM image_tags WHERE file_id = ? AND tag_id = ?)`, r[0], r[1]).Scan(&kept); err != nil {
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM work_tags WHERE file_id = ? AND tag_id = ?)`, r[0], r[1]).Scan(&kept); err != nil {
 			return 0, 0, 0, err
 		}
 		if kept {

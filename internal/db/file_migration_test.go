@@ -72,13 +72,12 @@ func TestBootstrapMigratesImageVocabulary(t *testing.T) {
 	} {
 		exec(stmt)
 	}
-
 	if err := Bootstrap(database); err != nil {
 		t.Fatalf("bootstrap legacy library: %v", err)
 	}
 
-	// The old physical names are gone and every image_id column was renamed.
-	for _, table := range []string{"images", "image_paths"} {
+	// The old physical names are gone and every file_id column was renamed.
+	for _, table := range []string{"images", "image_paths", "image_tags", "image_collections"} {
 		var n int
 		if err := database.Read.QueryRow(
 			`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table,
@@ -103,7 +102,7 @@ func TestBootstrapMigratesImageVocabulary(t *testing.T) {
 			t.Errorf("table %q still has an image_id column", table)
 		}
 	}
-	for _, table := range []string{"file_paths", "image_tags", "book_metadata", "comfyui_terms"} {
+	for _, table := range []string{"file_paths", "work_tags", "book_metadata", "comfyui_terms"} {
 		cols, err := QueryStrings(database.Read, `SELECT name FROM pragma_table_info(?) WHERE name = 'file_id'`, table)
 		if err != nil {
 			t.Fatal(err)
@@ -132,7 +131,7 @@ func TestBootstrapMigratesImageVocabulary(t *testing.T) {
 	var aliasID int64
 	if err := database.Read.QueryRow(
 		`SELECT fp.file_id FROM file_paths fp
-		 WHERE fp.id IN (SELECT rowid FROM image_basename_alias_fts WHERE image_basename_alias_fts MATCH 'legacyalias')`,
+		 WHERE fp.id IN (SELECT rowid FROM file_basename_alias_fts WHERE file_basename_alias_fts MATCH 'legacyalias')`,
 	).Scan(&aliasID); err != nil {
 		t.Fatalf("legacy alias FTS lookup: %v", err)
 	}
@@ -210,7 +209,7 @@ func TestBootstrapMigratesImageVocabulary(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := database.Write.Exec(
-		`INSERT INTO image_tags (file_id, tag_id, tagger_name) VALUES (?, 11, 'user')`, newID,
+		`INSERT INTO work_tags (file_id, tag_id, tagger_name) VALUES (?, 11, 'user')`, newID,
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +228,7 @@ func TestBootstrapMigratesImageVocabulary(t *testing.T) {
 	var newAliasID int64
 	if err := database.Read.QueryRow(
 		`SELECT fp.file_id FROM file_paths fp
-		 WHERE fp.id IN (SELECT rowid FROM image_basename_alias_fts WHERE image_basename_alias_fts MATCH 'newalias')`,
+		 WHERE fp.id IN (SELECT rowid FROM file_basename_alias_fts WHERE file_basename_alias_fts MATCH 'newalias')`,
 	).Scan(&newAliasID); err != nil {
 		t.Fatalf("new alias FTS lookup: %v", err)
 	}
@@ -238,7 +237,7 @@ func TestBootstrapMigratesImageVocabulary(t *testing.T) {
 	}
 	var canonicalID int64
 	if err := database.Read.QueryRow(
-		`SELECT rowid FROM image_basename_canonical_fts WHERE image_basename_canonical_fts MATCH 'newbook'`,
+		`SELECT rowid FROM file_basename_canonical_fts WHERE file_basename_canonical_fts MATCH 'newbook'`,
 	).Scan(&canonicalID); err != nil {
 		t.Fatalf("canonical FTS lookup: %v", err)
 	}

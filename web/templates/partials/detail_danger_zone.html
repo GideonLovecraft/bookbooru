@@ -1,7 +1,7 @@
 {{define "partials/detail_danger_zone.html"}}
 <div id="detail-danger-zone"{{if .OOB}} hx-swap-oob="true"{{end}}>
   <div class="danger-zone">
-    {{if .ImageTags}}
+    {{if .WorkTags}}
     <button type="button" id="remove-tags-btn" class="btn-warning" onclick="openRemoveTagsDialog()">Remove tags...</button>
     {{end}}
     {{if .CanTransfer}}
@@ -18,24 +18,24 @@
             data-confirm-ok="Delete">Delete image</button>
   </div>
 
-  {{if .ImageTags}}
+  {{if .WorkTags}}
   <dialog id="remove-tags-dialog" data-image-id="{{.FileID}}">
     <p class="dlg-title">Remove tags from this image{{template "webui/dialog_x"}}</p>
     <form id="remove-tags-form" onsubmit="event.preventDefault(); confirmRemoveTags();">
       <div class="field">
-        {{if .ImageSources}}
+        {{if .FileSources}}
         <label><input type="radio" name="mode" value="source"> Tags from one source</label>
         <div class="field" style="margin: 4px 0 8px 22px">
           <select id="remove-tags-source" class="upload-wide-input">
-            {{range .ImageSources}}<option value="{{.}}">{{.}}</option>{{end}}
+            {{range .FileSources}}<option value="{{.}}">{{.}}</option>{{end}}
           </select>
         </div>
         {{end}}
-        {{if .ImageTaggers}}
+        {{if .WorkTaggers}}
         <label><input type="radio" name="mode" value="tagger"> Tags from one auto-tagger</label>
         <div class="field" style="margin: 4px 0 8px 22px">
           <select id="remove-tags-tagger" class="upload-wide-input">
-            {{range .ImageTaggers}}<option value="{{.}}">{{.}}</option>{{end}}
+            {{range .WorkTaggers}}<option value="{{.}}">{{.}}</option>{{end}}
           </select>
         </div>
         {{end}}

@@ -14415,18 +14415,18 @@ var init_transformers_web = __esm({
               constant_values = 0
             } = {}) {
               const [imageHeight, imageWidth, imageChannels] = imgDims;
-              let paddedImageWidth, paddedImageHeight;
+              let paddedFileWidth, paddedFileHeight;
               if (typeof padSize === "number") {
-                paddedImageWidth = padSize;
-                paddedImageHeight = padSize;
+                paddedFileWidth = padSize;
+                paddedFileHeight = padSize;
               } else if (padSize === "square") {
-                paddedImageWidth = paddedImageHeight = Math.max(imageHeight, imageWidth);
+                paddedFileWidth = paddedFileHeight = Math.max(imageHeight, imageWidth);
               } else {
-                paddedImageWidth = padSize.width;
-                paddedImageHeight = padSize.height;
+                paddedFileWidth = padSize.width;
+                paddedFileHeight = padSize.height;
               }
-              if (paddedImageWidth !== imageWidth || paddedImageHeight !== imageHeight) {
-                const paddedPixelData = new Float32Array(paddedImageWidth * paddedImageHeight * imageChannels);
+              if (paddedFileWidth !== imageWidth || paddedFileHeight !== imageHeight) {
+                const paddedPixelData = new Float32Array(paddedFileWidth * paddedFileHeight * imageChannels);
                 if (Array.isArray(constant_values)) {
                   for (let i3 = 0; i3 < paddedPixelData.length; ++i3) {
                     paddedPixelData[i3] = constant_values[i3 % imageChannels];
@@ -14434,9 +14434,9 @@ var init_transformers_web = __esm({
                 } else if (constant_values !== 0) {
                   paddedPixelData.fill(constant_values);
                 }
-                const [left, top] = center ? [Math.floor((paddedImageWidth - imageWidth) / 2), Math.floor((paddedImageHeight - imageHeight) / 2)] : [0, 0];
+                const [left, top] = center ? [Math.floor((paddedFileWidth - imageWidth) / 2), Math.floor((paddedFileHeight - imageHeight) / 2)] : [0, 0];
                 for (let i3 = 0; i3 < imageHeight; ++i3) {
-                  const a2 = (i3 + top) * paddedImageWidth;
+                  const a2 = (i3 + top) * paddedFileWidth;
                   const b3 = i3 * imageWidth;
                   for (let j2 = 0; j2 < imageWidth; ++j2) {
                     const c3 = (a2 + j2 + left) * imageChannels;
@@ -14452,10 +14452,10 @@ var init_transformers_web = __esm({
                   }
                   const h1 = imageHeight - 1;
                   const w1 = imageWidth - 1;
-                  for (let i3 = 0; i3 < paddedImageHeight; ++i3) {
-                    const a2 = i3 * paddedImageWidth;
+                  for (let i3 = 0; i3 < paddedFileHeight; ++i3) {
+                    const a2 = i3 * paddedFileWidth;
                     const b3 = (0, _utils_core_js__WEBPACK_IMPORTED_MODULE_4__.calculateReflectOffset)(i3, h1) * imageWidth;
-                    for (let j2 = 0; j2 < paddedImageWidth; ++j2) {
+                    for (let j2 = 0; j2 < paddedFileWidth; ++j2) {
                       if (i3 < imageHeight && j2 < imageWidth) continue;
                       const c3 = (a2 + j2) * imageChannels;
                       const d3 = (b3 + (0, _utils_core_js__WEBPACK_IMPORTED_MODULE_4__.calculateReflectOffset)(j2, w1)) * imageChannels;
@@ -14466,7 +14466,7 @@ var init_transformers_web = __esm({
                   }
                 }
                 pixelData = paddedPixelData;
-                imgDims = [paddedImageHeight, paddedImageWidth, imageChannels];
+                imgDims = [paddedFileHeight, paddedFileWidth, imageChannels];
               }
               return [pixelData, imgDims];
             }
@@ -24496,7 +24496,7 @@ var init_transformers_web = __esm({
               } else {
                 const session = this.sessions["gen_img_embeds"];
                 const prep_inputs = (0, _utils_core_js__WEBPACK_IMPORTED_MODULE_4__.pick)({
-                  image_ids: model_inputs.input_ids
+                  file_ids: model_inputs.input_ids
                 }, session.inputNames);
                 output_1 = await sessionRun(session, prep_inputs);
               }
@@ -28082,7 +28082,7 @@ ${fake_token_around_image}${global_img_token}` + image_token.repeat(image_seq_le
             static uses_processor_config = true;
             constructor(config, components, chat_template) {
               super(config, components, chat_template);
-              this.image_tag = this.config.image_tag;
+              this.work_tag = this.config.work_tag;
               this.image_start_tag = this.config.image_start_tag;
               this.image_end_tag = this.config.image_end_tag;
               this.num_image_tokens = this.config.num_image_tokens;
@@ -28126,18 +28126,18 @@ ${fake_token_around_image}${global_img_token}` + image_token.repeat(image_seq_le
               const encode = (text) => tokenizer.encode(text, { add_special_tokens: false });
               const parts = (
                 /** @type {string} */
-                result.split(this.image_tag)
+                result.split(this.work_tag)
               );
               const num_images = parts.length - 1;
               if (images.length !== num_images) {
-                throw new Error(`Number of images provided (${images.length}) does not match number of "${this.image_tag}" image tags (${num_images})`);
+                throw new Error(`Number of images provided (${images.length}) does not match number of "${this.work_tag}" image tags (${num_images})`);
               }
               const [
                 image_placeholder_tag_id,
                 image_start_tag_id,
                 image_end_tag_id
               ] = tokenizer.model.convert_tokens_to_ids([
-                this.image_tag,
+                this.work_tag,
                 this.image_start_tag,
                 this.image_end_tag
               ]);

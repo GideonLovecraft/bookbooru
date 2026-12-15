@@ -103,7 +103,7 @@ func ApplyReplacedFile(h Handle, fileID int64, stagedPath, newSHA, newMD5, newTy
 			rw := float64(*newW) / float64(*oldW)
 			rh := float64(*newH) / float64(*oldH)
 			if _, err := tx.Exec(
-				`UPDATE image_annotations SET
+				`UPDATE file_annotations SET
 				   x = CAST(ROUND(x * ?) AS INTEGER), w = CAST(ROUND(w * ?) AS INTEGER),
 				   y = CAST(ROUND(y * ?) AS INTEGER), h = CAST(ROUND(h * ?) AS INTEGER)
 				 WHERE file_id = ?`, rw, rw, rh, rh, fileID,
@@ -216,7 +216,7 @@ func rewroteBytesTx(tx *sql.Tx, fileID int64, newBytes bool, sd *models.SDMetada
 		if _, err := tx.Exec(`DELETE FROM file_paths WHERE file_id = ? AND is_canonical = 0`, fileID); err != nil {
 			return fmt.Errorf("drop stale aliases: %w", err)
 		}
-		if _, err := tx.Exec(`DELETE FROM image_tagger_runs WHERE file_id = ?`, fileID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM file_tagger_runs WHERE file_id = ?`, fileID); err != nil {
 			return fmt.Errorf("forget tagger runs: %w", err)
 		}
 	}

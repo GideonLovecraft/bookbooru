@@ -3128,16 +3128,16 @@ document.body.addEventListener('htmx:afterSettle', function(e) {
       window.htmx.ajax('GET', '/internal/footer-counts', {target: '#footer', swap: 'none'});
     }
 
-    var imageTags = document.getElementById('image-tags');
-    if (imageTags) {
-      var imageId = imageTags.dataset.imageId;
+    var workTags = document.getElementById('image-tags');
+    if (workTags) {
+      var imageId = workTags.dataset.imageId;
       if (imageId && window.htmx) {
         // Every tag edit and view switch replaces #image-tags; a list read
         // before one of them must not undo it on screen.
-        imageTags.addEventListener('htmx:beforeSwap', function(e) {
-          if (!imageTags.isConnected) e.detail.shouldSwap = false;
+        workTags.addEventListener('htmx:beforeSwap', function(e) {
+          if (!workTags.isConnected) e.detail.shouldSwap = false;
         });
-        window.htmx.ajax('GET', '/images/' + imageId + '/tags', {source: imageTags, target: '#image-tags', swap: 'outerHTML'});
+        window.htmx.ajax('GET', '/images/' + imageId + '/tags', {source: workTags, target: '#image-tags', swap: 'outerHTML'});
       }
     }
   }

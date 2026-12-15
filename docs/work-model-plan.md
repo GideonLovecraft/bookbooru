@@ -701,3 +701,12 @@ Open questions for you before Phase 1:
 - URL only (no behavior change): work page at `/works/{id}` with old `/books/{fileID}` links
   redirecting, or do you want `/books/...` to remain the visible address? See the URL note in
   the answer; recommended `/works/{id}`.
+
+
+## 13. Implementation status (final pass)
+
+- Work/Edition/File model, merge/ungroup, Remove vs Delete, per-language progress, relation-stack removal, sidecar UID grouping, export/import and Add format / merge preview are live on the demo.
+- Physical vocabulary is file/work: `files`, `file_id`, `models.File`, `work_tags`, `work_shelves`, `work_reviews`, `collection_works`, `file_sources`, `file_annotations`, `file_lookups`, `file_tagger_runs`; JSON/export keys use the new names (export v17). `/api/v1/images*`, `/images*` routes remain compatibility aliases.
+- Tags/shelves/reviews are **work-level in behaviour** (they live on the work's primary file and merge/detach move them with the work) but are intentionally **not** re-keyed to `works.id`; the full work-ID tag service was reverted as over-engineered. `tag:` is not a search keyword; use bare `epub` / `general:epub` / `language:ru`.
+- OpenAPI reflects the current image-alias API and work/edition fields; relation endpoints removed.
+- No recoverable trash and no full-text index; reader/TTS/OCR untouched.

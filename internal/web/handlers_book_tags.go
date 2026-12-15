@@ -59,12 +59,12 @@ func (s *Server) syncWorkDerivedTags(workID int64) error {
 			languages[v] = v
 		}
 	}
-	_, imageTags, err := s.tagSvc().GetImageTags(pf.FileID)
+	_, workTags, err := s.tagSvc().GetWorkTags(pf.FileID)
 	if err != nil {
 		return err
 	}
 	var remove []int64
-	for _, t := range imageTags {
+	for _, t := range workTags {
 		if strings.EqualFold(t.Category, "general") {
 			for _, f := range bookFormatTags {
 				if strings.EqualFold(t.TagName, f) {

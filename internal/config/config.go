@@ -123,7 +123,7 @@ const (
 )
 
 const (
-	PluginVarFileID  = "{image_id}"
+	PluginVarFileID  = "{file_id}"
 	PluginVarGallery = "{gallery}"
 	PluginVarBackURL = "{back_url}"
 )

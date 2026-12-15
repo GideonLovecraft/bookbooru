@@ -40,7 +40,7 @@ type annotationEntry struct {
 }
 
 type sourcePanelView struct {
-	models.ImageSource
+	models.FileSource
 	Annotations       []annotationEntry
 	OriginalLines     []originalLine
 	CommentaryHTML    template.HTML
@@ -102,7 +102,7 @@ type detailData struct {
 	baseData
 	Image             models.File
 	Filename          string
-	ImageTags         []models.ImageTag
+	WorkTags         []models.WorkTag
 	SDMeta            *models.SDMetadata
 	ComfyMeta         *models.ComfyUIMetadata
 	ComfyNodes        []models.ComfyNode
@@ -114,7 +114,7 @@ type detailData struct {
 	ResumePage        int
 	MangaHint         string
 	Collections       []models.Collection
-	Sources           []models.ImageSource
+	Sources           []models.FileSource
 	Annotations       []annotationView
 	SourcePanels      []sourcePanelView
 	ManualAnnotations []annotationEntry
@@ -139,8 +139,8 @@ type detailData struct {
 	EnabledTaggers []tagger.TaggerStatus
 	TaggersPresent bool
 	TaggerReason   string
-	ImageTaggers   []string
-	ImageSources   []string
+	WorkTaggers   []string
+	FileSources   []string
 	HasUserTags    bool
 	HasStaleTags   bool
 	TagSidebar     tagSidebar
@@ -250,10 +250,10 @@ type bookPageData struct {
 	baseData
 	Image           models.File
 	Book            models.BookMetadata
-	Tags            []models.ImageTag
+	Tags            []models.WorkTag
 	Collections     []models.Collection
 	AllShelves      []string
-	Reviews         []models.BookReview
+	Reviews         []models.WorkReview
 	Bookmarks       []bookBookmark
 	SameAuthor      []relatedBook
 	SameSeries      []relatedBook
@@ -271,7 +271,7 @@ type bookPageData struct {
 	ReadLabel       string
 }
 
-func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.File, imageTags []models.ImageTag, collections []models.Collection, current ...*works.Work) {
+func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.File, workTags []models.WorkTag, collections []models.Collection, current ...*works.Work) {
 	book, err := gallery.LoadBookMeta(s.db().Read, img.ID)
 	if err != nil {
 		book = &models.BookMetadata{
@@ -319,10 +319,10 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		ReadFileID:      readFileID,
 		ReadProgress:    readProgress,
 		ReadLabel:       readLabel,
-		Tags:            imageTags,
+		Tags:            workTags,
 		Collections:     collections,
 		AllShelves:      shelfNames,
-		Reviews:         s.bookReviews(img.ID),
+		Reviews:         s.workReviews(img.ID),
 		Bookmarks:       s.bookBookmarks(img.ID),
 		SameAuthor:      s.relatedBooks("author", book.Author, img.ID),
 		SameSeries:      s.relatedBooks("series", book.Series, img.ID),
@@ -448,7 +448,7 @@ func (s *Server) relatedImagesHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // A source row's tagger_name is its source label, so auto=false lists sources.
-func distinctTaggerNames(tags []models.ImageTag, auto bool) []string {
+func distinctTaggerNames(tags []models.WorkTag, auto bool) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, t := range tags {

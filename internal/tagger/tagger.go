@@ -155,7 +155,7 @@ func RunOn(ctx context.Context, h gallery.Handle, cfg *config.Config, ids []int6
 			  AND tc.name NOT IN ('general', 'meta')
 			  AND NOT EXISTS (
 			      SELECT 1 FROM tags g
-			      JOIN image_tags it ON it.tag_id = g.id
+			      JOIN work_tags it ON it.tag_id = g.id
 			      WHERE g.name = t.name
 			        AND g.category_id = ?
 			        AND g.is_alias = 0

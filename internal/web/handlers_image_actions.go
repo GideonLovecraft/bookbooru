@@ -369,9 +369,9 @@ func (s *Server) replaceImage(w http.ResponseWriter, r *http.Request) {
 	}
 	site := strings.TrimSpace(r.FormValue("site"))
 	postID := strings.TrimSpace(r.FormValue("post_id"))
-	src := models.ImageSource{Site: site, PostID: postID}
+	src := models.FileSource{Site: site, PostID: postID}
 	if err := cx.DB.Read.QueryRow(
-		`SELECT url, similarity, md5_match, upgrade_kept FROM image_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
+		`SELECT url, similarity, md5_match, upgrade_kept FROM file_sources WHERE file_id = ? AND site = ? AND post_id = ?`,
 		id, site, postID,
 	).Scan(&src.URL, &src.Similarity, &src.MD5Match, &src.UpgradeKept); err != nil {
 		externalErr(w, r, "source not found", http.StatusNotFound)

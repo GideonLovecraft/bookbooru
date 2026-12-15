@@ -69,10 +69,10 @@ func (s *Server) workHandler(w http.ResponseWriter, r *http.Request) {
 		s.notFoundHandler(w, r)
 		return
 	}
-	_, imageTags, _ := s.tagSvc().GetImageTags(pf.FileID)
+	_, workTags, _ := s.tagSvc().GetWorkTags(pf.FileID)
 	collections, _ := gallery.CollectionsForImage(s.db(), pf.FileID)
 	s.ensureWorkSidecars(wk)
-	s.renderBookPage(w, r, &pf.Image, imageTags, collections, wk)
+	s.renderBookPage(w, r, &pf.Image, workTags, collections, wk)
 }
 
 // ensureWorkSidecars writes the work/edition UIDs and normalized tags to each

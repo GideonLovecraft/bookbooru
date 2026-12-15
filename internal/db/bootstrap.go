@@ -33,6 +33,11 @@ func Bootstrap(db *DB) error {
 			return fmt.Errorf("migrate file vocabulary: %w", err)
 		}
 	}
+	if b.err == nil {
+		if err := migrateTableVocabulary(db); err != nil {
+			return fmt.Errorf("migrate table vocabulary: %w", err)
+		}
+	}
 	if existing {
 		b.exec("bootstrapping schema", schemaSQL)
 	} else {
@@ -43,13 +48,13 @@ func Bootstrap(db *DB) error {
 	if marker < 20 {
 		b.dropRelationStack()
 	}
-	b.exec("create idx_images_inbox_visible", `CREATE INDEX IF NOT EXISTS idx_images_inbox_visible ON files(is_inbox) WHERE is_missing = 0`)
+	b.exec("create idx_files_inbox_visible", `CREATE INDEX IF NOT EXISTS idx_files_inbox_visible ON files(is_inbox) WHERE is_missing = 0`)
 	if marker < 15 {
 		// files.source is the primary origin's mirror, read by id only:
-		// the source: filter runs on image_sources.
-		b.exec("drop idx_images_source", `DROP INDEX IF EXISTS idx_images_source`)
-		b.exec("drop idx_images_source_visible", `DROP INDEX IF EXISTS idx_images_source_visible`)
-		b.exec("drop idx_images_source_nocase_visible", `DROP INDEX IF EXISTS idx_images_source_nocase_visible`)
+		// the source: filter runs on file_sources.
+		b.exec("drop idx_files_source", `DROP INDEX IF EXISTS idx_files_source`)
+		b.exec("drop idx_files_source_visible", `DROP INDEX IF EXISTS idx_files_source_visible`)
+		b.exec("drop idx_files_source_nocase_visible", `DROP INDEX IF EXISTS idx_files_source_nocase_visible`)
 	}
 	if marker < 16 {
 		b.exec("null infinite sd cfg_scale", `UPDATE sd_metadata SET cfg_scale = NULL WHERE cfg_scale IN (9e999, -9e999)`)
@@ -61,12 +66,12 @@ func Bootstrap(db *DB) error {
 	}
 	if marker < 18 {
 		// The UNIQUE column's own index already serves every sha256 lookup.
-		b.exec("drop idx_images_sha256", `DROP INDEX IF EXISTS idx_images_sha256`)
+		b.exec("drop idx_files_sha256", `DROP INDEX IF EXISTS idx_files_sha256`)
 	}
-	b.ensureColumn("image_sources", "commentary_translated", `ALTER TABLE image_sources ADD COLUMN commentary_translated TEXT NOT NULL DEFAULT ''`)
-	b.exec("create idx_image_sources_parent_url", `CREATE INDEX IF NOT EXISTS idx_image_sources_parent_url ON image_sources(parent_url) WHERE parent_url != ''`)
+	b.ensureColumn("file_sources", "commentary_translated", `ALTER TABLE file_sources ADD COLUMN commentary_translated TEXT NOT NULL DEFAULT ''`)
+	b.exec("create idx_file_sources_parent_url", `CREATE INDEX IF NOT EXISTS idx_file_sources_parent_url ON file_sources(parent_url) WHERE parent_url != ''`)
 	// Must match upgrade.CandidateWhere, or the planner stops using it.
-	b.exec("create idx_image_sources_upgradable", `CREATE INDEX IF NOT EXISTS idx_image_sources_upgradable ON image_sources(file_id)
+	b.exec("create idx_file_sources_upgradable", `CREATE INDEX IF NOT EXISTS idx_file_sources_upgradable ON file_sources(file_id)
 		WHERE url <> '' AND upgrade_kept = 0 AND (md5_match = 'differ' OR (similarity > 0 AND md5_match = ''))`)
 	b.ensureColumn("files", "page_count", `ALTER TABLE files ADD COLUMN page_count INTEGER`)
 	b.ensureColumn("files", "is_ghost", `ALTER TABLE files ADD COLUMN is_ghost INTEGER NOT NULL DEFAULT 0`)
@@ -157,84 +162,84 @@ func Bootstrap(db *DB) error {
 		SET category_id = (SELECT c.category_id FROM tags c WHERE c.id = tags.canonical_tag_id)
 		WHERE is_alias = 1 AND canonical_tag_id IS NOT NULL
 		  AND category_id != (SELECT c.category_id FROM tags c WHERE c.id = tags.canonical_tag_id)`)
-	b.exec("create idx_images_duration_visible", `CREATE INDEX IF NOT EXISTS idx_images_duration_visible ON files(duration_seconds) WHERE is_missing = 0 AND duration_seconds IS NOT NULL`)
+	b.exec("create idx_files_duration_visible", `CREATE INDEX IF NOT EXISTS idx_files_duration_visible ON files(duration_seconds) WHERE is_missing = 0 AND duration_seconds IS NOT NULL`)
 	// Not UNIQUE: a crafted md5 collision would abort an ingest.
-	b.exec("create idx_images_md5", `CREATE INDEX IF NOT EXISTS idx_images_md5 ON files(md5) WHERE md5 != ''`)
+	b.exec("create idx_files_md5", `CREATE INDEX IF NOT EXISTS idx_files_md5 ON files(md5) WHERE md5 != ''`)
 	// Triggers, not the write sites: many paths write either digest.
 	// Neither side rules while a digest is empty, so a fetch's verdict
 	// stands. Only the claim is lowercased: files.md5 already is.
-	b.exec("create trg_image_sources_verdict_ai", `CREATE TRIGGER IF NOT EXISTS trg_image_sources_verdict_ai
-		AFTER INSERT ON image_sources
+	b.exec("create trg_file_sources_verdict_ai", `CREATE TRIGGER IF NOT EXISTS trg_file_sources_verdict_ai
+		AFTER INSERT ON file_sources
 		WHEN NEW.md5 != '' AND (SELECT md5 FROM files WHERE id = NEW.file_id) != ''
 		BEGIN
-			UPDATE image_sources SET md5_match = CASE
+			UPDATE file_sources SET md5_match = CASE
 				WHEN lower(NEW.md5) = (SELECT md5 FROM files WHERE id = NEW.file_id) THEN 'match' ELSE 'differ' END
 			 WHERE file_id = NEW.file_id AND site = NEW.site AND post_id = NEW.post_id;
 		END`)
 	// A new claim lapses the keep ruling even when no verdict can be written.
-	b.exec("create trg_image_sources_verdict_au", `CREATE TRIGGER IF NOT EXISTS trg_image_sources_verdict_au
-		AFTER UPDATE OF md5 ON image_sources
+	b.exec("create trg_file_sources_verdict_au", `CREATE TRIGGER IF NOT EXISTS trg_file_sources_verdict_au
+		AFTER UPDATE OF md5 ON file_sources
 		WHEN NEW.md5 != ''
 		BEGIN
-			UPDATE image_sources SET upgrade_kept = 0
+			UPDATE file_sources SET upgrade_kept = 0
 			 WHERE file_id = NEW.file_id AND site = NEW.site AND post_id = NEW.post_id
 			   AND lower(NEW.md5) != lower(OLD.md5);
-			UPDATE image_sources SET md5_match = CASE
+			UPDATE file_sources SET md5_match = CASE
 				WHEN lower(NEW.md5) = (SELECT md5 FROM files WHERE id = NEW.file_id) THEN 'match' ELSE 'differ' END
 			 WHERE file_id = NEW.file_id AND site = NEW.site AND post_id = NEW.post_id
 			   AND (SELECT md5 FROM files WHERE id = NEW.file_id) != '';
 		END`)
 	// Only a moved digest re-derives: the lazy fill rewrites the same
 	// value on every hit, and must not undo a refused refetch's verdict.
-	b.exec("create trg_images_verdict_au", `CREATE TRIGGER IF NOT EXISTS trg_images_verdict_au
+	b.exec("create trg_files_verdict_au", `CREATE TRIGGER IF NOT EXISTS trg_files_verdict_au
 		AFTER UPDATE OF md5 ON files
 		WHEN NEW.md5 != '' AND NEW.md5 IS NOT OLD.md5
 		BEGIN
-			UPDATE image_sources SET md5_match = CASE
+			UPDATE file_sources SET md5_match = CASE
 				WHEN lower(md5) = NEW.md5 THEN 'match' ELSE 'differ' END
 			 WHERE file_id = NEW.id AND md5 != '';
 		END`)
 	// One row per http(s) URL an image's sources carry, so sourceurl:
 	// seeks a prefix instead of scanning the newline-joined originals.
-	b.backfillIfFreshTable("image_source_urls",
-		`CREATE TABLE IF NOT EXISTS image_source_urls (
+	b.backfillIfFreshTable("file_source_urls",
+		`CREATE TABLE IF NOT EXISTS file_source_urls (
 			key      TEXT    NOT NULL COLLATE NOCASE,
 			file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
 			PRIMARY KEY (key, file_id)
 		) WITHOUT ROWID`,
-		`INSERT OR IGNORE INTO image_source_urls (file_id, key) `+sourceURLKeys("image_sources"),
-		"backfill image_source_urls")
-	b.exec("create idx_image_source_urls_image", `CREATE INDEX IF NOT EXISTS idx_image_source_urls_image ON image_source_urls(file_id)`)
+		`INSERT OR IGNORE INTO file_source_urls (file_id, key) `+sourceURLKeys("file_sources"),
+		"backfill file_source_urls")
+	b.exec("create idx_file_source_urls_image", `CREATE INDEX IF NOT EXISTS idx_file_source_urls_image ON file_source_urls(file_id)`)
 	// Triggers, not the write sites: url and original are written by many
 	// paths. A new row only adds its keys; a change or a removal rebuilds
 	// the image's, as another of its sources may share a key. One copy of
-	// sourceURLKeys each, as every write to image_sources compiles them. An
+	// sourceURLKeys each, as every write to file_sources compiles them. An
 	// upsert that rewrites the same url fires the update, hence its WHEN.
-	addRow := `INSERT OR IGNORE INTO image_source_urls (file_id, key) ` + sourceURLKeys("(SELECT NEW.file_id AS file_id, NEW.url AS url, NEW.original AS original)")
-	rebuildImage := `DELETE FROM image_source_urls WHERE file_id = OLD.file_id;
-		INSERT OR IGNORE INTO image_source_urls (file_id, key) ` + sourceURLKeys("(SELECT file_id, url, original FROM image_sources WHERE file_id = OLD.file_id)")
+	addRow := `INSERT OR IGNORE INTO file_source_urls (file_id, key) ` + sourceURLKeys("(SELECT NEW.file_id AS file_id, NEW.url AS url, NEW.original AS original)")
+	rebuildImage := `DELETE FROM file_source_urls WHERE file_id = OLD.file_id;
+		INSERT OR IGNORE INTO file_source_urls (file_id, key) ` + sourceURLKeys("(SELECT file_id, url, original FROM file_sources WHERE file_id = OLD.file_id)")
 	b.triggers(b.queryInt("probe the source url triggers", `SELECT COUNT(*) FROM sqlite_master
-		WHERE type = 'trigger' AND name LIKE 'trg_image_sources_urls_a_' AND sql NOT LIKE '%GROUP BY%'`) > 0, []trigger{
-		{"trg_image_sources_urls_ai", "AFTER INSERT ON image_sources", addRow},
-		{"trg_image_sources_urls_au", "AFTER UPDATE OF url, original ON image_sources WHEN NEW.url IS NOT OLD.url OR NEW.original IS NOT OLD.original", rebuildImage},
-		{"trg_image_sources_urls_ad", "AFTER DELETE ON image_sources", rebuildImage},
+		WHERE type = 'trigger' AND name LIKE 'trg_file_sources_urls_a_' AND sql NOT LIKE '%GROUP BY%'`) > 0, []trigger{
+		{"trg_file_sources_urls_ai", "AFTER INSERT ON file_sources", addRow},
+		{"trg_file_sources_urls_au", "AFTER UPDATE OF url, original ON file_sources WHEN NEW.url IS NOT OLD.url OR NEW.original IS NOT OLD.original", rebuildImage},
+		{"trg_file_sources_urls_ad", "AFTER DELETE ON file_sources", rebuildImage},
 	})
 	// VIRTUAL: ALTER TABLE cannot add a STORED column, and the index stores it.
 	b.ensureColumn("files", "basename_lower",
 		`ALTER TABLE files ADD COLUMN basename_lower TEXT GENERATED ALWAYS AS (lower(basename(canonical_path))) VIRTUAL`)
-	b.exec("create idx_images_basename_lower_visible", `CREATE INDEX IF NOT EXISTS idx_images_basename_lower_visible ON files(basename_lower) WHERE is_missing = 0 AND basename_lower != ''`)
+	b.exec("create idx_files_basename_lower_visible", `CREATE INDEX IF NOT EXISTS idx_files_basename_lower_visible ON files(basename_lower) WHERE is_missing = 0 AND basename_lower != ''`)
 	b.ensureColumn("file_paths", "basename_lower",
 		`ALTER TABLE file_paths ADD COLUMN basename_lower TEXT GENERATED ALWAYS AS (lower(basename(path))) VIRTUAL`)
 	b.ensureColumn("file_paths", "created_unix", `ALTER TABLE file_paths ADD COLUMN created_unix INTEGER NOT NULL DEFAULT 0`)
 	b.ensureColumn("files", "series", `ALTER TABLE files ADD COLUMN series TEXT NOT NULL DEFAULT ''`)
 	// NULL = no position; sorts after the numbered members.
 	b.ensureColumn("files", "series_order", `ALTER TABLE files ADD COLUMN series_order INTEGER`)
-	b.exec("create idx_images_series", `CREATE INDEX IF NOT EXISTS idx_images_series ON files(series) WHERE series != ''`)
-	b.exec("create idx_images_series_nocase", `CREATE INDEX IF NOT EXISTS idx_images_series_nocase ON files(series COLLATE NOCASE)`)
-	// folder: compares NOCASE, which the BINARY idx_images_folder_visible
-	// can't serve; without this the planner walks idx_images_missing and
+	b.exec("create idx_files_series", `CREATE INDEX IF NOT EXISTS idx_files_series ON files(series) WHERE series != ''`)
+	b.exec("create idx_files_series_nocase", `CREATE INDEX IF NOT EXISTS idx_files_series_nocase ON files(series COLLATE NOCASE)`)
+	// folder: compares NOCASE, which the BINARY idx_files_folder_visible
+	// can't serve; without this the planner walks idx_files_missing and
 	// temp-sorts.
-	b.exec("create idx_images_folder_nocase_visible", `CREATE INDEX IF NOT EXISTS idx_images_folder_nocase_visible ON files(folder_path COLLATE NOCASE) WHERE is_missing = 0`)
+	b.exec("create idx_files_folder_nocase_visible", `CREATE INDEX IF NOT EXISTS idx_files_folder_nocase_visible ON files(folder_path COLLATE NOCASE) WHERE is_missing = 0`)
 	// 0 = opted out of that backend's scheduled lookup. The PTR flag is
 	// seeded from the single flag it split off.
 	b.ensureColumn("files", "scheduled_lookup", `ALTER TABLE files ADD COLUMN scheduled_lookup INTEGER NOT NULL DEFAULT 1`)
@@ -242,20 +247,20 @@ func Bootstrap(db *DB) error {
 		`ALTER TABLE files ADD COLUMN scheduled_lookup_ptr INTEGER NOT NULL DEFAULT 1`,
 		`UPDATE files SET scheduled_lookup_ptr = scheduled_lookup`,
 		"backfill files.scheduled_lookup_ptr")
-	b.exec("create idx_images_phash", `CREATE INDEX IF NOT EXISTS idx_images_phash ON files(phash) WHERE phash IS NOT NULL`)
+	b.exec("create idx_files_phash", `CREATE INDEX IF NOT EXISTS idx_files_phash ON files(phash) WHERE phash IS NOT NULL`)
 	// Stored so tagcount: seeks an index instead of counting per visible row.
 	b.backfillIfFreshColumn("files", "tag_count",
 		`ALTER TABLE files ADD COLUMN tag_count INTEGER NOT NULL DEFAULT 0`,
-		`UPDATE files SET tag_count = (SELECT COUNT(*) FROM image_tags WHERE file_id = files.id)`,
+		`UPDATE files SET tag_count = (SELECT COUNT(*) FROM work_tags WHERE file_id = files.id)`,
 		"backfill files.tag_count")
-	b.exec("create idx_images_tag_count_visible", `CREATE INDEX IF NOT EXISTS idx_images_tag_count_visible ON files(tag_count) WHERE is_missing = 0`)
-	b.exec("create trg_image_tags_count_ai", `CREATE TRIGGER IF NOT EXISTS trg_image_tags_count_ai
-		AFTER INSERT ON image_tags
+	b.exec("create idx_files_tag_count_visible", `CREATE INDEX IF NOT EXISTS idx_files_tag_count_visible ON files(tag_count) WHERE is_missing = 0`)
+	b.exec("create trg_work_tags_count_ai", `CREATE TRIGGER IF NOT EXISTS trg_work_tags_count_ai
+		AFTER INSERT ON work_tags
 		BEGIN
 			UPDATE files SET tag_count = tag_count + 1 WHERE id = NEW.file_id;
 		END`)
-	b.exec("create trg_image_tags_count_ad", `CREATE TRIGGER IF NOT EXISTS trg_image_tags_count_ad
-		AFTER DELETE ON image_tags
+	b.exec("create trg_work_tags_count_ad", `CREATE TRIGGER IF NOT EXISTS trg_work_tags_count_ad
+		AFTER DELETE ON work_tags
 		BEGIN
 			UPDATE files SET tag_count = MAX(0, tag_count - 1) WHERE id = OLD.file_id;
 		END`)
@@ -299,55 +304,55 @@ func Bootstrap(db *DB) error {
 		created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 	)`)
 	b.exec("backfill shelves", `INSERT OR IGNORE INTO shelves (name)
-		SELECT DISTINCT name FROM image_collections`)
-	b.exec("create trg_image_collections_count_ai", `CREATE TRIGGER IF NOT EXISTS trg_image_collections_count_ai
-		AFTER INSERT ON image_collections
+		SELECT DISTINCT name FROM work_shelves`)
+	b.exec("create trg_work_shelves_count_ai", `CREATE TRIGGER IF NOT EXISTS trg_work_shelves_count_ai
+		AFTER INSERT ON work_shelves
 		WHEN EXISTS (SELECT 1 FROM files i WHERE i.id = NEW.file_id AND i.is_missing = 0)
 		BEGIN
 			INSERT INTO collection_counts (name, visible_count) VALUES (NEW.name, 1)
 			ON CONFLICT(name) DO UPDATE SET visible_count = visible_count + 1;
 		END`)
-	b.exec("create trg_image_collections_count_ad", `CREATE TRIGGER IF NOT EXISTS trg_image_collections_count_ad
-		AFTER DELETE ON image_collections
+	b.exec("create trg_work_shelves_count_ad", `CREATE TRIGGER IF NOT EXISTS trg_work_shelves_count_ad
+		AFTER DELETE ON work_shelves
 		WHEN EXISTS (SELECT 1 FROM files i WHERE i.id = OLD.file_id AND i.is_missing = 0)
 		BEGIN
 			UPDATE collection_counts SET visible_count = MAX(0, visible_count - 1) WHERE name = OLD.name;
 		END`)
-	b.exec("create trg_image_collections_count_au", `CREATE TRIGGER IF NOT EXISTS trg_image_collections_count_au
-		AFTER UPDATE OF name ON image_collections
+	b.exec("create trg_work_shelves_count_au", `CREATE TRIGGER IF NOT EXISTS trg_work_shelves_count_au
+		AFTER UPDATE OF name ON work_shelves
 		WHEN EXISTS (SELECT 1 FROM files i WHERE i.id = NEW.file_id AND i.is_missing = 0)
 		BEGIN
 			UPDATE collection_counts SET visible_count = MAX(0, visible_count - 1) WHERE name = OLD.name;
 			INSERT INTO collection_counts (name, visible_count) VALUES (NEW.name, 1)
 			ON CONFLICT(name) DO UPDATE SET visible_count = visible_count + 1;
 		END`)
-	b.exec("create trg_images_collection_count_hide", `CREATE TRIGGER IF NOT EXISTS trg_images_collection_count_hide
+	b.exec("create trg_files_collection_count_hide", `CREATE TRIGGER IF NOT EXISTS trg_files_collection_count_hide
 		AFTER UPDATE OF is_missing ON files
 		WHEN OLD.is_missing = 0 AND NEW.is_missing != 0
 		BEGIN
 			UPDATE collection_counts SET visible_count = MAX(0, visible_count - 1)
-			WHERE name IN (SELECT name FROM image_collections WHERE file_id = NEW.id);
+			WHERE name IN (SELECT name FROM work_shelves WHERE file_id = NEW.id);
 		END`)
-	b.exec("create trg_images_collection_count_show", `CREATE TRIGGER IF NOT EXISTS trg_images_collection_count_show
+	b.exec("create trg_files_collection_count_show", `CREATE TRIGGER IF NOT EXISTS trg_files_collection_count_show
 		AFTER UPDATE OF is_missing ON files
 		WHEN OLD.is_missing != 0 AND NEW.is_missing = 0
 		BEGIN
 			UPDATE collection_counts SET visible_count = visible_count + 1
-			WHERE name IN (SELECT name FROM image_collections WHERE file_id = NEW.id);
+			WHERE name IN (SELECT name FROM work_shelves WHERE file_id = NEW.id);
 		END`)
 	// BEFORE, while the memberships are readable: the cascade then finds
 	// the image gone, so the membership trigger can't decrement twice.
-	b.exec("create trg_images_collection_count_bd", `CREATE TRIGGER IF NOT EXISTS trg_images_collection_count_bd
+	b.exec("create trg_files_collection_count_bd", `CREATE TRIGGER IF NOT EXISTS trg_files_collection_count_bd
 		BEFORE DELETE ON files
 		WHEN OLD.is_missing = 0
 		BEGIN
 			UPDATE collection_counts SET visible_count = MAX(0, visible_count - 1)
-			WHERE name IN (SELECT name FROM image_collections WHERE file_id = OLD.id);
+			WHERE name IN (SELECT name FROM work_shelves WHERE file_id = OLD.id);
 		END`)
 	// The position IS NULL key must match the member walks' ORDER BY, so
 	// a LIMIT stops early instead of sorting the whole label.
-	b.exec("create idx_image_collections_reading", `CREATE INDEX IF NOT EXISTS idx_image_collections_reading
-		ON image_collections(name, position IS NULL, position, file_id)`)
+	b.exec("create idx_work_shelves_reading", `CREATE INDEX IF NOT EXISTS idx_work_shelves_reading
+		ON work_shelves(name, position IS NULL, position, file_id)`)
 	// Stored so the rating ceiling is one indexed range, not a NOT EXISTS
 	// per excluded rating. -1 = unrated, not NULL, so rating_rank <= ?
 	// passes unrated rows.
@@ -372,10 +377,10 @@ func Bootstrap(db *DB) error {
 		`ALTER TABLE comfyui_metadata ADD COLUMN terms_version INTEGER NOT NULL DEFAULT 0`)
 	b.exec("create idx_comfyui_metadata_terms_version",
 		`CREATE INDEX IF NOT EXISTS idx_comfyui_metadata_terms_version ON comfyui_metadata(terms_version)`)
-	b.exec("create idx_image_tags_stale_tag",
-		`CREATE INDEX IF NOT EXISTS idx_image_tags_stale_tag ON image_tags(tag_id, file_id) WHERE stale = 1`)
-	b.exec("create idx_image_tags_stale_image",
-		`CREATE INDEX IF NOT EXISTS idx_image_tags_stale_image ON image_tags(file_id) WHERE stale = 1`)
+	b.exec("create idx_work_tags_stale_tag",
+		`CREATE INDEX IF NOT EXISTS idx_work_tags_stale_tag ON work_tags(tag_id, file_id) WHERE stale = 1`)
+	b.exec("create idx_work_tags_stale_image",
+		`CREATE INDEX IF NOT EXISTS idx_work_tags_stale_image ON work_tags(file_id) WHERE stale = 1`)
 	// Keeps the /tags sidebar's two whole-catalog scans inside an index.
 	b.exec("create idx_tags_active_name",
 		`CREATE INDEX IF NOT EXISTS idx_tags_active_name ON tags(name) WHERE is_alias = 0`)
@@ -385,109 +390,109 @@ func Bootstrap(db *DB) error {
 	// gets none: every tag application rewrites it.
 	b.exec("create idx_tags_active_created",
 		`CREATE INDEX IF NOT EXISTS idx_tags_active_created ON tags(created_at DESC) WHERE is_alias = 0`)
-	// One row per source that confirmed a tag, where image_tags keeps
+	// One row per source that confirmed a tag, where work_tags keeps
 	// only the first. Implied rows get none: their provenance is the
 	// implication edge.
-	b.backfillIfFreshTable("image_tag_sources",
-		`CREATE TABLE IF NOT EXISTS image_tag_sources (
+	b.backfillIfFreshTable("work_tag_sources",
+		`CREATE TABLE IF NOT EXISTS work_tag_sources (
 			file_id   INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
 			tag_id     INTEGER NOT NULL REFERENCES tags(id)   ON DELETE CASCADE,
 			source     TEXT    NOT NULL,
 			created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
 			PRIMARY KEY (file_id, tag_id, source)
 		)`,
-		`INSERT OR IGNORE INTO image_tag_sources (file_id, tag_id, source, created_at)
+		`INSERT OR IGNORE INTO work_tag_sources (file_id, tag_id, source, created_at)
 		 SELECT it.file_id, it.tag_id, COALESCE(NULLIF(it.tagger_name, ''), 'user'), it.created_at
-		 FROM image_tags it
+		 FROM work_tags it
 		 JOIN files i ON i.id = it.file_id
 		 JOIN tags t ON t.id = it.tag_id
 		 WHERE it.is_implied = 0`,
-		"backfill image_tag_sources from tagger_name")
+		"backfill work_tag_sources from tagger_name")
 	// The PK leads on file_id, so reads keyed by source would scan the table.
-	b.exec("create idx_image_tag_sources_source",
-		`CREATE INDEX IF NOT EXISTS idx_image_tag_sources_source ON image_tag_sources(source, tag_id)`)
-	b.exec("create idx_image_tag_sources_tag", "CREATE INDEX IF NOT EXISTS idx_image_tag_sources_tag ON image_tag_sources(tag_id)")
-	// A trigger, not per-call cleanup: image_tags rows die through too
+	b.exec("create idx_work_tag_sources_source",
+		`CREATE INDEX IF NOT EXISTS idx_work_tag_sources_source ON work_tag_sources(source, tag_id)`)
+	b.exec("create idx_work_tag_sources_tag", "CREATE INDEX IF NOT EXISTS idx_work_tag_sources_tag ON work_tag_sources(tag_id)")
+	// A trigger, not per-call cleanup: work_tags rows die through too
 	// many paths, FK cascades included.
-	b.exec("create trg_image_tags_sources_ad", `CREATE TRIGGER IF NOT EXISTS trg_image_tags_sources_ad
-		AFTER DELETE ON image_tags
+	b.exec("create trg_work_tags_sources_ad", `CREATE TRIGGER IF NOT EXISTS trg_work_tags_sources_ad
+		AFTER DELETE ON work_tags
 		BEGIN
-			DELETE FROM image_tag_sources WHERE file_id = OLD.file_id AND tag_id = OLD.tag_id;
+			DELETE FROM work_tag_sources WHERE file_id = OLD.file_id AND tag_id = OLD.tag_id;
 		END`)
 	// Lets fav:true walk favorites in sort order; with the bare
-	// idx_images_favorited the planner may pick idx_images_missing and
+	// idx_files_favorited the planner may pick idx_files_missing and
 	// temp-sort.
-	b.exec("create idx_images_favorited_visible", `CREATE INDEX IF NOT EXISTS idx_images_favorited_visible ON files(ingested_at DESC, id DESC) WHERE is_missing = 0 AND is_favorited = 1`)
+	b.exec("create idx_files_favorited_visible", `CREATE INDEX IF NOT EXISTS idx_files_favorited_visible ON files(ingested_at DESC, id DESC) WHERE is_missing = 0 AND is_favorited = 1`)
 	// rating_rank trails the sort key so a cursor walk under the rating
 	// ceiling filters in the index, without a table lookup per row.
-	b.exec("create idx_images_ingested_rating_visible", `CREATE INDEX IF NOT EXISTS idx_images_ingested_rating_visible ON files(ingested_at DESC, id DESC, rating_rank) WHERE is_missing = 0`)
-	b.exec("create idx_images_filesize_rating_visible", `CREATE INDEX IF NOT EXISTS idx_images_filesize_rating_visible ON files(file_size DESC, id DESC, rating_rank) WHERE is_missing = 0`)
+	b.exec("create idx_files_ingested_rating_visible", `CREATE INDEX IF NOT EXISTS idx_files_ingested_rating_visible ON files(ingested_at DESC, id DESC, rating_rank) WHERE is_missing = 0`)
+	b.exec("create idx_files_filesize_rating_visible", `CREATE INDEX IF NOT EXISTS idx_files_filesize_rating_visible ON files(file_size DESC, id DESC, rating_rank) WHERE is_missing = 0`)
 	// The sort indexes above can't seek a bare rating_rank <= ? range.
-	b.exec("create idx_images_rating_rank_visible", `CREATE INDEX IF NOT EXISTS idx_images_rating_rank_visible ON files(rating_rank) WHERE is_missing = 0`)
-	b.exec("create trg_image_tags_rating_rank_ai", `CREATE TRIGGER IF NOT EXISTS trg_image_tags_rating_rank_ai
-		AFTER INSERT ON image_tags
+	b.exec("create idx_files_rating_rank_visible", `CREATE INDEX IF NOT EXISTS idx_files_rating_rank_visible ON files(rating_rank) WHERE is_missing = 0`)
+	b.exec("create trg_work_tags_rating_rank_ai", `CREATE TRIGGER IF NOT EXISTS trg_work_tags_rating_rank_ai
+		AFTER INSERT ON work_tags
 		WHEN NEW.tag_id IN (SELECT t.id FROM tags t JOIN tag_categories tc ON tc.id = t.category_id WHERE tc.name = 'rating')
 		BEGIN
 			UPDATE files SET rating_rank = `+ratingRankExpr("NEW.file_id")+` WHERE id = NEW.file_id;
 		END`)
-	b.exec("create trg_image_tags_rating_rank_ad", `CREATE TRIGGER IF NOT EXISTS trg_image_tags_rating_rank_ad
-		AFTER DELETE ON image_tags
+	b.exec("create trg_work_tags_rating_rank_ad", `CREATE TRIGGER IF NOT EXISTS trg_work_tags_rating_rank_ad
+		AFTER DELETE ON work_tags
 		WHEN OLD.tag_id IN (SELECT t.id FROM tags t JOIN tag_categories tc ON tc.id = t.category_id WHERE tc.name = 'rating')
 		BEGIN
 			UPDATE files SET rating_rank = `+ratingRankExpr("OLD.file_id")+` WHERE id = OLD.file_id;
 		END`)
 	// Trigram FTS makes name: substrings a seek; a leading-% LIKE can't seek.
-	b.exec("create image_basename_canonical_fts", `CREATE VIRTUAL TABLE IF NOT EXISTS image_basename_canonical_fts USING fts5(basename, tokenize='trigram', content='', contentless_delete=1)`)
-	b.exec("create image_basename_alias_fts", `CREATE VIRTUAL TABLE IF NOT EXISTS image_basename_alias_fts USING fts5(basename, file_id UNINDEXED, tokenize='trigram', content='', contentless_delete=1)`)
-	b.exec("create trg_image_basename_canonical_fts_ai", `CREATE TRIGGER IF NOT EXISTS trg_image_basename_canonical_fts_ai
+	b.exec("create file_basename_canonical_fts", `CREATE VIRTUAL TABLE IF NOT EXISTS file_basename_canonical_fts USING fts5(basename, tokenize='trigram', content='', contentless_delete=1)`)
+	b.exec("create file_basename_alias_fts", `CREATE VIRTUAL TABLE IF NOT EXISTS file_basename_alias_fts USING fts5(basename, file_id UNINDEXED, tokenize='trigram', content='', contentless_delete=1)`)
+	b.exec("create trg_file_basename_canonical_fts_ai", `CREATE TRIGGER IF NOT EXISTS trg_file_basename_canonical_fts_ai
 		AFTER INSERT ON files
 		WHEN NEW.basename_lower != ''
 		BEGIN
-			INSERT OR REPLACE INTO image_basename_canonical_fts (rowid, basename) VALUES (NEW.id, NEW.basename_lower);
+			INSERT OR REPLACE INTO file_basename_canonical_fts (rowid, basename) VALUES (NEW.id, NEW.basename_lower);
 		END`)
-	b.exec("create trg_image_basename_canonical_fts_au", `CREATE TRIGGER IF NOT EXISTS trg_image_basename_canonical_fts_au
+	b.exec("create trg_file_basename_canonical_fts_au", `CREATE TRIGGER IF NOT EXISTS trg_file_basename_canonical_fts_au
 		AFTER UPDATE OF canonical_path ON files
 		BEGIN
-			DELETE FROM image_basename_canonical_fts WHERE rowid = OLD.id;
-			INSERT INTO image_basename_canonical_fts (rowid, basename) SELECT NEW.id, NEW.basename_lower WHERE NEW.basename_lower != '';
+			DELETE FROM file_basename_canonical_fts WHERE rowid = OLD.id;
+			INSERT INTO file_basename_canonical_fts (rowid, basename) SELECT NEW.id, NEW.basename_lower WHERE NEW.basename_lower != '';
 		END`)
-	b.exec("create trg_image_basename_canonical_fts_ad", `CREATE TRIGGER IF NOT EXISTS trg_image_basename_canonical_fts_ad
+	b.exec("create trg_file_basename_canonical_fts_ad", `CREATE TRIGGER IF NOT EXISTS trg_file_basename_canonical_fts_ad
 		AFTER DELETE ON files
 		BEGIN
-			DELETE FROM image_basename_canonical_fts WHERE rowid = OLD.id;
+			DELETE FROM file_basename_canonical_fts WHERE rowid = OLD.id;
 		END`)
-	b.exec("create trg_image_basename_alias_fts_ai", `CREATE TRIGGER IF NOT EXISTS trg_image_basename_alias_fts_ai
+	b.exec("create trg_file_basename_alias_fts_ai", `CREATE TRIGGER IF NOT EXISTS trg_file_basename_alias_fts_ai
 		AFTER INSERT ON file_paths
 		WHEN NEW.is_canonical = 0 AND NEW.basename_lower != ''
 		BEGIN
-			INSERT OR REPLACE INTO image_basename_alias_fts (rowid, basename, file_id) VALUES (NEW.id, NEW.basename_lower, NEW.file_id);
+			INSERT OR REPLACE INTO file_basename_alias_fts (rowid, basename, file_id) VALUES (NEW.id, NEW.basename_lower, NEW.file_id);
 		END`)
-	b.exec("create trg_image_basename_alias_fts_au", `CREATE TRIGGER IF NOT EXISTS trg_image_basename_alias_fts_au
+	b.exec("create trg_file_basename_alias_fts_au", `CREATE TRIGGER IF NOT EXISTS trg_file_basename_alias_fts_au
 		AFTER UPDATE OF path, is_canonical ON file_paths
 		BEGIN
-			DELETE FROM image_basename_alias_fts WHERE rowid = OLD.id;
-			INSERT INTO image_basename_alias_fts (rowid, basename, file_id)
+			DELETE FROM file_basename_alias_fts WHERE rowid = OLD.id;
+			INSERT INTO file_basename_alias_fts (rowid, basename, file_id)
 				SELECT NEW.id, NEW.basename_lower, NEW.file_id
 				WHERE NEW.is_canonical = 0 AND NEW.basename_lower != '';
 		END`)
-	b.exec("create trg_image_basename_alias_fts_ad", `CREATE TRIGGER IF NOT EXISTS trg_image_basename_alias_fts_ad
+	b.exec("create trg_file_basename_alias_fts_ad", `CREATE TRIGGER IF NOT EXISTS trg_file_basename_alias_fts_ad
 		AFTER DELETE ON file_paths
 		BEGIN
-			DELETE FROM image_basename_alias_fts WHERE rowid = OLD.id;
+			DELETE FROM file_basename_alias_fts WHERE rowid = OLD.id;
 		END`)
-	b.backfillIfFreshTable("image_tagger_runs", `CREATE TABLE image_tagger_runs (
+	b.backfillIfFreshTable("file_tagger_runs", `CREATE TABLE file_tagger_runs (
 			file_id    INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
 			tagger_name TEXT    NOT NULL,
 			tagged_at   TEXT    NOT NULL,
 			PRIMARY KEY (file_id, tagger_name)
-		) WITHOUT ROWID`, backfillTaggerRunsSQL, "create image_tagger_runs")
-	// ANALYZE runs once per marker bump: over image_tags it can blow the
+		) WITHOUT ROWID`, backfillTaggerRunsSQL, "create file_tagger_runs")
+	// ANALYZE runs once per marker bump: over work_tags it can blow the
 	// start-up budget on a cold cache, and PRAGMA optimize covers the
 	// drift in between. 400 is SQLite's recommended analysis_limit; images
 	// reads in full, as a sample makes its boolean indexes look selective.
 	if b.queryInt("read user_version", `PRAGMA user_version`) < bootstrapSchemaVersion {
 		b.exec("set analysis_limit", `PRAGMA analysis_limit = 400`)
-		b.exec("analyze image_tags", `ANALYZE image_tags`)
+		b.exec("analyze work_tags", `ANALYZE work_tags`)
 		b.exec("reset analysis_limit", `PRAGMA analysis_limit = 0`)
 		b.exec("analyze files", `ANALYZE files`)
 		b.exec("set user_version", fmt.Sprintf(`PRAGMA user_version = %d`, bootstrapSchemaVersion))
@@ -501,9 +506,9 @@ func Bootstrap(db *DB) error {
 
 // An image whose stamp was cleared has new bytes: its old auto-tags are no
 // proof that a tagger read them.
-const backfillTaggerRunsSQL = `INSERT OR IGNORE INTO image_tagger_runs (file_id, tagger_name, tagged_at)
+const backfillTaggerRunsSQL = `INSERT OR IGNORE INTO file_tagger_runs (file_id, tagger_name, tagged_at)
 	SELECT it.file_id, it.tagger_name, i.auto_tagged_at
-	FROM image_tags it JOIN files i ON i.id = it.file_id
+	FROM work_tags it JOIN files i ON i.id = it.file_id
 	WHERE it.is_auto = 1 AND it.tagger_name IS NOT NULL AND it.tagger_name != '' AND i.auto_tagged_at IS NOT NULL
 	GROUP BY it.file_id, it.tagger_name`
 
@@ -644,14 +649,14 @@ func (b *bootstrapper) execTx(label, stmts string) {
 
 const collectionCountsFill = `INSERT INTO collection_counts (name, visible_count)
 	SELECT c.name, SUM(EXISTS (SELECT 1 FROM files i WHERE i.id = c.file_id AND i.is_missing = 0))
-	FROM image_collections c GROUP BY c.name`
+	FROM work_shelves c GROUP BY c.name`
 
-// RederiveTriggerColumns recomputes what the image_tags and
-// image_collections insert triggers keep, for rows inserted before the
+// RederiveTriggerColumns recomputes what the work_tags and
+// work_shelves insert triggers keep, for rows inserted before the
 // images, tags and categories those triggers read.
 func RederiveTriggerColumns(e Execer) error {
 	for _, stmt := range []string{
-		`UPDATE files SET tag_count = (SELECT COUNT(*) FROM image_tags WHERE file_id = files.id),
+		`UPDATE files SET tag_count = (SELECT COUNT(*) FROM work_tags WHERE file_id = files.id),
 		                   rating_rank = ` + ratingRankExpr("files.id"),
 		`DELETE FROM collection_counts`,
 		collectionCountsFill,
@@ -671,7 +676,7 @@ func ratingRankExpr(fileIDCol string) string {
 					WHEN 'questionable' THEN 2
 					WHEN 'explicit' THEN 3
 					ELSE -1 END)
-				FROM image_tags it
+				FROM work_tags it
 				JOIN tags t ON t.id = it.tag_id
 				JOIN tag_categories tc ON tc.id = t.category_id
 				WHERE it.file_id = ` + fileIDCol + ` AND tc.name = 'rating'
