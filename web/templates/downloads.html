@@ -122,6 +122,19 @@
       {{end}}
 
       {{if eq .Source "ao3"}}
+      <section class="dl-card">
+        <h2>AO3 browser session</h2>
+        <div id="ao3-auth-status">
+          {{if .AO3Connected}}{{if .AO3User}}Connected as <strong>{{.AO3User}}</strong>.{{else}}AO3 browser session saved.{{end}}{{else}}Not connected. AO3 may treat the app as a bot until you connect the browser.{{end}}
+        </div>
+        <div class="dl-row" style="margin:.6rem 0">
+          <button type="button" id="ao3-auth-window" class="btn-primary">Connect AO3 browser</button>
+          <button type="button" id="ao3-auth-clear" class="btn-secondary"{{if not .AO3Connected}} hidden{{end}}>Forget session</button>
+        </div>
+        <p class="dl-hint">Opens a small Chrome/Edge window on AO3 with a persistent profile. Pass Cloudflare and sign in for restricted works; the app captures that browser’s cookies and closes the window. For a guest/Cloudflare session, close the window once the AO3 page loads.</p>
+        <div id="ao3-auth-window-msg" class="dl-hint"></div>
+      </section>
+
       <section class="dl-card" id="ao3-card">
         <h2>AO3 search</h2>
         <div class="dl-row">

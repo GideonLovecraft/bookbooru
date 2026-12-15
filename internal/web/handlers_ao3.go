@@ -20,6 +20,40 @@ import (
 
 var ao3Formats = []string{"auto", "html", "epub", "pdf", "mobi", "azw3"}
 
+func (s *Server) downloadsAO3AuthStart(w http.ResponseWriter, r *http.Request) {
+	if s.ao3Auth == nil {
+		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "AO3 browser session is unavailable"})
+		return
+	}
+	if err := s.ao3Auth.StartWindowLogin(); err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) downloadsAO3AuthStatus(w http.ResponseWriter, r *http.Request) {
+	running, user, errMsg, connected, sessionUser := false, "", "", false, ""
+	if s.ao3Auth != nil {
+		running, user, errMsg = s.ao3Auth.BrowserWindowStatus()
+		connected, sessionUser = s.ao3Auth.Status()
+	}
+	writeDownloadJSON(w, http.StatusOK, map[string]any{
+		"ok": true, "running": running, "user": user, "error": errMsg,
+		"connected": connected, "session_user": sessionUser,
+	})
+}
+
+func (s *Server) downloadsAO3AuthClear(w http.ResponseWriter, r *http.Request) {
+	if s.ao3Auth != nil {
+		if err := s.ao3Auth.Clear(); err != nil {
+			writeDownloadJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+	}
+	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 func (s *Server) downloadsAO3Search(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad form data"})

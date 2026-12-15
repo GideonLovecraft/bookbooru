@@ -27,6 +27,8 @@ type Client struct {
 	Delay time.Duration
 	// Cookie is an optional AO3 browser session cookie for restricted works.
 	Cookie string
+	// UserAgent is the browser user agent captured with that session.
+	UserAgent string
 
 	mu           sync.Mutex
 	lastRequest  time.Time
@@ -39,6 +41,15 @@ func NewClient() *Client {
 		HTTP:    &http.Client{Timeout: requestTimeout},
 		Delay:   2 * time.Second,
 	}
+}
+
+// SetSession installs the browser cookies/user agent captured from a real
+// browser. An empty cookie clears the session.
+func (c *Client) SetSession(cookie, userAgent string) {
+	c.mu.Lock()
+	c.Cookie = strings.TrimSpace(cookie)
+	c.UserAgent = strings.TrimSpace(userAgent)
+	c.mu.Unlock()
 }
 
 func (c *Client) base() string {
@@ -108,9 +119,17 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("User-Agent", browserUA)
+		ua := c.UserAgent
+		if ua == "" {
+			ua = browserUA
+		}
+		req.Header.Set("User-Agent", ua)
 		req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 		req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+		req.Header.Set("Sec-Fetch-Dest", "document")
+		req.Header.Set("Sec-Fetch-Mode", "navigate")
+		req.Header.Set("Sec-Fetch-Site", "none")
+		req.Header.Set("Upgrade-Insecure-Requests", "1")
 		if c.Cookie != "" {
 			req.Header.Set("Cookie", c.Cookie)
 		}

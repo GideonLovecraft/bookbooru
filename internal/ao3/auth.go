@@ -1,0 +1,520 @@
+package ao3
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"bookbooru/internal/shared/logx"
+	"github.com/gorilla/websocket"
+)
+
+const loginURL = BaseURL + "/users/login"
+
+type Session struct {
+	Cookie    string    `json:"cookie"`
+	UserAgent string    `json:"user_agent,omitempty"`
+	User      string    `json:"user,omitempty"`
+	SavedAt   time.Time `json:"saved_at"`
+}
+
+// Auth connects a real Chrome/Edge profile to AO3 and saves the browser's
+// cookies. AO3's 429 page is a bot check; a browser that has already passed
+// Cloudflare/login has the clearance and session cookies the Go client needs.
+type Auth struct {
+	Client    *Client
+	StorePath string
+
+	mu      sync.Mutex
+	session Session
+
+	windowMu sync.Mutex
+	window   *browserWindow
+}
+
+type browserWindow struct {
+	mu      sync.Mutex
+	running bool
+	user    string
+	err     string
+	stop    chan struct{}
+	cmd     *exec.Cmd
+	logFile *os.File
+}
+
+func NewAuth(client *Client, dataPath string) *Auth {
+	a := &Auth{Client: client, StorePath: filepath.Join(dataPath, "ao3", "session.json")}
+	if s, ok := readSession(a.StorePath); ok {
+		a.session = s
+		if client != nil {
+			client.SetSession(s.Cookie, s.UserAgent)
+		}
+	}
+	return a
+}
+
+func readSession(path string) (Session, bool) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return Session{}, false
+	}
+	var s Session
+	if json.Unmarshal(raw, &s) != nil || strings.TrimSpace(s.Cookie) == "" {
+		return Session{}, false
+	}
+	return s, true
+}
+
+func (a *Auth) Status() (connected bool, user string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.session.Cookie != "", a.session.User
+}
+
+func (a *Auth) Clear() error {
+	a.mu.Lock()
+	a.session = Session{}
+	a.mu.Unlock()
+	if a.Client != nil {
+		a.Client.SetSession("", "")
+	}
+	err := os.Remove(a.StorePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func (a *Auth) saveSession(cookie, ua, user string) error {
+	if strings.TrimSpace(cookie) == "" {
+		return errors.New("browser session has no AO3 cookies")
+	}
+	s := Session{Cookie: cookie, UserAgent: ua, User: user, SavedAt: time.Now().UTC()}
+	if err := os.MkdirAll(filepath.Dir(a.StorePath), 0o700); err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(a.StorePath), "session-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }()
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(append(raw, '\n')); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	_ = os.Remove(a.StorePath)
+	if err := os.Rename(tmpName, a.StorePath); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.session = s
+	a.mu.Unlock()
+	if a.Client != nil {
+		a.Client.SetSession(cookie, ua)
+	}
+	return nil
+}
+
+func (a *Auth) BrowserWindowStatus() (running bool, user, errMsg string) {
+	a.windowMu.Lock()
+	w := a.window
+	a.windowMu.Unlock()
+	if w == nil {
+		return false, "", ""
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.running, w.user, w.err
+}
+
+// StartWindowLogin opens a small Chrome/Edge window with a persistent AO3
+// profile. The user passes Cloudflare and optionally signs in; the app captures
+// the browser's cookies and closes the window.
+func (a *Auth) StartWindowLogin() error {
+	a.windowMu.Lock()
+	if a.window != nil {
+		a.window.mu.Lock()
+		if a.window.running {
+			a.window.mu.Unlock()
+			a.windowMu.Unlock()
+			return errors.New("AO3 browser window is already open")
+		}
+		a.window.mu.Unlock()
+	}
+	exe, err := findBrowser()
+	if err != nil {
+		a.windowMu.Unlock()
+		return err
+	}
+	port, err := freeLoopbackPort()
+	if err != nil {
+		a.windowMu.Unlock()
+		return err
+	}
+	dir := filepath.Dir(a.StorePath)
+	profile := filepath.Join(dir, "browser-profile")
+	if err := os.MkdirAll(profile, 0o700); err != nil {
+		a.windowMu.Unlock()
+		return err
+	}
+	args := []string{
+		"--user-data-dir=" + profile,
+		"--remote-debugging-port=" + strconv.Itoa(port),
+		"--remote-allow-origins=*",
+		"--no-first-run",
+		"--no-default-browser-check",
+		"--disable-breakpad",
+		"--disable-crash-reporter",
+		"--window-size=560,800",
+		"--app=" + loginURL,
+	}
+	cmd := exec.Command(exe, args...)
+	var browserLog *os.File
+	if f, err := os.OpenFile(filepath.Join(dir, "browser.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
+		browserLog = f
+		cmd.Stdout = f
+		cmd.Stderr = f
+	}
+	if err := cmd.Start(); err != nil {
+		if browserLog != nil {
+			_ = browserLog.Close()
+		}
+		a.windowMu.Unlock()
+		logx.Warnf("AO3 browser window: start %q: %v", exe, err)
+		return fmt.Errorf("start AO3 browser window: %w", err)
+	}
+	w := &browserWindow{running: true, stop: make(chan struct{}), cmd: cmd, logFile: browserLog}
+	logx.Infof("AO3 browser window: opened %s pid=%d port=%d profile=%s", exe, cmd.Process.Pid, port, profile)
+	a.window = w
+	a.windowMu.Unlock()
+	go a.runWindowLogin(w, cmd, port)
+	return nil
+}
+
+func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int) {
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	defer func() {
+		if w.logFile != nil {
+			_ = w.logFile.Close()
+		}
+	}()
+	finish := func(errMsg, user string) {
+		w.mu.Lock()
+		w.running = false
+		w.err = errMsg
+		w.user = user
+		w.mu.Unlock()
+		killBrowser(cmd)
+	}
+	capture := func(guest bool) bool {
+		snap, cookie, ua, err := readBrowserSession(port, guest)
+		if err != nil || snap == nil || cookie == "" {
+			return false
+		}
+		if err := a.saveSession(cookie, ua, snap.User); err != nil {
+			logx.Warnf("AO3 browser session save: %v", err)
+			return false
+		}
+		user := snap.User
+		if user == "" {
+			user = "AO3 browser session"
+		}
+		logx.Infof("AO3 browser session captured for %s", user)
+		finish("", user)
+		return true
+	}
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			if !capture(true) {
+				finish("AO3 browser connection timed out", "")
+			}
+			return
+		case <-w.stop:
+			finish("AO3 browser connection cancelled", "")
+			return
+		case err := <-done:
+			if capture(true) {
+				return
+			}
+			msg := "AO3 browser window closed"
+			if err != nil {
+				msg += ": " + err.Error()
+			}
+			finish(msg, "")
+			return
+		case <-ticker.C:
+			snap, cookie, ua, err := readBrowserSession(port, false)
+			if err != nil || snap == nil || !snap.LoggedIn || cookie == "" {
+				continue
+			}
+			if err := a.saveSession(cookie, ua, snap.User); err != nil {
+				logx.Warnf("AO3 browser session save: %v", err)
+				continue
+			}
+			user := snap.User
+			if user == "" {
+				user = "AO3 browser session"
+			}
+			logx.Infof("AO3 browser session captured for %s", user)
+			finish("", user)
+			return
+		}
+	}
+}
+
+type browserSnapshot struct {
+	LoggedIn bool   `json:"logged"`
+	Ready    bool   `json:"ready"`
+	User     string `json:"user"`
+	Title    string `json:"title"`
+	UA       string `json:"ua"`
+}
+
+type browserTarget struct {
+	Type              string `json:"type"`
+	URL               string `json:"url"`
+	WebSocketDebugger string `json:"webSocketDebuggerUrl"`
+}
+
+// readBrowserSession finds the AO3 page in the small browser window. When the
+// page has passed Cloudflare (and either is logged in or the window is closing),
+// it returns the cookie header the browser would send.
+func readBrowserSession(port int, guest bool) (*browserSnapshot, string, string, error) {
+	hc := &http.Client{Timeout: 2 * time.Second}
+	resp, err := hc.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/json/list")
+	if err != nil {
+		return nil, "", "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var targets []browserTarget
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&targets); err != nil {
+		return nil, "", "", err
+	}
+	for _, target := range targets {
+		if target.Type != "page" || target.WebSocketDebugger == "" {
+			continue
+		}
+		u, err := url.Parse(target.URL)
+		if err != nil {
+			continue
+		}
+		host := strings.ToLower(u.Hostname())
+		if host != "archiveofourown.org" && host != "www.archiveofourown.org" && host != "secure.ao3.org" {
+			continue
+		}
+		snap, cookies, err := cdpSnapshot(target.WebSocketDebugger)
+		if err != nil || snap == nil {
+			continue
+		}
+		if !snap.Ready || (!snap.LoggedIn && !guest) {
+			return snap, "", "", nil
+		}
+		header := browserCookieHeader(cookies)
+		if header == "" {
+			return snap, "", "", nil
+		}
+		return snap, header, snap.UA, nil
+	}
+	return nil, "", "", nil
+}
+
+func cdpSnapshot(wsURL string) (*browserSnapshot, []cdpCookie, error) {
+	dialer := *websocket.DefaultDialer
+	dialer.HandshakeTimeout = 2 * time.Second
+	conn, _, err := dialer.Dial(wsURL, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	const expr = `(function(){
+var b=document.body;
+if(!b) return '';
+var title=document.title||'';
+var text=b.innerText||'';
+var lower=title.toLowerCase();
+var challenge=lower.indexOf('shields are up')>=0 || lower.indexOf('just a moment')>=0 || lower.indexOf('attention required')>=0 || lower.indexOf('access denied')>=0 || text.toLowerCase().indexOf('bot servers are currently overloaded')>=0 || text.toLowerCase().indexOf('cf-browser-verification')>=0 || text.toLowerCase().indexOf('challenge-error-text')>=0;
+var ready=location.hostname.indexOf('archiveofourown.org')>=0 && document.readyState==='complete' && !challenge;
+var logged=b.classList.contains('logged-in');
+var user='';
+var u=document.querySelector('#header .user a, #header a[href^="/users/"][href*="/pseuds/"], .user a[href^="/users/"]');
+if(u) user=(u.textContent||'').trim();
+return JSON.stringify({logged:logged,ready:ready,user:user,title:title,ua:navigator.userAgent||''});
+})()`
+	if err := conn.WriteJSON(map[string]any{
+		"id": 1, "method": "Runtime.evaluate",
+		"params": map[string]any{"expression": expr, "returnByValue": true},
+	}); err != nil {
+		return nil, nil, err
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	var snap *browserSnapshot
+	for snap == nil {
+		var msg struct {
+			ID     int `json:"id"`
+			Result struct {
+				Result struct {
+					Value string `json:"value"`
+				} `json:"result"`
+			} `json:"result"`
+		}
+		_, raw, err := conn.ReadMessage()
+		if err != nil {
+			return nil, nil, err
+		}
+		if json.Unmarshal(raw, &msg) != nil || msg.ID != 1 {
+			continue
+		}
+		if msg.Result.Result.Value == "" {
+			return nil, nil, errors.New("AO3 page returned no state")
+		}
+		var s browserSnapshot
+		if err := json.Unmarshal([]byte(msg.Result.Result.Value), &s); err != nil {
+			return nil, nil, err
+		}
+		snap = &s
+	}
+	if snap.Ready && (snap.LoggedIn || snap.Title != "") {
+		// getCookies is cheap enough to run with the state snapshot; the
+		// caller decides whether the cookies are usable.
+		if err := conn.WriteJSON(map[string]any{"id": 2, "method": "Network.getAllCookies"}); err == nil {
+			_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+			for {
+				var msg struct {
+					ID     int `json:"id"`
+					Result struct {
+						Cookies []cdpCookie `json:"cookies"`
+					} `json:"result"`
+				}
+				_, raw, err := conn.ReadMessage()
+				if err != nil {
+					break
+				}
+				if json.Unmarshal(raw, &msg) != nil || msg.ID != 2 {
+					continue
+				}
+				return snap, msg.Result.Cookies, nil
+			}
+		}
+	}
+	return snap, nil, nil
+}
+
+type cdpCookie struct {
+	Name   string `json:"name"`
+	Value  string `json:"value"`
+	Domain string `json:"domain"`
+	Path   string `json:"path"`
+	Secure bool   `json:"secure"`
+}
+
+func browserCookieHeader(cookies []cdpCookie) string {
+	values := make(map[string]string)
+	order := make([]string, 0, len(cookies))
+	for _, c := range cookies {
+		if c.Name == "" {
+			continue
+		}
+		domain := strings.TrimPrefix(strings.ToLower(c.Domain), ".")
+		if domain != "archiveofourown.org" && domain != "ao3.org" && domain != "secure.ao3.org" &&
+			!strings.HasSuffix(domain, ".archiveofourown.org") {
+			continue
+		}
+		if _, ok := values[c.Name]; !ok {
+			order = append(order, c.Name)
+		}
+		values[c.Name] = c.Value
+	}
+	parts := make([]string, 0, len(order))
+	for _, name := range order {
+		value := strings.ReplaceAll(strings.ReplaceAll(values[name], "\r", ""), "\n", "")
+		parts = append(parts, name+"="+value)
+	}
+	return strings.Join(parts, "; ")
+}
+
+func freeLoopbackPort() (int, error) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	_ = l.Close()
+	return port, nil
+}
+
+func findBrowser() (string, error) {
+	var candidates []string
+	if runtime.GOOS == "windows" {
+		for _, base := range []string{
+			os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("LocalAppData"),
+		} {
+			if base == "" {
+				continue
+			}
+			candidates = append(candidates,
+				filepath.Join(base, "Google", "Chrome", "Application", "chrome.exe"),
+				filepath.Join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
+			)
+		}
+	}
+	if runtime.GOOS == "darwin" {
+		candidates = append(candidates,
+			"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+			"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+		)
+	}
+	for _, name := range []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "msedge", "microsoft-edge"} {
+		if p, err := exec.LookPath(name); err == nil {
+			candidates = append(candidates, p)
+		}
+	}
+	for _, p := range candidates {
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p, nil
+		}
+	}
+	return "", errors.New("Chrome or Edge not found")
+}
+
+func killBrowser(cmd *exec.Cmd) {
+	if cmd == nil || cmd.Process == nil {
+		return
+	}
+	if runtime.GOOS == "windows" {
+		_ = exec.Command("taskkill", "/PID", strconv.Itoa(cmd.Process.Pid), "/T", "/F").Run()
+		return
+	}
+	_ = cmd.Process.Kill()
+}

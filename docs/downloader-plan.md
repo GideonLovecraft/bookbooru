@@ -146,7 +146,10 @@ AO3 notes (for the second adapter):
 - Use the work page's own download links. The format picker offers Auto, HTML, EPUB, PDF,
   MOBI and AZW3; Auto prefers EPUB and falls back to HTML. During the 2026 outage AO3
   offers HTML only, so the downloaded file is stored as HTML (bookbooru reads it).
-- Optional login cookie for restricted works; never committed.
+- Browser-session connection: a small Chrome/Edge window opens AO3, the user
+  passes Cloudflare (and signs in for restricted works), and the app saves that
+  browser's cookies + user agent in the data directory (not the repo). Search and
+  downloads then send the same session cookies.
 - Rate limit and sequential requests with backoff; no aggressive parallel crawling.
 - Search supports title/author/tag filters and adult-work handling.
 - Fetch the work page only for selected works; respect 429/Retry-After and remember the

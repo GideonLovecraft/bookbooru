@@ -224,6 +224,44 @@
       $('ao3-queue').disabled = false;
     }
   });
+  var ao3AuthMsg = $('ao3-auth-window-msg');
+  function pollAO3Auth() {
+    fetch('/downloads/ao3/auth/window/status').then(function (r) { return r.json(); }).then(function (st) {
+      if (st.error) {
+        setFlash(ao3AuthMsg, st.error, 'dl-error');
+        if ($('ao3-auth-window')) $('ao3-auth-window').disabled = false;
+        return;
+      }
+      if (st.connected && !st.running) {
+        setFlash(ao3AuthMsg, st.session_user ? ('Connected as ' + st.session_user + '.') : 'AO3 browser session saved.', 'dl-ok');
+        setTimeout(function () { window.location.reload(); }, 400);
+        return;
+      }
+      if (st.running) {
+        setFlash(ao3AuthMsg, 'Waiting for AO3 to load / sign-in in the small browser window…', 'dl-hint');
+        setTimeout(pollAO3Auth, 1000);
+      }
+    }).catch(function () { setTimeout(pollAO3Auth, 1500); });
+  }
+  if ($('ao3-auth-window')) {
+    $('ao3-auth-window').addEventListener('click', async function () {
+      setFlash(ao3AuthMsg, 'Opening AO3 browser window…', 'dl-hint');
+      this.disabled = true;
+      try {
+        await post('/downloads/ao3/auth/window/start', {});
+        pollAO3Auth();
+      } catch (e) {
+        setFlash(ao3AuthMsg, e.message, 'dl-error');
+        this.disabled = false;
+      }
+    });
+  }
+  if ($('ao3-auth-clear')) {
+    $('ao3-auth-clear').addEventListener('click', async function () {
+      try { await post('/downloads/ao3/auth/clear', {}); window.location.reload(); }
+      catch (e) { setFlash(ao3AuthMsg, e.message, 'dl-error'); }
+    });
+  }
   }
 
   function ao3Restore() {

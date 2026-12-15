@@ -25,11 +25,13 @@ import (
 
 type downloadsPageData struct {
 	baseData
-	Source   string
-	LoggedIn bool
-	User     string
-	APIBase  string
-	LoginURL string
+	Source       string
+	LoggedIn     bool
+	User         string
+	AO3Connected bool
+	AO3User      string
+	APIBase      string
+	LoginURL     string
 }
 
 func (s *Server) downloadsIndex(w http.ResponseWriter, r *http.Request) {
@@ -58,9 +60,15 @@ func (s *Server) downloadsRanobePage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) downloadsAO3Page(w http.ResponseWriter, r *http.Request) {
+	connected, user := false, ""
+	if s.ao3Auth != nil {
+		connected, user = s.ao3Auth.Status()
+	}
 	s.renderTemplate(w, "downloads.html", downloadsPageData{
-		baseData: s.base(r, "downloads", "Download AO3 - "+s.booruName()),
-		Source:   "ao3",
+		baseData:     s.base(r, "downloads", "Download AO3 - "+s.booruName()),
+		Source:       "ao3",
+		AO3Connected: connected,
+		AO3User:      user,
 	})
 }
 

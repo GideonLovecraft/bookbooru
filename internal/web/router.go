@@ -122,6 +122,7 @@ type Server struct {
 	downloads     downloadList
 	ranobeAuth    *ranobelib.Auth
 	ao3           *ao3.Client
+	ao3Auth       *ao3.Auth
 	ranobeQueueMu sync.Mutex
 	ranobeQueue   []downloadRequest
 	ranobeLast    *downloadLastResult
@@ -176,12 +177,13 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		logDir:       dk.LogDir,
 		quit:         make(chan struct{}),
 		ranobeAuth:   ranobelib.NewAuth(ranobelib.NewClient(), cfg.Paths.DataPath),
-		ao3:          ao3.NewClient(),
 	}
 	s.peers = plugins.NewPeers(s.pluginCallbackURL, s.done)
+	s.ao3 = ao3.NewClient()
 	if base := strings.TrimSpace(os.Getenv("BOOKBOORU_AO3_BASE_URL")); base != "" {
 		s.ao3.BaseURL = base
 	}
+	s.ao3Auth = ao3.NewAuth(s.ao3, cfg.Paths.DataPath)
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
 	jobManager.OnEnd(func() {
 		s.applyGlobalChanges(true)
@@ -461,6 +463,9 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/auth/window/cancel", s.downloadsAuthWindowCancel)
 	rt.write("POST /downloads/ao3/search", s.downloadsAO3Search)
 	rt.write("POST /downloads/ao3/queue", s.downloadsAO3Queue)
+	rt.write("POST /downloads/ao3/auth/window/start", s.downloadsAO3AuthStart)
+	rt.read("GET /downloads/ao3/auth/window/status", s.downloadsAO3AuthStatus)
+	rt.write("POST /downloads/ao3/auth/clear", s.downloadsAO3AuthClear)
 	rt.read("GET /", s.notFoundHandler)
 
 	// Switches the active gallery when the image lives in another one.

@@ -8,6 +8,7 @@
 - **AO3 search and queue:** paste an AO3 search URL to scrape its result cards (all tag groups, rating, warnings, categories, summary, stats, series, total count and page links); select works across pages and queue them with a format choice (Auto/HTML/EPUB/PDF/MOBI/AZW3). Only selected work pages are fetched. Uses AO3's official download links (HTML currently; Auto prefers EPUB when restored), writes the generic sidecar with `extra.ao3_id`/`ao3_format`, stats and AO3 tag categories, and honors 429/Retry-After with a process-wide pause. Search/selection persists across reloads; status/queue/last result are shared with RanobeLIB.
 - AO3 429 handling now retries search automatically with a visible countdown; queued downloads wait through Retry-After with a job countdown and remain cancellable.
 - Download now has separate `/downloads/ranobelib` and `/downloads/ao3` subpages with the source picker in the app’s left sidebar; AO3 files are named `<author> - <title> - ao3_<id>.<format>`.
+- **AO3 browser-session connection:** Connect AO3 browser opens a small Chrome/Edge window; after Cloudflare/login (or closing a loaded guest page) the app saves the browser cookies and user agent outside the repo and reuses them for search/download requests. Clear session removes them.
 
 ## [v1.1.0] - 2026-12-15
 
