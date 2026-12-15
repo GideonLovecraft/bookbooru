@@ -153,6 +153,35 @@ func RefreshBookMeta(h Handle, path string) error {
 	return GenerateBookMetadataTags(h, fileID)
 }
 
+// RestoreEmbeddedBookMeta replaces the bibliographic fields of a file's
+// book_metadata with what its own file carries (EPUB/FB2/HTML; never the
+// sidecar). It is used when ungrouping a copy whose metadata was inherited
+// from the work, so its own page comes back instead of the work's title.
+// Per-file facts (words/characters/chapters) and the work-level catalog fields
+// stay as they are.
+func RestoreEmbeddedBookMeta(database *db.DB, fileID int64) (bool, error) {
+	var path, fileType string
+	if err := database.Read.QueryRow(`SELECT canonical_path, file_type FROM files WHERE id = ?`, fileID).
+		Scan(&path, &fileType); err != nil || path == "" {
+		return false, nil
+	}
+	res, err := book.Read(path, fileType)
+	if err != nil {
+		return false, nil
+	}
+	m := bookMetaFromResult(path, res)
+	if strings.TrimSpace(m.Title) == "" {
+		return false, nil
+	}
+	if _, err := database.Write.Exec(
+		`UPDATE book_metadata SET title = ?, author = ?, series = ?, series_index = ?,
+		 language = ?, summary = ?, year = ?, book_type = ? WHERE file_id = ?`,
+		m.Title, m.Author, m.Series, m.SeriesIndex, m.Language, m.Summary, m.Year, m.BookType, fileID); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // ApplyBookTags replaces the book-file-derived tags, keeping manual tags.
 func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag) error {
 	if _, _, err := h.TagSvc.DropSourceFromWorkTags(fileID, models.TagSourceBook, nil); err != nil {

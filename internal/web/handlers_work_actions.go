@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"bookbooru/internal/db"
+	"bookbooru/internal/gallery"
 	"bookbooru/internal/library"
 	"bookbooru/internal/models"
 	"bookbooru/internal/shared/logx"
@@ -394,12 +395,19 @@ func (s *Server) removeWorkFile(w http.ResponseWriter, r *http.Request) {
 		s.notFoundHandler(w, r)
 		return
 	}
+	wk, err := works.ByID(s.db(), workID)
+	if err != nil {
+		s.notFoundHandler(w, r)
+		return
+	}
+	oldPrimary := wk.PrimaryFileID
 	newID, err := works.DetachFile(s.db(), workID, fileID)
 	if err != nil {
 		logx.Warnf("detach file %d from work %d: %v", fileID, workID, err)
 		http.Error(w, "Could not remove the file from the book.", http.StatusBadRequest)
 		return
 	}
+	s.restoreDetachedMeta(oldPrimary, []int64{fileID})
 	s.afterWorkChange(workID, newID)
 	http.Redirect(w, r, fmt.Sprintf("/works/%d", newID), http.StatusSeeOther)
 }
@@ -413,14 +421,58 @@ func (s *Server) removeWorkEdition(w http.ResponseWriter, r *http.Request) {
 		s.notFoundHandler(w, r)
 		return
 	}
+	wk, err := works.ByID(s.db(), workID)
+	if err != nil {
+		s.notFoundHandler(w, r)
+		return
+	}
+	oldPrimary := wk.PrimaryFileID
+	var editionFiles []int64
+	for _, f := range wk.Files {
+		if f.EditionID == editionID {
+			editionFiles = append(editionFiles, f.FileID)
+		}
+	}
 	newID, err := works.DetachEdition(s.db(), workID, editionID)
 	if err != nil {
 		logx.Warnf("detach edition %d from work %d: %v", editionID, workID, err)
 		http.Error(w, "Could not remove the edition from the book.", http.StatusBadRequest)
 		return
 	}
+	s.restoreDetachedMeta(oldPrimary, editionFiles)
 	s.afterWorkChange(workID, newID)
 	http.Redirect(w, r, fmt.Sprintf("/works/%d", newID), http.StatusSeeOther)
+}
+
+// restoreDetachedMeta repairs a copy whose book_metadata was inherited from
+// the old work (its title/author equal the old primary's). It re-reads the
+// file's own embedded metadata and regenerates its metadata tags, so the
+// restored book page shows its own title instead of the work's.
+func (s *Server) restoreDetachedMeta(oldPrimary int64, files []int64) {
+	if oldPrimary == 0 {
+		return
+	}
+	old, err := gallery.LoadBookMeta(s.db().Read, oldPrimary)
+	if err != nil || strings.TrimSpace(old.Title) == "" {
+		return
+	}
+	cx := s.active()
+	for _, fileID := range files {
+		if fileID == oldPrimary {
+			continue
+		}
+		cur, err := gallery.LoadBookMeta(s.db().Read, fileID)
+		if err != nil || cur.Title == "" || cur.Title != old.Title || cur.Author != old.Author {
+			continue
+		}
+		restored, err := gallery.RestoreEmbeddedBookMeta(s.db(), fileID)
+		if err != nil || !restored || cx == nil {
+			continue
+		}
+		if err := gallery.GenerateBookMetadataTags(cx.Handle, fileID); err != nil {
+			logx.Warnf("restored meta tags for %d: %v", fileID, err)
+		}
+	}
 }
 
 // afterWorkChange refreshes derived tags, tag counts, sidecars and caches for
