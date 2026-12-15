@@ -186,6 +186,10 @@ func (a *Auth) StartWindowLogin() error {
 		"--user-data-dir=" + profile,
 		"--remote-debugging-port=" + strconv.Itoa(port),
 		"--remote-allow-origins=*",
+		// Chrome's Windows sandbox broker can fail when the app starts it
+		// from a desktop process; this dedicated login profile needs to stay
+		// up long enough to pass Cloudflare.
+		"--no-sandbox",
 		"--no-first-run",
 		"--no-default-browser-check",
 		"--disable-breakpad",

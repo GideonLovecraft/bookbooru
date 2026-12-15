@@ -90,6 +90,9 @@ func (a *Auth) StartWindowLogin() error {
 		"--user-data-dir=" + profile,
 		"--remote-debugging-port=" + strconv.Itoa(port),
 		"--remote-allow-origins=*",
+		// See AO3's helper window: Chrome cannot start its sandbox broker
+		// when launched from the app process here.
+		"--no-sandbox",
 		"--no-first-run",
 		"--no-default-browser-check",
 		"--disable-breakpad",
