@@ -2,12 +2,6 @@
 
 Plans only. Shipped work lives in [CHANGELOG.md](CHANGELOG.md).
 
-## Nearest
-
-1. **Work / Edition / File model** — one task covering multiformat books, bilingual books and
-   the relations rework. Full plan: [docs/work-model-plan.md](docs/work-model-plan.md).
-   Current relation mechanics: [docs/relations.md](docs/relations.md).
-
 ## Next
 
 1. **Library catalog** — shelves, metadata enrichment.
@@ -23,10 +17,12 @@ Plans only. Shipped work lives in [CHANGELOG.md](CHANGELOG.md).
 
 - Replace FB2 with `rupor-github/fb2cng`.
 - PDF cover extraction instead of placeholder covers.
+- PDF page counts / text stats on the book page (Words/Symbols/Pages are currently EPUB/FB2/HTML only).
 - Dictionary lookup on selected text (Oxford/Google).
 - Rework highlights/notes. Existing EPUB/PDF highlights are raw; FB2/HTML highlights are not implemented.
 - **Possible, late, low priority:** side-by-side / parallel bilingual reading (separate design; not part of the Work/Edition/File task).
-- Clean up the OpenAPI spec for removed image/relations/autotag operations.
+- Finish the OpenAPI cleanup: `/api/v1/files*` alias, file/work wording, and removal of the remaining
+  image-era descriptions (relation endpoints are already gone).
 
 ## Not planned
 
