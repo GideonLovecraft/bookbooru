@@ -59,49 +59,107 @@ func (s *Server) downloadsAO3Search(w http.ResponseWriter, r *http.Request) {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad form data"})
 		return
 	}
-	page, err := s.ao3.FetchSearch(r.Context(), r.FormValue("url"))
-	if err != nil {
-		status := http.StatusBadRequest
-		var limited *ao3.RateLimitError
-		payload := map[string]any{"ok": false, "error": err.Error()}
-		if errors.As(err, &limited) {
-			status = http.StatusTooManyRequests
-			payload["retry_after"] = int(limited.RetryAfter.Seconds())
+	rawURL := strings.TrimSpace(r.FormValue("url"))
+	if id := ao3.WorkIDFromURL(rawURL); id > 0 {
+		base := s.ao3.BaseURL
+		if base == "" {
+			base = ao3.BaseURL
 		}
-		writeDownloadJSON(w, status, payload)
+		workURL := strings.TrimRight(base, "/") + "/works/" + strconv.FormatInt(id, 10)
+		wp, err := s.ao3.FetchWork(r.Context(), workURL)
+		if err != nil {
+			s.writeAO3Error(w, err)
+			return
+		}
+		writeDownloadJSON(w, http.StatusOK, map[string]any{
+			"ok": true, "page": &ao3.SearchPage{URL: workURL, Total: 1, Page: 1, Works: []ao3.Work{wp.Work}},
+		})
+		return
+	}
+	page, err := s.ao3.FetchSearch(r.Context(), rawURL)
+	if err != nil {
+		s.writeAO3Error(w, err)
 		return
 	}
 	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true, "page": page})
 }
 
-func (s *Server) hasAO3Download(id int64, format string) bool {
+func (s *Server) writeAO3Error(w http.ResponseWriter, err error) {
+	status := http.StatusBadRequest
+	payload := map[string]any{"ok": false, "error": err.Error()}
+	var limited *ao3.RateLimitError
+	if errors.As(err, &limited) {
+		status = http.StatusTooManyRequests
+		payload["retry_after"] = int(limited.RetryAfter.Seconds())
+	}
+	writeDownloadJSON(w, status, payload)
+}
+
+type ao3Existing struct {
+	Path     string
+	Chapters string
+	Format   string
+}
+
+func ao3ChapterCount(raw string) int {
+	raw = strings.TrimSpace(raw)
+	if i := strings.IndexByte(raw, '/'); i >= 0 {
+		raw = raw[:i]
+	}
+	raw = strings.ReplaceAll(raw, ",", "")
+	n, _ := strconv.Atoi(strings.TrimSpace(raw))
+	return n
+}
+
+// findAO3Existing returns library files for the same AO3 work. format "auto"
+// considers every format; an explicit format only that format.
+func (s *Server) findAO3Existing(id int64, format string) []ao3Existing {
 	cx := s.active()
 	if cx == nil {
-		return false
+		return nil
 	}
-	rows, err := cx.DB.Read.Query(`SELECT bm.extra FROM book_metadata bm
+	rows, err := cx.DB.Read.Query(`SELECT f.canonical_path, bm.chapters, bm.extra FROM book_metadata bm
 		JOIN files f ON f.id = bm.file_id WHERE f.is_missing = 0 AND bm.extra LIKE '%ao3_id%'`)
 	if err != nil {
-		return false
+		return nil
 	}
 	defer func() { _ = rows.Close() }()
+	var out []ao3Existing
 	for rows.Next() {
-		var raw string
-		if rows.Scan(&raw) != nil {
+		var path, existingChapters, extraRaw string
+		if rows.Scan(&path, &existingChapters, &extraRaw) != nil {
 			continue
 		}
 		var extra map[string]any
-		if json.Unmarshal([]byte(raw), &extra) != nil {
+		if json.Unmarshal([]byte(extraRaw), &extra) != nil {
 			continue
 		}
 		rid, _ := extra["ao3_id"].(float64)
 		if int64(rid) != id {
 			continue
 		}
-		if format == "" || format == "auto" {
-			return true
+		existingFormat, _ := extra["ao3_format"].(string)
+		if format != "" && format != "auto" && !strings.EqualFold(existingFormat, format) {
+			continue
 		}
-		if f, _ := extra["ao3_format"].(string); strings.EqualFold(f, format) {
+		out = append(out, ao3Existing{Path: path, Chapters: existingChapters, Format: existingFormat})
+	}
+	return out
+}
+
+// ao3ShouldSkip is true while an existing copy has at least as many chapters
+// as the source now shows. More chapters means an update should be downloaded.
+func ao3ShouldSkip(existing []ao3Existing, newChapters string) bool {
+	if len(existing) == 0 {
+		return false
+	}
+	newCount := ao3ChapterCount(newChapters)
+	if newCount <= 0 {
+		return true
+	}
+	for _, e := range existing {
+		oldCount := ao3ChapterCount(e.Chapters)
+		if oldCount > 0 && oldCount >= newCount {
 			return true
 		}
 	}
@@ -136,6 +194,7 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 	ids := r.PostForm["id"]
 	urls := r.PostForm["url"]
 	titles := r.PostForm["title"]
+	chapters := r.PostForm["chapters"]
 	if len(ids) == 0 {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "select at least one AO3 work"})
 		return
@@ -156,9 +215,14 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 		if i < len(titles) {
 			title = strings.TrimSpace(titles[i])
 		}
+		chapterCount := ""
+		if i < len(chapters) {
+			chapterCount = strings.TrimSpace(chapters[i])
+		}
 		reqs = append(reqs, downloadRequest{
 			Source: "ao3", Title: title, Format: format, AO3ID: id, AO3URL: workURL,
-			Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
+			AO3Chapters: chapterCount,
+			Gallery:     s.activeGallery(), GalleryDir: cx.GalleryPath,
 		})
 	}
 	if len(reqs) == 0 {
@@ -180,7 +244,7 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 		}
-		if dup || s.hasAO3Download(req.AO3ID, format) {
+		if dup || ao3ShouldSkip(s.findAO3Existing(req.AO3ID, format), req.AO3Chapters) {
 			skipped++
 			continue
 		}
@@ -194,12 +258,6 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.ranobeQueueMu.Unlock()
-	if queued == 0 {
-		writeDownloadJSON(w, http.StatusConflict, map[string]any{
-			"ok": false, "error": "already downloaded or already queued", "skipped": skipped,
-		})
-		return
-	}
 	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued, "skipped": skipped})
 }
 
@@ -328,12 +386,14 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 		}
 		return fmt.Errorf("AO3 does not offer %s for this work (available: %s)", strings.ToUpper(format), firstNonEmpty(strings.Join(available, ", "), "none"))
 	}
-	if s.hasAO3Download(wp.ID, format) {
-		summary := fmt.Sprintf("AO3 work %d is already in the library.", wp.ID)
+	existing := s.findAO3Existing(wp.ID, format)
+	if ao3ShouldSkip(existing, wp.Chapters) {
+		summary := fmt.Sprintf("AO3 work %d is already up to date (%s chapters).", wp.ID, firstNonEmpty(wp.Chapters, "same"))
 		s.recordRanobeResult("completed", summary, "", req, 1, 1)
 		s.jobs.Complete(summary)
 		return nil
 	}
+	updating := len(existing) > 0
 	s.jobs.Update(0, 1, "Downloading AO3 "+strings.ToUpper(format)+"…")
 	var body []byte
 	if err := s.ao3Retry(ctx, func() error {
@@ -349,7 +409,23 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 	author := firstNonEmpty(strings.Join(wp.Authors, ", "), "Unknown")
 	ext := format
 	base := ao3DownloadName(wp.ID, author, title)
-	path, sidecarPath := uniqueDownloadTarget(req.GalleryDir, base+"."+ext)
+	workUID, editionUID := randomUID(), randomUID()
+	var path, sidecarPath string
+	if updating && existing[0].Path != "" {
+		path = existing[0].Path
+		sidecarPath = book.SidecarPath(path)
+		if old, ok := book.ReadSidecar(path); ok {
+			if old.WorkUID != "" {
+				workUID = old.WorkUID
+			}
+			if old.EditionUID != "" {
+				editionUID = old.EditionUID
+			}
+		}
+	} else {
+		updating = false
+		path, sidecarPath = uniqueDownloadTarget(req.GalleryDir, base+"."+ext)
+	}
 	var seriesTitle, seriesIndex string
 	if len(wp.Series) > 0 {
 		seriesTitle = wp.Series[0].Title
@@ -360,7 +436,7 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 		status = "complete"
 	}
 	meta := book.Metadata{
-		WorkUID: randomUID(), EditionUID: randomUID(), IsOriginal: true,
+		WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
 		Title: title, Author: author,
 		Series: seriesTitle, SeriesIndex: seriesIndex,
 		Language: ao3LanguageCode(wp.Language), Summary: wp.Summary,
@@ -389,7 +465,11 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 		_ = os.Remove(sidecarPath)
 		return fmt.Errorf("write AO3 download: %w", err)
 	}
-	summary := fmt.Sprintf("Saved AO3 %s into %s; the library watcher will ingest it.", strings.ToUpper(format), req.Gallery)
+	verb := "Saved"
+	if updating {
+		verb = "Updated"
+	}
+	summary := fmt.Sprintf("%s AO3 %s into %s; the library watcher will ingest it.", verb, strings.ToUpper(format), req.Gallery)
 	s.recordRanobeResult("completed", summary, "", req, 1, 1)
 	s.jobs.Complete(summary)
 	logx.Infof("AO3 downloaded work %d (%s): %s", wp.ID, format, filepath.Base(path))

@@ -27,3 +27,24 @@ func TestAO3MetadataHelpers(t *testing.T) {
 		t.Fatalf("tags = %+v", tags)
 	}
 }
+
+func TestAO3ChapterUpdateCheck(t *testing.T) {
+	if ao3ChapterCount("4/6") != 4 || ao3ChapterCount("12/12") != 12 || ao3ChapterCount("?") != 0 {
+		t.Fatal("chapter count parsing")
+	}
+	old := ao3Existing{Chapters: "1/1"}
+	if !ao3ShouldSkip([]ao3Existing{old}, "1/1") {
+		t.Fatal("same chapter count should skip")
+	}
+	if ao3ShouldSkip([]ao3Existing{old}, "2/2") {
+		t.Fatal("more chapters should queue an update")
+	}
+	if ao3ShouldSkip(nil, "1/1") {
+		t.Fatal("new work should not be skipped")
+	}
+	// Existing rows with unknown chapters are allowed through so the work page
+	// can decide, rather than being treated as up to date.
+	if ao3ShouldSkip([]ao3Existing{{Chapters: ""}}, "2/2") {
+		t.Fatal("unknown existing chapters should be checked")
+	}
+}

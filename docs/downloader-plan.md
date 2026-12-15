@@ -241,6 +241,11 @@ Match the reference client's budgets rather than tight polling:
 - AO3 selected works are queued as individual items, so one failed work does not stop the
   rest. Search results and selection survive a page reload; the queue/status/last-result
   cards are shared with RanobeLIB.
+- AO3 accepts a direct `/works/<id>` link as well as a search URL. "Download all pages"
+  follows search pagination and queues every result; jobs remain strictly sequential.
+- AO3 duplicate detection skips an existing format while its chapter count is at least
+  the source's; if AO3 now reports more chapters, the existing file is overwritten in
+  place with the same Work/Edition UIDs.
 
 ### Dedupe and updates
 

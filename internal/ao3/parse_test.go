@@ -159,3 +159,12 @@ func TestParseLockedAndProceed(t *testing.T) {
 		t.Fatalf("proceed=%q", got)
 	}
 }
+
+func TestWorkIDFromURL(t *testing.T) {
+	if WorkIDFromURL("https://archiveofourown.org/works/429134") != 429134 {
+		t.Fatal("work link id")
+	}
+	if WorkIDFromURL("https://archiveofourown.org/works/search?work_search%5Bquery%5D=x") != 0 {
+		t.Fatal("search URL must not be treated as a work")
+	}
+}

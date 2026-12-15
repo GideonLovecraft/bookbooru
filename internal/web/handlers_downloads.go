@@ -452,17 +452,18 @@ func (s *Server) downloadsQueueClear(w http.ResponseWriter, r *http.Request) {
 }
 
 type downloadRequest struct {
-	Source     string
-	Slug       string
-	Lang       string
-	Title      string
-	Format     string
-	AO3ID      int64
-	AO3URL     string
-	BranchID   int64
-	Chapters   []ranobelib.ChapterKey
-	Gallery    string
-	GalleryDir string
+	Source      string
+	Slug        string
+	Lang        string
+	Title       string
+	Format      string
+	AO3ID       int64
+	AO3URL      string
+	AO3Chapters string
+	BranchID    int64
+	Chapters    []ranobelib.ChapterKey
+	Gallery     string
+	GalleryDir  string
 }
 
 // launchDownloadLocked starts one download; the caller holds

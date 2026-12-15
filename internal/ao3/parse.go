@@ -398,6 +398,9 @@ func workFromURL(raw string) int64 {
 	return id
 }
 
+// WorkIDFromURL returns the numeric AO3 work id in a /works/<id> link.
+func WorkIDFromURL(raw string) int64 { return workFromURL(raw) }
+
 // ParseWorkPage parses a work page's metadata and official download links.
 func ParseWorkPage(pageURL string, body []byte) (*WorkPage, error) {
 	doc, err := html.Parse(strings.NewReader(string(body)))

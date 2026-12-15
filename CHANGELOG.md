@@ -9,6 +9,7 @@
 - AO3 429 handling now retries search automatically with a visible countdown; queued downloads wait through Retry-After with a job countdown and remain cancellable.
 - Download now has separate `/downloads/ranobelib` and `/downloads/ao3` subpages with the source picker in the app’s left sidebar; AO3 files are named `<author> - <title> - ao3_<id>.<format>`.
 - **AO3 browser-session connection:** Connect AO3 browser opens a small Chrome/Edge window; after Cloudflare/login (or closing a loaded guest page) the app saves the browser cookies and user agent outside the repo and reuses them for search/download requests. Clear session removes them.
+- AO3 accepts a direct work link as well as a search URL; Download all pages follows pagination and queues every result. Duplicate AO3 works are skipped unless the source now has more chapters, in which case the existing file is updated in place with the same Work/Edition IDs. Queued downloads execute one at a time.
 
 ## [v1.1.0] - 2026-12-15
 

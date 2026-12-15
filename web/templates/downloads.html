@@ -138,7 +138,7 @@
       <section class="dl-card" id="ao3-card">
         <h2>AO3 search</h2>
         <div class="dl-row">
-          <input type="url" id="ao3-url" placeholder="https://archiveofourown.org/works/search?..." autocomplete="off">
+          <input type="url" id="ao3-url" placeholder="AO3 search URL or direct work link (…/works/12345)" autocomplete="off">
           <button type="button" id="ao3-load" class="btn-primary">Search</button>
         </div>
         <div class="dl-row" style="margin-top:.55rem">
@@ -160,6 +160,7 @@
           <button type="button" id="ao3-next" class="btn-secondary">Next</button>
           <label><input type="checkbox" id="ao3-all"> Select all on page</label>
           <button type="button" id="ao3-queue" class="btn-primary">Queue selected</button>
+          <button type="button" id="ao3-queue-all" class="btn-secondary" title="Follow every result page and queue all works">Download all pages</button>
           <span id="ao3-count" class="dl-hint"></span>
         </div>
         <div id="ao3-results" class="ao3-results"></div>
