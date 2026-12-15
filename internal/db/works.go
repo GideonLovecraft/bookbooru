@@ -190,6 +190,22 @@ DELETE FROM works WHERE NOT EXISTS (SELECT 1 FROM work_files wf WHERE wf.work_id
 	if b.err != nil {
 		b.err = fmt.Errorf("work model: %w", b.err)
 	}
+	// A default file is always the main file of its own format. Older
+	// libraries could set a copy as default; settle those without changing
+	// which file is default.
+	b.exec("normalize default format main", `
+UPDATE work_files SET is_format_primary = 0
+WHERE is_format_primary = 1
+  AND EXISTS (
+    SELECT 1 FROM works w
+    JOIN work_files p ON p.work_id = w.id AND p.file_id = w.primary_file_id
+    WHERE w.id = work_files.work_id
+      AND p.edition_id = work_files.edition_id
+      AND p.format = work_files.format
+      AND p.file_id != work_files.file_id);
+UPDATE work_files SET is_format_primary = 1
+WHERE file_id IN (SELECT primary_file_id FROM works WHERE primary_file_id IS NOT NULL)
+  AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = work_files.file_id);`)
 }
 
 // DropWorkModelTriggers removes the work-model triggers while a JSON import
