@@ -40,4 +40,19 @@ func TestLimiterBackpressure(t *testing.T) {
 	if l.blocked.Before(time.Now().Add(800 * time.Millisecond)) {
 		t.Fatalf("Retry-After did not pause requests: %v", time.Until(l.blocked))
 	}
+	until, kind, reason := l.WaitInfo()
+	if until.IsZero() || kind != "API" || reason != "server rate limit" {
+		t.Fatalf("WaitInfo = %v %q %q", until, kind, reason)
+	}
+}
+
+func TestWaitInfoRequestBudget(t *testing.T) {
+	l := &Limiters{apiMax: 1, imgMax: 1, period: 120 * time.Millisecond}
+	if err := l.wait(context.Background(), "api"); err != nil {
+		t.Fatal(err)
+	}
+	until, kind, reason := l.WaitInfo()
+	if until.IsZero() || kind != "API" || reason != "request budget" {
+		t.Fatalf("WaitInfo = %v %q %q", until, kind, reason)
+	}
 }

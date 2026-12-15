@@ -217,6 +217,11 @@ Match the reference client's budgets rather than tight polling:
   from the RanobeLIB downloader UI.
 - Download writes EPUB + sidecar into the library; the page links to the resulting work
   once the watcher ingests it.
+- Reloading the page keeps the loaded novel, branch and chapter selection in browser
+  storage; the active job and queue come back from the server.
+- A download can be queued while another is running (both are in the same API budget).
+  The page shows current status, chapter count, rate-limit wait and errors, can cancel
+  the current job, and can clear queued jobs. The queue is in-memory (lost on restart).
 - Batch downloads run sequentially unless the source/rate limit allows more, record
   per-item success/failure, continue on a failed item and retry with bounded backoff.
 - Cancel stops between files and leaves no partial files.

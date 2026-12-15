@@ -326,24 +326,48 @@ func (s *Server) downloadsAuthWindowCancel(w http.ResponseWriter, r *http.Reques
 }
 
 type downloadJobStatus struct {
-	Running   bool   `json:"running"`
-	Total     int    `json:"total"`
-	Processed int    `json:"processed"`
-	Message   string `json:"message"`
-	Summary   string `json:"summary"`
-	Error     string `json:"error"`
+	Running    bool                `json:"running"`
+	Total      int                 `json:"total"`
+	Processed  int                 `json:"processed"`
+	Message    string              `json:"message"`
+	Summary    string              `json:"summary"`
+	Error      string              `json:"error"`
+	WaitUntil  int64               `json:"wait_until,omitempty"`
+	WaitKind   string              `json:"wait_kind,omitempty"`
+	WaitReason string              `json:"wait_reason,omitempty"`
+	Queue      []downloadQueueItem `json:"queue,omitempty"`
+	QueueCount int                 `json:"queue_count"`
+}
+
+type downloadQueueItem struct {
+	Slug     string `json:"slug"`
+	Title    string `json:"title,omitempty"`
+	Chapters int    `json:"chapters"`
+}
+
+func (s *Server) ranobeQueueItems() []downloadQueueItem {
+	s.ranobeQueueMu.Lock()
+	defer s.ranobeQueueMu.Unlock()
+	out := make([]downloadQueueItem, 0, len(s.ranobeQueue))
+	for _, req := range s.ranobeQueue {
+		out = append(out, downloadQueueItem{Slug: req.Slug, Title: req.Title, Chapters: len(req.Chapters)})
+	}
+	return out
 }
 
 func (s *Server) downloadsStatus(w http.ResponseWriter, r *http.Request) {
 	st := s.jobs.Get()
-	if st == nil || st.JobType != models.JobTypeDownload {
-		writeDownloadJSON(w, http.StatusOK, downloadJobStatus{})
-		return
+	out := downloadJobStatus{Queue: s.ranobeQueueItems()}
+	out.QueueCount = len(out.Queue)
+	if until, kind, reason := ranobelib.DefaultLimiters().WaitInfo(); !until.IsZero() {
+		out.WaitUntil, out.WaitKind, out.WaitReason = until.UnixMilli(), kind, reason
 	}
-	writeDownloadJSON(w, http.StatusOK, downloadJobStatus{
-		Running: st.Running, Total: st.Total, Processed: st.Processed,
-		Message: st.Message, Summary: st.Summary, Error: st.Error,
-	})
+	if st != nil && st.JobType == models.JobTypeDownload {
+		out.Running = st.Running
+		out.Total, out.Processed = st.Total, st.Processed
+		out.Message, out.Summary, out.Error = st.Message, st.Summary, st.Error
+	}
+	writeDownloadJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) downloadsCancel(w http.ResponseWriter, r *http.Request) {
@@ -356,13 +380,61 @@ func (s *Server) downloadsCancel(w http.ResponseWriter, r *http.Request) {
 	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *Server) downloadsQueueClear(w http.ResponseWriter, r *http.Request) {
+	s.ranobeQueueMu.Lock()
+	s.ranobeQueue = nil
+	s.ranobeQueueMu.Unlock()
+	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 type downloadRequest struct {
 	Slug       string
 	Lang       string
+	Title      string
 	BranchID   int64
 	Chapters   []ranobelib.ChapterKey
 	Gallery    string
 	GalleryDir string
+}
+
+// launchRanobeDownloadLocked starts one download; the caller holds
+// ranobeQueueMu. OnEnd drains the queue after this job ends.
+func (s *Server) launchRanobeDownloadLocked(req downloadRequest) error {
+	if err := s.jobs.Start(models.JobTypeDownload, req.Gallery); err != nil {
+		return err
+	}
+	ctx := s.jobs.Context()
+	go func() {
+		defer func() {
+			if v := recover(); v != nil {
+				logx.Errorf("RanobeLIB download panic: %v", v)
+				s.jobs.Fail("download failed unexpectedly")
+			}
+		}()
+		if err := s.runRanobeDownload(ctx, req); err != nil {
+			if ctx.Err() != nil {
+				s.jobs.Complete("Download cancelled")
+				return
+			}
+			s.jobs.Fail(err.Error())
+		}
+	}()
+	return nil
+}
+
+// startNextQueuedDownload is called by the job manager after any job ends.
+func (s *Server) startNextQueuedDownload() {
+	s.ranobeQueueMu.Lock()
+	defer s.ranobeQueueMu.Unlock()
+	if s.jobs.IsRunning() || len(s.ranobeQueue) == 0 {
+		return
+	}
+	req := s.ranobeQueue[0]
+	if err := s.launchRanobeDownloadLocked(req); err != nil {
+		logx.Warnf("RanobeLIB queued download did not start: %v", err)
+		return
+	}
+	s.ranobeQueue = s.ranobeQueue[1:]
 }
 
 func (s *Server) downloadsStart(w http.ResponseWriter, r *http.Request) {
@@ -394,30 +466,34 @@ func (s *Server) downloadsStart(w http.ResponseWriter, r *http.Request) {
 	}
 	branchID, _ := strconv.ParseInt(strings.TrimSpace(r.FormValue("branch_id")), 10, 64)
 	req := downloadRequest{
-		Slug: slug, Lang: lang, BranchID: branchID, Chapters: keys,
+		Slug: slug, Lang: lang, Title: strings.TrimSpace(r.FormValue("title")),
+		BranchID: branchID, Chapters: keys,
 		Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	}
-	if err := s.jobs.Start(models.JobTypeDownload, req.Gallery); err != nil {
+	s.ranobeQueueMu.Lock()
+	if st := s.jobs.Get(); st != nil && st.Running {
+		if st.JobType == models.JobTypeDownload {
+			s.ranobeQueue = append(s.ranobeQueue, req)
+			pos := len(s.ranobeQueue)
+			s.ranobeQueueMu.Unlock()
+			writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true, "queued": true, "position": pos})
+			return
+		}
+		s.ranobeQueueMu.Unlock()
 		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "another job is already running"})
 		return
 	}
-	ctx := s.jobs.Context()
-	go func() {
-		defer func() {
-			if v := recover(); v != nil {
-				logx.Errorf("RanobeLIB download panic: %v", v)
-				s.jobs.Fail("download failed unexpectedly")
-			}
-		}()
-		if err := s.runRanobeDownload(ctx, req); err != nil {
-			if ctx.Err() != nil {
-				s.jobs.Complete("Download cancelled")
-				return
-			}
-			s.jobs.Fail(err.Error())
-			return
-		}
-	}()
+	if len(s.ranobeQueue) > 0 {
+		s.ranobeQueue = append(s.ranobeQueue, req)
+		req = s.ranobeQueue[0]
+		s.ranobeQueue = s.ranobeQueue[1:]
+	}
+	if err := s.launchRanobeDownloadLocked(req); err != nil {
+		s.ranobeQueueMu.Unlock()
+		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "another job is already running"})
+		return
+	}
+	s.ranobeQueueMu.Unlock()
 	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true})
 }
 

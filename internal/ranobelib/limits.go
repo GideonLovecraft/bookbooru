@@ -150,6 +150,46 @@ func (l *Limiters) effectivePeriod() time.Duration {
 	return requestPeriod
 }
 
+// WaitInfo reports the current throttle window, if any, for UI status:
+// the time to resume, whether it is the API or image budget, and why.
+func (l *Limiters) WaitInfo() (until time.Time, kind, reason string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	period := l.effectivePeriod()
+	l.pruneLocked(now)
+	type candidate struct {
+		until  time.Time
+		kind   string
+		reason string
+	}
+	var best candidate
+	check := func(kindName string, hold time.Time, list []time.Time, limit int) {
+		u := l.blocked
+		r := ""
+		if u.After(now) {
+			r = "server rate limit"
+		}
+		if hold.After(u) {
+			u, r = hold, "identity rate limit"
+		}
+		if limit > 0 && len(list) >= limit {
+			if b := list[len(list)-limit].Add(period); b.After(u) {
+				u, r = b, "request budget"
+			}
+		}
+		if u.After(now) && u.After(best.until) {
+			best = candidate{until: u, kind: kindName, reason: r}
+		}
+	}
+	check("API", l.apiHold, l.api, l.apiMax)
+	check("images", l.imgHold, l.images, l.imgMax)
+	if best.until.IsZero() {
+		return time.Time{}, "", ""
+	}
+	return best.until, best.kind, best.reason
+}
+
 func retryAfter(raw string) time.Duration {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

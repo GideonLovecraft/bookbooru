@@ -3,13 +3,8 @@
   var page = document.getElementById('download-page');
   if (!page) return;
   var csrf = page.getAttribute('data-csrf') || '';
-  var state = { novel: null, url: '', polling: false };
-
-  var bookmark = $('dl-bookmarklet');
-  if (bookmark) {
-    var destination = JSON.stringify(location.origin + '/downloads#auth=');
-    bookmark.href = "javascript:(function(){try{var a=JSON.parse(localStorage.getItem('auth')||'null');var t=a&&a.token;if(!t||!t.access_token){alert('RanobeLIB login not found. Sign in on RanobeLIB first.');return;}var p={access_token:t.access_token,refresh_token:t.refresh_token||''};location.href=" + destination + "+encodeURIComponent(btoa(JSON.stringify(p)));}catch(e){alert('Could not read RanobeLIB login: '+e);}})()";
-  }
+  var state = { novel: null, url: '', slug: '', payload: null, polling: false };
+  var STORAGE = 'bookbooru.downloads.v1';
 
   function $(id) { return document.getElementById(id); }
   function setFlash(el, text, cls) {
@@ -35,6 +30,12 @@
     try { data = await res.json(); } catch (e) { data = {}; }
     if (!res.ok || !data.ok) throw new Error(data.error || ('request failed (' + res.status + ')'));
     return data;
+  }
+
+  var bookmark = $('dl-bookmarklet');
+  if (bookmark) {
+    var destination = JSON.stringify(location.origin + '/downloads#auth=');
+    bookmark.href = "javascript:(function(){try{var a=JSON.parse(localStorage.getItem('auth')||'null');var t=a&&a.token;if(!t||!t.access_token){alert('RanobeLIB login not found. Sign in on RanobeLIB first.');return;}var p={access_token:t.access_token,refresh_token:t.refresh_token||''};location.href=" + destination + "+encodeURIComponent(btoa(JSON.stringify(p)));}catch(e){alert('Could not read RanobeLIB login: '+e);}})()";
   }
 
   // The RanobeLIB bookmarklet returns here with the browser's stored token
@@ -101,9 +102,28 @@
     catch (e) { setFlash($('dl-auth-flash'), e.message, 'dl-error'); }
   });
 
+  function selectedKeys() {
+    return Array.prototype.map.call(
+      document.querySelectorAll('#dl-chapters input[data-key]:checked'),
+      function (c) { return c.dataset.key; });
+  }
+
+  function saveSelection() {
+    if (!state.payload) return;
+    try {
+      localStorage.setItem(STORAGE, JSON.stringify({
+        url: state.url,
+        payload: state.payload,
+        branch: $('dl-branch').value || '',
+        selected: selectedKeys()
+      }));
+    } catch (e) { /* storage full or disabled: selection just won't survive reload */ }
+  }
+
   function renderNovel(r) {
     state.novel = r.novel;
     state.slug = r.novel.slug;
+    state.payload = r;
     $('dl-novel').hidden = false;
     $('dl-title').textContent = r.novel.title;
     $('dl-author').textContent = r.novel.author ? 'by ' + r.novel.author : '';
@@ -145,6 +165,7 @@
       volBox.addEventListener('change', function () {
         details.querySelectorAll('.dl-chapter input').forEach(function (c) { c.checked = volBox.checked; });
         updateCount();
+        saveSelection();
       });
       summary.appendChild(volBox);
       summary.appendChild(document.createTextNode(' Volume ' + vol + ' (' + groups[vol].length + ')'));
@@ -155,7 +176,7 @@
         var cb = document.createElement('input');
         cb.type = 'checkbox'; cb.checked = true;
         cb.dataset.key = vol + '|' + ch.number;
-        cb.addEventListener('change', updateCount);
+        cb.addEventListener('change', function () { updateCount(); saveSelection(); });
         var name = document.createElement('span');
         name.textContent = ch.number + ' · ' + (ch.name || '');
         row.appendChild(cb); row.appendChild(name);
@@ -168,8 +189,10 @@
   }
 
   function updateCount() {
+    var all = document.querySelectorAll('#dl-chapters input[data-key]');
     var n = document.querySelectorAll('#dl-chapters input[data-key]:checked').length;
     $('dl-selected-count').textContent = n + ' chapters selected';
+    $('dl-select-all').checked = all.length > 0 && n === all.length;
     document.querySelectorAll('.dl-vol-check').forEach(function (v) {
       var box = v.closest('details');
       var kids = box.querySelectorAll('input[data-key]');
@@ -183,7 +206,34 @@
     document.querySelectorAll('#dl-chapters input[data-key]').forEach(function (c) { c.checked = all; });
     document.querySelectorAll('.dl-vol-check').forEach(function (c) { c.checked = all; c.indeterminate = false; });
     updateCount();
+    saveSelection();
   });
+  $('dl-branch').addEventListener('change', saveSelection);
+
+  function restoreSelection() {
+    var raw;
+    try { raw = localStorage.getItem(STORAGE); } catch (e) { return; }
+    if (!raw) return;
+    try {
+      var s = JSON.parse(raw);
+      if (!s || !s.payload || !s.payload.novel || !s.payload.novel.slug) return;
+      state.url = s.url || '';
+      if (state.url) $('dl-url').value = state.url;
+      renderNovel(s.payload);
+      if (s.branch) {
+        $('dl-branch').value = s.branch;
+        if ($('dl-branch').value !== s.branch) $('dl-branch').selectedIndex = 0;
+      }
+      if (Array.isArray(s.selected)) {
+        var want = {};
+        s.selected.forEach(function (k) { want[k] = true; });
+        document.querySelectorAll('#dl-chapters input[data-key]').forEach(function (cb) {
+          cb.checked = !!want[cb.dataset.key];
+        });
+      }
+      updateCount();
+    } catch (e) { /* ignore stale local state */ }
+  }
 
   $('dl-load').addEventListener('click', async function () {
     var url = $('dl-url').value.trim();
@@ -194,6 +244,7 @@
       var r = await post('/downloads/novel', { url: url });
       state.url = url;
       renderNovel(r);
+      saveSelection();
       setFlash($('dl-flash'), 'Novel loaded.', 'dl-ok');
     } catch (e) { setFlash($('dl-flash'), e.message, 'dl-error'); }
     finally { $('dl-load').disabled = false; }
@@ -201,49 +252,90 @@
 
   $('dl-start').addEventListener('click', async function () {
     if (!state.slug) return;
-    var selected = Array.prototype.map.call(
-      document.querySelectorAll('#dl-chapters input[data-key]:checked'), function (c) { return c.dataset.key; });
+    var selected = selectedKeys();
     if (!selected.length) { setFlash($('dl-flash'), 'Select at least one chapter.', 'dl-error'); return; }
-    var params = { url: state.slug, branch_id: $('dl-branch').value || '0', chapters: selected };
+    var params = {
+      url: state.slug,
+      title: state.novel ? state.novel.title : '',
+      branch_id: $('dl-branch').value || '0',
+      chapters: selected
+    };
     $('dl-start').disabled = true;
     try {
-      await post('/downloads/start', params);
-      $('dl-job').hidden = false;
+      var r = await post('/downloads/start', params);
+      setFlash($('dl-flash'), r.queued ? ('Queued as #' + r.position + '.') : 'Download started.', 'dl-ok');
       $('dl-job-error').textContent = '';
-      $('dl-job-summary').textContent = '';
       startPolling();
     } catch (e) {
-      $('dl-start').disabled = false;
       setFlash($('dl-flash'), e.message, 'dl-error');
+    } finally {
+      $('dl-start').disabled = false;
     }
   });
   $('dl-cancel').addEventListener('click', async function () {
-    try { await post('/downloads/cancel', {}); } catch (e) {}
+    try { await post('/downloads/cancel', {}); startPolling(); } catch (e) {}
+  });
+  $('dl-queue-clear').addEventListener('click', async function () {
+    try { await post('/downloads/queue/clear', {}); poll(); } catch (e) {}
   });
 
-  function applyStatus(st) {
-    if (!st || !st.running && !st.summary && !st.error && !st.message) return;
-    $('dl-job').hidden = false;
-    $('dl-job-msg').textContent = st.message || '';
-    $('dl-job-summary').textContent = st.summary || '';
-    $('dl-job-error').textContent = st.error || '';
-    var pct = st.total > 0 ? Math.min(100, Math.round(st.processed * 100 / st.total)) : 0;
-    $('dl-job-bar').style.width = pct + '%';
+  function renderQueue(items) {
+    var section = $('dl-queue');
+    var list = $('dl-queue-list');
+    if (!items || !items.length) {
+      section.hidden = true;
+      list.textContent = '';
+      return;
+    }
+    section.hidden = false;
+    list.textContent = '';
+    items.forEach(function (q, i) {
+      var row = document.createElement('div');
+      row.className = 'dl-row';
+      var label = document.createElement('span');
+      label.textContent = (i + 1) + '. ' + (q.title || q.slug) + ' — ' + q.chapters + ' chapters';
+      row.appendChild(label);
+      list.appendChild(row);
+    });
   }
+
+  function applyStatus(st) {
+    if (!st) return;
+    var hasJob = st.running || st.message || st.summary || st.error || st.total > 0;
+    if (hasJob) {
+      $('dl-job').hidden = false;
+      $('dl-job-msg').textContent = st.message || '';
+      $('dl-job-summary').textContent = st.summary || '';
+      $('dl-job-error').textContent = st.error || '';
+      $('dl-job-count').textContent = st.total > 0 ? ((st.processed || 0) + ' / ' + st.total + ' chapters') : '';
+      var pct = st.total > 0 ? Math.min(100, Math.round(st.processed * 100 / st.total)) : 0;
+      $('dl-job-bar').style.width = pct + '%';
+      var wait = 0;
+      if (st.running && st.wait_until) wait = Math.max(0, Math.ceil((st.wait_until - Date.now()) / 1000));
+      $('dl-job-wait').textContent = wait > 0
+        ? 'Rate limit: waiting ' + wait + 's (' + (st.wait_kind || 'API') + ', ' + (st.wait_reason || 'request budget') + ')'
+        : '';
+      $('dl-cancel').disabled = !st.running;
+    } else {
+      $('dl-cancel').disabled = true;
+    }
+    renderQueue(st.queue || []);
+  }
+
   async function pollOnce() {
     var res = await fetch('/downloads/status');
     var st = await res.json();
     applyStatus(st);
-    if (st && st.running) {
+    if (st && (st.running || (st.queue && st.queue.length))) {
+      state.polling = true;
       setTimeout(poll, 900);
       return;
     }
     state.polling = false;
-    $('dl-start').disabled = false;
-    $('dl-cancel').disabled = !(st && st.running);
   }
   function poll() { pollOnce().catch(function () { state.polling = false; setTimeout(poll, 2000); }); }
-  function startPolling() { state.polling = true; $('dl-cancel').disabled = false; poll(); }
+  function startPolling() { state.polling = true; poll(); }
 
+  restoreSelection();
   poll();
 })();

@@ -118,8 +118,10 @@ type Server struct {
 
 	win pairWindow
 
-	downloads  downloadList
-	ranobeAuth *ranobelib.Auth
+	downloads     downloadList
+	ranobeAuth    *ranobelib.Auth
+	ranobeQueueMu sync.Mutex
+	ranobeQueue   []downloadRequest
 }
 
 // Desktop.LogDir is not derived from the config: the command opens the
@@ -174,7 +176,10 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 	}
 	s.peers = plugins.NewPeers(s.pluginCallbackURL, s.done)
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
-	jobManager.OnEnd(func() { s.applyGlobalChanges(true) })
+	jobManager.OnEnd(func() {
+		s.applyGlobalChanges(true)
+		s.startNextQueuedDownload()
+	})
 
 	gallery.MetaTagsEnabled.Store(cfg.Gallery.AutoMetaTags)
 
@@ -438,6 +443,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/start", s.downloadsStart)
 	rt.read("GET /downloads/status", s.downloadsStatus)
 	rt.write("POST /downloads/cancel", s.downloadsCancel)
+	rt.write("POST /downloads/queue/clear", s.downloadsQueueClear)
 	rt.write("POST /downloads/auth/start", s.downloadsAuthStart)
 	rt.write("POST /downloads/auth/complete", s.downloadsAuthComplete)
 	rt.write("POST /downloads/auth/logout", s.downloadsAuthLogout)

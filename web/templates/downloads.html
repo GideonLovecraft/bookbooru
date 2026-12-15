@@ -90,13 +90,23 @@
 
   <section class="dl-card" id="dl-job" hidden>
     <h2>Downloading</h2>
-    <div id="dl-job-msg" class="dl-hint"></div>
+    <div class="dl-row">
+      <span id="dl-job-msg" class="dl-hint"></span>
+      <span id="dl-job-count" class="dl-hint"></span>
+    </div>
+    <div id="dl-job-wait" class="dl-hint"></div>
     <div class="dl-progress"><div id="dl-job-bar"></div></div>
     <div class="dl-row">
-      <button type="button" id="dl-cancel" class="btn-secondary">Cancel</button>
+      <button type="button" id="dl-cancel" class="btn-secondary">Cancel current</button>
       <span id="dl-job-summary" class="dl-ok"></span>
     </div>
     <div id="dl-job-error" class="dl-error"></div>
+  </section>
+
+  <section class="dl-card" id="dl-queue" hidden>
+    <h2>Queued downloads</h2>
+    <div id="dl-queue-list" class="dl-hint"></div>
+    <button type="button" id="dl-queue-clear" class="btn-secondary">Clear queue</button>
   </section>
 </div>
 <script src="/static/downloads.js"></script>
