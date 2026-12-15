@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"bookbooru/internal/ao3"
 	"bookbooru/internal/book"
@@ -28,10 +29,12 @@ func (s *Server) downloadsAO3Search(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		status := http.StatusBadRequest
 		var limited *ao3.RateLimitError
+		payload := map[string]any{"ok": false, "error": err.Error()}
 		if errors.As(err, &limited) {
 			status = http.StatusTooManyRequests
+			payload["retry_after"] = int(limited.RetryAfter.Seconds())
 		}
-		writeDownloadJSON(w, status, map[string]any{"ok": false, "error": err.Error()})
+		writeDownloadJSON(w, status, payload)
 		return
 	}
 	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true, "page": page})
@@ -252,8 +255,12 @@ func ao3Year(raw string) string {
 
 func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error {
 	s.jobs.Update(0, 1, "Fetching AO3 work…")
-	wp, err := s.ao3.FetchWork(ctx, req.AO3URL)
-	if err != nil {
+	var wp *ao3.WorkPage
+	var err error
+	if err := s.ao3Retry(ctx, func() error {
+		wp, err = s.ao3.FetchWork(ctx, req.AO3URL)
+		return err
+	}); err != nil {
 		return err
 	}
 	if ctx.Err() != nil {
@@ -290,8 +297,11 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 		return nil
 	}
 	s.jobs.Update(0, 1, "Downloading AO3 "+strings.ToUpper(format)+"…")
-	body, err := s.ao3.Download(ctx, wp.Links[format])
-	if err != nil {
+	var body []byte
+	if err := s.ao3Retry(ctx, func() error {
+		body, err = s.ao3.Download(ctx, wp.Links[format])
+		return err
+	}); err != nil {
 		return err
 	}
 	if ctx.Err() != nil {
@@ -346,4 +356,38 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 	s.jobs.Complete(summary)
 	logx.Infof("AO3 downloaded work %d (%s): %s", wp.ID, format, filepath.Base(path))
 	return nil
+}
+
+// ao3Retry waits through AO3's rate-limit window for a queued download; the
+// job message keeps a countdown so the user can cancel if the wait is long.
+func (s *Server) ao3Retry(ctx context.Context, fn func() error) error {
+	for {
+		err := fn()
+		if err == nil {
+			return nil
+		}
+		var limited *ao3.RateLimitError
+		if !errors.As(err, &limited) || limited.RetryAfter <= 0 {
+			return err
+		}
+		deadline := time.Now().Add(limited.RetryAfter)
+		for {
+			left := time.Until(deadline)
+			if left <= 0 {
+				break
+			}
+			s.jobs.Update(0, 1, fmt.Sprintf("AO3 rate-limited; waiting %ds…", int(left.Seconds())+1))
+			step := time.Second
+			if left < step {
+				step = left
+			}
+			t := time.NewTimer(step)
+			select {
+			case <-ctx.Done():
+				t.Stop()
+				return ctx.Err()
+			case <-t.C:
+			}
+		}
+	}
 }

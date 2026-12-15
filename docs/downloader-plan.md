@@ -150,7 +150,8 @@ AO3 notes (for the second adapter):
 - Rate limit and sequential requests with backoff; no aggressive parallel crawling.
 - Search supports title/author/tag filters and adult-work handling.
 - Fetch the work page only for selected works; respect 429/Retry-After and remember the
-  pause process-wide.
+  pause process-wide. Search retries automatically after the advertised pause with a
+  visible countdown; queued downloads wait through it and keep a job countdown.
 
 ## Output contract
 

@@ -5,7 +5,7 @@
   var csrf = page.getAttribute('data-csrf') || '';
   var state = {
     novel: null, url: '', slug: '', payload: null, polling: false,
-    ao3: { page: null, url: '', selected: {}, format: 'auto' }
+    ao3: { page: null, url: '', selected: {}, format: 'auto', retryTimer: null }
   };
   var STORAGE = 'bookbooru.downloads.v1';
   var AO3_STORAGE = 'bookbooru.ao3.v1';
@@ -32,7 +32,11 @@
     });
     var data = {};
     try { data = await res.json(); } catch (e) { data = {}; }
-    if (!res.ok || !data.ok) throw new Error(data.error || ('request failed (' + res.status + ')'));
+    if (!res.ok || !data.ok) {
+      var err = new Error(data.error || ('request failed (' + res.status + ')'));
+      err.retryAfter = Number(data.retry_after) || 0;
+      throw err;
+    }
     return data;
   }
 
@@ -136,6 +140,10 @@
 
   async function ao3Load(url, resetSelection) {
     if (!url) { setFlash($('ao3-flash'), 'Paste an AO3 search URL.', 'dl-error'); return; }
+    if (state.ao3.retryTimer) {
+      clearInterval(state.ao3.retryTimer);
+      state.ao3.retryTimer = null;
+    }
     if (resetSelection) {
       state.ao3.selected = {};
       state.ao3.page = null;
@@ -150,7 +158,28 @@
       ao3Save();
       setFlash($('ao3-flash'), 'Loaded AO3 search results.', 'dl-ok');
     } catch (e) {
-      setFlash($('ao3-flash'), e.message, 'dl-error');
+      if (e.retryAfter > 0) {
+        var until = Date.now() + e.retryAfter * 1000;
+        var retryURL = url;
+        var retryReset = resetSelection;
+        var tick = function () {
+          var left = (until - Date.now()) / 1000;
+          if (left <= 0) {
+            clearInterval(state.ao3.retryTimer);
+            state.ao3.retryTimer = null;
+            ao3Load(retryURL, retryReset);
+            return;
+          }
+          var secs = Math.ceil(left);
+          var mm = Math.floor(secs / 60);
+          var ss = secs % 60;
+          setFlash($('ao3-flash'), 'AO3 rate-limited; retrying in ' + mm + ':' + (ss < 10 ? '0' : '') + ss + '…', 'dl-hint');
+        };
+        tick();
+        state.ao3.retryTimer = setInterval(tick, 500);
+      } else {
+        setFlash($('ao3-flash'), e.message, 'dl-error');
+      }
     } finally {
       $('ao3-load').disabled = false;
     }
