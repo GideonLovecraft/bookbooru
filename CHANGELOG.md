@@ -7,7 +7,7 @@
 - Download page reloads preserve the loaded novel, branch and selected chapters; downloads can be queued while one is running, and the page shows status, chapter count, rate-limit wait/error, Cancel current and Clear queue. The card shows Completed/Failed/Cancelled and a Last download result that survives the job lane and page reloads; EPUB chapter headings/TOC include chapter numbers.
 - **AO3 search and queue:** paste an AO3 search URL to scrape its result cards (all tag groups, rating, warnings, categories, summary, stats, series, total count and page links); select works across pages and queue them with a format choice (Auto/HTML/EPUB/PDF/MOBI/AZW3). Only selected work pages are fetched. Uses AO3's official download links (HTML currently; Auto prefers EPUB when restored), writes the generic sidecar with `extra.ao3_id`/`ao3_format`, stats and AO3 tag categories, and honors 429/Retry-After with a process-wide pause. Search/selection persists across reloads; status/queue/last result are shared with RanobeLIB.
 - AO3 429 handling now retries search automatically with a visible countdown; queued downloads wait through Retry-After with a job countdown and remain cancellable.
-- Download now has separate `/downloads/ranobelib` and `/downloads/ao3` subpages with a source picker in the left panel; AO3 files are named `<author> - <title> - ao3_<id>.<format>`.
+- Download now has separate `/downloads/ranobelib` and `/downloads/ao3` subpages with the source picker in the app’s left sidebar; AO3 files are named `<author> - <title> - ao3_<id>.<format>`.
 
 ## [v1.1.0] - 2026-12-15
 
