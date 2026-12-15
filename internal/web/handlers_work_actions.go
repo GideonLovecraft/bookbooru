@@ -401,7 +401,7 @@ func (s *Server) removeWorkFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.afterWorkChange(workID, newID)
-	http.Redirect(w, r, fmt.Sprintf("/works/%d", workID), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/works/%d", newID), http.StatusSeeOther)
 }
 
 // removeWorkEdition unlinks a language edition from the work. Its files are
@@ -420,7 +420,7 @@ func (s *Server) removeWorkEdition(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.afterWorkChange(workID, newID)
-	http.Redirect(w, r, fmt.Sprintf("/works/%d", workID), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/works/%d", newID), http.StatusSeeOther)
 }
 
 // afterWorkChange refreshes derived tags, tag counts, sidecars and caches for

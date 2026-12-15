@@ -228,6 +228,12 @@ func copyBookMetadataTx(tx *sql.Tx, from, to int64) error {
 	return err
 }
 
+func hasBookMetadataTx(tx *sql.Tx, fileID int64) (bool, error) {
+	var n int
+	err := tx.QueryRow(`SELECT COUNT(*) FROM book_metadata WHERE file_id = ?`, fileID).Scan(&n)
+	return n > 0, err
+}
+
 // copyBookAttachments gives target a copy of the work-level attachments while
 // leaving the source ownership in place. Used when ungrouping a file/edition.
 func copyBookAttachments(tx *sql.Tx, target, source int64) error {
@@ -328,16 +334,24 @@ func DetachFile(database *db.DB, workID, fileID int64) (int64, error) {
 		).Scan(&newEditionID); err != nil {
 			return err
 		}
-		// New work keeps the work-level catalog. A translation gets its
-		// edition title/author as the new work's own metadata.
+		// New work keeps the work-level tags/shelves/reviews. A detached file
+		// keeps its own book_metadata when it has one (its own page); only a
+		// file without its own row inherits the work's metadata. The old work
+		// gets its catalog copied to the successor when the primary leaves.
 		if oldPrimary != fileID {
-			if err := copyBookMetadataTx(tx, oldPrimary, fileID); err != nil {
-				return err
-			}
 			if err := copyBookAttachments(tx, fileID, oldPrimary); err != nil {
 				return err
 			}
-			if edition.TitleOverride != "" || edition.AuthorOverride != "" {
+			hasOwn, err := hasBookMetadataTx(tx, fileID)
+			if err != nil {
+				return err
+			}
+			if !hasOwn {
+				if err := copyBookMetadataTx(tx, oldPrimary, fileID); err != nil {
+					return err
+				}
+			}
+			if !hasOwn && (edition.TitleOverride != "" || edition.AuthorOverride != "") {
 				if _, err := tx.Exec(
 					`UPDATE book_metadata SET title = CASE WHEN ? != '' THEN ? ELSE title END,
 					 author = CASE WHEN ? != '' THEN ? ELSE author END WHERE file_id = ?`,
@@ -488,13 +502,19 @@ func DetachEdition(database *db.DB, workID, editionID int64) (int64, error) {
 			return err
 		}
 		if !primaryMoved {
-			if err := copyBookMetadataTx(tx, oldPrimary, newPrimary); err != nil {
-				return err
-			}
 			if err := copyBookAttachments(tx, newPrimary, oldPrimary); err != nil {
 				return err
 			}
-			if edition.TitleOverride != "" || edition.AuthorOverride != "" {
+			hasOwn, err := hasBookMetadataTx(tx, newPrimary)
+			if err != nil {
+				return err
+			}
+			if !hasOwn {
+				if err := copyBookMetadataTx(tx, oldPrimary, newPrimary); err != nil {
+					return err
+				}
+			}
+			if !hasOwn && (edition.TitleOverride != "" || edition.AuthorOverride != "") {
 				_, err := tx.Exec(
 					`UPDATE book_metadata SET title = CASE WHEN ? != '' THEN ? ELSE title END,
 					 author = CASE WHEN ? != '' THEN ? ELSE author END WHERE file_id = ?`,

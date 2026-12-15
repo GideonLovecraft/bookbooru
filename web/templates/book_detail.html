@@ -63,6 +63,16 @@
           {{if gt .ReadProgress 0}}Continue{{if .ReadLabel}} · {{.ReadLabel}}{{end}}{{else if .ReadLabel}}Read · {{.ReadLabel}}{{else}}Start reading{{end}}
         </a>
         <a class="btn-secondary" href="/books/{{.Image.ID}}/edit">Edit metadata</a>
+        {{if .Work}}
+        {{if not .Image.IsGhost}}
+        <button type="button" class="btn-secondary" onclick="openBookPlace(this)"
+                data-file-id="{{.Image.ID}}" data-folder="{{.Image.FolderPath}}" data-name="{{.FileStem}}" data-title="{{.Filename}}"
+                title="Rename or move this file only; the book title is metadata">Rename / move</button>
+        {{end}}
+        {{if not (or (gt .Work.FileCount 1) (gt (len .Work.Editions) 1))}}
+        <button type="button" class="btn-secondary" onclick="openAddToWork({{.Work.ID}})" title="Add another existing book as a copy or format of this book, or as another language edition">Add copy / format / edition…</button>
+        {{end}}
+        {{end}}
         <a class="btn-secondary" target="_blank" rel="noopener"
            href="https://www.google.com/search?q={{urlquery .Book.Title}}{{if .Book.Author}}+{{urlquery .Book.Author}}{{end}}"
            title="Search Google for this title and author">Google</a>
@@ -95,9 +105,10 @@
   </div>
 
   {{if .Work}}
+  {{if or (gt .Work.FileCount 1) (gt (len .Work.Editions) 1)}}
   <section class="book-section work-formats" id="formats">
     <h2>Editions &amp; formats
-      <button type="button" class="btn-sm work-add-btn" onclick="openAddToWork({{.Work.ID}})" title="Attach another existing book as a format/copy of this edition or as another language edition">Add format / edition…</button>
+      <button type="button" class="btn-sm work-add-btn" onclick="openAddToWork({{.Work.ID}})" title="Add another existing book as a copy or format of an edition, or as another language edition">Add copy / format / edition…</button>
     </h2>
     <p class="field-hint work-default-hint"><strong>Default</strong> = the file used for Continue and the cover; it is always the main file of its own format. <strong>Main</strong> = the file Read opens for that format; other files of the same format are <strong>copies</strong>. Each file keeps its own filename.</p>
     <div class="work-editions">
@@ -109,10 +120,6 @@
           {{if .Translator}}<span class="work-edition-meta">translated by {{.Translator}}</span>{{end}}
           {{if .Publisher}}<span class="work-edition-meta">{{.Publisher}}{{if .Year}} · {{.Year}}{{end}}</span>{{else if .Year}}<span class="work-edition-meta">{{.Year}}</span>{{end}}
           {{if .Progress}}<span class="work-edition-meta">{{.Progress}}% read</span>{{end}}
-          <button type="button" class="btn-sm work-add-btn" onclick="openAddFromButton(this)"
-                  data-work="{{$.Work.ID}}" data-edition="{{.ID}}" data-language="{{.Language}}"
-                  data-label="{{if .Language}}{{bookLanguageLabel .Language}}{{else}}Unknown language{{end}}"
-                  title="Add another existing book to this edition as a format or copy">Add copy / format…</button>
           {{if gt (len $.Work.Editions) 1}}
           <form method="post" action="/works/{{$.Work.ID}}/editions/{{.ID}}/remove" class="work-file-action"
                 onsubmit="return confirm('Remove this language edition from the book? Its files stay as a separate book.')">
@@ -160,8 +167,9 @@
       {{end}}
     </div>
   </section>
+  {{end}}
   <dialog id="add-to-work-dialog">
-    <p class="dlg-title"><span id="add-to-work-title">Add format / edition</span> <button type="button" class="dialog-x" onclick="document.getElementById('add-to-work-dialog').close()">×</button></p>
+    <p class="dlg-title"><span id="add-to-work-title">Add copy / format / edition</span> <button type="button" class="dialog-x" onclick="document.getElementById('add-to-work-dialog').close()">×</button></p>
     <p class="field-hint" id="add-to-work-hint">Pick another book. Same language joins its edition as a format or copy; a different language becomes a new edition. You can see the result before confirming.</p>
     <div class="field">
       <label for="add-to-work-search">Find a book</label>

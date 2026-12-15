@@ -3463,10 +3463,6 @@ function confirmMergePreview() {
   });
 }
 
-function openAddFromButton(btn) {
-  openAddToWork(Number(btn.dataset.work), Number(btn.dataset.edition || 0), btn.dataset.language || '', btn.dataset.label || '');
-}
-
 function openAddToWork(workID, editionID, language, label) {
   var dlg = document.getElementById('add-to-work-dialog');
   if (!dlg) return;
@@ -3478,7 +3474,7 @@ function openAddToWork(workID, editionID, language, label) {
     if (title) title.textContent = 'Add copy / format to ' + (label || 'this edition');
     if (hint) hint.textContent = 'Pick another book in the same language. It joins this edition as a format or a copy (same format); the result is shown below before you confirm.';
   } else {
-    if (title) title.textContent = 'Add format / edition';
+    if (title) title.textContent = 'Add copy / format / edition';
     if (hint) hint.textContent = 'Pick another book. Same language joins its edition as a format or copy; a different language becomes a new edition. You can see the result before confirming.';
   }
   document.getElementById('add-to-work-search').value = '';

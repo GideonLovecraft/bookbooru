@@ -328,3 +328,36 @@ func TestAttachBySidecar(t *testing.T) {
 		t.Fatalf("adopted work = %+v", wd)
 	}
 }
+
+func TestDetachRestoresOwnMetadata(t *testing.T) {
+	database := newTestDB(t)
+	a := addBook(t, database, "epub", "Book A", "Author A", "ru")
+	b := addBook(t, database, "epub", "Book B", "Author B", "ru")
+	wa, _ := ByFile(database, a)
+	wb, _ := ByFile(database, b)
+	if _, err := Merge(database, wa.ID, []int64{wb.ID}); err != nil {
+		t.Fatal(err)
+	}
+	newID, err := DetachFile(database, wa.ID, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ownTitle string
+	if err := database.Read.QueryRow(`SELECT title FROM book_metadata WHERE file_id = ?`, b).Scan(&ownTitle); err != nil {
+		t.Fatal(err)
+	}
+	if ownTitle != "Book B" {
+		t.Fatalf("detached file should restore its own metadata, got %q", ownTitle)
+	}
+	var oldTitle string
+	if err := database.Read.QueryRow(`SELECT title FROM book_metadata WHERE file_id = ?`, a).Scan(&oldTitle); err != nil {
+		t.Fatal(err)
+	}
+	if oldTitle != "Book A" {
+		t.Fatalf("old work title = %q, want Book A", oldTitle)
+	}
+	nw, err := ByID(database, newID)
+	if err != nil || nw.PrimaryFileID != b {
+		t.Fatalf("new work = %+v err=%v", nw, err)
+	}
+}
