@@ -469,6 +469,16 @@ func (s *Server) restoreDetachedMeta(oldPrimary int64, files []int64) {
 		if err != nil || !restored || cx == nil {
 			continue
 		}
+		// Metadata-owned tags were inherited from the old work (e.g. its
+		// series/year). Drop them before regenerating from the file's own
+		// metadata.
+		if _, ownTags, err := s.tagSvc().GetWorkTags(fileID); err == nil {
+			for _, t := range ownTags {
+				if gallery.IsMetadataTagCategory(t.Category) {
+					_, _ = s.tagSvc().RemoveTagFromImage(fileID, t.TagID)
+				}
+			}
+		}
 		if err := gallery.GenerateBookMetadataTags(cx.Handle, fileID); err != nil {
 			logx.Warnf("restored meta tags for %d: %v", fileID, err)
 		}
