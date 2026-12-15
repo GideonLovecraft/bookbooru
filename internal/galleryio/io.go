@@ -47,10 +47,11 @@ func SafeArchiveDest(root, rel string) (string, error) {
 }
 
 // Bump ExportVersion when the document gains a field; loadExportStream
-// must still read every version down to ExportMinSupported.
-const ExportVersion = 17
+// must still read every version down to ExportMinSupported. Older JSON
+// exports are refused rather than silently losing their images/tags.
+const ExportVersion = 18
 
-const ExportMinSupported = 1
+const ExportMinSupported = 18
 
 // LightManifestVersion does not follow ExportVersion.
 const LightManifestVersion = 1
@@ -207,6 +208,9 @@ type fileRow struct {
 	IsMissing          int             `json:"is_missing"`
 	IsFavorited        int             `json:"is_favorited"`
 	IsInbox            int             `json:"is_inbox"`
+	IsGhost            int             `json:"is_ghost,omitempty"`
+	ReadState          string          `json:"read_state,omitempty"`
+	MetaMtime          float64         `json:"meta_mtime,omitempty"`
 	AutoTaggedAt       sql.NullString  `json:"auto_tagged_at"`
 	SourceType         string          `json:"source_type"`
 	Origin             string          `json:"origin"`
@@ -381,6 +385,7 @@ type fileSourceRow struct {
 }
 
 type fileAnnotationRow struct {
+	ID        int64  `json:"id"`
 	FileID    int64  `json:"file_id"`
 	Site      string `json:"site"`
 	PostID    string `json:"post_id"`
@@ -400,6 +405,7 @@ type filePathRow struct {
 	IsCanonical int    `json:"is_canonical"`
 	MtimeUnix   int64  `json:"mtime_unix,omitempty"`
 	MtimeNsec   int64  `json:"mtime_nsec,omitempty"`
+	CreatedUnix int64  `json:"created_unix,omitempty"`
 }
 
 type workTagRow struct {
@@ -465,6 +471,7 @@ type comfyMetadataRow struct {
 	CFGScale        sql.NullFloat64 `json:"cfg_scale"`
 	RawWorkflow     sql.NullString  `json:"raw_workflow"`
 	GenerationHash  sql.NullString  `json:"generation_hash"`
+	TermsVersion    int             `json:"terms_version,omitempty"`
 }
 
 type mangaMetadataRow struct {
@@ -507,6 +514,7 @@ type savedSearchRow struct {
 	Order     string `json:"sort_order"`
 	Seed      string `json:"seed"`
 	CreatedAt string `json:"created_at"`
+	Pinned    int    `json:"pinned,omitempty"`
 }
 
 // VACUUM INTO gives a consistent, WAL-folded snapshot of the live gallery,
@@ -564,6 +572,12 @@ func (sc exportScope) args() []any {
 // nil ids exports the whole gallery. A scoped export still carries the
 // whole tag catalog, which its images reference.
 func ExportGalleryJSON(cx gallery.Handle, w io.Writer, ids []int64) error {
+	// Work/edition rows are not scoped: a scoped document would carry files
+	// for a subset but every work referencing them, and fail FK checks on
+	// import. Callers currently export the whole gallery.
+	if ids != nil {
+		return fmt.Errorf("scoped JSON export is not supported")
+	}
 	// One snapshot: a row committed between two sections would dangle in the import.
 	tx, err := cx.DB.Read.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -663,11 +677,12 @@ var exportTables = []tableIO{
 		}},
 	table[fileRow]{name: "files", label: "image", scope: "id", order: `id`,
 		cols: `id, sha256, md5, canonical_path, folder_path, file_type, width, height,
-		       file_size, is_missing, is_favorited, is_inbox, auto_tagged_at, source_type, origin, source, url, page_count, duration_seconds, series, series_order, note, original_source,
+		       file_size, is_missing, is_favorited, is_inbox, is_ghost, read_state, meta_mtime, auto_tagged_at, source_type, origin, source, url, page_count, duration_seconds, series, series_order, note, original_source,
 		       phash, last_read_page, upload_batch, scheduled_lookup, scheduled_lookup_ptr, ingested_at`,
 		fields: func(r *fileRow) []any {
 			return []any{&r.ID, &r.SHA256, &r.MD5, &r.CanonicalPath, &r.FolderPath, &r.FileType,
 				&r.Width, &r.Height, &r.FileSize, &r.IsMissing, &r.IsFavorited, &r.IsInbox,
+				&r.IsGhost, &r.ReadState, &r.MetaMtime,
 				&r.AutoTaggedAt, &r.SourceType, &r.Origin, &r.Source, &r.URL, &r.PageCount, &r.DurationSeconds, &r.Series, &r.SeriesOrder, &r.Note, &r.OriginalSource,
 				&r.Phash, &r.LastReadPage, &r.UploadBatch, &r.ScheduledLookup, &r.ScheduledLookupPTR, &r.IngestedAt}
 		}},
@@ -680,13 +695,13 @@ var exportTables = []tableIO{
 			return []any{&r.FileID, &r.Site, &r.PostID, &r.URL, &r.MD5, &r.Commentary, &r.Translated, &r.Original, &r.Similarity,
 				&r.MD5Match, &r.ParentURL, &r.UpgradeKept, &r.PostWidth, &r.PostHeight, &r.PostSize, &r.PostExt, &r.FetchedAt}
 		}},
-	table[fileAnnotationRow]{name: "file_annotations", label: "file_annotation (image)", cols: `file_id, site, post_id, x, y, w, h, body, manual, fetched_at`, scope: "file_id", order: `id`,
+	table[fileAnnotationRow]{name: "file_annotations", label: "file_annotation (image)", cols: `id, file_id, site, post_id, x, y, w, h, body, manual, fetched_at`, scope: "file_id", order: `id`,
 		fields: func(r *fileAnnotationRow) []any {
-			return []any{&r.FileID, &r.Site, &r.PostID, &r.X, &r.Y, &r.W, &r.H, &r.Body, &r.Manual, &r.FetchedAt}
+			return []any{&r.ID, &r.FileID, &r.Site, &r.PostID, &r.X, &r.Y, &r.W, &r.H, &r.Body, &r.Manual, &r.FetchedAt}
 		}},
-	table[filePathRow]{name: "file_paths", jsonKey: "file_paths", label: "file_path", cols: `id, file_id, path, is_canonical, mtime_unix, mtime_nsec`, scope: "file_id", order: `id`,
+	table[filePathRow]{name: "file_paths", jsonKey: "file_paths", label: "file_path", cols: `id, file_id, path, is_canonical, mtime_unix, mtime_nsec, created_unix`, scope: "file_id", order: `id`,
 		fields: func(r *filePathRow) []any {
-			return []any{&r.ID, &r.FileID, &r.Path, &r.IsCanonical, &r.MtimeUnix, &r.MtimeNsec}
+			return []any{&r.ID, &r.FileID, &r.Path, &r.IsCanonical, &r.MtimeUnix, &r.MtimeNsec, &r.CreatedUnix}
 		}},
 	table[workTagRow]{name: "work_tags", label: "work_tag", cols: `file_id, tag_id, is_auto, is_implied, confidence, tagger_name, created_at, stale`, scope: "file_id",
 		fields: func(r *workTagRow) []any {
@@ -698,9 +713,9 @@ var exportTables = []tableIO{
 		fields: func(r *sdMetadataRow) []any {
 			return []any{&r.FileID, &r.Prompt, &r.NegativePrompt, &r.Model, &r.Seed, &r.Sampler, &r.Steps, &r.CFGScale, &r.RawParams, &r.GenerationHash}
 		}},
-	table[comfyMetadataRow]{name: "comfyui_metadata", label: "comfyui_metadata", cols: `file_id, prompt, model_checkpoint, seed, sampler, steps, cfg_scale, raw_workflow, generation_hash`, scope: "file_id",
+	table[comfyMetadataRow]{name: "comfyui_metadata", label: "comfyui_metadata", cols: `file_id, prompt, model_checkpoint, seed, sampler, steps, cfg_scale, raw_workflow, generation_hash, terms_version`, scope: "file_id",
 		fields: func(r *comfyMetadataRow) []any {
-			return []any{&r.FileID, &r.Prompt, &r.ModelCheckpoint, &r.Seed, &r.Sampler, &r.Steps, &r.CFGScale, &r.RawWorkflow, &r.GenerationHash}
+			return []any{&r.FileID, &r.Prompt, &r.ModelCheckpoint, &r.Seed, &r.Sampler, &r.Steps, &r.CFGScale, &r.RawWorkflow, &r.GenerationHash, &r.TermsVersion}
 		}},
 	table[mangaMetadataRow]{name: "manga_metadata", label: "manga_metadata", scope: "file_id",
 		cols: `file_id, title, series, number, volume, count, summary, notes,
@@ -712,9 +727,9 @@ var exportTables = []tableIO{
 				&r.Editor, &r.Publisher, &r.Imprint, &r.Genre, &r.Web, &r.LanguageISO, &r.Format, &r.Manga, &r.AgeRating,
 				&r.CommunityRating, &r.XMLPageCount, &r.RawXML}
 		}},
-	table[savedSearchRow]{name: "saved_searches", label: "saved_search", cols: `id, name, query, sort, sort_order, seed, created_at`, order: `id`,
+	table[savedSearchRow]{name: "saved_searches", label: "saved_search", cols: `id, name, query, sort, sort_order, seed, created_at, pinned`, order: `id`,
 		fields: func(r *savedSearchRow) []any {
-			return []any{&r.ID, &r.Name, &r.Query, &r.Sort, &r.Order, &r.Seed, &r.CreatedAt}
+			return []any{&r.ID, &r.Name, &r.Query, &r.Sort, &r.Order, &r.Seed, &r.CreatedAt, &r.Pinned}
 		}},
 	table[fileLookupRow]{name: "file_lookups", label: "file_lookup", cols: `file_id, backend, attempts, queued_at, job_id, last_at, last_result, next_due_at, ptr_cursor`, scope: "file_id", order: `file_id, backend`,
 		fields: func(r *fileLookupRow) []any {
@@ -1497,7 +1512,7 @@ func loadExportTx(tx *sql.Tx, r io.Reader) error {
 
 	version := 0
 	seen := map[string]bool{}
-	// The work_tags and work_shelves insert triggers read images,
+	// The work_tags and work_shelves insert triggers read files,
 	// tags and categories, so rows streamed ahead of those are re-derived.
 	rederive := false
 	err := decodeSections(r, func(key string, dec *json.Decoder) error {
@@ -1509,9 +1524,9 @@ func loadExportTx(tx *sql.Tx, r io.Reader) error {
 			}
 			return checkExportVersion(version)
 		case "work_shelves":
-			rederive = rederive || !seen["images"]
+			rederive = rederive || !seen["files"]
 		case "work_tags":
-			rederive = rederive || !seen["images"] || !seen["tags"] || !seen["tag_categories"]
+			rederive = rederive || !seen["files"] || !seen["tags"] || !seen["tag_categories"]
 		}
 		if t, ok := tableByKey[key]; ok {
 			return t.load(tx, dec)
@@ -1525,60 +1540,8 @@ func loadExportTx(tx *sql.Tx, r io.Reader) error {
 		return err
 	}
 
-	if version < 3 {
-		if err := seedCollectionsFromSeries(tx); err != nil {
-			return fmt.Errorf("seed work_shelves: %w", err)
-		}
-	}
-	if version < 10 {
-		// Pre-v10 documents lack the opt-ins, which decoded as 0: opted out.
-		if _, err := tx.Exec(`UPDATE files SET scheduled_lookup = 1, scheduled_lookup_ptr = 1`); err != nil {
-			return fmt.Errorf("opt images in: %w", err)
-		}
-	}
-	if version < 11 {
-		// Pre-v11 documents carry no ledger, so derive one.
-		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO work_tag_sources (file_id, tag_id, source, created_at)
-			 SELECT file_id, tag_id, COALESCE(NULLIF(tagger_name, ''), 'user'), created_at
-			 FROM work_tags WHERE is_implied = 0`,
-		); err != nil {
-			return fmt.Errorf("backfill work_tag_sources: %w", err)
-		}
-	}
-	if version < 14 {
-		if _, err := tx.Exec(db.ResetCategoryPositions); err != nil {
-			return fmt.Errorf("order tag_categories: %w", err)
-		}
-	}
 	if rederive {
 		if err := db.RederiveTriggerColumns(tx); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// Pre-v3 documents hold collections only in files.series. A case variant
-// of a spelling seeded first joins it, home mirror included.
-func seedCollectionsFromSeries(tx *sql.Tx) error {
-	spellings, err := db.QueryStrings(tx, `SELECT series FROM files WHERE series != '' GROUP BY series ORDER BY MIN(id)`)
-	if err != nil {
-		return err
-	}
-	for _, spelling := range spellings {
-		label, err := gallery.ExistingLabelTx(tx, spelling)
-		if err != nil {
-			return err
-		}
-		if label != spelling {
-			if _, err := tx.Exec(`UPDATE files SET series = ? WHERE series = ?`, label, spelling); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.Exec(
-			`INSERT OR IGNORE INTO work_shelves (file_id, name, position)
-			 SELECT id, ?, series_order FROM files WHERE series = ?`, label, label); err != nil {
 			return err
 		}
 	}

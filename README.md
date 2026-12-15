@@ -99,7 +99,7 @@ installed:  %LOCALAPPDATA%\bookbooru\models
 
 Use **Settings → Models** to download/remove them. Readers prefer local files and
 fall back to Hugging Face when a model is missing. The model folder is shown in
-Settings; nothing is hardcoded to `D:\`.
+Settings; nothing is hardcoded to a particular drive or folder.
 
 Runtime policy: models stay loaded for the reader session. They are unloaded when
 the reader page is left, OCR language changes, or the TTS engine changes. See

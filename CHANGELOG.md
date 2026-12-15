@@ -32,6 +32,8 @@
 - Roadmap is plans-only; shipped work lives here.
 
 ### Fixed
+- **JSON export/import completeness:** files now carry `is_ghost`, `read_state` and `meta_mtime`; `file_paths` carries `created_unix`; `saved_searches` carries `pinned`; `comfyui_metadata` carries `terms_version`; file annotations keep their IDs. Export version is **18**; pre-v18 JSON exports are refused with a clear error instead of importing partial data (old databases still migrate in place).
+- **Export/import checks:** round-tripped JSON, `.db`, and JSON-with-images archive into fresh libraries: works/editions/work_files, book metadata, tags/sources, shelves, reviews, progress, FTS, read state and file extraction all matched.
 - **Default vs main clarified:** Make default uses the file for Continue/cover and always makes it the main file of its format; Make `<format>` main moves the default too when the default is another copy of that format. The work page explains both.
 - **Remove restores the copy's own page:** when a copy inherited the work's metadata, Remove re-reads the file's own embedded metadata, drops inherited metadata-owned tags (author/series/year/type/status/rating) and regenerates them from the file, so it reappears under its own title/author/tags; Remove opens that page. Detached copies keep their own metadata/stats and the old work keeps its.
 - **Remove restores the copy's own page (original note):** when a copy inherited the work's metadata, Remove re-reads the file's own embedded metadata (EPUB/FB2/HTML) and regenerates its metadata tags, so it reappears under its own title/author; Remove opens that page. Detached copies keep their own metadata/stats and the old work keeps its.

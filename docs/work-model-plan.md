@@ -346,7 +346,8 @@ file in the work is still FB2. This is the multiformat-correct version of the cu
 
 - DB/JSON/light export/import must include Works, Editions and WorkFiles. JSON export carries
   work/edition UIDs and metadata per file; import maps UIDs and recreates grouped works.
-- Old exports without grouping import as single-file works (one work per book), exactly as now.
+- Older JSON exports (pre-v18) are refused with a clear error instead of silently losing
+  sections; old databases still migrate in place.
 - Sidecar-first loader contract: `bookloader` can emit multiple files with the same `work_uid`
   (formats) or different editions with the same `work_uid` and distinct `edition_uid`
   (translations). Importer groups them.

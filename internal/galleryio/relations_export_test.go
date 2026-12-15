@@ -54,13 +54,13 @@ func TestExportOmitsRetiredRelationSections(t *testing.T) {
 func TestLoadExportIgnoresRetiredRelationSections(t *testing.T) {
 	database, _ := newTestDB(t)
 	doc := `{
-		"version": 15,
+		"version": 18,
 		"gallery_name": "old",
 		"gallery_path": "",
 		"tag_categories": [],
 		"tags": [],
 		"tag_implications": [],
-		"images": [],
+		"files": [],
 		"work_shelves": [],
 		"collection_find_relations": [{"name": "Shelf"}],
 		"dup_groups": [{"id": 1, "original_file_id": 1, "created_at": ""}],
@@ -74,5 +74,13 @@ func TestLoadExportIgnoresRetiredRelationSections(t *testing.T) {
 	}`
 	if err := loadExportStream(database, strings.NewReader(doc)); err != nil {
 		t.Fatalf("loading an older export: %v", err)
+	}
+}
+
+func TestLoadExportRejectsPreV18(t *testing.T) {
+	database, _ := newTestDB(t)
+	doc := `{"version":17,"files":[]}`
+	if err := loadExportStream(database, strings.NewReader(doc)); err == nil {
+		t.Fatal("pre-v18 export should be refused, not silently imported")
 	}
 }

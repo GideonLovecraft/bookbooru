@@ -32,9 +32,9 @@ Steal working implementations before writing any: npm/Go libraries, existing cod
 ## Repo layout
 
 ```
-D:\bookbooru\
+<workspace>\
   bookbooru\     # our fork; git remote "upstream" -> monbooru/monbooru
-  library\       # book files (not in git)
+  <library>\     # book files (not in git)
   DESIGN.md
 ```
 
@@ -210,7 +210,7 @@ Add `searchkw` entries and `wherebuilder` clauses. Tag filters, aliases and impl
 
 ## Phases (stop after each for review)
 
-0. **Baseline**: build/run upstream with workspace Go caches. Confirm the UI works on a dummy image library. (Build cache must live in `D:\bookbooru\.gocache`; default cache is sandbox-denied.)
+0. **Baseline**: build/run upstream with workspace Go caches. Confirm the UI works on a dummy image library. (If the default build cache is sandbox-denied, point `GOCACHE` at a writable workspace folder.)
 1. **Fork + strip (1a done)**: create `bookbooru`, remove the unreachable routes/API surface, rename user-facing "image" → "book". Package deletion is deferred to Phase 3 (see Deferred cleanup). Deliverable: binary runs, empty library, tags/search/shelf shell alive.
 2. **Schema + ingest**: add tables/migrations, file types, metadata/cover/sidecar, tests for all four formats. Deliverable: drop books → correct title/author/tags/cover/status.
 3. **Library UI**: cover grid, detail, tag sidebar, filters, search fields, inbox, collections, smart shelves. Deliverable: usable library.

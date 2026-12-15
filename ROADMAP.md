@@ -2,11 +2,6 @@
 
 Plans only. Shipped work lives in [CHANGELOG.md](CHANGELOG.md).
 
-## Next
-
-1. **Library catalog** — shelves, metadata enrichment.
-2. **Book page reader-first** — reading as the primary surface; metadata/tags in a collapsible panel.
-
 ## Phase 2 — acquisition
 
 - Downloaders from the web (book sources).

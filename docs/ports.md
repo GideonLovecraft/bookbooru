@@ -5,8 +5,8 @@ Do not reuse one port for different roles.
 | Role | Port | Where it is set |
 |---|---:|---|
 | Release / portable default | **8460** | `internal/shared/contract/contract.go` (`PortBookbooru`) |
-| Demo | **8461** | `D:\bookbooru\demo\bookbooru.toml` |
-| Tests | **8471** | `D:\bookbooru\.tools\test-8471.toml` |
+| Demo | **8461** | your local demo config (outside the repo) |
+| Tests | **8471** | your local test config (outside the repo) |
 
 ## Rules
 
@@ -14,8 +14,8 @@ Do not reuse one port for different roles.
 - **8461 is demo only.** Do not point test runs at it.
 - **8471 is test only.** Test servers use this port and test data.
 - Before restarting anything, check the port and role. Do not kill the demo to free a test port.
-- The demo config lives outside the repo (`D:\bookbooru\demo`); keep it on 8461.
-- The test config lives outside the repo (`D:\bookbooru\.tools`); keep it on 8471.
+- The demo config lives outside the repo; keep it on 8461.
+- The test config lives outside the repo; keep it on 8471.
 
 ## Why this went wrong once
 
