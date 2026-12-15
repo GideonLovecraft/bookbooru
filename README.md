@@ -6,11 +6,12 @@ Fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0): same single
 binary, one SQLite database per library, file watcher, tags and search — with the
 image gallery replaced by a book library and in-browser reader.
 
-**Version 1.0.0**
+**Version 1.1.0**
 
 ## Features
 
 - Book library with covers, metadata, series, tags, shelves and reading progress.
+- **Work / Edition / File model**: one book page per work, one edition per language, formats and copies, merge / Add copy / Remove / Delete, and metadata-driven Related books with tag aliases.
 - In-browser readers for EPUB, FB2, PDF and HTML.
 - Bookmarks and annotations.
 - **Read aloud** with Kokoro, English and Russian, running on WebGPU.
@@ -28,7 +29,7 @@ image gallery replaced by a book library and in-browser reader.
   - download, remove, status and local model loading.
 - Single binary, embedded web UI, no Docker/Postgres/Redis/Node runtime.
 
-No full-text index/search over book text or OCR text is included in 1.0.
+No full-text index/search over book text or OCR text is included in 1.1.
 
 ## Install
 
@@ -68,14 +69,14 @@ Windows:
 
 ```powershell
 $env:CGO_ENABLED="0"
-go build -ldflags "-H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.0.0" -o bookbooru.exe ./cmd/bookbooru
+go build -ldflags "-H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.1.0" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 Linux/macOS:
 
 ```sh
 CGO_ENABLED=0 go build \
-  -ldflags "-X bookbooru/internal/web.Version=v1.0.0" \
+  -ldflags "-X bookbooru/internal/web.Version=v1.1.0" \
   -o bookbooru ./cmd/bookbooru
 ```
 
@@ -113,7 +114,7 @@ the reader page is left, OCR language changes, or the TTS engine changes. See
 
 ## Status
 
-1.0 is a usable local release, not a polished commercial reader. Known gaps:
+1.1 is a usable local release, not a polished commercial reader. Known gaps:
 
 - PP-DocLayout runs on CPU.
 - OCR layout is strong for prose, weaker for complex tables/columns.

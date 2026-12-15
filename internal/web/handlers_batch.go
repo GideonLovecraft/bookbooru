@@ -196,12 +196,12 @@ func (s *Server) batchPlace(w http.ResponseWriter, r *http.Request) {
 	// run's display order, so {n} matches.
 	if r.FormValue("check") == "1" {
 		s.startScopedJob(w, r, "batch-place-check", models.JobTypeCheck, true, func(ids []int64) {
-			s.runBatchPlaceCheck(ids, folder, folderTmpl, nameTmpl)
+			s.runBatchPlaceCheck(s.expandToWorkFiles(ids), folder, folderTmpl, nameTmpl)
 		})
 		return
 	}
 	s.startScopedJob(w, r, "batch-place", models.JobTypeMove, true, func(ids []int64) {
-		s.runBatchPlace(ids, folder, folderTmpl, nameTmpl)
+		s.runBatchPlace(s.expandToWorkFiles(ids), folder, folderTmpl, nameTmpl)
 	})
 }
 

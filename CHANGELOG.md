@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## [v1.1.0] - 2026-12-15
 
 ### Added
+- **Work / Edition / File model:** formats and copies inside one edition, one edition per language, merge and ungroup (Remove copy / Remove edition), permanent Delete file / Delete book, per-language progress, sidecar work/edition UIDs, Add copy / format / edition from the work page with preview and target choice.
 - **Metadata-derived relations:** author/series/year/type/status/rating metadata auto-generates work tags on ingest and metadata edit, resolving tag aliases to the canonical tag; Related books, `/authors` and `/series` now group by those canonical tags, so aliases/merge unify name variants and translations (e.g. `author:джо_аберкромби` → `author:joe_abercrombie`). The work page links each author/series to its tag page for Alias to… / merge. Metadata-owned tags are excluded from sidecar tags and refreshed when metadata changes; bulk Generate tags backfills an existing library.
 - **Add copy from the work page:** each edition has **Add copy / format…**, filtered to the same language; the section header keeps **Add format / edition…** for any language.
 - **Per-file Rename / move** on the work page: each file keeps its own filename; the book title remains metadata.

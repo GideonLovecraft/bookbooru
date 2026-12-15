@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/tags"
 )
 
@@ -60,6 +61,7 @@ func GenerateBookMetadataTags(h Handle, fileID int64) error {
 	}
 
 	seen := map[string]bool{}
+	var authorTagID, seriesTagID int64
 	for _, item := range list {
 		name := tags.MetadataTagName(item.value)
 		if name == "" {
@@ -82,6 +84,64 @@ func GenerateBookMetadataTags(h Handle, fileID int64) error {
 		}
 		if _, err := h.TagSvc.SyncSourceTags(fileID, []int64{tag.ID}, models.TagSourceMetadata, false); err != nil {
 			return err
+		}
+		switch item.category {
+		case "author":
+			authorTagID = tag.ID
+		case "series":
+			seriesTagID = tag.ID
+		}
+	}
+	// Same idea as year → year-range: the series tag implies its author tag.
+	// A series can have several authors over time, so several implied author
+	// edges are allowed; the edge is global tag metadata.
+	if seriesTagID != 0 && authorTagID != 0 {
+		if _, err := h.TagSvc.AddImplicationFrom(seriesTagID, authorTagID, models.TagSourceMetadata); err != nil {
+			logx.Warnf("metadata tags: series %d implies author %d: %v", seriesTagID, authorTagID, err)
+		}
+	}
+	return nil
+}
+
+// BackfillMetadataImplications creates the series → author implication for
+// every series/author pair already described by book metadata. It only adds
+// missing edges, so it is cheap and safe to call on startup.
+func BackfillMetadataImplications(h Handle) error {
+	type pair struct{ series, author string }
+	rows, err := h.DB.Read.Query(`SELECT DISTINCT bm.series, bm.author
+		FROM book_metadata bm JOIN files f ON f.id = bm.file_id
+		WHERE TRIM(bm.series) != '' AND TRIM(bm.author) != '' AND f.is_missing = 0`)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	var pairs []pair
+	for rows.Next() {
+		var p pair
+		if rows.Scan(&p.series, &p.author) == nil {
+			pairs = append(pairs, p)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, p := range pairs {
+		seriesTag, err := h.TagSvc.FindMetadataTag("series", p.series)
+		if err != nil || seriesTag == nil {
+			continue
+		}
+		authorTag, err := h.TagSvc.FindMetadataTag("author", p.author)
+		if err != nil || authorTag == nil {
+			continue
+		}
+		var exists int
+		_ = h.DB.Read.QueryRow(`SELECT COUNT(*) FROM tag_implications WHERE parent_tag_id = ? AND implied_tag_id = ?`,
+			seriesTag.ID, authorTag.ID).Scan(&exists)
+		if exists > 0 {
+			continue
+		}
+		if _, err := h.TagSvc.AddImplicationFrom(seriesTag.ID, authorTag.ID, models.TagSourceMetadata); err != nil {
+			logx.Warnf("metadata implication %q → %q: %v", p.series, p.author, err)
 		}
 	}
 	return nil

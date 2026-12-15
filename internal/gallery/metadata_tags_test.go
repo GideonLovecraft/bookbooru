@@ -74,6 +74,14 @@ func TestMetadataTagsResolveAliasesAndReplace(t *testing.T) {
 		WHERE c.name = 'series' AND t.name = 'the_first_law'`).Scan(&seriesID); err != nil || !hasTag(seriesID) {
 		t.Fatalf("series tag not attached: %v", err)
 	}
+	var implications int
+	if err := database.Read.QueryRow(`SELECT COUNT(*) FROM tag_implications ti
+		JOIN tags p ON p.id = ti.parent_tag_id JOIN tag_categories pc ON pc.id = p.category_id
+		JOIN tags i ON i.id = ti.implied_tag_id JOIN tag_categories ic ON ic.id = i.category_id
+		WHERE pc.name = 'series' AND p.name = 'the_first_law' AND ic.name = 'author' AND i.id = ?`, canon.ID).
+		Scan(&implications); err != nil || implications != 1 {
+		t.Fatalf("series → author implication count=%d err=%v", implications, err)
+	}
 	var sources int
 	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_tag_sources WHERE file_id = ? AND tag_id = ? AND source = ?`,
 		fileID, canon.ID, models.TagSourceMetadata).Scan(&sources)

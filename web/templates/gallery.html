@@ -232,7 +232,7 @@
 
 <dialog id="batch-place-dialog">
   <p class="dlg-title">Rename / move {{template "batch_count" "batch-place"}}{{template "webui/dialog_x"}}</p>
-  <p class="field-hint">A plain name adds numbers to the files (holiday gives holiday01, holiday02, ...). Use the tokens below to build each name from the image instead. Extensions are kept.</p>
+  <p class="field-hint">A plain name adds numbers to the files (holiday gives holiday01, holiday02, ...). Use the tokens below to build each name from the book instead. Extensions are kept. Every format and copy of the selected books is included.</p>
   <form id="batch-place-form" onsubmit="event.preventDefault(); confirmBatchPlace();">
     <input type="hidden" id="batch-place-scope">
     {{template "partials/name_tokens.html" (dict "Targets" "batch-place-folder-input batch-place-name" "Batch" true "Folder" true)}}

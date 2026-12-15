@@ -350,7 +350,10 @@ func (s *Server) StartWatchers() {
 		}
 	}
 	s.applyGlobalChanges(false)
-	go s.startupSync()
+	go func() {
+		s.startupSync()
+		s.backfillMetadataTags()
+	}()
 }
 
 // startupSync catches files added while the process was down: the watcher
@@ -678,10 +681,24 @@ func (s *Server) registerRoutes(rt *routes) {
 	}).Mount(apiMux)
 	// The exact pairing routes above answer ahead of this subtree, so
 	// they skip notePeerAddress: none of them may move a peer.
-	apiHandler := s.notePeerAddress(apiMux.ServeHTTP)
+	// `/api/v1/files*` is the file-vocabulary alias of the historical
+	// `/api/v1/images*` API; both hit the same handlers.
+	aliasHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if rest, ok := strings.CutPrefix(r.URL.Path, "/api/v1/files"); ok {
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = "/api/v1/images" + rest
+			r2.URL.RawPath = ""
+			apiMux.ServeHTTP(w, r2)
+			return
+		}
+		apiMux.ServeHTTP(w, r)
+	})
+	apiHandler := s.notePeerAddress(aliasHandler.ServeHTTP)
 	// The uploads take the gallery lock themselves, once their body is in.
 	rt.free("POST /api/v1/images", apiHandler)
 	rt.free("POST /api/v1/images/{id}/file", apiHandler)
+	rt.free("POST /api/v1/files", apiHandler)
+	rt.free("POST /api/v1/files/{id}/file", apiHandler)
 	for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"} {
 		rt.read(method+" /api/v1/", apiHandler)
 	}

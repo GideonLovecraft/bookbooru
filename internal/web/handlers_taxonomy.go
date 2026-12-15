@@ -56,7 +56,11 @@ func (s *Server) taxonomyPage(field, kind, heading, active string) (taxonomyPage
 	data := taxonomyPageData{Heading: heading, Kind: kind}
 	// Group by the canonical tag when one exists, so aliases and merged
 	// translations appear once under the canonical author/series.
-	agg := map[string]*taxonomyEntry{}
+	type aggregate struct {
+		entry *taxonomyEntry
+		best  int
+	}
+	agg := map[string]*aggregate{}
 	for rows.Next() {
 		var name string
 		var count int
@@ -67,22 +71,31 @@ func (s *Server) taxonomyPage(field, kind, heading, active string) (taxonomyPage
 		if name == "" {
 			continue
 		}
-		key, display := "raw:"+strings.ToLower(name), name
+		// The list shows the human spelling (most common raw metadata value)
+		// while the URL targets the canonical tag, so aliases still merge.
+		key, urlName := "raw:"+strings.ToLower(name), name
 		if tag, ok := s.canonicalMetadataTag(field, name); ok {
-			key, display = "tag:"+tag.Name, tag.Name
+			key, urlName = "tag:"+tag.Name, tag.Name
 		}
-		if e := agg[key]; e != nil {
-			e.Count += count
+		if a := agg[key]; a != nil {
+			a.entry.Count += count
+			if count > a.best {
+				a.best = count
+				a.entry.Name = name
+			}
 			continue
 		}
-		agg[key] = &taxonomyEntry{
-			Name:  display,
-			URL:   "/" + kind + "/" + url.PathEscape(display),
-			Count: count,
+		agg[key] = &aggregate{
+			entry: &taxonomyEntry{
+				Name:  name,
+				URL:   "/" + kind + "/" + url.PathEscape(urlName),
+				Count: count,
+			},
+			best: count,
 		}
 	}
-	for _, e := range agg {
-		data.Entries = append(data.Entries, *e)
+	for _, a := range agg {
+		data.Entries = append(data.Entries, *a.entry)
 	}
 	sort.Slice(data.Entries, func(i, j int) bool {
 		if data.Entries[i].Count != data.Entries[j].Count {

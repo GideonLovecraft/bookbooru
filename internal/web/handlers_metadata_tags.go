@@ -3,7 +3,9 @@ package web
 import (
 	"strings"
 
+	"bookbooru/internal/gallery"
 	"bookbooru/internal/models"
+	"bookbooru/internal/shared/logx"
 )
 
 // canonicalMetadataTag resolves a bibliographic value (author, series, year)
@@ -57,4 +59,45 @@ func metadataTagForm(category, name string) string {
 		return ""
 	}
 	return category + ":" + name
+}
+
+// backfillMetadataTags runs once after startup sync: works that have no
+// metadata tag source yet get their author/series/year/type/status/rating
+// tags, then missing series → author implications are filled in. Existing
+// metadata tags are not rewritten on every boot.
+func (s *Server) backfillMetadataTags() {
+	for _, cx := range s.set.All() {
+		if cx == nil || cx.Degraded {
+			continue
+		}
+		rows, err := cx.DB.Read.Query(`SELECT w.primary_file_id FROM works w
+			JOIN files i ON i.id = w.primary_file_id
+			WHERE i.is_missing = 0 AND i.is_ghost = 0
+			  AND NOT EXISTS (SELECT 1 FROM work_tag_sources s
+			                  WHERE s.file_id = w.primary_file_id AND s.source = ?)`, models.TagSourceMetadata)
+		if err != nil {
+			logx.Warnf("metadata tag backfill %q: %v", cx.Name, err)
+			continue
+		}
+		var ids []int64
+		for rows.Next() {
+			var id int64
+			if rows.Scan(&id) == nil {
+				ids = append(ids, id)
+			}
+		}
+		_ = rows.Close()
+		for _, id := range ids {
+			if err := gallery.GenerateBookMetadataTags(cx.Handle, id); err != nil {
+				logx.Warnf("metadata tag backfill %q file %d: %v", cx.Name, id, err)
+			}
+		}
+		if err := gallery.BackfillMetadataImplications(cx.Handle); err != nil {
+			logx.Warnf("metadata implication backfill %q: %v", cx.Name, err)
+		}
+		if len(ids) > 0 {
+			cx.InvalidateCaches()
+			logx.Infof("metadata tag backfill %q: %d work(s)", cx.Name, len(ids))
+		}
+	}
 }
