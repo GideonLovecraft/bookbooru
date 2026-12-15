@@ -47,8 +47,57 @@ change is needed for this. Source links already render in Details.
 
 Order:
 
-1. **First source — TBD** (needs a choice before implementation).
-2. **AO3 — second source**.
+1. **RanobeLIB (ranobelib.me) — first source.**
+2. **AO3 — second source.**
+
+### RanobeLIB reference implementation
+
+[zeroma25/ranobelib-downloader](https://github.com/zeroma25/ranobelib-downloader) (MIT)
+is a complete Python client for the same source. It already has:
+
+- API base address discovery from the site's own scripts, with a cached fallback;
+- optional account login/token handling (keyring or encrypted local file);
+- novel metadata, translation-branch selection, volumes and chapter selection;
+- chapter caching, cover and in-chapter image download, image optimisation;
+- EPUB/FB2/HTML/TXT creation, including one-file-per-volume mode;
+- CLI and PyQt GUI, with API/image limits and server-pause handling.
+
+It is **not** a bookbooru loader:
+
+- it has no sidecar output, generic `work_uid`/`edition_uid`, source id or Source
+  link contract;
+- it writes generic downloads, not a configured bookbooru gallery;
+- it has no AO3 adapter.
+
+The reference is MIT-licensed, so a fork may keep its notice; a Go port may copy
+isolated parser/API logic with attribution. It has no test suite, so our fork/port
+still needs recorded-response fixtures and contract tests.
+
+Recommended implementation for source #1: **fork/adapt this downloader rather than
+rewriting its API/auth/EPUB stack**. Add a bookbooru output mode (sidecar, target
+gallery, UID policy, non-interactive CLI flags) while keeping bookbooru core
+untouched. If a single Go binary is a hard requirement, port only the
+API-discovery/auth/novel+chapter/EPUB subset later; the sidecar contract stays the
+same.
+
+### RanobeLIB mapping
+
+- `extra.ranobelib_id` = numeric novel id from the URL
+  (`https://ranobelib.me/ru/book/26690--...` → `26690`).
+- `extra.ranobelib_volume` = volume number when the novel has volumes.
+- `source` = the novel URL.
+- `series` = novel title; `series_index` = volume number.
+- `translator` = selected translation branch/team; branch identity may also be
+  kept in `extra.ranobelib_branch_id`.
+- Default output: one book per volume, so each volume gets its own generic
+  `work_uid`; this is a series of works, not one work containing every volume.
+  A single-file whole-novel option can be added later.
+- Translation branches are a source choice. Bookbooru has one edition per
+  language; switching branches is an explicit metadata/update operation, not
+  two parallel editions of one work.
+- RanobeLIB EPUBs are generated from chapters (the site has no official EPUB
+  endpoint like AO3), so chapter parsing, images, cover and TOC are part of the
+  adapter rather than the AO3 path.
 
 Each source is an adapter behind one interface: search, work metadata, fetch to EPUB.
 Source base URLs and optional cookies live in the local `bookloader` config, not in the
@@ -160,8 +209,9 @@ Possible later additions only if needed:
 
 1. **M0 — contract:** this plan, a minimal `bookloader` skeleton and a fake source that
    writes a fixture EPUB + sidecar; verify bookbooru ingests it.
-2. **M1 — first source:** search + fetch for the chosen first source, fixtures and
-   integration test.
+2. **M1 — RanobeLIB (first source):** adapt the reference CLI/API path; novel/volume
+   metadata, branch selection, chapter fetch and EPUB generation; sidecar with
+   `extra.ranobelib_id`, volumes and source URL; fixtures and integration test.
 3. **M2 — AO3 (second source):** HTML search/work parser, official EPUB download,
    AO3 sidecar (`extra.ao3_id`, source URL), optional cookie, rate limiting.
 4. **M3 — batch/queue:** batch file/ids, retries, status, update-sidecar; optional local
@@ -170,7 +220,10 @@ Possible later additions only if needed:
 
 ## Open decisions before coding
 
-1. Which source is first? AO3 is confirmed second.
-2. CLI first (recommended) or local web UI first?
+1. Implementation for RanobeLIB: fork/adapt the MIT Python downloader (recommended for
+   speed), or port its API/auth/EPUB subset to Go for a single binary?
+2. CLI first (recommended) or use the reference GUI first?
 3. Standalone `bookloader` repo (recommended) or embed the downloader in bookbooru?
 4. Default when a source id already exists: skip (recommended) or update sidecar?
+5. Default volume handling: one work per volume (recommended) or one work containing
+   all volumes?

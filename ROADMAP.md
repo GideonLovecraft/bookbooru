@@ -5,7 +5,7 @@ Plans only. Shipped work lives in [CHANGELOG.md](CHANGELOG.md).
 ## Phase 2 — acquisition
 
 - Downloader in a separate `bookloader` repo, sidecar-first into the library (generic
-  source adapters; first source TBD, AO3 second). Full plan:
+  source adapters; RanobeLIB first, AO3 second). Full plan:
   [docs/downloader-plan.md](docs/downloader-plan.md).
 - Auto-tagger/worker stack: keep the existing tagger/worker code for this phase rather than deleting it now.
 
