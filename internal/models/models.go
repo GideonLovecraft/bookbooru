@@ -47,6 +47,10 @@ const (
 	TagSourceBookbooru = "bookbooru"
 	// TagSourceBook attributes a book file's embedded or sidecar tags.
 	TagSourceBook = "book"
+	// TagSourceMetadata attributes the author/series/year/type/status/rating
+	// tags derived from the book's own metadata. They are replaced whenever the
+	// metadata changes, and aliases resolve to the canonical tag on add.
+	TagSourceMetadata = "metadata"
 	// MaxDerivedMetaTags bounds the tags an image nobody tagged can carry.
 	MaxDerivedMetaTags = 14
 )

@@ -6,6 +6,7 @@
   <div>
     <h1>{{.Heading}}</h1>
     <p>{{.Kind}} · {{.Count}} {{if eq .Count 1}}book{{else}}books{{end}}</p>
+    {{if .TagID}}<p class="field-hint">Tag <a href="/tags/{{.TagID}}"><code>{{.TagForm}}</code></a> · <a href="/tags/{{.TagID}}" title="Set aliases, merge other spellings and translations">manage aliases / merge →</a></p>{{end}}
   </div>
   <a class="btn-secondary" href="/{{.Kind}}">All {{.Kind}}</a>
 </div>

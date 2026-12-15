@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- **Metadata-derived relations:** author/series/year/type/status/rating metadata auto-generates work tags on ingest and metadata edit, resolving tag aliases to the canonical tag; Related books, `/authors` and `/series` now group by those canonical tags, so aliases/merge unify name variants and translations (e.g. `author:джо_аберкромби` → `author:joe_abercrombie`). The work page links each author/series to its tag page for Alias to… / merge. Metadata-owned tags are excluded from sidecar tags and refreshed when metadata changes; bulk Generate tags backfills an existing library.
+- **Add copy from the work page:** each edition has **Add copy / format…**, filtered to the same language; the section header keeps **Add format / edition…** for any language.
+- **Per-file Rename / move** on the work page: each file keeps its own filename; the book title remains metadata.
 - **Work / Edition / File model:** one work links formats/copies; one edition per language; Work page at `/works/{id}` with default/main files, per-file Read, Continue-by-last-read-file, language editions and translation overrides; `/books/{id}` redirects.
 - **Merge works** in the Books selection bar: first selected is target; same language → formats/copies, different language → editions; tags, shelves and reviews union onto the target.
 - **Remove vs Delete:** Remove unlinks a copy/edition into its own work; Delete permanently deletes a file; deleting the last file keeps the work as a ghost; Delete book removes the work. Remove edition unlinks a whole language edition.
@@ -27,6 +30,8 @@
 - Roadmap is plans-only; shipped work lives here.
 
 ### Fixed
+- **Default vs main clarified:** Make default uses the file for Continue/cover and always makes it the main file of its format; Make `<format>` main moves the default too when the default is another copy of that format. The work page explains both.
+- **Details stats follow the default file:** switching default preserves the chosen file's words/symbols/chapters instead of carrying the old default's counts; Details reads the per-file facts from `work_files`.
 - FB2 conversion swaps the format tag: `fb2` is removed, `epub` is added in both the book tags and the sidecar.
 - Generate tags removes stale known format tags (`epub`/`pdf`/`fb2`/`html`) so old conversions are repaired.
 - FB2 conversion and bulk conversion run windowless: the embedded converter no longer flashes a console window per book.

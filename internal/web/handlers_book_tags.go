@@ -1,19 +1,14 @@
 package web
 
 import (
-	"context"
 	"fmt"
 	"net/http"
-	"regexp"
 	"strings"
 
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/models"
-	"bookbooru/internal/tags"
 	"bookbooru/internal/works"
 )
-
-var yearRe = regexp.MustCompile(`(?:^|\D)((?:19|20)\d{2})(?:\D|$)`)
 
 func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 	img, ok := s.loadBookRecord(w, r)
@@ -122,66 +117,13 @@ func (s *Server) syncFileWorkTags(fileID int64) error {
 }
 
 func (s *Server) generateBookTags(id int64) error {
-	img, err := loadImage(context.Background(), s.db(), id)
-	if err != nil {
+	cx := s.active()
+	if cx == nil {
+		return fmt.Errorf("no active gallery")
+	}
+	if err := gallery.GenerateBookMetadataTags(cx.Handle, id); err != nil {
 		return err
 	}
-	bm, err := gallery.LoadBookMeta(s.db().Read, id)
-	if err != nil {
-		return err
-	}
-	type desired struct {
-		name string
-		cat  string
-	}
-	var list []desired
-	add := func(name, category string) {
-		name = strings.TrimSpace(name)
-		if name == "" {
-			return
-		}
-		list = append(list, desired{name: strings.ReplaceAll(name, " ", "_"), cat: category})
-	}
-	// The category supplies the prefix in the tag UI (author:…, year:…),
-	// so the name itself must not repeat it.
-	add(bm.Author, "author")
-	add(bm.Series, "series")
-	if bm.BookType != "" {
-		add(bm.BookType, "booktype")
-	}
-	if bm.Status != "" {
-		add(bm.Status, "status")
-	}
-	if bm.Rating != "" {
-		add(bm.Rating, "rating")
-	}
-	year := strings.TrimSpace(bm.Year)
-	if year == "" {
-		if m := yearRe.FindStringSubmatch(bm.Published); m != nil {
-			year = m[1]
-		}
-	}
-	if year != "" {
-		list = append(list, desired{name: year, cat: "year"})
-	}
-
-	seen := map[string]bool{}
-	for _, d := range list {
-		d.name = tags.NormalizeTagName(d.name)
-		if d.name == "" || seen[d.name] {
-			continue
-		}
-		seen[d.name] = true
-		var catID int64
-		if err := s.db().Read.QueryRow(`SELECT id FROM tag_categories WHERE name = ?`, d.cat).Scan(&catID); err != nil {
-			_ = s.db().Read.QueryRow(`SELECT id FROM tag_categories WHERE name = 'general'`).Scan(&catID)
-		}
-		tag, err := s.tagSvc().GetOrCreateTag(d.name, catID)
-		if err == nil && tag != nil {
-			_, _ = s.tagSvc().AddTagsToOneImage(id, []int64{tag.ID}, "")
-		}
-	}
-	_ = img
 	return s.syncFileWorkTags(id)
 }
 

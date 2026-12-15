@@ -39,8 +39,8 @@
         {{if .Image.IsGhost}}<span class="book-ghost">Ghost</span>{{end}}
       </div>
       <h1 class="book-title">{{if .Book.Title}}{{.Book.Title}}{{else}}{{.Filename}}{{end}}</h1>
-      {{if .Book.Author}}<p class="book-author">by <a href="{{authorURL .Book.Author}}">{{.Book.Author}}</a></p>{{end}}
-      {{if .Book.Series}}<p class="book-series"><a href="{{seriesURL .Book.Series}}">{{.Book.Series}}</a>{{if .Book.SeriesIndex}} #{{.Book.SeriesIndex}}{{end}}</p>{{end}}
+      {{if .Book.Author}}<p class="book-author">by <a href="{{authorURL .Book.Author}}">{{.Book.Author}}</a>{{if .AuthorTagID}} <a class="book-meta-tag" href="/tags/{{.AuthorTagID}}" title="Author tag — set aliases or merge other names/languages here">{{.AuthorTagForm}}</a>{{end}}</p>{{end}}
+      {{if .Book.Series}}<p class="book-series"><a href="{{seriesURL .Book.Series}}">{{.Book.Series}}</a>{{if .Book.SeriesIndex}} #{{.Book.SeriesIndex}}{{end}}{{if .SeriesTagID}} <a class="book-meta-tag" href="/tags/{{.SeriesTagID}}" title="Series tag — set aliases or merge other names/languages here">{{.SeriesTagForm}}</a>{{end}}</p>{{end}}
       <div class="book-stats">
         {{if .Book.Words}}<span>{{wordCount .Book.Words}}</span>{{end}}
         {{if .Book.Chapters}}<span>{{.Book.Chapters}} chapters</span>{{end}}
@@ -63,7 +63,6 @@
           {{if gt .ReadProgress 0}}Continue{{if .ReadLabel}} · {{.ReadLabel}}{{end}}{{else if .ReadLabel}}Read · {{.ReadLabel}}{{else}}Start reading{{end}}
         </a>
         <a class="btn-secondary" href="/books/{{.Image.ID}}/edit">Edit metadata</a>
-        <button type="button" class="btn-secondary" onclick="document.getElementById('book-place-dialog').showModal()">Rename / move</button>
         <a class="btn-secondary" target="_blank" rel="noopener"
            href="https://www.google.com/search?q={{urlquery .Book.Title}}{{if .Book.Author}}+{{urlquery .Book.Author}}{{end}}"
            title="Search Google for this title and author">Google</a>
@@ -100,6 +99,7 @@
     <h2>Editions &amp; formats
       <button type="button" class="btn-sm work-add-btn" onclick="openAddToWork({{.Work.ID}})" title="Attach another existing book as a format/copy of this edition or as another language edition">Add format / edition…</button>
     </h2>
+    <p class="field-hint work-default-hint"><strong>Default</strong> = the file used for Continue and the cover; it is always the main file of its own format. <strong>Main</strong> = the file Read opens for that format; other files of the same format are <strong>copies</strong>. Each file keeps its own filename.</p>
     <div class="work-editions">
       {{range .Work.Editions}}
       <div class="work-edition{{if .IsSelected}} selected{{end}}">
@@ -109,6 +109,10 @@
           {{if .Translator}}<span class="work-edition-meta">translated by {{.Translator}}</span>{{end}}
           {{if .Publisher}}<span class="work-edition-meta">{{.Publisher}}{{if .Year}} · {{.Year}}{{end}}</span>{{else if .Year}}<span class="work-edition-meta">{{.Year}}</span>{{end}}
           {{if .Progress}}<span class="work-edition-meta">{{.Progress}}% read</span>{{end}}
+          <button type="button" class="btn-sm work-add-btn" onclick="openAddFromButton(this)"
+                  data-work="{{$.Work.ID}}" data-edition="{{.ID}}" data-language="{{.Language}}"
+                  data-label="{{if .Language}}{{bookLanguageLabel .Language}}{{else}}Unknown language{{end}}"
+                  title="Add another existing book to this edition as a format or copy">Add copy / format…</button>
           {{if gt (len $.Work.Editions) 1}}
           <form method="post" action="/works/{{$.Work.ID}}/editions/{{.ID}}/remove" class="work-file-action"
                 onsubmit="return confirm('Remove this language edition from the book? Its files stay as a separate book.')">
@@ -124,14 +128,19 @@
             {{if and (not .IsFormatPrimary) .Format}}<span class="work-badge work-badge-copy">copy</span>{{end}}
             <span class="work-file-meta">{{if .Words}}{{wordCount .Words}}{{else}}{{humanBytes .FileSize}}{{end}}{{if .Progress}} · {{.Progress}}%{{end}}{{if .IsMissing}} · missing{{end}}</span>
             {{if not .IsGhost}}<a class="work-read" href="/read/{{.FileID}}">Read</a>{{end}}
+            {{if not .IsGhost}}
+            <button type="button" class="work-file-action" onclick="openBookPlace(this)"
+                    data-file-id="{{.FileID}}" data-folder="{{.FolderPath}}" data-name="{{.FileStem}}" data-title="{{.Filename}}"
+                    title="Rename or move this file only; the book title is metadata">Rename / move</button>
+            {{end}}
             {{if not .IsPrimary}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/primary" class="work-file-action">
-              <button type="submit" title="Make this the work's default file">Set default</button>
+              <button type="submit" title="Use this file for Continue and the cover (it also becomes main for its format)">Make default</button>
             </form>
             {{end}}
             {{if and (not .IsFormatPrimary) .Format}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/format-main" class="work-file-action">
-              <button type="submit" title="Make this the main file for its format">Set main</button>
+              <button type="submit" title="Make this the main {{.Format}} file (other {{.Format}} files stay as copies)">Make {{.Format}} main</button>
             </form>
             {{end}}
             {{if gt $.Work.FileCount 1}}
@@ -152,8 +161,8 @@
     </div>
   </section>
   <dialog id="add-to-work-dialog">
-    <p class="dlg-title">Add format / edition <button type="button" class="dialog-x" onclick="document.getElementById('add-to-work-dialog').close()">×</button></p>
-    <p class="field-hint">Pick another book. Same language joins its edition as a format or copy; a different language becomes a new edition. You can see the result before confirming.</p>
+    <p class="dlg-title"><span id="add-to-work-title">Add format / edition</span> <button type="button" class="dialog-x" onclick="document.getElementById('add-to-work-dialog').close()">×</button></p>
+    <p class="field-hint" id="add-to-work-hint">Pick another book. Same language joins its edition as a format or copy; a different language becomes a new edition. You can see the result before confirming.</p>
     <div class="field">
       <label for="add-to-work-search">Find a book</label>
       <input id="add-to-work-search" type="search" placeholder="Title or author…" autocomplete="off">
@@ -323,8 +332,9 @@
 </div>
 
 <dialog id="book-place-dialog" class="book-place-dialog">
-  <form hx-post="/images/{{.Image.ID}}/place" hx-swap="none">
-    <p class="dlg-title">Rename / move book{{template "webui/dialog_x"}}</p>
+  <form id="book-place-form" hx-post="/images/{{.Image.ID}}/place" hx-swap="none">
+    <p class="dlg-title">Rename / move <span id="book-place-title">file</span>{{template "webui/dialog_x"}}</p>
+    <p class="field-hint">Only this file is renamed or moved. The book title is metadata and does not change; copies keep their own filenames.</p>
     <div class="field">
       <label for="book-place-folder">Folder</label>
       <input type="text" id="book-place-folder" name="folder" value="{{.Image.FolderPath}}" autocomplete="off">

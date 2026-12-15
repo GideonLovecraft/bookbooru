@@ -348,6 +348,9 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.File, ing
 	if err := ApplyBookTags(h, imgID, facts.bookTags); err != nil {
 		logx.Warnf("ingest: book tags for %q: %v", path, err)
 	}
+	if err := GenerateBookMetadataTags(h, imgID); err != nil {
+		logx.Warnf("ingest: metadata tags for %q: %v", path, err)
+	}
 	if err := works.AttachBySidecar(h.DB, imgID, facts.workUID, facts.editionUID); err != nil {
 		logx.Warnf("ingest: attach work by sidecar %q: %v", path, err)
 	}

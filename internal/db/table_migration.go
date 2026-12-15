@@ -5,50 +5,46 @@ import (
 	"strings"
 )
 
-// migrateTableVocabulary renames the remaining image-named tables to their
-// work/file vocabulary before schema.sql runs. It is a pure rename: rows,
-// file_id columns and semantics stay exactly as they were. Triggers and
-// indexes are dropped here and recreated from the new definitions by
-// Bootstrap; the FTS tables are renamed (or rebuilt when their old name
-// conflicts with an already-created new one).
+var tableVocabularyRenames = [][2]string{
+	{"image_tag_sources", "work_tag_sources"},
+	{"image_tags", "work_tags"},
+	{"image_collections", "work_shelves"},
+	{"collection_items", "collection_works"},
+	{"book_reviews", "work_reviews"},
+	{"image_sources", "file_sources"},
+	{"image_annotations", "file_annotations"},
+	{"image_lookups", "file_lookups"},
+	{"image_tagger_runs", "file_tagger_runs"},
+	{"work_tagger_runs", "file_tagger_runs"},
+	{"image_source_urls", "file_source_urls"},
+}
+
+// migrateTableVocabulary renames the remaining image-named tables to the
+// file/work vocabulary before schema.sql runs. Rows and file_id semantics do
+// not change. Triggers/indexes are dropped and recreated from the new schema.
 func migrateTableVocabulary(database *DB) error {
 	return InWriteTx(database.Write, func(tx *sql.Tx) error {
-		exists := func(kind, name string) (bool, error) {
+		has := func(kind, name string) (bool, error) {
 			var n int
 			err := tx.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = ? AND name = ?`, kind, name).Scan(&n)
 			return n > 0, err
 		}
-		oldTables := [][2]string{
-			{"image_tag_sources", "work_tag_sources"},
-			{"image_tags", "work_tags"},
-			{"image_collections", "work_shelves"},
-			{"collection_items", "collection_works"},
-			{"book_reviews", "work_reviews"},
-			{"image_sources", "file_sources"},
-			{"image_annotations", "file_annotations"},
-			{"image_lookups", "file_lookups"},
-			{"image_tagger_runs", "file_tagger_runs"},
-			{"work_tagger_runs", "file_tagger_runs"},
-			{"image_source_urls", "file_source_urls"},
-		}
 		pending := false
-		for _, pair := range oldTables {
-			hasOld, err := exists("table", pair[0])
+		for _, pair := range tableVocabularyRenames {
+			ok, err := has("table", pair[0])
 			if err != nil {
 				return err
 			}
-			if hasOld {
+			if ok {
 				pending = true
 				break
 			}
 		}
-		oldCanonical, _ := exists("table", "image_basename_canonical_fts")
-		oldAlias, _ := exists("table", "image_basename_alias_fts")
+		oldCanonical, _ := has("table", "image_basename_canonical_fts")
+		oldAlias, _ := has("table", "image_basename_alias_fts")
 		if !pending && !oldCanonical && !oldAlias {
 			return nil
 		}
-
-		// All triggers are internal and Bootstrap recreates them.
 		triggers, err := QueryStrings(tx, `SELECT name FROM sqlite_master WHERE type = 'trigger'`)
 		if err != nil {
 			return err
@@ -58,7 +54,6 @@ func migrateTableVocabulary(database *DB) error {
 				return err
 			}
 		}
-		// Old-named indexes are recreated under their new names by schema.sql.
 		indexes, err := QueryStrings(tx, `SELECT name FROM sqlite_master
 			WHERE type = 'index' AND sql IS NOT NULL
 			  AND (name LIKE 'idx_image_%' OR name LIKE 'idx_images_%'
@@ -71,20 +66,19 @@ func migrateTableVocabulary(database *DB) error {
 				return err
 			}
 		}
-
-		for _, pair := range oldTables {
-			hasOld, err := exists("table", pair[0])
+		for _, pair := range tableVocabularyRenames {
+			oldExists, err := has("table", pair[0])
 			if err != nil {
 				return err
 			}
-			if !hasOld {
+			if !oldExists {
 				continue
 			}
-			hasNew, err := exists("table", pair[1])
+			newExists, err := has("table", pair[1])
 			if err != nil {
 				return err
 			}
-			if hasNew {
+			if newExists {
 				if _, err := tx.Exec(`DROP TABLE IF EXISTS ` + quoteIdentifier(pair[0])); err != nil {
 					return err
 				}
@@ -94,34 +88,28 @@ func migrateTableVocabulary(database *DB) error {
 				return err
 			}
 		}
-
-		// Rename the FTS tables. If the new alias table already exists (the
-		// file-vocabulary migration rebuilt it), the old one is stale.
-		fts := [][2]string{
+		for _, pair := range [][2]string{
 			{"image_basename_canonical_fts", "file_basename_canonical_fts"},
 			{"image_basename_alias_fts", "file_basename_alias_fts"},
-		}
-		for _, pair := range fts {
-			hasOld, err := exists("table", pair[0])
+		} {
+			oldExists, err := has("table", pair[0])
 			if err != nil {
 				return err
 			}
-			if !hasOld {
+			if !oldExists {
 				continue
 			}
-			hasNew, err := exists("table", pair[1])
+			newExists, err := has("table", pair[1])
 			if err != nil {
 				return err
 			}
-			if hasNew {
+			if newExists {
 				if _, err := tx.Exec(`DROP TABLE IF EXISTS ` + pair[0]); err != nil {
 					return err
 				}
 				continue
 			}
 			if _, err := tx.Exec(`ALTER TABLE ` + pair[0] + ` RENAME TO ` + pair[1]); err != nil {
-				// Virtual tables can refuse a rename; rebuild the alias FTS
-				// from file_paths and the canonical one from files.
 				if strings.Contains(pair[0], "alias") {
 					if _, err := tx.Exec(`CREATE VIRTUAL TABLE file_basename_alias_fts
 						USING fts5(basename, file_id UNINDEXED, tokenize='trigram', content='', contentless_delete=1)`); err != nil {

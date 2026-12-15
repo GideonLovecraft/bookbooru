@@ -151,6 +151,10 @@ func (s *Server) mergeCandidates(w http.ResponseWriter, r *http.Request) {
 		query += ` AND (LOWER(COALESCE(bm.title,'')) LIKE LOWER(?) ESCAPE '\' OR LOWER(COALESCE(bm.author,'')) LIKE LOWER(?) ESCAPE '\')`
 		args = append(args, pat, pat)
 	}
+	if r.URL.Query().Get("same_language") == "1" {
+		query += ` AND EXISTS (SELECT 1 FROM editions e WHERE e.work_id = w.id AND e.language = ?)`
+		args = append(args, r.URL.Query().Get("language"))
+	}
 	query += ` ORDER BY bm.title COLLATE NOCASE, w.id LIMIT 20`
 	rows, err := s.db().Read.Query(query, args...)
 	if err != nil {

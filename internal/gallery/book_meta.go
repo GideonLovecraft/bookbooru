@@ -147,7 +147,10 @@ func RefreshBookMeta(h Handle, path string) error {
 	}); err != nil {
 		return err
 	}
-	return ApplyBookTags(h, fileID, res.Meta.Tags)
+	if err := ApplyBookTags(h, fileID, res.Meta.Tags); err != nil {
+		return err
+	}
+	return GenerateBookMetadataTags(h, fileID)
 }
 
 // ApplyBookTags replaces the book-file-derived tags, keeping manual tags.
@@ -168,6 +171,12 @@ func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag) error {
 		if category == "" {
 			category = "general"
 		}
+		// Author/series/year/type/status/rating belong to metadata and are
+		// regenerated from it; old sidecars that still carry them must not
+		// resurrect a tag after the metadata changed.
+		if IsMetadataTagCategory(category) {
+			continue
+		}
 		catID, err := ensureTagCategory(h.DB, h.TagSvc, category)
 		if err != nil {
 			return err
@@ -184,6 +193,17 @@ func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag) error {
 		}
 	}
 	return nil
+}
+
+// IsMetadataTagCategory reports whether a category's tags are derived from
+// book metadata (and therefore owned by GenerateBookMetadataTags, not the
+// sidecar or the edit form's free-form tag list).
+func IsMetadataTagCategory(category string) bool {
+	switch strings.ToLower(strings.TrimSpace(category)) {
+	case "author", "series", "year", "booktype", "status", "rating":
+		return true
+	}
+	return false
 }
 
 func ensureTagCategory(database *db.DB, svc *tags.Service, name string) (int64, error) {

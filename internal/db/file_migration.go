@@ -8,8 +8,6 @@ import (
 // migrateFileVocabulary renames the legacy image-centric physical schema to
 // the file vocabulary before schema.sql runs: images -> files, image_paths ->
 // file_paths and every image_id/cover_image_id column -> file_id/cover_file_id.
-// The remaining image-named tables (tags, shelves, reviews, provenance) are
-// renamed by migrateTableVocabulary.
 func migrateFileVocabulary(database *DB) error {
 	return InWriteTx(database.Write, func(tx *sql.Tx) error {
 		exists := func(name string) (bool, error) {
@@ -28,7 +26,6 @@ func migrateFileVocabulary(database *DB) error {
 		if !images || files {
 			return nil
 		}
-
 		triggers, err := QueryStrings(tx, `SELECT name FROM sqlite_master WHERE type = 'trigger'`)
 		if err != nil {
 			return err
@@ -38,12 +35,9 @@ func migrateFileVocabulary(database *DB) error {
 				return err
 			}
 		}
-		// The alias FTS table is rebuilt below with file_id; the canonical one
-		// is renamed by migrateTableVocabulary.
 		if _, err := tx.Exec(`DROP TABLE IF EXISTS image_basename_alias_fts`); err != nil {
 			return err
 		}
-
 		if _, err := tx.Exec(`ALTER TABLE images RENAME TO files`); err != nil {
 			return err
 		}
@@ -61,7 +55,6 @@ func migrateFileVocabulary(database *DB) error {
 				}
 			}
 		}
-
 		tables, err := QueryStrings(tx, `SELECT name FROM sqlite_master
 			WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE 'CREATE VIRTUAL TABLE%'`)
 		if err != nil {
@@ -84,7 +77,6 @@ func migrateFileVocabulary(database *DB) error {
 				}
 			}
 		}
-
 		if paths {
 			if _, err := tx.Exec(`CREATE VIRTUAL TABLE IF NOT EXISTS file_basename_alias_fts
 				USING fts5(basename, file_id UNINDEXED, tokenize='trigram', content='', contentless_delete=1)`); err != nil {

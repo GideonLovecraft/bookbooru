@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -47,6 +48,9 @@ type workFileView struct {
 	FileSize        int64
 	Progress        int
 	IsCurrent       bool
+	FolderPath      string
+	FileStem        string
+	Filename        string
 }
 
 func (s *Server) workHandler(w http.ResponseWriter, r *http.Request) {
@@ -151,6 +155,9 @@ func (s *Server) buildWorkPageView(wk *works.Work) *workPageView {
 				IsMissing: f.Image.IsMissing, Words: f.Words, Characters: f.Characters,
 				FileSize: f.Image.FileSize,
 				Progress: fileProgress[f.FileID], IsCurrent: f.FileID == wk.PrimaryFileID,
+				FolderPath: f.Image.FolderPath,
+				Filename:   filepath.Base(f.Image.CanonicalPath),
+				FileStem:   strings.TrimSuffix(filepath.Base(f.Image.CanonicalPath), filepath.Ext(f.Image.CanonicalPath)),
 			})
 		}
 		v.Editions = append(v.Editions, ev)

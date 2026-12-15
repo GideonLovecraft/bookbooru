@@ -1,0 +1,60 @@
+package web
+
+import (
+	"strings"
+
+	"bookbooru/internal/models"
+)
+
+// canonicalMetadataTag resolves a bibliographic value (author, series, year)
+// to its canonical tag, following aliases. It is how metadata-based related
+// books and author/series pages pick up merged spellings and translations.
+func (s *Server) canonicalMetadataTag(field, value string) (*models.Tag, bool) {
+	svc := s.tagSvc()
+	if svc == nil || strings.TrimSpace(value) == "" {
+		return nil, false
+	}
+	tag, err := svc.FindMetadataTag(field, value)
+	if err != nil || tag == nil {
+		return nil, false
+	}
+	return tag, true
+}
+
+// relatedBooksByTag lists other primary works carrying the canonical tag.
+func (s *Server) relatedBooksByTag(tagID, exclude int64, field string) []relatedBook {
+	order := "bm.series COLLATE NOCASE, CAST(NULLIF(bm.series_index, '') AS INTEGER), bm.title COLLATE NOCASE"
+	if field == "year" {
+		order = "bm.title COLLATE NOCASE"
+	}
+	rows, err := s.db().Read.Query(
+		`SELECT bm.file_id, bm.title, bm.author, bm.series, bm.book_type,
+		        COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
+		 FROM work_tags it
+		 JOIN works w ON w.primary_file_id = it.file_id
+		 JOIN files i ON i.id = w.primary_file_id
+		 JOIN book_metadata bm ON bm.file_id = i.id
+		 WHERE it.tag_id = ? AND i.id <> ? AND i.is_missing = 0 AND it.stale = 0
+		 ORDER BY `+order+` LIMIT 6`, tagID, exclude)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	var out []relatedBook
+	for rows.Next() {
+		var b relatedBook
+		if err := rows.Scan(&b.ID, &b.Title, &b.Author, &b.Series, &b.BookType, &b.Year); err != nil {
+			break
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
+// metadataTagForm is the display form ("author:joe_abercrombie") for a tag.
+func metadataTagForm(category, name string) string {
+	if name == "" {
+		return ""
+	}
+	return category + ":" + name
+}

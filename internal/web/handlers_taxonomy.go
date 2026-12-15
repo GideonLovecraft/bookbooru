@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 
 	"bookbooru/internal/db"
@@ -31,6 +32,8 @@ type bookListPageData struct {
 	ActiveGallery string
 	Count         int
 	Books         []models.File
+	TagID         int64
+	TagForm       string
 }
 
 func (s *Server) taxonomyPage(field, kind, heading, active string) (taxonomyPageData, bool) {
@@ -51,6 +54,9 @@ func (s *Server) taxonomyPage(field, kind, heading, active string) (taxonomyPage
 	}
 	defer func() { _ = rows.Close() }()
 	data := taxonomyPageData{Heading: heading, Kind: kind}
+	// Group by the canonical tag when one exists, so aliases and merged
+	// translations appear once under the canonical author/series.
+	agg := map[string]*taxonomyEntry{}
 	for rows.Next() {
 		var name string
 		var count int
@@ -61,11 +67,31 @@ func (s *Server) taxonomyPage(field, kind, heading, active string) (taxonomyPage
 		if name == "" {
 			continue
 		}
-		data.Entries = append(data.Entries, taxonomyEntry{
-			Name:  name,
-			URL:   "/" + kind + "/" + url.PathEscape(name),
+		key, display := "raw:"+strings.ToLower(name), name
+		if tag, ok := s.canonicalMetadataTag(field, name); ok {
+			key, display = "tag:"+tag.Name, tag.Name
+		}
+		if e := agg[key]; e != nil {
+			e.Count += count
+			continue
+		}
+		agg[key] = &taxonomyEntry{
+			Name:  display,
+			URL:   "/" + kind + "/" + url.PathEscape(display),
 			Count: count,
-		})
+		}
+	}
+	for _, e := range agg {
+		data.Entries = append(data.Entries, *e)
+	}
+	sort.Slice(data.Entries, func(i, j int) bool {
+		if data.Entries[i].Count != data.Entries[j].Count {
+			return data.Entries[i].Count > data.Entries[j].Count
+		}
+		return strings.ToLower(data.Entries[i].Name) < strings.ToLower(data.Entries[j].Name)
+	})
+	if len(data.Entries) > 1000 {
+		data.Entries = data.Entries[:1000]
 	}
 	return data, true
 }
@@ -101,14 +127,34 @@ func (s *Server) taxonomyBooks(w http.ResponseWriter, r *http.Request, field, ki
 	if field == "series" {
 		order = "CAST(NULLIF(bm.series_index, '') AS INTEGER), bm.title COLLATE NOCASE"
 	}
-	query := `SELECT ` + models.FileRowColumns + `
-	          FROM book_metadata bm JOIN files i ON i.id = bm.file_id
-	          WHERE bm.` + field + ` = ? COLLATE NOCASE AND i.is_missing = 0
-	            AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
-	          ORDER BY ` + order + ` LIMIT 1000`
-	books, err := db.QueryAll(cx.DB.Read, func(rows *sql.Rows) (models.File, error) {
-		return models.ScanFileRow(rows)
-	}, query, name)
+	var (
+		books   []models.File
+		err     error
+		tagID   int64
+		tagName string
+	)
+	if tag, ok := s.canonicalMetadataTag(field, name); ok {
+		tagID, tagName = tag.ID, tag.Name
+		query := `SELECT ` + models.FileRowColumns + `
+		          FROM work_tags it
+		          JOIN works w ON w.primary_file_id = it.file_id
+		          JOIN files i ON i.id = w.primary_file_id
+		          JOIN book_metadata bm ON bm.file_id = i.id
+		          WHERE it.tag_id = ? AND it.stale = 0 AND i.is_missing = 0
+		          ORDER BY ` + order + ` LIMIT 1000`
+		books, err = db.QueryAll(cx.DB.Read, func(rows *sql.Rows) (models.File, error) {
+			return models.ScanFileRow(rows)
+		}, query, tagID)
+	} else {
+		query := `SELECT ` + models.FileRowColumns + `
+		          FROM book_metadata bm JOIN files i ON i.id = bm.file_id
+		          WHERE bm.` + field + ` = ? COLLATE NOCASE AND i.is_missing = 0
+		            AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
+		          ORDER BY ` + order + ` LIMIT 1000`
+		books, err = db.QueryAll(cx.DB.Read, func(rows *sql.Rows) (models.File, error) {
+			return models.ScanFileRow(rows)
+		}, query, name)
+	}
 	if err != nil {
 		s.notFoundHandler(w, r)
 		return
@@ -122,6 +168,8 @@ func (s *Server) taxonomyBooks(w http.ResponseWriter, r *http.Request, field, ki
 		ActiveGallery: cx.Name,
 		Count:         len(books),
 		Books:         books,
+		TagID:         tagID,
+		TagForm:       metadataTagForm(field, tagName),
 	})
 }
 

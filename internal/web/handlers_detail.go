@@ -258,6 +258,10 @@ type bookPageData struct {
 	SameAuthor      []relatedBook
 	SameSeries      []relatedBook
 	SameYear        []relatedBook
+	AuthorTagID     int64
+	AuthorTagForm   string
+	SeriesTagID     int64
+	SeriesTagForm   string
 	YearLabel       string
 	Filename        string
 	FileStem        string
@@ -280,6 +284,15 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		}
 	}
 	s.ensureBookStats(img, book)
+	// Details show the default file's own facts. book_metadata carries the
+	// work's catalog fields when the default changes; work_files keeps the
+	// per-file words/characters/chapters.
+	var wfWords, wfChars int64
+	var wfChapters string
+	if err := s.db().Read.QueryRow(`SELECT words, characters, chapters FROM work_files WHERE file_id = ?`, img.ID).
+		Scan(&wfWords, &wfChars, &wfChapters); err == nil {
+		book.Words, book.Characters, book.Chapters = wfWords, wfChars, wfChapters
+	}
 	var progress float64
 	_ = s.db().Read.QueryRow(`SELECT percent FROM book_progress WHERE file_id = ?`, img.ID).Scan(&progress)
 	filename := filepath.Base(img.CanonicalPath)
@@ -311,6 +324,14 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	}
 	wk := workOrNil(current)
 	readFileID, readProgress, readLabel := s.continueRead(wk, img.ID)
+	var authorTagID, seriesTagID int64
+	authorTagForm, seriesTagForm := "", ""
+	if t, ok := s.canonicalMetadataTag("author", book.Author); ok {
+		authorTagID, authorTagForm = t.ID, metadataTagForm("author", t.Name)
+	}
+	if t, ok := s.canonicalMetadataTag("series", book.Series); ok {
+		seriesTagID, seriesTagForm = t.ID, metadataTagForm("series", t.Name)
+	}
 	s.renderTemplate(w, "book_detail.html", bookPageData{
 		baseData:        s.base(r, "gallery", book.Title+" - "+s.booruName()),
 		Image:           *img,
@@ -327,6 +348,10 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		SameAuthor:      s.relatedBooks("author", book.Author, img.ID),
 		SameSeries:      s.relatedBooks("series", book.Series, img.ID),
 		SameYear:        s.relatedBooks("year", year, img.ID),
+		AuthorTagID:     authorTagID,
+		AuthorTagForm:   authorTagForm,
+		SeriesTagID:     seriesTagID,
+		SeriesTagForm:   seriesTagForm,
 		YearLabel:       year,
 		Filename:        filename,
 		FileStem:        strings.TrimSuffix(filename, filepath.Ext(filename)),
@@ -378,6 +403,14 @@ func (s *Server) relatedBooks(field, value string, exclude int64) []relatedBook 
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return nil
+	}
+	// Prefer the canonical tag, so aliases and merged translations share one
+	// author/series/year relation. Fall back to raw metadata for libraries
+	// whose tags have not been generated yet.
+	if tag, ok := s.canonicalMetadataTag(field, value); ok {
+		if out := s.relatedBooksByTag(tag.ID, exclude, field); len(out) > 0 {
+			return out
+		}
 	}
 	var query string
 	switch field {

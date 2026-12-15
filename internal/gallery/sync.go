@@ -784,6 +784,9 @@ func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeN
 	if err := ApplyBookTags(h, fileID, facts.bookTags); err != nil {
 		logx.Warnf("%s: book tags for %q: %v", logCtx, path, err)
 	}
+	if err := GenerateBookMetadataTags(h, fileID); err != nil {
+		logx.Warnf("%s: metadata tags for %q: %v", logCtx, path, err)
+	}
 	if err := works.AttachBySidecar(h.DB, fileID, facts.workUID, facts.editionUID); err != nil {
 		logx.Warnf("%s: attach work by sidecar %q: %v", logCtx, path, err)
 	}

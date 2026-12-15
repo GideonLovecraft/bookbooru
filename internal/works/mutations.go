@@ -25,6 +25,24 @@ func SetPrimary(database *db.DB, workID, fileID int64) error {
 				return err
 			}
 		}
+		// The default file is always the main file of its own format; when a
+		// copy is promoted to default it also takes over as that format's main.
+		var editionID int64
+		var format string
+		if err := tx.QueryRow(`SELECT edition_id, format FROM work_files WHERE work_id = ? AND file_id = ?`,
+			workID, fileID).Scan(&editionID, &format); err != nil {
+			return err
+		}
+		if format != "" {
+			if _, err := tx.Exec(
+				`UPDATE work_files SET is_format_primary = 0 WHERE edition_id = ? AND format = ? AND is_format_primary = 1`,
+				editionID, format); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE work_files SET is_format_primary = 1 WHERE file_id = ?`, fileID); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(`UPDATE work_files SET is_primary = 0 WHERE work_id = ?`, workID); err != nil {
 			return err
 		}
@@ -51,6 +69,31 @@ func SetFormatPrimary(database *db.DB, workID, fileID int64) error {
 		}
 		if err != nil {
 			return err
+		}
+		// If the current default is another copy of this same edition+format,
+		// the new main copy becomes the default too; the default file must
+		// always be a format main.
+		var oldPrimary int64
+		var pEdition int64
+		var pFormat string
+		_ = tx.QueryRow(`SELECT COALESCE(primary_file_id, 0) FROM works WHERE id = ?`, workID).Scan(&oldPrimary)
+		if oldPrimary != 0 && oldPrimary != fileID {
+			_ = tx.QueryRow(`SELECT edition_id, format FROM work_files WHERE file_id = ?`, oldPrimary).Scan(&pEdition, &pFormat)
+			if pEdition == editionID && pFormat == format {
+				if err := carryCatalogTx(tx, oldPrimary, fileID); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(`UPDATE work_files SET is_primary = 0 WHERE work_id = ?`, workID); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(`UPDATE work_files SET is_primary = 1 WHERE file_id = ?`, fileID); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(`UPDATE works SET primary_file_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?`,
+					fileID, workID); err != nil {
+					return err
+				}
+			}
 		}
 		if _, err := tx.Exec(
 			`UPDATE work_files SET is_format_primary = 0 WHERE edition_id = ? AND format = ? AND is_format_primary = 1`,
@@ -164,15 +207,24 @@ func carryCatalogTx(tx *sql.Tx, from, to int64) error {
 }
 
 func copyBookMetadataTx(tx *sql.Tx, from, to int64) error {
+	// Bibliographic fields travel with the work; per-file facts (words,
+	// characters, chapters) stay the target file's own so Details reflect the
+	// newly chosen default file instead of the old default's numbers.
 	_, err := tx.Exec(
 		`INSERT OR REPLACE INTO book_metadata
 		 (file_id, title, author, book_type, series, series_index, language, summary,
 		  rating, warnings, category, status, words, chapters, kudos, hits, bookmarks,
 		  comments, published, updated, source, extra, year, characters)
 		 SELECT ?, title, author, book_type, series, series_index, language, summary,
-		        rating, warnings, category, status, words, chapters, kudos, hits, bookmarks,
-		        comments, published, updated, source, extra, year, characters
-		 FROM book_metadata WHERE file_id = ?`, to, from)
+		        rating, warnings, category, status,
+		        COALESCE((SELECT words FROM work_files WHERE file_id = ?),
+		                 (SELECT words FROM book_metadata WHERE file_id = ?), words),
+		        COALESCE((SELECT chapters FROM work_files WHERE file_id = ?),
+		                 (SELECT chapters FROM book_metadata WHERE file_id = ?), chapters),
+		        kudos, hits, bookmarks, comments, published, updated, source, extra, year,
+		        COALESCE((SELECT characters FROM work_files WHERE file_id = ?),
+		                 (SELECT characters FROM book_metadata WHERE file_id = ?), characters)
+		 FROM book_metadata WHERE file_id = ?`, to, to, to, to, to, to, to, from)
 	return err
 }
 

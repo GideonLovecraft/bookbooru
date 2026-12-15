@@ -710,3 +710,9 @@ Open questions for you before Phase 1:
 - Tags/shelves/reviews are **work-level in behaviour** (they live on the work's primary file and merge/detach move them with the work) but are intentionally **not** re-keyed to `works.id`; the full work-ID tag service was reverted as over-engineered. `tag:` is not a search keyword; use bare `epub` / `general:epub` / `language:ru`.
 - OpenAPI reflects the current image-alias API and work/edition fields; relation endpoints removed.
 - No recoverable trash and no full-text index; reader/TTS/OCR untouched.
+
+
+### Relations follow-up (implemented)
+- Metadata (author/series/year/type/status/rating) auto-generates work tags on ingest/edit through the existing alias-aware tag service; Related books, author and series pages now query the canonical tags; the work page shows `author:…`/`series:…` tag chips linking to the tag page for aliases/merge.
+- Manual work-to-work links (`work_links`: adaptation/derivative/same universe) remain optional and not implemented; derived metadata relations cover author/series/year.
+- File-level ownership: each file has its own filename; Rename / move is per file on the work page; batch library rename/move remains for selected default files.

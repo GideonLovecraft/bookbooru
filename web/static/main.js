@@ -3463,10 +3463,24 @@ function confirmMergePreview() {
   });
 }
 
-function openAddToWork(workID) {
+function openAddFromButton(btn) {
+  openAddToWork(Number(btn.dataset.work), Number(btn.dataset.edition || 0), btn.dataset.language || '', btn.dataset.label || '');
+}
+
+function openAddToWork(workID, editionID, language, label) {
   var dlg = document.getElementById('add-to-work-dialog');
   if (!dlg) return;
-  addToWorkState = {workID: workID, selected: {}, timer: 0};
+  editionID = Number(editionID || 0);
+  addToWorkState = {workID: workID, editionID: editionID, language: editionID ? (language || '') : null, selected: {}, timer: 0};
+  var title = document.getElementById('add-to-work-title');
+  var hint = document.getElementById('add-to-work-hint');
+  if (editionID) {
+    if (title) title.textContent = 'Add copy / format to ' + (label || 'this edition');
+    if (hint) hint.textContent = 'Pick another book in the same language. It joins this edition as a format or a copy (same format); the result is shown below before you confirm.';
+  } else {
+    if (title) title.textContent = 'Add format / edition';
+    if (hint) hint.textContent = 'Pick another book. Same language joins its edition as a format or copy; a different language becomes a new edition. You can see the result before confirming.';
+  }
   document.getElementById('add-to-work-search').value = '';
   document.getElementById('add-to-work-results').innerHTML = '';
   document.getElementById('add-to-work-preview').innerHTML = '';
@@ -3492,6 +3506,10 @@ function loadMergeCandidates() {
   var search = document.getElementById('add-to-work-search');
   var results = document.getElementById('add-to-work-results');
   var qs = new URLSearchParams({exclude_work: String(addToWorkState.workID), q: search ? search.value.trim() : ''});
+  if (addToWorkState.editionID) {
+    qs.set('same_language', '1');
+    qs.set('language', addToWorkState.language || '');
+  }
   fetch('/internal/merge-candidates?' + qs.toString(), {headers: pageHeaders()}).then(function(res) {
     return res.json();
   }).then(function(data) {
@@ -3542,6 +3560,19 @@ function confirmAddToWork() {
     onOK: function() { window.location = '/works/' + workID; },
     onErr: function(t) { if (flash) flash.textContent = t || 'Could not add the selected books.'; }
   });
+}
+
+function openBookPlace(btn) {
+  var dlg = document.getElementById('book-place-dialog');
+  var form = document.getElementById('book-place-form');
+  if (!dlg || !form || !btn) return;
+  form.setAttribute('hx-post', '/images/' + btn.dataset.fileId + '/place');
+  document.getElementById('book-place-folder').value = btn.dataset.folder || '';
+  document.getElementById('book-place-name').value = btn.dataset.name || '';
+  var title = document.getElementById('book-place-title');
+  if (title) title.textContent = btn.dataset.title || 'file';
+  if (window.htmx && htmx.process) htmx.process(form);
+  dlg.showModal();
 }
 
 function confirmBatchSimple(prefix, endpoint, extraParams, failMsg, consumesScope) {

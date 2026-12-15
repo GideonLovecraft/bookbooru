@@ -1594,3 +1594,5 @@ dialog { color: var(--fg); }
 .merge-target-option:has(input:checked), .merge-candidate:has(input:checked) { border-color: var(--accent, #6ea8fe); background: rgba(110,168,254,.08); }
 .merge-target-option input, .merge-candidate input { margin: 0; }
 .merge-actions { margin: 8px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.55; }
+.book-meta-tag { font-size: .78em; color: var(--muted, #888); text-decoration: none; border: 1px solid currentColor; border-radius: 999px; padding: 0 .45em; margin-left: .35em; white-space: nowrap; }
+.book-meta-tag:hover { color: var(--accent, #6ea8fe); }

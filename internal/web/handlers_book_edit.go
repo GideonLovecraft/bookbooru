@@ -200,6 +200,9 @@ func (s *Server) setBookTags(id int64, raw string) {
 	existing := map[string]int64{}
 	for _, t := range current {
 		existing[t.TagName] = t.TagID
+		if gallery.IsMetadataTagCategory(t.Category) {
+			continue
+		}
 		if !wanted[t.TagName] {
 			_, _ = s.tagSvc().RemoveTagFromImage(id, t.TagID)
 		}
@@ -271,6 +274,9 @@ func (s *Server) writeBookSidecar(img *models.File, bm models.BookMetadata, form
 	}
 	hasFormat := false
 	for _, t := range workTags {
+		if gallery.IsMetadataTagCategory(t.Category) {
+			continue
+		}
 		if override != "" {
 			known := false
 			for _, f := range bookFormatTags {
@@ -399,6 +405,11 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setBookTags(img.ID, tags)
+	// Metadata generates the author/series/year/type/status/rating tags
+	// immediately, resolving existing aliases to their canonical tags.
+	if err := s.generateBookTags(img.ID); err != nil {
+		logx.Warnf("book edit: metadata tags for %d: %v", img.ID, err)
+	}
 	if img.IsGhost {
 		s.writeGhostCover(img.ID, bm)
 	} else {
