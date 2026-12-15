@@ -1,0 +1,250 @@
+package ao3
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	browserUA      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+	requestTimeout = 60 * time.Second
+	maxBodyBytes   = 128 << 20
+	maxRetries     = 3
+)
+
+type Client struct {
+	BaseURL string
+	HTTP    *http.Client
+	// Delay is the minimum gap between any two AO3 requests. The reference
+	// allows zero by default, but a steady gap avoids provoking bot checks.
+	Delay time.Duration
+	// Cookie is an optional AO3 browser session cookie for restricted works.
+	Cookie string
+
+	mu           sync.Mutex
+	lastRequest  time.Time
+	blockedUntil time.Time
+}
+
+func NewClient() *Client {
+	return &Client{
+		BaseURL: BaseURL,
+		HTTP:    &http.Client{Timeout: requestTimeout},
+		Delay:   2 * time.Second,
+	}
+}
+
+func (c *Client) base() string {
+	if strings.TrimSpace(c.BaseURL) != "" {
+		return strings.TrimRight(c.BaseURL, "/")
+	}
+	return BaseURL
+}
+
+func (c *Client) normalize(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", errors.New("AO3 search URL is empty")
+	}
+	if strings.HasPrefix(raw, "/") {
+		raw = c.base() + raw
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", err
+	}
+	if !strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https") {
+		return "", errors.New("AO3 search URL must be http or https")
+	}
+	host := strings.ToLower(u.Hostname())
+	allowed := host == "archiveofourown.org" || host == "www.archiveofourown.org" || host == "secure.ao3.org"
+	if bu, err := url.Parse(c.base()); err == nil {
+		allowed = allowed || host == strings.ToLower(bu.Hostname())
+	}
+	if !allowed {
+		return "", errors.New("only archiveofourown.org URLs are supported")
+	}
+	u.Scheme = "https"
+	if baseURL, err := url.Parse(c.base()); err == nil && strings.EqualFold(baseURL.Scheme, "http") &&
+		strings.EqualFold(baseURL.Hostname(), host) {
+		u.Scheme = "http"
+	}
+	return u.String(), nil
+}
+
+func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
+	u, err := c.normalize(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.blockedUntil.IsZero() && time.Now().Before(c.blockedUntil) {
+		return nil, &RateLimitError{RetryAfter: time.Until(c.blockedUntil)}
+	}
+	if c.Delay > 0 && !c.lastRequest.IsZero() {
+		if wait := c.Delay - time.Since(c.lastRequest); wait > 0 {
+			if err := sleepContext(ctx, wait); err != nil {
+				return nil, err
+			}
+		}
+	}
+	hc := c.HTTP
+	if hc == nil {
+		hc = &http.Client{Timeout: requestTimeout}
+	}
+	for attempt := 0; attempt < maxRetries; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("User-Agent", browserUA)
+		req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+		req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+		if c.Cookie != "" {
+			req.Header.Set("Cookie", c.Cookie)
+		}
+		resp, err := hc.Do(req)
+		c.lastRequest = time.Now()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if attempt < maxRetries-1 {
+				if err := sleepContext(ctx, time.Duration(attempt+1)*time.Second); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			return nil, err
+		}
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
+		_ = resp.Body.Close()
+		if readErr != nil {
+			if attempt < maxRetries-1 {
+				if err := sleepContext(ctx, time.Duration(attempt+1)*time.Second); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			return nil, readErr
+		}
+		status := resp.StatusCode
+		if status == http.StatusTooManyRequests {
+			pause := retryAfter(resp.Header.Get("Retry-After"))
+			if pause <= 0 {
+				pause = 5 * time.Minute
+			}
+			c.blockedUntil = time.Now().Add(pause)
+			return nil, &RateLimitError{RetryAfter: pause}
+		}
+		if isBotChallenge(string(body)) {
+			return nil, errors.New("AO3 returned its bot-protection page; wait or use a browser session")
+		}
+		if status >= 500 && status != http.StatusNotImplemented && attempt < maxRetries-1 {
+			if err := sleepContext(ctx, time.Duration(attempt+1)*2*time.Second); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if status < 200 || status >= 300 {
+			return nil, fmt.Errorf("AO3 returned HTTP %d", status)
+		}
+		return body, nil
+	}
+	return nil, errors.New("AO3 request failed")
+}
+
+func retryAfter(raw string) time.Duration {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0
+	}
+	if n, err := time.ParseDuration(raw + "s"); err == nil && n > 0 {
+		return n
+	}
+	if t, err := http.ParseTime(raw); err == nil {
+		if d := time.Until(t); d > 0 {
+			return d
+		}
+	}
+	return 0
+}
+
+func sleepContext(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return nil
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+func isBotChallenge(body string) bool {
+	lower := strings.ToLower(body)
+	for _, marker := range []string{
+		"shields are up!",
+		"bot servers are currently overloaded",
+		"cf-browser-verification",
+		"id=\"challenge-error-text\"",
+		"_cf_chl_opt",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Client) FetchSearch(ctx context.Context, rawURL string) (*SearchPage, error) {
+	u, err := c.normalize(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	body, err := c.request(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearch(u, body)
+}
+
+func (c *Client) FetchWork(ctx context.Context, rawURL string) (*WorkPage, error) {
+	u, err := c.normalize(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	body, err := c.request(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	if proceed := adultProceedURL(body, u); proceed != "" {
+		body, err = c.request(ctx, proceed)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return ParseWorkPage(u, body)
+}
+
+func (c *Client) Download(ctx context.Context, rawURL string) ([]byte, error) {
+	u, err := c.normalize(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	return c.request(ctx, u)
+}

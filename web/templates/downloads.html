@@ -22,14 +22,54 @@
 .dl-hint { opacity: .75; font-size: .86rem; }
 .dl-error { color: #ff8c8c; white-space: pre-wrap; }
 .dl-ok { color: #8ee08e; }
+.ao3-results { display: flex; flex-direction: column; gap: .55rem; margin-top: .7rem; max-height: 62vh; overflow: auto; }
+.ao3-work { display: flex; gap: .6rem; align-items: flex-start; border: 1px solid var(--border, #333); border-radius: 8px; padding: .6rem .7rem; }
+.ao3-work > input { margin-top: .25rem; flex: 0 0 auto; }
+.ao3-work-main { flex: 1; min-width: 0; }
+.ao3-work h3 { margin: 0 0 .15rem; font-size: .98rem; }
+.ao3-work h3 a { color: inherit; }
+.ao3-work-tags { display: flex; gap: .25rem; flex-wrap: wrap; margin: .35rem 0; }
+.ao3-work-tag { font-size: .72rem; padding: .05rem .4rem; border: 1px solid var(--border, #444); border-radius: 999px; opacity: .85; }
+.ao3-work-meta { font-size: .8rem; opacity: .8; }
+.ao3-work-summary { font-size: .82rem; opacity: .75; white-space: pre-wrap; max-height: 4.5em; overflow: hidden; }
 </style>
 <div class="download-page" id="download-page" data-csrf="{{.CSRFToken}}" data-logged-in="{{.LoggedIn}}" data-user="{{.User}}">
   <div class="library-hero">
     <div>
       <h1>Download</h1>
-      <p>RanobeLIB → <strong>{{.ActiveGallery}}</strong> library. EPUB + sidecar are written into the library and ingested by the watcher.</p>
+      <p>RanobeLIB and AO3 → <strong>{{.ActiveGallery}}</strong> library. Files + sidecar are written into the library and ingested by the watcher.</p>
     </div>
   </div>
+
+  <section class="dl-card" id="ao3-card">
+    <h2>AO3 search</h2>
+    <div class="dl-row">
+      <input type="url" id="ao3-url" placeholder="https://archiveofourown.org/works/search?..." autocomplete="off">
+      <button type="button" id="ao3-load" class="btn-primary">Search</button>
+    </div>
+    <div class="dl-row" style="margin-top:.55rem">
+      <label for="ao3-format">Download format</label>
+      <select id="ao3-format">
+        <option value="auto">Auto (EPUB if available, else HTML)</option>
+        <option value="html">HTML (available now)</option>
+        <option value="epub">EPUB</option>
+        <option value="pdf">PDF</option>
+        <option value="mobi">MOBI</option>
+        <option value="azw3">AZW3</option>
+      </select>
+      <span class="dl-hint">AO3 currently offers HTML only. Other formats work when AO3 restores them. MOBI/AZW3 are saved but this reader cannot read them.</span>
+    </div>
+    <div id="ao3-flash" class="dl-hint"></div>
+    <div id="ao3-summary" class="dl-hint"></div>
+    <div class="dl-row" id="ao3-controls" hidden style="margin:.55rem 0">
+      <button type="button" id="ao3-prev" class="btn-secondary">Previous</button>
+      <button type="button" id="ao3-next" class="btn-secondary">Next</button>
+      <label><input type="checkbox" id="ao3-all"> Select all on page</label>
+      <button type="button" id="ao3-queue" class="btn-primary">Queue selected</button>
+      <span id="ao3-count" class="dl-hint"></span>
+    </div>
+    <div id="ao3-results" class="ao3-results"></div>
+  </section>
 
   <section class="dl-card">
     <h2>RanobeLIB</h2>

@@ -15,6 +15,9 @@ image gallery replaced by a book library and in-browser reader.
   chapters/volumes, and save each volume as a standalone EPUB + sidecar into the library.
   Login uses the normal browser (small Chrome/Edge window or a one-click bookmarklet);
   source tags are embedded in the EPUB and sidecar.
+- **AO3 search/download:** paste an AO3 search URL, browse the scraped result cards with
+  tags/count/pagination, select works across pages, and queue them with a format choice
+  (HTML works during AO3’s current outage; EPUB/PDF/MOBI/AZW3 when offered).
 - **Work / Edition / File model**: one book page per work, one edition per language, formats and copies, merge / Add copy / Remove / Delete, and metadata-driven Related books with tag aliases.
 - In-browser readers for EPUB, FB2, PDF and HTML.
 - Bookmarks and annotations.

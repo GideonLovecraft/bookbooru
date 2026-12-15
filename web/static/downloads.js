@@ -3,8 +3,12 @@
   var page = document.getElementById('download-page');
   if (!page) return;
   var csrf = page.getAttribute('data-csrf') || '';
-  var state = { novel: null, url: '', slug: '', payload: null, polling: false };
+  var state = {
+    novel: null, url: '', slug: '', payload: null, polling: false,
+    ao3: { page: null, url: '', selected: {}, format: 'auto' }
+  };
   var STORAGE = 'bookbooru.downloads.v1';
+  var AO3_STORAGE = 'bookbooru.ao3.v1';
 
   function $(id) { return document.getElementById(id); }
   function setFlash(el, text, cls) {
@@ -30,6 +34,179 @@
     try { data = await res.json(); } catch (e) { data = {}; }
     if (!res.ok || !data.ok) throw new Error(data.error || ('request failed (' + res.status + ')'));
     return data;
+  }
+
+  function ao3Save() {
+    try {
+      localStorage.setItem(AO3_STORAGE, JSON.stringify({
+        page: state.ao3.page, url: state.ao3.url,
+        selected: state.ao3.selected, format: $('ao3-format').value || 'auto'
+      }));
+    } catch (e) { /* selection just won't survive reload */ }
+  }
+
+  function ao3UpdateCount() {
+    var selected = Object.keys(state.ao3.selected).length;
+    $('ao3-count').textContent = selected + ' selected (across loaded pages)';
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#ao3-results input[data-ao3-id]'));
+    $('ao3-all').checked = cards.length > 0 && cards.every(function (c) { return c.checked; });
+  }
+
+  function ao3Render(page) {
+    state.ao3.page = page;
+    state.ao3.url = page.url || state.ao3.url;
+    $('ao3-controls').hidden = false;
+    $('ao3-summary').textContent = 'Found ' + page.total + ' work' + (page.total === 1 ? '' : 's') +
+      ' · page ' + page.page + (page.works && page.works.length ? ' · showing ' + page.works.length : '');
+    $('ao3-prev').disabled = !page.prev_url;
+    $('ao3-next').disabled = !page.next_url;
+    var root = $('ao3-results');
+    root.textContent = '';
+    if (!page.works || !page.works.length) {
+      var empty = document.createElement('div');
+      empty.className = 'dl-hint';
+      empty.textContent = 'No works found for this search URL.';
+      root.appendChild(empty);
+      ao3UpdateCount();
+      return;
+    }
+    page.works.forEach(function (w) {
+      var row = document.createElement('div');
+      row.className = 'ao3-work';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.dataset.ao3Id = String(w.id);
+      cb.checked = !!state.ao3.selected[String(w.id)];
+      cb.addEventListener('change', function () {
+        if (cb.checked) state.ao3.selected[String(w.id)] = { id: w.id, url: w.url, title: w.title };
+        else delete state.ao3.selected[String(w.id)];
+        ao3UpdateCount();
+        ao3Save();
+      });
+      var main = document.createElement('div');
+      main.className = 'ao3-work-main';
+      var heading = document.createElement('h3');
+      var link = document.createElement('a');
+      link.href = w.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = w.title;
+      heading.appendChild(link);
+      main.appendChild(heading);
+      var meta = document.createElement('div');
+      meta.className = 'ao3-work-meta';
+      var bits = [];
+      if (w.authors && w.authors.length) bits.push('by ' + w.authors.join(', '));
+      if (w.rating) bits.push(w.rating);
+      bits.push(w.complete ? 'Complete' : 'In progress');
+      if (w.words) bits.push(w.words.toLocaleString() + ' words');
+      if (w.chapters) bits.push(w.chapters + ' chapters');
+      if (w.kudos) bits.push(w.kudos.toLocaleString() + ' kudos');
+      if (w.hits) bits.push(w.hits.toLocaleString() + ' hits');
+      if (w.updated) bits.push(w.updated);
+      meta.textContent = bits.join(' · ');
+      main.appendChild(meta);
+      var tags = document.createElement('div');
+      tags.className = 'ao3-work-tags';
+      var seen = {};
+      var all = [].concat(w.fandoms || [], w.warnings || [], w.categories || [],
+        w.relationships || [], w.characters || [], w.tags || []);
+      all.forEach(function (name) {
+        var key = String(name).toLowerCase();
+        if (!name || seen[key]) return;
+        seen[key] = true;
+        var s = document.createElement('span');
+        s.className = 'ao3-work-tag';
+        s.textContent = name;
+        tags.appendChild(s);
+      });
+      main.appendChild(tags);
+      if (w.summary) {
+        var summary = document.createElement('div');
+        summary.className = 'ao3-work-summary';
+        summary.textContent = w.summary;
+        main.appendChild(summary);
+      }
+      row.appendChild(cb);
+      row.appendChild(main);
+      root.appendChild(row);
+    });
+    ao3UpdateCount();
+  }
+
+  async function ao3Load(url, resetSelection) {
+    if (!url) { setFlash($('ao3-flash'), 'Paste an AO3 search URL.', 'dl-error'); return; }
+    if (resetSelection) {
+      state.ao3.selected = {};
+      state.ao3.page = null;
+    }
+    setFlash($('ao3-flash'), 'Loading AO3 search…', 'dl-hint');
+    $('ao3-load').disabled = true;
+    try {
+      var r = await post('/downloads/ao3/search', { url: url });
+      state.ao3.url = url;
+      $('ao3-url').value = url;
+      ao3Render(r.page);
+      ao3Save();
+      setFlash($('ao3-flash'), 'Loaded AO3 search results.', 'dl-ok');
+    } catch (e) {
+      setFlash($('ao3-flash'), e.message, 'dl-error');
+    } finally {
+      $('ao3-load').disabled = false;
+    }
+  }
+
+  $('ao3-load').addEventListener('click', function () {
+    ao3Load($('ao3-url').value.trim(), true);
+  });
+  $('ao3-prev').addEventListener('click', function () {
+    if (state.ao3.page && state.ao3.page.prev_url) ao3Load(state.ao3.page.prev_url, false);
+  });
+  $('ao3-next').addEventListener('click', function () {
+    if (state.ao3.page && state.ao3.page.next_url) ao3Load(state.ao3.page.next_url, false);
+  });
+  $('ao3-format').addEventListener('change', ao3Save);
+  $('ao3-all').addEventListener('change', function () {
+    var all = this.checked;
+    document.querySelectorAll('#ao3-results input[data-ao3-id]').forEach(function (cb) {
+      cb.checked = all;
+      cb.dispatchEvent(new Event('change'));
+    });
+  });
+  $('ao3-queue').addEventListener('click', async function () {
+    var works = Object.keys(state.ao3.selected).map(function (k) { return state.ao3.selected[k]; });
+    if (!works.length) { setFlash($('ao3-flash'), 'Select at least one AO3 work.', 'dl-error'); return; }
+    var params = { format: $('ao3-format').value, id: [], url: [], title: [] };
+    works.forEach(function (w) {
+      params.id.push(String(w.id));
+      params.url.push(w.url || '');
+      params.title.push(w.title || '');
+    });
+    $('ao3-queue').disabled = true;
+    try {
+      var r = await post('/downloads/ao3/queue', params);
+      setFlash($('ao3-flash'), 'Queued ' + r.queued + ' AO3 work' + (r.queued === 1 ? '' : 's') +
+        (r.skipped ? '; skipped ' + r.skipped + ' already present/queued' : '') + '.', 'dl-ok');
+      startPolling();
+    } catch (e) {
+      setFlash($('ao3-flash'), e.message, 'dl-error');
+    } finally {
+      $('ao3-queue').disabled = false;
+    }
+  });
+
+  function ao3Restore() {
+    var raw;
+    try { raw = localStorage.getItem(AO3_STORAGE); } catch (e) { return; }
+    if (!raw) return;
+    try {
+      var s = JSON.parse(raw);
+      if (!s || !s.page || !s.page.works) return;
+      state.ao3.selected = s.selected || {};
+      $('ao3-url').value = s.url || s.page.url || '';
+      if (s.format) $('ao3-format').value = s.format;
+      ao3Render(s.page);
+    } catch (e) { /* ignore stale AO3 state */ }
   }
 
   var bookmark = $('dl-bookmarklet');
@@ -297,7 +474,11 @@
       var row = document.createElement('div');
       row.className = 'dl-row';
       var label = document.createElement('span');
-      label.textContent = (i + 1) + '. ' + (q.title || q.slug) + ' — ' + q.chapters + ' chapters';
+      if (q.source === 'ao3') {
+        label.textContent = (i + 1) + '. AO3 ' + String(q.format || 'auto').toUpperCase() + ' — ' + (q.title || ('work ' + q.slug));
+      } else {
+        label.textContent = (i + 1) + '. ' + (q.title || q.slug) + ' — ' + q.chapters + ' chapters';
+      }
       row.appendChild(label);
       list.appendChild(row);
     });
@@ -363,6 +544,7 @@
   function poll() { pollOnce().catch(function () { state.polling = false; setTimeout(poll, 2000); }); }
   function startPolling() { state.polling = true; poll(); }
 
+  ao3Restore();
   restoreSelection();
   poll();
 })();

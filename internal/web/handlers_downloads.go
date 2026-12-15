@@ -341,6 +341,8 @@ type downloadJobStatus struct {
 }
 
 type downloadQueueItem struct {
+	Source   string `json:"source,omitempty"`
+	Format   string `json:"format,omitempty"`
 	Slug     string `json:"slug"`
 	Title    string `json:"title,omitempty"`
 	Chapters int    `json:"chapters"`
@@ -384,7 +386,13 @@ func (s *Server) ranobeQueueItems() []downloadQueueItem {
 	defer s.ranobeQueueMu.Unlock()
 	out := make([]downloadQueueItem, 0, len(s.ranobeQueue))
 	for _, req := range s.ranobeQueue {
-		out = append(out, downloadQueueItem{Slug: req.Slug, Title: req.Title, Chapters: len(req.Chapters)})
+		slug := req.Slug
+		if req.Source == "ao3" {
+			slug = strconv.FormatInt(req.AO3ID, 10)
+		}
+		out = append(out, downloadQueueItem{
+			Source: req.Source, Format: req.Format, Slug: slug, Title: req.Title, Chapters: len(req.Chapters),
+		})
 	}
 	return out
 }
@@ -423,18 +431,22 @@ func (s *Server) downloadsQueueClear(w http.ResponseWriter, r *http.Request) {
 }
 
 type downloadRequest struct {
+	Source     string
 	Slug       string
 	Lang       string
 	Title      string
+	Format     string
+	AO3ID      int64
+	AO3URL     string
 	BranchID   int64
 	Chapters   []ranobelib.ChapterKey
 	Gallery    string
 	GalleryDir string
 }
 
-// launchRanobeDownloadLocked starts one download; the caller holds
+// launchDownloadLocked starts one download; the caller holds
 // ranobeQueueMu. OnEnd drains the queue after this job ends.
-func (s *Server) launchRanobeDownloadLocked(req downloadRequest) error {
+func (s *Server) launchDownloadLocked(req downloadRequest) error {
 	if err := s.jobs.Start(models.JobTypeDownload, req.Gallery); err != nil {
 		return err
 	}
@@ -442,7 +454,7 @@ func (s *Server) launchRanobeDownloadLocked(req downloadRequest) error {
 	go func() {
 		defer func() {
 			if v := recover(); v != nil {
-				logx.Errorf("RanobeLIB download panic: %v", v)
+				logx.Errorf("Download panic: %v", v)
 				total, processed := 0, 0
 				if st := s.jobs.Get(); st != nil {
 					total, processed = st.Total, st.Processed
@@ -451,7 +463,13 @@ func (s *Server) launchRanobeDownloadLocked(req downloadRequest) error {
 				s.jobs.Fail("download failed unexpectedly")
 			}
 		}()
-		if err := s.runRanobeDownload(ctx, req); err != nil {
+		var err error
+		if req.Source == "ao3" {
+			err = s.runAO3Download(ctx, req)
+		} else {
+			err = s.runRanobeDownload(ctx, req)
+		}
+		if err != nil {
 			total, processed := 0, 0
 			if st := s.jobs.Get(); st != nil {
 				total, processed = st.Total, st.Processed
@@ -476,8 +494,8 @@ func (s *Server) startNextQueuedDownload() {
 		return
 	}
 	req := s.ranobeQueue[0]
-	if err := s.launchRanobeDownloadLocked(req); err != nil {
-		logx.Warnf("RanobeLIB queued download did not start: %v", err)
+	if err := s.launchDownloadLocked(req); err != nil {
+		logx.Warnf("Queued download did not start: %v", err)
 		return
 	}
 	s.ranobeQueue = s.ranobeQueue[1:]
@@ -512,7 +530,7 @@ func (s *Server) downloadsStart(w http.ResponseWriter, r *http.Request) {
 	}
 	branchID, _ := strconv.ParseInt(strings.TrimSpace(r.FormValue("branch_id")), 10, 64)
 	req := downloadRequest{
-		Slug: slug, Lang: lang, Title: strings.TrimSpace(r.FormValue("title")),
+		Source: "ranobelib", Slug: slug, Lang: lang, Title: strings.TrimSpace(r.FormValue("title")),
 		BranchID: branchID, Chapters: keys,
 		Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	}
@@ -534,7 +552,7 @@ func (s *Server) downloadsStart(w http.ResponseWriter, r *http.Request) {
 		req = s.ranobeQueue[0]
 		s.ranobeQueue = s.ranobeQueue[1:]
 	}
-	if err := s.launchRanobeDownloadLocked(req); err != nil {
+	if err := s.launchDownloadLocked(req); err != nil {
 		s.ranobeQueueMu.Unlock()
 		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "another job is already running"})
 		return

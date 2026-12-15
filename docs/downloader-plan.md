@@ -49,7 +49,10 @@ change is needed for this. Source links already render in Details.
 Order:
 
 1. **RanobeLIB (ranobelib.me) — first source.**
-2. **AO3 — second source.**
+2. **AO3 — second source.** Search results are AO3 HTML pages (20 works/page); no API. The
+   download page accepts an AO3 search URL, so AO3's own tag includes/excludes, language,
+   rating and sort are the filter language. Each result card supplies all tag groups,
+   summary, stats, series and work link; only selected work pages are fetched.
 
 ### RanobeLIB reference implementation
 
@@ -140,12 +143,14 @@ rights; fetch only works the user can download normally.
 AO3 notes (for the second adapter):
 
 - AO3 has no official public API; search and work pages are HTML.
-- Use the work page's own EPUB download link rather than rebuilding an EPUB from chapter
-  HTML for the first version. Revisit generated EPUBs later if metadata/cover control is
-  needed.
+- Use the work page's own download links. The format picker offers Auto, HTML, EPUB, PDF,
+  MOBI and AZW3; Auto prefers EPUB and falls back to HTML. During the 2026 outage AO3
+  offers HTML only, so the downloaded file is stored as HTML (bookbooru reads it).
 - Optional login cookie for restricted works; never committed.
 - Rate limit and sequential requests with backoff; no aggressive parallel crawling.
 - Search supports title/author/tag filters and adult-work handling.
+- Fetch the work page only for selected works; respect 429/Retry-After and remember the
+  pause process-wide.
 
 ## Output contract
 
@@ -229,6 +234,9 @@ Match the reference client's budgets rather than tight polling:
 - Batch downloads run sequentially unless the source/rate limit allows more, record
   per-item success/failure, continue on a failed item and retry with bounded backoff.
 - Cancel stops between files and leaves no partial files.
+- AO3 selected works are queued as individual items, so one failed work does not stop the
+  rest. Search results and selection survive a page reload; the queue/status/last-result
+  cards are shared with RanobeLIB.
 
 ### Dedupe and updates
 

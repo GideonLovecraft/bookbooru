@@ -25,6 +25,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"bookbooru/internal/ao3"
 	"bookbooru/internal/api"
 	"bookbooru/internal/config"
 	"bookbooru/internal/db"
@@ -120,6 +121,7 @@ type Server struct {
 
 	downloads     downloadList
 	ranobeAuth    *ranobelib.Auth
+	ao3           *ao3.Client
 	ranobeQueueMu sync.Mutex
 	ranobeQueue   []downloadRequest
 	ranobeLast    *downloadLastResult
@@ -174,8 +176,12 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		logDir:       dk.LogDir,
 		quit:         make(chan struct{}),
 		ranobeAuth:   ranobelib.NewAuth(ranobelib.NewClient(), cfg.Paths.DataPath),
+		ao3:          ao3.NewClient(),
 	}
 	s.peers = plugins.NewPeers(s.pluginCallbackURL, s.done)
+	if base := strings.TrimSpace(os.Getenv("BOOKBOORU_AO3_BASE_URL")); base != "" {
+		s.ao3.BaseURL = base
+	}
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
 	jobManager.OnEnd(func() {
 		s.applyGlobalChanges(true)
@@ -451,6 +457,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/auth/window/start", s.downloadsAuthWindowStart)
 	rt.read("GET /downloads/auth/window/status", s.downloadsAuthWindowStatus)
 	rt.write("POST /downloads/auth/window/cancel", s.downloadsAuthWindowCancel)
+	rt.write("POST /downloads/ao3/search", s.downloadsAO3Search)
+	rt.write("POST /downloads/ao3/queue", s.downloadsAO3Queue)
 	rt.read("GET /", s.notFoundHandler)
 
 	// Switches the active gallery when the image lives in another one.
