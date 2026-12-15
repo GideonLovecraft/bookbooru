@@ -1,6 +1,6 @@
 # Downloader page plan (Phase 2)
 
-Status: plan only.
+Status: RanobeLIB download page implemented in this checkout; AO3 remains source #2.
 
 ## Goal
 
@@ -84,17 +84,19 @@ The reference's only awkward point is its embedded PyQt WebEngine login. The Go
 loader must not have that:
 
 - The Download page's **Login / Authorize** action uses the system browser, not a
-  webview.
-- If the site allows a loopback callback, start a temporary listener on
-  `127.0.0.1:<ephemeral>` and open the login/authorize URL in the system browser; the
-  callback delivers the code. No fixed port, no hardcoded host.
-- If the site only exposes a token/callback URL, log in normally in the current
-  browser and paste the token (or full callback URL) into the page's token field.
+  webview. RanobeLIB only accepts its fixed `ranobelib.me` callback (a local
+  callback is rejected by the OAuth server), so the page also offers a one-click
+  bookmarklet: after signing in on RanobeLIB it reads the browser's stored `auth`
+  token and sends it back via a URL fragment. A token or callback URL can still be
+  pasted manually.
 - Store the token in the OS credential store when available; otherwise in an encrypted
   local file outside the repo. Never write it to the gallery, sidecar, logs, or git.
 - `fetch` fails with a clear "login required" message and an auth hint when access is
   restricted.
-- Later source actions on the Download page open the system browser the same way.
+- A small controlled Chrome/Edge window (persistent profile in app data) is the
+  primary desktop path: it opens RanobeLIB's own login page, captures the browser's
+  stored `auth` token, and closes. The bookmarklet is the fallback, especially when
+  the server has no desktop session.
 
 ### RanobeLIB mapping
 
@@ -191,6 +193,19 @@ map to the existing book metadata fields. The exact mapping gets a test table.
 
 ## Behaviour
 
+### Rate limits / anti-bot
+
+Match the reference client's budgets rather than tight polling:
+
+- **100 API requests per 60 seconds** and **400 image requests per 60 seconds**,
+  in sliding windows shared by all page previews and downloads in the process.
+- Chapter fetching is sequential by default (no parallel chapter flood).
+- Server `Retry-After` / 429 / 503 backpressure pauses the relevant bucket; the
+  response `X-RateLimit-Limit` / `X-RateLimit-Remaining` headers are respected.
+- Retries use the reference schedule: max 5 attempts, 2s base backoff (4s for 429),
+  exponential with jitter; only 408/429/5xx/network failures retry, other 4xx do not.
+- Token requests and `/auth/me` use the same API budget; images use the image budget.
+
 ### Page flow
 
 - RanobeLIB first version accepts a novel URL or numeric id (the reference downloader
@@ -220,8 +235,7 @@ map to the existing book metadata fields. The exact mapping gets a test table.
 
 ### In-app Download page
 
-The adapted RanobeLIB UI is a normal bookbooru page (route to be confirmed; the current
-checkout has no such page — see Open decisions). It uses bookbooru's existing layout,
+The intended route is `/downloads`. It uses bookbooru's existing layout,
 jobs/progress, CSRF and auth, and writes only into the configured library free of local
 path assumptions.
 
@@ -272,11 +286,11 @@ Later additions only if needed:
    metadata and re-download actions.
 5. **M4 — polish:** second-source edge cases, documentation, optional bookbooru link.
 
-## Open decisions before coding
+## Implemented choices
 
-1. Page/route: the adapted RanobeLIB page is not in this checkout (`main`). Is it on
-   another branch/repo, or should I add a new `/downloads` page?
-2. Login flow: loopback callback in the system browser, token paste, or both?
-3. Default when a source id already exists: skip (recommended) or refresh sidecar?
-4. Default volume handling: one work per volume (recommended) or one work containing
-   all volumes?
+1. Page: `/downloads` in bookbooru.
+2. Login: system-browser authorization flows — small Chrome/Edge window or the
+   RanobeLIB bookmarklet; token/callback paste remains available.
+3. Existing source id + volume: skip; no automatic overwrite/merge.
+4. Volume handling: one work per volume, with the novel as series and volume as
+   series index.

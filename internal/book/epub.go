@@ -19,16 +19,23 @@ type epubContainer struct {
 
 type epubOPF struct {
 	Metadata struct {
-		Title       string   `xml:"title"`
-		Creators    []string `xml:"creator"`
-		Subjects    []string `xml:"subject"`
-		Description string   `xml:"description"`
-		Language    string   `xml:"language"`
-		Date        string   `xml:"date"`
-		Identifiers []string `xml:"identifier"`
-		Metas       []struct {
-			Name    string `xml:"name,attr"`
-			Content string `xml:"content,attr"`
+		Title        string   `xml:"title"`
+		Creators     []string `xml:"creator"`
+		Subjects     []string `xml:"subject"`
+		Description  string   `xml:"description"`
+		Language     string   `xml:"language"`
+		Date         string   `xml:"date"`
+		Publisher    string   `xml:"publisher"`
+		Contributors []string `xml:"contributor"`
+		Source       string   `xml:"source"`
+		Identifiers  []string `xml:"identifier"`
+		Metas        []struct {
+			Name     string `xml:"name,attr"`
+			Content  string `xml:"content,attr"`
+			Property string `xml:"property,attr"`
+			Refines  string `xml:"refines,attr"`
+			ID       string `xml:"id,attr"`
+			Text     string `xml:",chardata"`
 		} `xml:"meta"`
 	} `xml:"metadata"`
 	Manifest struct {
@@ -98,10 +105,42 @@ func readEPUB(file string) (Result, error) {
 	m.Summary = plain(opf.Metadata.Description)
 	m.Language = strings.TrimSpace(opf.Metadata.Language)
 	m.Published = strings.TrimSpace(opf.Metadata.Date)
+	m.Year = firstYear(opf.Metadata.Date)
+	m.Publisher = strings.TrimSpace(opf.Metadata.Publisher)
+	if c := nonEmpty(opf.Metadata.Contributors); len(c) > 0 {
+		m.Translator = strings.Join(c, ", ")
+	}
 	for _, ident := range opf.Metadata.Identifiers {
 		if strings.HasPrefix(strings.TrimSpace(ident), "http") {
 			m.Source = strings.TrimSpace(ident)
 			break
+		}
+	}
+	if m.Source == "" {
+		m.Source = strings.TrimSpace(opf.Metadata.Source)
+	}
+	if m.Series == "" {
+		seriesID := ""
+		for _, meta := range opf.Metadata.Metas {
+			name := strings.ToLower(strings.TrimSpace(meta.Name))
+			switch name {
+			case "calibre:series":
+				if m.Series == "" {
+					m.Series = strings.TrimSpace(meta.Content)
+				}
+			case "calibre:series_index":
+				if m.SeriesIndex == "" {
+					m.SeriesIndex = strings.TrimSpace(meta.Content)
+				}
+			}
+			if strings.TrimSpace(meta.Property) == "belongs-to-collection" && m.Series == "" {
+				m.Series = strings.TrimSpace(meta.Text)
+				seriesID = meta.ID
+			}
+			if seriesID != "" && strings.TrimSpace(meta.Refines) == "#"+seriesID &&
+				strings.TrimSpace(meta.Property) == "group-position" {
+				m.SeriesIndex = strings.TrimSpace(meta.Text)
+			}
 		}
 	}
 	for _, s := range nonEmpty(opf.Metadata.Subjects) {
@@ -153,6 +192,21 @@ func readEPUB(file string) (Result, error) {
 		}
 	}
 	return res, nil
+}
+
+func firstYear(s string) string {
+	for i := 0; i+4 <= len(s); i++ {
+		if s[i] >= '1' && s[i] <= '9' &&
+			s[i+1] >= '0' && s[i+1] <= '9' &&
+			s[i+2] >= '0' && s[i+2] <= '9' &&
+			s[i+3] >= '0' && s[i+3] <= '9' {
+			y := s[i : i+4]
+			if y >= "1500" && y <= "2099" {
+				return y
+			}
+		}
+	}
+	return ""
 }
 
 func nonEmpty(in []string) []string {

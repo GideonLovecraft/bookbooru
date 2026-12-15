@@ -11,6 +11,10 @@ image gallery replaced by a book library and in-browser reader.
 ## Features
 
 - Book library with covers, metadata, series, tags, shelves and reading progress.
+- **RanobeLIB downloader page** (`/downloads`): load a novel, choose translation branch and
+  chapters/volumes, and save each volume as a standalone EPUB + sidecar into the library.
+  Login uses the normal browser (small Chrome/Edge window or a one-click bookmarklet);
+  source tags are embedded in the EPUB and sidecar.
 - **Work / Edition / File model**: one book page per work, one edition per language, formats and copies, merge / Add copy / Remove / Delete, and metadata-driven Related books with tag aliases.
 - In-browser readers for EPUB, FB2, PDF and HTML.
 - Bookmarks and annotations.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **In-app RanobeLIB downloader:** a Download page loads a RanobeLIB book URL, shows the novel, tags, translation branches and chapter/volume tree, and saves each selected volume as EPUB + sidecar into the active library. EPUBs embed title/author/language/summary/series/source/tags/cover/chapter images; sidecars carry generic `work_uid`/`edition_uid`, `extra.ranobelib_id`/volume/branch and source URL. OAuth login uses the system browser (bookmarklet captures the existing browser token; token paste fallback). API/image budgets match the reference client (100 API + 400 image requests per 60s, sequential chapters, 5-attempt exponential backoff, Retry-After backpressure). EPUB parsing now reads series, publisher, contributor and year, so a library rebuilt from files keeps them.
+
 ## [v1.1.0] - 2026-12-15
 
 ### Added

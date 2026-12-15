@@ -37,6 +37,7 @@ import (
 	"bookbooru/internal/monloader"
 	"bookbooru/internal/peer"
 	"bookbooru/internal/plugins"
+	"bookbooru/internal/ranobelib"
 	"bookbooru/internal/registry"
 	"bookbooru/internal/schedule"
 	"bookbooru/internal/search"
@@ -117,7 +118,8 @@ type Server struct {
 
 	win pairWindow
 
-	downloads downloadList
+	downloads  downloadList
+	ranobeAuth *ranobelib.Auth
 }
 
 // Desktop.LogDir is not derived from the config: the command opens the
@@ -168,6 +170,7 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		desktopApp:   "bookbooru",
 		logDir:       dk.LogDir,
 		quit:         make(chan struct{}),
+		ranobeAuth:   ranobelib.NewAuth(ranobelib.NewClient(), cfg.Paths.DataPath),
 	}
 	s.peers = plugins.NewPeers(s.pluginCallbackURL, s.done)
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
@@ -430,6 +433,17 @@ func (s *Server) registerRoutes(rt *routes) {
 
 	rt.read("GET /{$}", s.galleryHandler)
 	rt.read("GET /history", s.historyHandler)
+	rt.read("GET /downloads", s.downloadsPage)
+	rt.write("POST /downloads/novel", s.downloadsNovel)
+	rt.write("POST /downloads/start", s.downloadsStart)
+	rt.read("GET /downloads/status", s.downloadsStatus)
+	rt.write("POST /downloads/cancel", s.downloadsCancel)
+	rt.write("POST /downloads/auth/start", s.downloadsAuthStart)
+	rt.write("POST /downloads/auth/complete", s.downloadsAuthComplete)
+	rt.write("POST /downloads/auth/logout", s.downloadsAuthLogout)
+	rt.write("POST /downloads/auth/window/start", s.downloadsAuthWindowStart)
+	rt.read("GET /downloads/auth/window/status", s.downloadsAuthWindowStatus)
+	rt.write("POST /downloads/auth/window/cancel", s.downloadsAuthWindowCancel)
 	rt.read("GET /", s.notFoundHandler)
 
 	// Switches the active gallery when the image lives in another one.

@@ -437,6 +437,7 @@ const (
 	JobTypeMerge         = "merge"
 	JobTypeImport        = "import"
 	JobTypeConvert       = "convert"
+	JobTypeDownload      = "download"
 )
 
 type JobState struct {
