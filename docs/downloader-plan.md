@@ -119,9 +119,11 @@ loader must not have that:
 
 - Collect **all novel-level tags returned by the source API** (genres/themes and any
   other tag-like fields), not just the title/author/series.
-- Put them in the sidecar's `tags` as `{name, category}`; default category `general`
-  unless the source field maps to an existing category. Record the exact field mapping
-  in a fixture/test so a site change is visible.
+- Put them in **both**:
+  - the EPUB as `dc:subject` metadata (so the book file is self-describing), and
+  - the sidecar's `tags` as `{name, category}`; default category `general` unless the
+    source field maps to an existing category.
+- Record the exact field mapping in a fixture/test so a site change is visible.
 - Keep `translator`/translation team as metadata; do not add bookbooru's derived
   author/series/year/format/language tags to the sidecar.
 - A sidecar metadata refresh may replace source-owned tags; user-added tags remain
@@ -149,10 +151,18 @@ AO3 notes (for the second adapter):
   `ao3_12345 - Title - Author.epub`) plus the same-stem `.json` sidecar.
 - Sanitise Windows-reserved names/characters and truncate safely; filename is only a
   convenience, identity is in the sidecar.
-- Sidecar tags contain source tags, not derived format/language tags. Bookbooru adds
-  derived tags itself.
+- Sidecar and EPUB tags contain source tags, not derived format/language tags.
+  Bookbooru adds derived tags itself.
 - Write to a temporary name, validate the file, then rename EPUB and sidecar into the
   gallery. Never leave a partial book file for the watcher to ingest.
+- **The EPUB carries its own metadata, not just the sidecar:** title, author, language,
+  summary/description, year/date, translator/team as contributor, series and
+  series-index, source URL as an `http` identifier, cover, all source tags as
+  `dc:subject`, and the chapter/TOC structure. The sidecar adds the richer fields
+  (`work_uid`/`edition_uid`, `extra` source ids, tag categories, ratings/warnings/
+  stats); neither the EPUB nor the pair depends on the library database.
+- A library rebuilt from the files alone (no DB) must still recover title/author/
+  language/summary/series/tags/source/cover from the EPUB.
 - The downloader does not write to the inbox unless a source has no title/author and the
   user chooses triage; normal fetched books land in the library.
 
@@ -221,6 +231,9 @@ page after entry, never written into book files/sidecars, and never committed.
 ## Bookbooru core changes
 
 - A Go downloader package (RanobeLIB adapter first) with sidecar/UID/source-tag writer.
+- EPUB metadata parsing extended for series/series-index, publisher,
+  contributor/translator and year (tags and the HTTP source identifier are already
+  read), so a database rebuilt from files alone keeps them.
 - Routes/handlers for the download page, metadata preview, queue/progress, and
   auth/token actions.
 - Reuse the existing jobs manager and watcher; no library schema change is required for
@@ -237,6 +250,9 @@ Later additions only if needed:
 - Mock HTTP server for rate limiting, retries, 404/429, restricted works and EPUB body.
 - Filename sanitizer tests (Windows reserved names, length, Unicode).
 - Sidecar contract tests: generic UIDs, `extra.ao3_id`, `source` URL, no derived tags.
+- **Files-alone test:** import a downloaded EPUB with no sidecar and no prior DB;
+  title, author, language, series, tags, source URL and cover survive. Add the sidecar
+  and verify categories/extra fields refine the same work.
 - Integration: fetch into a temporary gallery, start bookbooru on it, verify work
   grouping, metadata, tags, Source link, reader and no duplicate on a second fetch.
 - CI has no live source requests.
@@ -247,9 +263,9 @@ Later additions only if needed:
    source that writes a fixture EPUB + sidecar; verify bookbooru ingests it.
 2. **M1 — RanobeLIB (first source, Go):** port API discovery/auth/chapter/EPUB
    subset; system-browser authorization + token fallback; novel/volume metadata,
-   branch selection, chapter fetch, cover/images, EPUB generation; collect all source
-   tags; sidecar with `extra.ranobelib_id`, volumes, tags and source URL; fixtures and
-   integration test.
+   branch selection, chapter fetch, cover/images, EPUB generation with embedded
+   metadata and all source tags as `dc:subject`; sidecar with `extra.ranobelib_id`,
+   volumes, tags and source URL; fixtures and integration test.
 3. **M2 — AO3 (second source):** HTML search/work parser, official EPUB download,
    AO3 sidecar (`extra.ao3_id`, source URL), optional cookie, rate limiting.
 4. **M3 — batch/queue:** batch URLs/ids, retries, page progress/status, refresh-source
