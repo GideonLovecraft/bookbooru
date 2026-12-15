@@ -69,16 +69,32 @@ It is **not** a bookbooru loader:
 - it writes generic downloads, not a configured bookbooru gallery;
 - it has no AO3 adapter.
 
-The reference is MIT-licensed, so a fork may keep its notice; a Go port may copy
-isolated parser/API logic with attribution. It has no test suite, so our fork/port
-still needs recorded-response fixtures and contract tests.
+The reference is MIT-licensed, so isolated parser/API logic may be ported with
+attribution. It has no test suite, so the Go implementation still needs
+recorded-response fixtures and contract tests.
 
-Recommended implementation for source #1: **fork/adapt this downloader rather than
-rewriting its API/auth/EPUB stack**. Add a bookbooru output mode (sidecar, target
-gallery, UID policy, non-interactive CLI flags) while keeping bookbooru core
-untouched. If a single Go binary is a hard requirement, port only the
-API-discovery/auth/novel+chapter/EPUB subset later; the sidecar contract stays the
-same.
+Implementation for source #1: **Go, not Python**. The reference is a porting
+reference only. `bookloader` is a single Go binary like bookbooru; no Python venv, no
+PyQt, no embedded browser. The reference's PyQt GUI is not ported (CLI first; a local
+web UI can come later).
+
+### Authorization — in the current browser, never an app window
+
+The reference's only awkward point is its embedded PyQt WebEngine login. The Go
+loader must not have that:
+
+- `bookloader auth --source ranobelib` uses the system default browser, not a webview.
+- If the site allows a loopback callback, start a temporary listener on
+  `127.0.0.1:<ephemeral>` and open the login/authorize URL in the system browser; the
+  callback delivers the code. No fixed port, no hardcoded host.
+- If the site only exposes a token/callback URL, log in normally in the current
+  browser and paste the token (or full callback URL) into the CLI prompt.
+- Store the token in the OS credential store when available; otherwise in an encrypted
+  local file outside the repo. Never write it to the gallery, sidecar, logs, or git.
+- `fetch` fails with a clear "login required" message and an auth hint when access is
+  restricted.
+- If a `bookloader` UI is added later, its login button opens the system browser too.
+  Bookbooru core never handles source credentials.
 
 ### RanobeLIB mapping
 
@@ -98,6 +114,19 @@ same.
 - RanobeLIB EPUBs are generated from chapters (the site has no official EPUB
   endpoint like AO3), so chapter parsing, images, cover and TOC are part of the
   adapter rather than the AO3 path.
+
+### RanobeLIB tags
+
+- Collect **all novel-level tags returned by the source API** (genres/themes and any
+  other tag-like fields), not just the title/author/series.
+- Put them in the sidecar's `tags` as `{name, category}`; default category `general`
+  unless the source field maps to an existing category. Record the exact field mapping
+  in a fixture/test so a site change is visible.
+- Keep `translator`/translation team as metadata; do not add bookbooru's derived
+  author/series/year/format/language tags to the sidecar.
+- A sidecar metadata refresh may replace source-owned tags; user-added tags remain
+  bookbooru edits (sidecar is not the only source of truth). Update behaviour is
+  explicit, like the rest of source metadata.
 
 Each source is an adapter behind one interface: search, work metadata, fetch to EPUB.
 Source base URLs and optional cookies live in the local `bookloader` config, not in the
@@ -154,8 +183,10 @@ map to the existing book metadata fields. The exact mapping gets a test table.
 
 ### Search and fetch
 
-- Search returns source id, title, author, language, words, chapters, status, tags and
-  URL.
+- RanobeLIB first version accepts a novel URL or numeric id (the reference downloader
+  has no search either); source search can be added later.
+- A source adapter may offer search returning source id, title, author, language,
+  words, chapters, status, tags and URL (AO3 search is planned for source #2).
 - Fetch accepts a source id or URL and writes the EPUB + sidecar.
 - Batch fetch runs sequentially, records per-item success/failure and continues on a
   failed item. Retries use bounded backoff.
@@ -177,9 +208,10 @@ map to the existing book metadata fields. The exact mapping gets a test table.
 MVP: CLI.
 
 ```
-bookloader search "query" --source <name>
-bookloader fetch <id-or-url> --source <name>
-bookloader fetch --batch ids.txt
+bookloader auth --source ranobelib
+bookloader fetch --source ranobelib <url-or-id>
+bookloader fetch --batch urls.txt
+bookloader search "query" --source <name>   # where the source supports it
 ```
 
 Local web UI is a later step (search list, selected queue, status/retry), in the same
@@ -209,9 +241,11 @@ Possible later additions only if needed:
 
 1. **M0 — contract:** this plan, a minimal `bookloader` skeleton and a fake source that
    writes a fixture EPUB + sidecar; verify bookbooru ingests it.
-2. **M1 — RanobeLIB (first source):** adapt the reference CLI/API path; novel/volume
-   metadata, branch selection, chapter fetch and EPUB generation; sidecar with
-   `extra.ranobelib_id`, volumes and source URL; fixtures and integration test.
+2. **M1 — RanobeLIB (first source, Go):** port API discovery/auth/chapter/EPUB
+   subset; system-browser authorization + token fallback; novel/volume metadata,
+   branch selection, chapter fetch, cover/images, EPUB generation; collect all source
+   tags; sidecar with `extra.ranobelib_id`, volumes, tags and source URL; fixtures and
+   integration test.
 3. **M2 — AO3 (second source):** HTML search/work parser, official EPUB download,
    AO3 sidecar (`extra.ao3_id`, source URL), optional cookie, rate limiting.
 4. **M3 — batch/queue:** batch file/ids, retries, status, update-sidecar; optional local
@@ -220,10 +254,8 @@ Possible later additions only if needed:
 
 ## Open decisions before coding
 
-1. Implementation for RanobeLIB: fork/adapt the MIT Python downloader (recommended for
-   speed), or port its API/auth/EPUB subset to Go for a single binary?
-2. CLI first (recommended) or use the reference GUI first?
-3. Standalone `bookloader` repo (recommended) or embed the downloader in bookbooru?
-4. Default when a source id already exists: skip (recommended) or update sidecar?
-5. Default volume handling: one work per volume (recommended) or one work containing
+1. CLI first (recommended) or local web UI first? (The reference PyQt GUI is not ported.)
+2. Standalone `bookloader` Go repo (recommended) or embed the downloader in bookbooru?
+3. Default when a source id already exists: skip (recommended) or update sidecar?
+4. Default volume handling: one work per volume (recommended) or one work containing
    all volumes?
