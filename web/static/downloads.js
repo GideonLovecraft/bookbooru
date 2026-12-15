@@ -185,6 +185,7 @@
     }
   }
 
+  if ($('ao3-load')) {
   $('ao3-load').addEventListener('click', function () {
     ao3Load($('ao3-url').value.trim(), true);
   });
@@ -223,8 +224,10 @@
       $('ao3-queue').disabled = false;
     }
   });
+  }
 
   function ao3Restore() {
+    if (!$('ao3-results')) return;
     var raw;
     try { raw = localStorage.getItem(AO3_STORAGE); } catch (e) { return; }
     if (!raw) return;
@@ -240,13 +243,14 @@
 
   var bookmark = $('dl-bookmarklet');
   if (bookmark) {
-    var destination = JSON.stringify(location.origin + '/downloads#auth=');
+    var destination = JSON.stringify(location.origin + '/downloads/ranobelib#auth=');
     bookmark.href = "javascript:(function(){try{var a=JSON.parse(localStorage.getItem('auth')||'null');var t=a&&a.token;if(!t||!t.access_token){alert('RanobeLIB login not found. Sign in on RanobeLIB first.');return;}var p={access_token:t.access_token,refresh_token:t.refresh_token||''};location.href=" + destination + "+encodeURIComponent(btoa(JSON.stringify(p)));}catch(e){alert('Could not read RanobeLIB login: '+e);}})()";
   }
 
   // The RanobeLIB bookmarklet returns here with the browser's stored token
   // in the URL fragment, which never reaches the server log.
   async function consumeAuthFragment() {
+    if (!$('dl-auth-complete')) return;
     var m = location.hash.match(/^#auth=(.+)$/);
     if (!m) return;
     history.replaceState(null, '', location.pathname + location.search);
@@ -265,7 +269,7 @@
   }
   consumeAuthFragment();
 
-  $('dl-auth-complete').addEventListener('click', async function () {
+  if ($('dl-auth-complete')) $('dl-auth-complete').addEventListener('click', async function () {
     var value = $('dl-auth-value').value.trim();
     if (!value) { setFlash($('dl-auth-flash'), 'Paste the callback URL or token first.', 'dl-error'); return; }
     try {
@@ -303,7 +307,7 @@
       }
     });
   }
-  $('dl-auth-logout').addEventListener('click', async function () {
+  if ($('dl-auth-logout')) $('dl-auth-logout').addEventListener('click', async function () {
     try { await post('/downloads/auth/logout', {}); window.location.reload(); }
     catch (e) { setFlash($('dl-auth-flash'), e.message, 'dl-error'); }
   });
@@ -411,16 +415,17 @@
       v.indeterminate = on > 0 && on < kids.length;
     });
   }
-  $('dl-select-all').addEventListener('change', function () {
+  if ($('dl-select-all')) $('dl-select-all').addEventListener('change', function () {
     var all = this.checked;
     document.querySelectorAll('#dl-chapters input[data-key]').forEach(function (c) { c.checked = all; });
     document.querySelectorAll('.dl-vol-check').forEach(function (c) { c.checked = all; c.indeterminate = false; });
     updateCount();
     saveSelection();
   });
-  $('dl-branch').addEventListener('change', saveSelection);
+  if ($('dl-branch')) $('dl-branch').addEventListener('change', saveSelection);
 
   function restoreSelection() {
+    if (!$('dl-branch')) return;
     var raw;
     try { raw = localStorage.getItem(STORAGE); } catch (e) { return; }
     if (!raw) return;
@@ -445,7 +450,7 @@
     } catch (e) { /* ignore stale local state */ }
   }
 
-  $('dl-load').addEventListener('click', async function () {
+  if ($('dl-load')) $('dl-load').addEventListener('click', async function () {
     var url = $('dl-url').value.trim();
     if (!url) { setFlash($('dl-flash'), 'Paste a RanobeLIB book URL.', 'dl-error'); return; }
     setFlash($('dl-flash'), 'Loading novel…', 'dl-hint');
@@ -460,7 +465,7 @@
     finally { $('dl-load').disabled = false; }
   });
 
-  $('dl-start').addEventListener('click', async function () {
+  if ($('dl-start')) $('dl-start').addEventListener('click', async function () {
     if (!state.slug) return;
     var selected = selectedKeys();
     if (!selected.length) { setFlash($('dl-flash'), 'Select at least one chapter.', 'dl-error'); return; }

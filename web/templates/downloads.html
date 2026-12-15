@@ -2,7 +2,13 @@
 {{template "layout_head" .}}
 {{template "layout_mid" .}}
 <style>
-.download-page { max-width: 1050px; margin: 0 auto; padding: 1rem 0 3rem; }
+.download-page { max-width: 1180px; margin: 0 auto; padding: 1rem 0 3rem; }
+.dl-layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 1rem; align-items: start; }
+.dl-sites { display: flex; flex-direction: column; gap: .35rem; position: sticky; top: .7rem; }
+.dl-sites a { display: block; padding: .55rem .7rem; border: 1px solid var(--border, #333); border-radius: 8px; color: inherit; text-decoration: none; background: transparent; }
+.dl-sites a:hover { border-color: var(--accent, #6aa7ff); }
+.dl-sites a.active { background: var(--panel, #1d1d1f); border-color: var(--accent, #6aa7ff); font-weight: 600; }
+.dl-sites-label { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; opacity: .55; padding: 0 .2rem .25rem; }
 .dl-card { background: var(--panel, #1d1d1f); border: 1px solid var(--border, #333); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
 .dl-card h2 { margin: .1rem 0 .7rem; font-size: 1.05rem; }
 .dl-row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
@@ -32,128 +38,149 @@
 .ao3-work-tag { font-size: .72rem; padding: .05rem .4rem; border: 1px solid var(--border, #444); border-radius: 999px; opacity: .85; }
 .ao3-work-meta { font-size: .8rem; opacity: .8; }
 .ao3-work-summary { font-size: .82rem; opacity: .75; white-space: pre-wrap; max-height: 4.5em; overflow: hidden; }
+@media (max-width: 760px) {
+  .dl-layout { grid-template-columns: 1fr; }
+  .dl-sites { flex-direction: row; position: static; flex-wrap: wrap; }
+  .dl-sites-label { display: none; }
+}
 </style>
-<div class="download-page" id="download-page" data-csrf="{{.CSRFToken}}" data-logged-in="{{.LoggedIn}}" data-user="{{.User}}">
+<div class="download-page" id="download-page" data-csrf="{{.CSRFToken}}" data-source="{{.Source}}" data-logged-in="{{.LoggedIn}}" data-user="{{.User}}">
   <div class="library-hero">
     <div>
       <h1>Download</h1>
-      <p>RanobeLIB and AO3 → <strong>{{.ActiveGallery}}</strong> library. Files + sidecar are written into the library and ingested by the watcher.</p>
+      {{if eq .Source "ao3"}}
+      <p>AO3 search → <strong>{{.ActiveGallery}}</strong> library. Select works, choose a format, and queue them.</p>
+      {{else}}
+      <p>RanobeLIB → <strong>{{.ActiveGallery}}</strong> library. EPUB + sidecar are written into the library and ingested by the watcher.</p>
+      {{end}}
     </div>
   </div>
+  <div class="dl-layout">
+    <nav class="dl-sites" aria-label="Download sources">
+      <div class="dl-sites-label">Sources</div>
+      <a href="/downloads/ranobelib"{{if eq .Source "ranobelib"}} class="active" aria-current="page"{{end}}>RanobeLIB</a>
+      <a href="/downloads/ao3"{{if eq .Source "ao3"}} class="active" aria-current="page"{{end}}>AO3</a>
+    </nav>
+    <div class="dl-main">
+      {{if eq .Source "ranobelib"}}
+      <section class="dl-card">
+        <h2>RanobeLIB</h2>
+        <div id="dl-auth-status">
+          {{if .LoggedIn}}Signed in as <strong>{{.User}}</strong>.{{else}}Not signed in. Public novels can still be loaded; restricted chapters need a login.{{end}}
+        </div>
+        <div class="dl-row" style="margin:.6rem 0">
+          {{if not .LoggedIn}}<button type="button" id="dl-auth-window" class="btn-primary">Login in small browser window</button>{{end}}
+          <button type="button" id="dl-auth-logout" class="btn-secondary"{{if not .LoggedIn}} hidden{{end}}>Log out</button>
+        </div>
+        <p class="dl-hint">Opens a small Chrome/Edge window with a persistent RanobeLIB profile. Sign in there (the site may open its own auth provider); the window captures the login and closes automatically. First time needs a sign-in; the profile is reused next time.</p>
+        <p class="dl-hint"><strong>Fallback:</strong> if you’re already logged in in your current browser, drag <a id="dl-bookmarklet" class="btn-secondary" href="#" title="Drag this to your bookmarks bar">Send login to Bookbooru</a> to your bookmarks bar, then click it on the RanobeLIB tab.</p>
+        <div id="dl-auth-window-msg" class="dl-hint"></div>
+        <p class="dl-hint">Fallback: in the login tab open <strong>DevTools → Network → Preserve log</strong> before signing in, then paste the <code>/oauth/callback?code=…</code> request URL below (or just its <code>code</code>). You can also paste a bearer token.</p>
+        <div class="dl-row">
+          <select id="dl-auth-kind" title="What are you pasting?">
+            <option value="url">Callback URL</option>
+            <option value="code">Code only</option>
+            <option value="token">Bearer token</option>
+          </select>
+          <input type="text" id="dl-auth-value" autocomplete="off" placeholder="Paste callback URL or token">
+          <button type="button" id="dl-auth-complete" class="btn-secondary">Complete login</button>
+        </div>
+        <div id="dl-auth-flash" class="dl-hint"></div>
+      </section>
 
-  <section class="dl-card" id="ao3-card">
-    <h2>AO3 search</h2>
-    <div class="dl-row">
-      <input type="url" id="ao3-url" placeholder="https://archiveofourown.org/works/search?..." autocomplete="off">
-      <button type="button" id="ao3-load" class="btn-primary">Search</button>
-    </div>
-    <div class="dl-row" style="margin-top:.55rem">
-      <label for="ao3-format">Download format</label>
-      <select id="ao3-format">
-        <option value="auto">Auto (EPUB if available, else HTML)</option>
-        <option value="html">HTML (available now)</option>
-        <option value="epub">EPUB</option>
-        <option value="pdf">PDF</option>
-        <option value="mobi">MOBI</option>
-        <option value="azw3">AZW3</option>
-      </select>
-      <span class="dl-hint">AO3 currently offers HTML only. Other formats work when AO3 restores them. MOBI/AZW3 are saved but this reader cannot read them.</span>
-    </div>
-    <div id="ao3-flash" class="dl-hint"></div>
-    <div id="ao3-summary" class="dl-hint"></div>
-    <div class="dl-row" id="ao3-controls" hidden style="margin:.55rem 0">
-      <button type="button" id="ao3-prev" class="btn-secondary">Previous</button>
-      <button type="button" id="ao3-next" class="btn-secondary">Next</button>
-      <label><input type="checkbox" id="ao3-all"> Select all on page</label>
-      <button type="button" id="ao3-queue" class="btn-primary">Queue selected</button>
-      <span id="ao3-count" class="dl-hint"></span>
-    </div>
-    <div id="ao3-results" class="ao3-results"></div>
-  </section>
+      <section class="dl-card">
+        <h2>Open a novel</h2>
+        <div class="dl-row">
+          <input type="url" id="dl-url" placeholder="https://ranobelib.me/ru/book/26690--omniscient-readers-viewpoint-novel" autocomplete="off">
+          <button type="button" id="dl-load" class="btn-primary">Load novel</button>
+        </div>
+        <div id="dl-flash" class="dl-hint"></div>
+      </section>
 
-  <section class="dl-card">
-    <h2>RanobeLIB</h2>
-    <div id="dl-auth-status">
-      {{if .LoggedIn}}Signed in as <strong>{{.User}}</strong>.{{else}}Not signed in. Public novels can still be loaded; restricted chapters need a login.{{end}}
-    </div>
-    <div class="dl-row" style="margin:.6rem 0">
-      {{if not .LoggedIn}}<button type="button" id="dl-auth-window" class="btn-primary">Login in small browser window</button>{{end}}
-      <button type="button" id="dl-auth-logout" class="btn-secondary"{{if not .LoggedIn}} hidden{{end}}>Log out</button>
-    </div>
-    <p class="dl-hint">Opens a small Chrome/Edge window with a persistent RanobeLIB profile. Sign in there (the site may open its own auth provider); the window captures the login and closes automatically. First time needs a sign-in; the profile is reused next time.</p>
-    <p class="dl-hint"><strong>Fallback:</strong> if you’re already logged in in your current browser, drag <a id="dl-bookmarklet" class="btn-secondary" href="#" title="Drag this to your bookmarks bar">Send login to Bookbooru</a> to your bookmarks bar, then click it on the RanobeLIB tab.</p>
-    <div id="dl-auth-window-msg" class="dl-hint"></div>
-    <p class="dl-hint">Fallback: in the login tab open <strong>DevTools → Network → Preserve log</strong> before signing in, then paste the <code>/oauth/callback?code=…</code> request URL below (or just its <code>code</code>). You can also paste a bearer token.</p>
-    <div class="dl-row">
-      <select id="dl-auth-kind" title="What are you pasting?">
-        <option value="url">Callback URL</option>
-        <option value="code">Code only</option>
-        <option value="token">Bearer token</option>
-      </select>
-      <input type="text" id="dl-auth-value" autocomplete="off" placeholder="Paste callback URL or token">
-      <button type="button" id="dl-auth-complete" class="btn-secondary">Complete login</button>
-    </div>
-    <div id="dl-auth-flash" class="dl-hint"></div>
-  </section>
+      <section class="dl-card" id="dl-novel" hidden>
+        <div class="dl-novel">
+          <img id="dl-cover" class="dl-cover" alt="">
+          <div class="dl-meta">
+            <h2 id="dl-title"></h2>
+            <div id="dl-author" class="dl-hint"></div>
+            <div id="dl-source" class="dl-hint"></div>
+            <div id="dl-tags" class="dl-tags"></div>
+            <div id="dl-summary" class="dl-hint"></div>
+          </div>
+        </div>
+        <div class="dl-row" style="margin-top:.9rem">
+          <label for="dl-branch">Translation branch</label>
+          <select id="dl-branch"></select>
+          <label><input type="checkbox" id="dl-select-all" checked> Select all chapters</label>
+        </div>
+        <div id="dl-chapters" class="dl-chapters"></div>
+        <div class="dl-row">
+          <button type="button" id="dl-start" class="btn-primary">Download to library</button>
+          <span id="dl-selected-count" class="dl-hint"></span>
+        </div>
+      </section>
+      {{end}}
 
-  <section class="dl-card">
-    <h2>Open a novel</h2>
-    <div class="dl-row">
-      <input type="url" id="dl-url" placeholder="https://ranobelib.me/ru/book/26690--omniscient-readers-viewpoint-novel" autocomplete="off">
-      <button type="button" id="dl-load" class="btn-primary">Load novel</button>
-    </div>
-    <div id="dl-flash" class="dl-hint"></div>
-  </section>
+      {{if eq .Source "ao3"}}
+      <section class="dl-card" id="ao3-card">
+        <h2>AO3 search</h2>
+        <div class="dl-row">
+          <input type="url" id="ao3-url" placeholder="https://archiveofourown.org/works/search?..." autocomplete="off">
+          <button type="button" id="ao3-load" class="btn-primary">Search</button>
+        </div>
+        <div class="dl-row" style="margin-top:.55rem">
+          <label for="ao3-format">Download format</label>
+          <select id="ao3-format">
+            <option value="auto">Auto (EPUB if available, else HTML)</option>
+            <option value="html">HTML (available now)</option>
+            <option value="epub">EPUB</option>
+            <option value="pdf">PDF</option>
+            <option value="mobi">MOBI</option>
+            <option value="azw3">AZW3</option>
+          </select>
+          <span class="dl-hint">AO3 currently offers HTML only. Other formats work when AO3 restores them. MOBI/AZW3 are saved but this reader cannot read them.</span>
+        </div>
+        <div id="ao3-flash" class="dl-hint"></div>
+        <div id="ao3-summary" class="dl-hint"></div>
+        <div class="dl-row" id="ao3-controls" hidden style="margin:.55rem 0">
+          <button type="button" id="ao3-prev" class="btn-secondary">Previous</button>
+          <button type="button" id="ao3-next" class="btn-secondary">Next</button>
+          <label><input type="checkbox" id="ao3-all"> Select all on page</label>
+          <button type="button" id="ao3-queue" class="btn-primary">Queue selected</button>
+          <span id="ao3-count" class="dl-hint"></span>
+        </div>
+        <div id="ao3-results" class="ao3-results"></div>
+      </section>
+      {{end}}
 
-  <section class="dl-card" id="dl-novel" hidden>
-    <div class="dl-novel">
-      <img id="dl-cover" class="dl-cover" alt="">
-      <div class="dl-meta">
-        <h2 id="dl-title"></h2>
-        <div id="dl-author" class="dl-hint"></div>
-        <div id="dl-source" class="dl-hint"></div>
-        <div id="dl-tags" class="dl-tags"></div>
-        <div id="dl-summary" class="dl-hint"></div>
-      </div>
-    </div>
-    <div class="dl-row" style="margin-top:.9rem">
-      <label for="dl-branch">Translation branch</label>
-      <select id="dl-branch"></select>
-      <label><input type="checkbox" id="dl-select-all" checked> Select all chapters</label>
-    </div>
-    <div id="dl-chapters" class="dl-chapters"></div>
-    <div class="dl-row">
-      <button type="button" id="dl-start" class="btn-primary">Download to library</button>
-      <span id="dl-selected-count" class="dl-hint"></span>
-    </div>
-  </section>
+      <section class="dl-card" id="dl-job" hidden>
+        <h2 id="dl-job-title">Downloading</h2>
+        <div class="dl-row">
+          <span id="dl-job-msg" class="dl-hint"></span>
+          <span id="dl-job-count" class="dl-hint"></span>
+        </div>
+        <div id="dl-job-wait" class="dl-hint"></div>
+        <div class="dl-progress"><div id="dl-job-bar"></div></div>
+        <div class="dl-row">
+          <button type="button" id="dl-cancel" class="btn-secondary">Cancel current</button>
+          <span id="dl-job-summary" class="dl-ok"></span>
+        </div>
+        <div id="dl-job-error" class="dl-error"></div>
+      </section>
 
-  <section class="dl-card" id="dl-job" hidden>
-    <h2 id="dl-job-title">Downloading</h2>
-    <div class="dl-row">
-      <span id="dl-job-msg" class="dl-hint"></span>
-      <span id="dl-job-count" class="dl-hint"></span>
-    </div>
-    <div id="dl-job-wait" class="dl-hint"></div>
-    <div class="dl-progress"><div id="dl-job-bar"></div></div>
-    <div class="dl-row">
-      <button type="button" id="dl-cancel" class="btn-secondary">Cancel current</button>
-      <span id="dl-job-summary" class="dl-ok"></span>
-    </div>
-    <div id="dl-job-error" class="dl-error"></div>
-  </section>
+      <section class="dl-card" id="dl-last" hidden>
+        <h2>Last download</h2>
+        <div id="dl-last-status" class="dl-hint"></div>
+        <div id="dl-last-detail" class="dl-hint"></div>
+      </section>
 
-  <section class="dl-card" id="dl-last" hidden>
-    <h2>Last download</h2>
-    <div id="dl-last-status" class="dl-hint"></div>
-    <div id="dl-last-detail" class="dl-hint"></div>
-  </section>
-
-  <section class="dl-card" id="dl-queue" hidden>
-    <h2>Queued downloads</h2>
-    <div id="dl-queue-list" class="dl-hint"></div>
-    <button type="button" id="dl-queue-clear" class="btn-secondary">Clear queue</button>
-  </section>
+      <section class="dl-card" id="dl-queue" hidden>
+        <h2>Queued downloads</h2>
+        <div id="dl-queue-list" class="dl-hint"></div>
+        <button type="button" id="dl-queue-clear" class="btn-secondary">Clear queue</button>
+      </section>
+    </div>
+  </div>
 </div>
 <script src="/static/downloads.js"></script>
 {{template "layout_end" .}}

@@ -16,6 +16,9 @@ func TestAO3MetadataHelpers(t *testing.T) {
 	if ao3Year("2012-06-09") != "2012" || ao3Year("not a date") != "" {
 		t.Fatal("year mapping")
 	}
+	if got := ao3DownloadName(12345, "Author Name", "Work Title"); got != "Author Name - Work Title - ao3_12345" {
+		t.Fatalf("filename = %q", got)
+	}
 	tags := ao3WorkTags(ao3.Work{
 		Fandoms: []string{"F"}, Warnings: []string{"W"}, Categories: []string{"Gen"},
 		Relationships: []string{"R"}, Characters: []string{"C"}, Tags: []string{"T"},

@@ -253,6 +253,10 @@ func ao3Year(raw string) string {
 	return ""
 }
 
+func ao3DownloadName(id int64, author, title string) string {
+	return fmt.Sprintf("%s - %s - ao3_%d", safeDownloadName(author), safeDownloadName(title), id)
+}
+
 func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error {
 	s.jobs.Update(0, 1, "Fetching AO3 work…")
 	var wp *ao3.WorkPage
@@ -310,7 +314,7 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 	title := firstNonEmpty(wp.Title, req.Title, "Untitled AO3 work")
 	author := firstNonEmpty(strings.Join(wp.Authors, ", "), "Unknown")
 	ext := format
-	base := fmt.Sprintf("ao3_%d - %s - %s", wp.ID, safeDownloadName(title), safeDownloadName(author))
+	base := ao3DownloadName(wp.ID, author, title)
 	path, sidecarPath := uniqueDownloadTarget(req.GalleryDir, base+"."+ext)
 	var seriesTitle, seriesIndex string
 	if len(wp.Series) > 0 {

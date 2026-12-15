@@ -25,13 +25,18 @@ import (
 
 type downloadsPageData struct {
 	baseData
+	Source   string
 	LoggedIn bool
 	User     string
 	APIBase  string
 	LoginURL string
 }
 
-func (s *Server) downloadsPage(w http.ResponseWriter, r *http.Request) {
+func (s *Server) downloadsIndex(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, "/downloads/ranobelib", http.StatusFound)
+}
+
+func (s *Server) downloadsRanobePage(w http.ResponseWriter, r *http.Request) {
 	logged, user := false, ""
 	if s.ranobeAuth != nil {
 		logged, user = s.ranobeAuth.Status()
@@ -44,10 +49,18 @@ func (s *Server) downloadsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	s.renderTemplate(w, "downloads.html", downloadsPageData{
 		baseData: s.base(r, "downloads", "Download - "+s.booruName()),
+		Source:   "ranobelib",
 		LoggedIn: logged,
 		User:     user,
 		APIBase:  ranobelib.DefaultAPI,
 		LoginURL: loginURL,
+	})
+}
+
+func (s *Server) downloadsAO3Page(w http.ResponseWriter, r *http.Request) {
+	s.renderTemplate(w, "downloads.html", downloadsPageData{
+		baseData: s.base(r, "downloads", "Download AO3 - "+s.booruName()),
+		Source:   "ao3",
 	})
 }
 

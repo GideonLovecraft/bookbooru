@@ -445,7 +445,9 @@ func (s *Server) registerRoutes(rt *routes) {
 
 	rt.read("GET /{$}", s.galleryHandler)
 	rt.read("GET /history", s.historyHandler)
-	rt.read("GET /downloads", s.downloadsPage)
+	rt.read("GET /downloads", s.downloadsIndex)
+	rt.read("GET /downloads/ranobelib", s.downloadsRanobePage)
+	rt.read("GET /downloads/ao3", s.downloadsAO3Page)
 	rt.write("POST /downloads/novel", s.downloadsNovel)
 	rt.write("POST /downloads/start", s.downloadsStart)
 	rt.read("GET /downloads/status", s.downloadsStatus)

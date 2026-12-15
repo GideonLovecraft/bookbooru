@@ -155,8 +155,8 @@ AO3 notes (for the second adapter):
 
 ## Output contract
 
-- File: `<source>_<id> - <Title> - <Author>.epub` (for AO3:
-  `ao3_12345 - Title - Author.epub`) plus the same-stem `.json` sidecar.
+- File: RanobeLIB uses `<source>_<id> - <Title> - <Author>.<ext>`; AO3 uses
+  `<Author> - <Title> - ao3_<id>.<ext>` plus the same-stem `.json` sidecar.
 - Sanitise Windows-reserved names/characters and truncate safely; filename is only a
   convenience, identity is in the sidecar.
 - Sidecar and EPUB tags contain source tags, not derived format/language tags.
