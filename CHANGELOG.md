@@ -32,6 +32,7 @@
 ### Fixed
 - **Default vs main clarified:** Make default uses the file for Continue/cover and always makes it the main file of its format; Make `<format>` main moves the default too when the default is another copy of that format. The work page explains both.
 - **Remove restores the copy's own page:** a detached copy keeps its own metadata (title/author/stats) instead of inheriting the work's, and Remove takes you to the newly restored book page.
+- **Clearer file actions:** the row buttons are now **Remove copy** (unlink, file stays as its own book) and **Delete file** (permanent bytes deletion); the work-level action stays **Delete book**.
 - **Editions panel only when there is more than one file/edition:** a single-file work hides the version-management panel and exposes one **Add copy / format / edition…** button and **Rename / move** in the action bar; the duplicate per-edition Add button is gone.
 - **Default/main reconciled on startup:** an older library whose default file was a copy now promotes that default to main for its format, so the badges and Read/default behaviour agree.
 - **Details stats follow the default file:** switching default preserves the chosen file's words/symbols/chapters instead of carrying the old default's counts; Details reads the per-file facts from `work_files`.

@@ -153,12 +153,12 @@
             {{if gt $.Work.FileCount 1}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/remove" class="work-file-action"
                   onsubmit="return confirm('Remove this copy from the book? The file stays as its own book.')">
-              <button type="submit" title="Unlink this copy from the book; the file stays as its own book">Remove</button>
+              <button type="submit" title="Unlink this copy from the book; the file stays as its own book">Remove copy</button>
             </form>
             {{end}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/delete" class="work-file-action"
                   onsubmit="return confirm('Permanently delete this file from disk? This cannot be undone.{{if eq $.Work.FileCount 1}} It is the last file, so the book will remain as a ghost without a file.{{end}}')">
-              <button type="submit" class="btn-link-danger" title="Permanently delete this file">Delete</button>
+              <button type="submit" class="btn-link-danger" title="Permanently delete this file from disk">Delete file</button>
             </form>
           </div>
           {{end}}
