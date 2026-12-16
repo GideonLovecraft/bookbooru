@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 	_ "time/tzdata"
@@ -115,6 +116,14 @@ func main() {
 	}
 	if layout.Portable {
 		portableGallery(layout, cfg)
+	}
+	if !*desktopMode && cfg.Paths.DataPath != "" {
+		profile.LogDir = filepath.Join(cfg.Paths.DataPath, "logs")
+		if f, err := desktop.OpenLog(profile.LogDir, appName); err != nil {
+			logx.Warnf("could not open a log file under %s: %v", profile.LogDir, err)
+		} else {
+			defer func() { _ = f.Close() }()
+		}
 	}
 	logx.Set(cfg.Log.Level)
 	logx.Infof("config: bind=%s galleries=%d default=%q models=%s log=%s",

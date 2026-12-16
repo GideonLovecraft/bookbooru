@@ -2,6 +2,7 @@
   'use strict';
   var page = document.getElementById('download-page');
   if (!page) return;
+  var jobPage = !!document.getElementById('dl-job');
   var csrf = page.getAttribute('data-csrf') || '';
   var state = {
     novel: null, url: '', slug: '', payload: null, polling: false,
@@ -652,7 +653,7 @@
     try {
       var r = await post('/downloads/start', params);
       setFlash($('dl-flash'), r.queued ? ('Queued as #' + r.position + '.') : 'Download started.', 'dl-ok');
-      $('dl-job-error').textContent = '';
+      if ($('dl-job-error')) $('dl-job-error').textContent = '';
       startPolling();
     } catch (e) {
       setFlash($('dl-flash'), e.message, 'dl-error');
@@ -660,7 +661,7 @@
       $('dl-start').disabled = false;
     }
   });
-  $('dl-cancel').addEventListener('click', async function () {
+  if ($('dl-cancel')) $('dl-cancel').addEventListener('click', async function () {
     var btn = $('dl-cancel');
     var msg = $('dl-job-msg');
     if (btn) btn.disabled = true;
@@ -669,11 +670,12 @@
     catch (e) { if (btn) btn.disabled = false; }
     startPolling();
   });
-  $('dl-queue-clear').addEventListener('click', async function () {
+  if ($('dl-queue-clear')) $('dl-queue-clear').addEventListener('click', async function () {
     try { await post('/downloads/queue/clear', {}); poll(); } catch (e) {}
   });
 
   function renderQueue(items) {
+    if (!jobPage) return;
     var section = $('dl-queue');
     var list = $('dl-queue-list');
     if (!items || !items.length) {
@@ -698,7 +700,7 @@
   }
 
   function applyStatus(st) {
-    if (!st) return;
+    if (!st || !jobPage) return;
     var hasJob = st.running || st.message || st.summary || st.error || st.total > 0;
     if (hasJob) {
       $('dl-job').hidden = false;
@@ -744,6 +746,10 @@
   }
 
   async function pollOnce() {
+    if (!jobPage) {
+      state.polling = false;
+      return;
+    }
     var res = await fetch('/downloads/status');
     var st = await res.json();
     applyStatus(st);

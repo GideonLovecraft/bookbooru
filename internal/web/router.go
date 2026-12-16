@@ -452,6 +452,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /downloads", s.downloadsIndex)
 	rt.read("GET /downloads/ranobelib", s.downloadsRanobePage)
 	rt.read("GET /downloads/ao3", s.downloadsAO3Page)
+	rt.read("GET /downloads/queue", s.downloadsQueuePage)
 	rt.write("POST /downloads/novel", s.downloadsNovel)
 	rt.write("POST /downloads/start", s.downloadsStart)
 	rt.read("GET /downloads/status", s.downloadsStatus)
@@ -471,6 +472,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/ao3/tags/start", s.downloadsAO3TagsStart)
 	rt.read("GET /downloads/ao3/tags/status", s.downloadsAO3TagsStatus)
 	rt.write("POST /downloads/ao3/tags/cancel", s.downloadsAO3TagsCancel)
+	rt.read("GET /logs", s.logsPage)
+	rt.read("GET /logs/data", s.logsData)
 	rt.read("GET /", s.notFoundHandler)
 
 	// Switches the active gallery when the image lives in another one.
@@ -764,7 +767,8 @@ func (s *Server) apiResolver(name string) (*library.Gallery, bool) {
 func isNoisyPath(path string) bool {
 	switch path {
 	case "/internal/job/status", "/internal/monloader-status", "/health",
-		"/internal/workers", "/internal/tagger-stats", "/internal/plugins/pairing", "/api/v1/pair/status":
+		"/internal/workers", "/internal/tagger-stats", "/internal/plugins/pairing", "/api/v1/pair/status",
+		"/logs/data":
 		return true
 	}
 	return strings.HasPrefix(path, "/static/") || strings.HasPrefix(path, "/thumbnails/") || api.IsBooruFile(path)

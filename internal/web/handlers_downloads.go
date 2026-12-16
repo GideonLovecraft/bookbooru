@@ -32,6 +32,7 @@ type downloadsPageData struct {
 	AO3User      string
 	APIBase      string
 	LoginURL     string
+	QueueOnly    bool
 }
 
 func (s *Server) downloadsIndex(w http.ResponseWriter, r *http.Request) {
@@ -69,6 +70,13 @@ func (s *Server) downloadsAO3Page(w http.ResponseWriter, r *http.Request) {
 		Source:       "ao3",
 		AO3Connected: connected,
 		AO3User:      user,
+	})
+}
+
+func (s *Server) downloadsQueuePage(w http.ResponseWriter, r *http.Request) {
+	s.renderTemplate(w, "downloads.html", downloadsPageData{
+		baseData:  s.base(r, "downloads", "Download queue - "+s.booruName()),
+		QueueOnly: true,
 	})
 }
 

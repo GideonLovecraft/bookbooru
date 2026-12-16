@@ -8,6 +8,10 @@
       <a class="filter-btn{{if eq .Source "ranobelib"}} active{{end}}" href="/downloads/ranobelib">RanobeLIB</a>
       <a class="filter-btn{{if eq .Source "ao3"}} active{{end}}" href="/downloads/ao3">AO3</a>
     </nav>
+    <nav class="filter-group dl-source-group" aria-label="Download queue">
+      <span class="filter-label">Queue</span>
+      <a class="filter-btn{{if .QueueOnly}} active{{end}}" href="/downloads/queue">Download queue</a>
+    </nav>
   </div>
 </div>
 {{template "layout_mid" .}}
@@ -54,15 +58,17 @@
 <div class="download-page" id="download-page" data-csrf="{{.CSRFToken}}" data-source="{{.Source}}" data-logged-in="{{.LoggedIn}}" data-user="{{.User}}">
   <div class="library-hero">
     <div>
-      <h1>Download</h1>
-      {{if eq .Source "ao3"}}
+      <h1>{{if .QueueOnly}}Download queue{{else}}Download{{end}}</h1>
+      {{if .QueueOnly}}
+      <p>Active and queued downloads for <strong>{{.ActiveGallery}}</strong> library.</p>
+      {{else if eq .Source "ao3"}}
       <p>AO3 search → <strong>{{.ActiveGallery}}</strong> library. Select works, choose a format, and queue them.</p>
       {{else}}
       <p>RanobeLIB → <strong>{{.ActiveGallery}}</strong> library. EPUB + sidecar are written into the library and ingested by the watcher.</p>
       {{end}}
     </div>
   </div>
-      {{if eq .Source "ranobelib"}}
+      {{if and (not .QueueOnly) (eq .Source "ranobelib")}}
       <section class="dl-card">
         <h2>RanobeLIB</h2>
         <div id="dl-auth-status">
@@ -121,7 +127,7 @@
       </section>
       {{end}}
 
-      {{if eq .Source "ao3"}}
+      {{if and (not .QueueOnly) (eq .Source "ao3")}}
       <section class="dl-card">
         <h2>AO3 browser session</h2>
         <div id="ao3-auth-status">
@@ -179,6 +185,7 @@
       </section>
       {{end}}
 
+      {{if .QueueOnly}}
       <section class="dl-card" id="dl-job" hidden>
         <h2 id="dl-job-title">Downloading</h2>
         <div class="dl-row">
@@ -205,6 +212,7 @@
         <div id="dl-queue-list" class="dl-hint"></div>
         <button type="button" id="dl-queue-clear" class="btn-secondary">Clear queue</button>
       </section>
+      {{end}}
 </div>
 <script src="/static/downloads.js"></script>
 {{template "layout_end" .}}
