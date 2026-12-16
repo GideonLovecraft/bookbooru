@@ -15,6 +15,9 @@
 - AO3 accepts a direct work link as well as a search URL; Download all pages follows pagination and queues every result. Duplicate AO3 works are skipped unless the source now has more chapters, in which case the existing file is updated in place with the same Work/Edition IDs. Queued downloads execute one at a time.
 - **HTML and FB2 now run in the EPUB reader UI:** the existing Foliate reader and its full display settings (theme, typography, columns, pagination, search, bookmarks, highlights, TTS controls) are used for HTML and FB2 as well as EPUB. HTML is adapted in memory — the stored file is not converted — and large chapter containers are split into lazy-loaded sections for faster first render. PDF keeps its fixed-page reader.
 
+### Fixed
+- HTML/FB2 scroll mode now advances to the next or previous chapter when the wheel reaches a section boundary instead of stopping at the end of the current chapter.
+
 ## [v1.1.0] - 2026-12-15
 
 ### Added

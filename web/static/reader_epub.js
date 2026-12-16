@@ -219,6 +219,29 @@ let currentIndex = 0;
 let totalLocations = 0;
 let currentLocation = 1;
 let lastFraction = 0;
+let wheelTurnAt = 0;
+
+function atScrollBoundary(direction) {
+  const renderer = view && view.renderer;
+  if (!renderer || !renderer.scrolled) return false;
+  const index = renderer.getContents?.()[0]?.index;
+  const sections = view.book?.sections || [];
+  if (index == null) return false;
+  if (direction > 0 && !sections.slice(index + 1).some(section => section.linear !== "no")) return false;
+  if (direction < 0 && !sections.slice(0, index).some(section => section.linear !== "no")) return false;
+  return direction > 0
+    ? renderer.viewSize - renderer.end <= 2
+    : renderer.start <= 2;
+}
+
+function turnSectionAtScrollBoundary(e, direction) {
+  if (!atScrollBoundary(direction)) return;
+  e.preventDefault();
+  const now = Date.now();
+  if (now - wheelTurnAt < 450) return;
+  wheelTurnAt = now;
+  if (direction > 0) view.next(); else view.prev();
+}
 let lastTocItem = null;
 let lastLinkOrigin = null;
 let tocEntries = [];
@@ -556,7 +579,11 @@ function bindSelection() {
         if (zoom) zoom(e.deltaY < 0 ? 1 : -1);
         return;
       }
-      if (settings.scrolled) return;
+      if (settings.scrolled) {
+        if (e.deltaY > 0) turnSectionAtScrollBoundary(e, 1);
+        else if (e.deltaY < 0) turnSectionAtScrollBoundary(e, -1);
+        return;
+      }
       e.preventDefault();
       if (e.deltaY > 0) view.next(); else view.prev();
     }, { passive: false });
@@ -1015,7 +1042,11 @@ if (viewer) {
       if (window.BookbooruZoom) window.BookbooruZoom(e.deltaY < 0 ? 1 : -1);
       return;
     }
-    if (settings.scrolled) return;
+    if (settings.scrolled) {
+      if (e.deltaY > 0) turnSectionAtScrollBoundary(e, 1);
+      else if (e.deltaY < 0) turnSectionAtScrollBoundary(e, -1);
+      return;
+    }
     e.preventDefault();
     if (e.deltaY > 0) view.next(); else view.prev();
   }, { passive: false });
