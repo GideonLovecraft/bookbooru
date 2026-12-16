@@ -238,6 +238,7 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 	s.ensureImportDir()
 	s.peers.StartManaged(s.effectivePlugins())
 	s.openWindowOnNewInstall()
+	s.resumeAO3TagSyncOnStart()
 
 	return s, nil
 }

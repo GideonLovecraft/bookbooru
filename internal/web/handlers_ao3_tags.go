@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"bookbooru/internal/ao3"
 	"bookbooru/internal/book"
@@ -19,6 +20,158 @@ import (
 	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/tags"
 )
+
+type ao3TagSyncState struct {
+	InProgress bool                    `json:"in_progress"`
+	Gallery    string                  `json:"gallery,omitempty"`
+	StartedAt  time.Time               `json:"started_at,omitempty"`
+	Pages      map[string]*ao3.TagPage `json:"pages,omitempty"`
+}
+
+func (s *Server) ao3TagStatePath() string {
+	return filepath.Join(s.dataPath(), "ao3", "tag-sync.json")
+}
+
+func (s *Server) loadAO3TagState() ao3TagSyncState {
+	st := ao3TagSyncState{Pages: map[string]*ao3.TagPage{}}
+	raw, err := os.ReadFile(s.ao3TagStatePath())
+	if err != nil {
+		return st
+	}
+	if json.Unmarshal(raw, &st) != nil {
+		return ao3TagSyncState{Pages: map[string]*ao3.TagPage{}}
+	}
+	if st.Pages == nil {
+		st.Pages = map[string]*ao3.TagPage{}
+	}
+	for _, page := range st.Pages {
+		if page != nil && page.Name != "" {
+			st.Pages[ao3TagKey(page.Name)] = page
+		}
+	}
+	return st
+}
+
+func (s *Server) saveAO3TagState(st ao3TagSyncState) error {
+	raw, err := json.MarshalIndent(st, "", "  ")
+	if err != nil {
+		return err
+	}
+	path := s.ao3TagStatePath()
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, "tag-sync-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }()
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(append(raw, '\n')); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	_ = os.Remove(path)
+	return os.Rename(tmpName, path)
+}
+
+func (s *Server) beginAO3TagSync(cx *library.Gallery) error {
+	if err := s.jobs.Start(models.JobTypeAO3Tags, cx.Name); err != nil {
+		return err
+	}
+	st := s.loadAO3TagState()
+	st.InProgress = true
+	st.Gallery = cx.Name
+	st.StartedAt = time.Now().UTC()
+	if err := s.saveAO3TagState(st); err != nil {
+		logx.Warnf("AO3 tag sync: save resume state: %v", err)
+	}
+	ctx := s.jobs.Context()
+	go s.runAO3TagSyncJob(ctx, cx)
+	return nil
+}
+
+func (s *Server) runAO3TagSyncJob(ctx context.Context, cx *library.Gallery) {
+	defer func() {
+		if v := recover(); v != nil {
+			logx.Errorf("AO3 tag sync panic: %v", v)
+			st := s.loadAO3TagState()
+			st.InProgress = false
+			_ = s.saveAO3TagState(st)
+			s.jobs.Fail("AO3 tag sync failed unexpectedly")
+		}
+	}()
+	if err := s.runAO3TagSync(ctx, cx); err != nil {
+		if ctx.Err() != nil {
+			stopping := false
+			select {
+			case <-s.done:
+				stopping = true
+			default:
+			}
+			if !stopping {
+				st := s.loadAO3TagState()
+				st.InProgress = false
+				_ = s.saveAO3TagState(st)
+			}
+			s.jobs.Complete("AO3 tag sync cancelled")
+			return
+		}
+		st := s.loadAO3TagState()
+		st.InProgress = false
+		_ = s.saveAO3TagState(st)
+		s.jobs.Fail(err.Error())
+	}
+}
+
+// resumeAO3TagSyncOnStart continues an interrupted sync after a restart. It
+// waits for the AO3 session and the single job lane, but never re-fetches a
+// tag page already present in the saved cache.
+func (s *Server) resumeAO3TagSyncOnStart() {
+	st := s.loadAO3TagState()
+	if !st.InProgress {
+		return
+	}
+	go func() {
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		select {
+		case <-time.After(5 * time.Second):
+		case <-s.done:
+			return
+		}
+		for {
+			st := s.loadAO3TagState()
+			if !st.InProgress {
+				return
+			}
+			if s.ao3Auth != nil {
+				if connected, _ := s.ao3Auth.Status(); connected {
+					cx := s.get(st.Gallery)
+					if st.Gallery == "" {
+						cx = s.active()
+					}
+					if cx != nil && cx.TagSvc != nil && s.beginAO3TagSync(cx) == nil {
+						return
+					}
+				}
+			}
+			select {
+			case <-ticker.C:
+			case <-s.done:
+				return
+			}
+		}
+	}()
+}
 
 func (s *Server) downloadsAO3TagsStart(w http.ResponseWriter, r *http.Request) {
 	if s.ao3Auth == nil {
@@ -34,31 +187,21 @@ func (s *Server) downloadsAO3TagsStart(w http.ResponseWriter, r *http.Request) {
 		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "no active library"})
 		return
 	}
-	if err := s.jobs.Start(models.JobTypeAO3Tags, cx.Name); err != nil {
+	if err := s.beginAO3TagSync(cx); err != nil {
 		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "another job is already running"})
 		return
 	}
-	ctx := s.jobs.Context()
-	go func() {
-		defer func() {
-			if v := recover(); v != nil {
-				logx.Errorf("AO3 tag sync panic: %v", v)
-				s.jobs.Fail("AO3 tag sync failed unexpectedly")
-			}
-		}()
-		if err := s.runAO3TagSync(ctx, cx); err != nil {
-			if ctx.Err() != nil {
-				s.jobs.Complete("AO3 tag sync cancelled")
-				return
-			}
-			s.jobs.Fail(err.Error())
-		}
-	}()
 	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true})
 }
 
 func (s *Server) downloadsAO3TagsStatus(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{"ok": true, "running": false}
+	if state := s.loadAO3TagState(); state.InProgress {
+		out["resumable"] = true
+		out["cached_pages"] = len(state.Pages)
+	} else {
+		out["resumable"] = false
+	}
 	if st := s.jobs.Get(); st != nil && st.JobType == models.JobTypeAO3Tags {
 		out["running"] = st.Running
 		out["processed"] = st.Processed
@@ -73,6 +216,9 @@ func (s *Server) downloadsAO3TagsStatus(w http.ResponseWriter, r *http.Request) 
 func (s *Server) downloadsAO3TagsCancel(w http.ResponseWriter, r *http.Request) {
 	st := s.jobs.Get()
 	if st != nil && st.JobType == models.JobTypeAO3Tags && st.Running {
+		state := s.loadAO3TagState()
+		state.InProgress = false
+		_ = s.saveAO3TagState(state)
 		s.jobs.Cancel()
 	}
 	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -177,15 +323,22 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery) error {
 		return err
 	}
 	if len(used) == 0 {
+		st := s.loadAO3TagState()
+		st.InProgress = false
+		_ = s.saveAO3TagState(st)
 		s.jobs.Complete("No AO3 tags were found on downloaded works.")
 		return nil
 	}
 	s.jobs.Update(0, len(used), "Reading AO3 tag pages…")
 
+	state := s.loadAO3TagState()
+	if state.Pages == nil {
+		state.Pages = map[string]*ao3.TagPage{}
+	}
 	queue := append([]string(nil), used...)
 	visited := map[string]bool{}
 	pages := map[string]*ao3.TagPage{}
-	fetched, skipped := 0, 0
+	processed, networkFetches, cacheHits, skipped := 0, 0, 0, 0
 	for len(queue) > 0 {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -197,25 +350,41 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery) error {
 			continue
 		}
 		visited[key] = true
-		var page *ao3.TagPage
-		err := s.ao3Retry(ctx, func() error {
-			var e error
-			page, e = s.ao3.FetchTag(ctx, name)
-			return e
-		})
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
+		page := state.Pages[key]
+		if page == nil {
+			var fetchedPage *ao3.TagPage
+			err := s.ao3Retry(ctx, func() error {
+				var e error
+				fetchedPage, e = s.ao3.FetchTag(ctx, name)
+				return e
+			})
+			if err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				skipped++
+				logx.Warnf("AO3 tag sync: %q: %v", name, err)
+				continue
 			}
-			skipped++
-			logx.Warnf("AO3 tag sync: %q: %v", name, err)
-			continue
+			page = fetchedPage
+			if page == nil || page.Name == "" {
+				skipped++
+				continue
+			}
+			state.Pages[key] = page
+			state.Pages[ao3TagKey(page.Name)] = page
+			if err := s.saveAO3TagState(state); err != nil {
+				logx.Warnf("AO3 tag sync: save cached page %q: %v", name, err)
+			}
+			networkFetches++
+		} else {
+			cacheHits++
 		}
 		if page == nil || page.Name == "" {
 			skipped++
 			continue
 		}
-		fetched++
+		processed++
 		pages[ao3TagKey(page.Name)] = page
 		for _, parent := range append(append([]string(nil), page.Parents...), page.MetaTags...) {
 			pk := ao3TagKey(parent)
@@ -229,15 +398,15 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery) error {
 				queue = append(queue, page.Merger)
 			}
 		}
-		s.jobs.Update(fetched, len(visited)+len(queue), fmt.Sprintf("Reading AO3 tag %s", page.Name))
+		s.jobs.Update(processed, len(visited)+len(queue), fmt.Sprintf("Reading AO3 tag %s", page.Name))
 	}
-	if fetched == 0 {
+	if processed == 0 {
 		return errors.New("no AO3 tag pages could be read")
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	s.jobs.Update(fetched, fetched, "Applying AO3 tag hierarchy…")
+	s.jobs.Update(processed, processed, "Applying AO3 tag hierarchy…")
 
 	sorted := make([]*ao3.TagPage, 0, len(pages))
 	for _, page := range pages {
@@ -369,7 +538,7 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery) error {
 			}
 		}
 	}
-	summary := fmt.Sprintf("AO3 tags synced: %d pages, %d tags, %d aliases, %d implications", fetched, createdTags, createdAliases, createdImplications)
+	summary := fmt.Sprintf("AO3 tags synced: %d pages (%d fetched, %d cached), %d tags, %d aliases, %d implications", processed, networkFetches, cacheHits, createdTags, createdAliases, createdImplications)
 	if skipped > 0 {
 		summary += fmt.Sprintf(" (%d pages skipped)", skipped)
 	}
@@ -377,7 +546,11 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery) error {
 		summary += fmt.Sprintf(" (%d tag steps skipped)", tagErrors)
 	}
 	summary += "."
-	s.jobs.Update(fetched, fetched, "AO3 tag hierarchy applied.")
+	state.InProgress = false
+	if err := s.saveAO3TagState(state); err != nil {
+		logx.Warnf("AO3 tag sync: clear resume state: %v", err)
+	}
+	s.jobs.Update(processed, processed, "AO3 tag hierarchy applied.")
 	s.jobs.Complete(summary)
 	return nil
 }

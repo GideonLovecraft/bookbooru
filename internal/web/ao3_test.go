@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"bookbooru/internal/ao3"
+	"bookbooru/internal/config"
 )
 
 func TestAO3MetadataHelpers(t *testing.T) {
@@ -49,6 +50,31 @@ func TestAO3UsedTags(t *testing.T) {
 	}
 	if got := ao3BookCategory("Archive Warning"); got != "warning" {
 		t.Fatalf("category = %q", got)
+	}
+}
+
+func TestAO3TagStateRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	s := &Server{cfg: &config.Config{Paths: config.PathsConfig{DataPath: dir}}}
+	page := &ao3.TagPage{Name: "Harry Potter", Category: "Fandom", Parents: []string{"Books"}}
+	want := ao3TagSyncState{
+		InProgress: true,
+		Gallery:    "default",
+		Pages:      map[string]*ao3.TagPage{"harry potter": page},
+	}
+	if err := s.saveAO3TagState(want); err != nil {
+		t.Fatal(err)
+	}
+	got := s.loadAO3TagState()
+	if !got.InProgress || got.Gallery != "default" || got.Pages["harry potter"] == nil {
+		t.Fatalf("state = %+v", got)
+	}
+	got.InProgress = false
+	if err := s.saveAO3TagState(got); err != nil {
+		t.Fatal(err)
+	}
+	if again := s.loadAO3TagState(); again.InProgress || again.Pages["harry potter"] == nil {
+		t.Fatalf("reloaded state = %+v", again)
 	}
 }
 

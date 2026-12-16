@@ -356,6 +356,7 @@
       if (st.running) {
         start.disabled = true;
         if (cancel) cancel.hidden = false;
+        start.textContent = 'Syncing AO3 tags…';
         var counts = st.total > 0 ? (' (' + (st.processed || 0) + '/' + st.total + ')') : '';
         status.textContent = (st.message || 'AO3 tag sync running…') + counts;
         setFlash(msg, 'Sequential AO3 requests; waits through rate limits.', 'dl-hint');
@@ -364,6 +365,14 @@
       }
       start.disabled = false;
       if (cancel) cancel.hidden = true;
+      start.textContent = st.resumable ? 'Resume AO3 tag sync' : 'Sync tags from downloaded AO3 works';
+      if (st.resumable) {
+        status.textContent = 'Resume pending…';
+        var cached = st.cached_pages ? (' (' + st.cached_pages + ' pages cached)') : '';
+        setFlash(msg, 'Already fetched tags are cached; waiting to continue.' + cached, 'dl-hint');
+        ao3TagsTimer = setTimeout(pollAO3Tags, 2000);
+        return;
+      }
       if (st.error) setFlash(msg, st.error, 'dl-error');
       else if (st.summary) setFlash(msg, st.summary, 'dl-ok');
       else setFlash(msg, '', 'dl-hint');
