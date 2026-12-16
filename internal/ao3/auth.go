@@ -22,7 +22,10 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-const loginURL = BaseURL + "/users/login"
+const (
+	homeURL  = BaseURL + "/"
+	loginURL = BaseURL + "/users/login"
+)
 
 type Session struct {
 	Cookie    string    `json:"cookie"`
@@ -155,7 +158,7 @@ func (a *Auth) BrowserWindowStatus() (running bool, user, errMsg string) {
 // StartWindowLogin opens a small Chrome/Edge window with a persistent AO3
 // profile. The user passes Cloudflare and optionally signs in; the app captures
 // the browser's cookies and closes the window.
-func (a *Auth) StartWindowLogin() error {
+func (a *Auth) StartWindowLogin(login bool) error {
 	a.windowMu.Lock()
 	if a.window != nil {
 		a.window.mu.Lock()
@@ -195,7 +198,7 @@ func (a *Auth) StartWindowLogin() error {
 		"--disable-breakpad",
 		"--disable-crash-reporter",
 		"--window-size=560,800",
-		"--app=" + loginURL,
+		"--app=" + map[bool]string{true: loginURL, false: homeURL}[login],
 	}
 	cmd := exec.Command(exe, args...)
 	var browserLog *os.File
@@ -216,11 +219,11 @@ func (a *Auth) StartWindowLogin() error {
 	logx.Infof("AO3 browser window: opened %s pid=%d port=%d profile=%s", exe, cmd.Process.Pid, port, profile)
 	a.window = w
 	a.windowMu.Unlock()
-	go a.runWindowLogin(w, cmd, port)
+	go a.runWindowLogin(w, cmd, port, login)
 	return nil
 }
 
-func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int) {
+func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
 	defer cancel()
 	done := make(chan error, 1)
@@ -260,7 +263,7 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int) {
 	for {
 		select {
 		case <-ctx.Done():
-			if !capture(true) {
+			if !capture(!login) {
 				finish("AO3 browser connection timed out", "")
 			}
 			return
@@ -268,7 +271,7 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int) {
 			finish("AO3 browser connection cancelled", "")
 			return
 		case err := <-done:
-			if capture(true) {
+			if capture(!login) {
 				return
 			}
 			msg := "AO3 browser window closed"
@@ -278,8 +281,11 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int) {
 			finish(msg, "")
 			return
 		case <-ticker.C:
-			snap, cookie, ua, err := readBrowserSession(port, false)
-			if err != nil || snap == nil || !snap.LoggedIn || cookie == "" {
+			snap, cookie, ua, err := readBrowserSession(port, !login)
+			if err != nil || snap == nil || !snap.Ready || cookie == "" {
+				continue
+			}
+			if login && !snap.LoggedIn {
 				continue
 			}
 			if err := a.saveSession(cookie, ua, snap.User); err != nil {

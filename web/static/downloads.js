@@ -304,11 +304,17 @@
     $('ao3-queue-all').addEventListener('click', ao3QueueAllPages);
   }
   var ao3AuthMsg = $('ao3-auth-window-msg');
+  function setAO3AuthBusy(busy) {
+    ['ao3-auth-window', 'ao3-auth-login'].forEach(function (id) {
+      var b = $(id);
+      if (b) b.disabled = busy;
+    });
+  }
   function pollAO3Auth() {
     fetch('/downloads/ao3/auth/window/status').then(function (r) { return r.json(); }).then(function (st) {
       if (st.error) {
         setFlash(ao3AuthMsg, st.error, 'dl-error');
-        if ($('ao3-auth-window')) $('ao3-auth-window').disabled = false;
+        setAO3AuthBusy(false);
         return;
       }
       if (st.connected && !st.running) {
@@ -317,24 +323,24 @@
         return;
       }
       if (st.running) {
-        setFlash(ao3AuthMsg, 'Waiting for AO3 to load / sign-in in the small browser window…', 'dl-hint');
+        setFlash(ao3AuthMsg, 'Waiting for AO3 to load in the small browser window…', 'dl-hint');
         setTimeout(pollAO3Auth, 1000);
       }
     }).catch(function () { setTimeout(pollAO3Auth, 1500); });
   }
-  if ($('ao3-auth-window')) {
-    $('ao3-auth-window').addEventListener('click', async function () {
-      setFlash(ao3AuthMsg, 'Opening AO3 browser window…', 'dl-hint');
-      this.disabled = true;
-      try {
-        await post('/downloads/ao3/auth/window/start', {});
-        pollAO3Auth();
-      } catch (e) {
-        setFlash(ao3AuthMsg, e.message, 'dl-error');
-        this.disabled = false;
-      }
-    });
+  async function startAO3Auth(mode) {
+    setFlash(ao3AuthMsg, mode === 'login' ? 'Opening AO3 sign-in window…' : 'Opening AO3 browser window…', 'dl-hint');
+    setAO3AuthBusy(true);
+    try {
+      await post('/downloads/ao3/auth/window/start', { mode: mode });
+      pollAO3Auth();
+    } catch (e) {
+      setFlash(ao3AuthMsg, e.message, 'dl-error');
+      setAO3AuthBusy(false);
+    }
   }
+  if ($('ao3-auth-window')) $('ao3-auth-window').addEventListener('click', function () { startAO3Auth('guest'); });
+  if ($('ao3-auth-login')) $('ao3-auth-login').addEventListener('click', function () { startAO3Auth('login'); });
   if ($('ao3-auth-clear')) {
     $('ao3-auth-clear').addEventListener('click', async function () {
       try { await post('/downloads/ao3/auth/clear', {}); window.location.reload(); }

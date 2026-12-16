@@ -25,7 +25,7 @@ func (s *Server) downloadsAO3AuthStart(w http.ResponseWriter, r *http.Request) {
 		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "AO3 browser session is unavailable"})
 		return
 	}
-	if err := s.ao3Auth.StartWindowLogin(); err != nil {
+	if err := s.ao3Auth.StartWindowLogin(strings.EqualFold(r.FormValue("mode"), "login")); err != nil {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}

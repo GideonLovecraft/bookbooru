@@ -129,9 +129,10 @@
         </div>
         <div class="dl-row" style="margin:.6rem 0">
           <button type="button" id="ao3-auth-window" class="btn-primary">Connect AO3 browser</button>
+          <button type="button" id="ao3-auth-login" class="btn-secondary">Sign in (optional)</button>
           <button type="button" id="ao3-auth-clear" class="btn-secondary"{{if not .AO3Connected}} hidden{{end}}>Forget session</button>
         </div>
-        <p class="dl-hint">Opens a small Chrome/Edge window on AO3 with a persistent profile. Pass Cloudflare and sign in for restricted works; the app captures that browser’s cookies and closes the window. For a guest/Cloudflare session, close the window once the AO3 page loads.</p>
+        <p class="dl-hint">Connect opens AO3 in a small Chrome/Edge window — no AO3 account needed. It captures the guest/Cloudflare session once the page loads and closes itself. Use Sign in only if you need restricted works.</p>
         <div id="ao3-auth-window-msg" class="dl-hint"></div>
       </section>
 
