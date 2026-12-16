@@ -101,7 +101,7 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.blockedUntil.IsZero() && time.Now().Before(c.blockedUntil) {
-		return nil, &RateLimitError{RetryAfter: time.Until(c.blockedUntil)}
+		return nil, &RateLimitError{RetryAfter: time.Until(c.blockedUntil), Cached: true}
 	}
 	if c.Delay > 0 && !c.lastRequest.IsZero() {
 		if wait := c.Delay - time.Since(c.lastRequest); wait > 0 {

@@ -56,6 +56,9 @@ type WorkPage struct {
 // search click cannot hammer the site.
 type RateLimitError struct {
 	RetryAfter time.Duration
+	// Cached means no request was attempted; the cooldown from an earlier
+	// 429 is still active.
+	Cached bool
 }
 
 func (e *RateLimitError) Error() string {

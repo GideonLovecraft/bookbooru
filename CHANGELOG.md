@@ -20,6 +20,7 @@
 - Removed the scroll-mode transition cooldown that could stall fast chapter-to-chapter scrolling; chapter turns now wait for the actual section load instead.
 - Selecting a chapter in the chapters list now closes the list and focuses the reader, so wheel scrolling continues into subsequent chapters without an extra click.
 - AO3 work fetching now recognizes the adult-content warning even when its Continue control is localized or not a plain link, and retries the work page with `view_adult=true` instead of treating the warning page as a work with no formats.
+- Cancel acknowledges immediately, an AO3 work already downloading is no longer queued again, and the rate-limit status distinguishes a fresh HTTP 429 from a cooldown that is still active.
 
 ## [v1.1.0] - 2026-12-15
 

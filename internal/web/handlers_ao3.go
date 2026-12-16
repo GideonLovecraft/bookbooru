@@ -239,10 +239,13 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 	for _, req := range reqs {
 		dup := false
 		for _, q := range s.ranobeQueue {
-			if q.Source == "ao3" && q.AO3ID == req.AO3ID && (format == "auto" || strings.EqualFold(q.Format, format)) {
+			if ao3QueueMatches(q, req.AO3ID, format) {
 				dup = true
 				break
 			}
+		}
+		if !dup && s.ranobeCurrent != nil && ao3QueueMatches(*s.ranobeCurrent, req.AO3ID, format) {
+			dup = true
 		}
 		if dup || ao3ShouldSkip(s.findAO3Existing(req.AO3ID, format), req.AO3Chapters) {
 			skipped++
@@ -259,6 +262,11 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 	}
 	s.ranobeQueueMu.Unlock()
 	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued, "skipped": skipped})
+}
+
+func ao3QueueMatches(req downloadRequest, id int64, format string) bool {
+	return req.Source == "ao3" && req.AO3ID == id &&
+		(format == "auto" || strings.EqualFold(req.Format, format))
 }
 
 func ao3LanguageCode(name string) string {
@@ -498,7 +506,11 @@ func (s *Server) ao3Retry(ctx context.Context, fn func() error) error {
 			if st := s.jobs.Get(); st != nil {
 				processed, total = st.Processed, st.Total
 			}
-			s.jobs.Update(processed, total, fmt.Sprintf("AO3 rate-limited; waiting %ds…", int(left.Seconds())+1))
+			msg := "AO3 returned HTTP 429; waiting %ds…"
+			if limited.Cached {
+				msg = "AO3 rate limit still active; waiting %ds…"
+			}
+			s.jobs.Update(processed, total, fmt.Sprintf(msg, int(left.Seconds())+1))
 			step := time.Second
 			if left < step {
 				step = left

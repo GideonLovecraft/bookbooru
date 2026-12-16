@@ -125,6 +125,7 @@ type Server struct {
 	ao3Auth       *ao3.Auth
 	ranobeQueueMu sync.Mutex
 	ranobeQueue   []downloadRequest
+	ranobeCurrent *downloadRequest
 	ranobeLast    *downloadLastResult
 }
 

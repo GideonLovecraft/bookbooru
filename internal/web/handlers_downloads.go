@@ -472,8 +472,17 @@ func (s *Server) launchDownloadLocked(req downloadRequest) error {
 	if err := s.jobs.Start(models.JobTypeDownload, req.Gallery); err != nil {
 		return err
 	}
+	current := req
+	s.ranobeCurrent = &current
 	ctx := s.jobs.Context()
 	go func() {
+		defer func() {
+			s.ranobeQueueMu.Lock()
+			if s.ranobeCurrent == &current {
+				s.ranobeCurrent = nil
+			}
+			s.ranobeQueueMu.Unlock()
+		}()
 		defer func() {
 			if v := recover(); v != nil {
 				logx.Errorf("Download panic: %v", v)

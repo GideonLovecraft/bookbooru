@@ -661,7 +661,13 @@
     }
   });
   $('dl-cancel').addEventListener('click', async function () {
-    try { await post('/downloads/cancel', {}); startPolling(); } catch (e) {}
+    var btn = $('dl-cancel');
+    var msg = $('dl-job-msg');
+    if (btn) btn.disabled = true;
+    if (msg) msg.textContent = 'Cancelling…';
+    try { await post('/downloads/cancel', {}); }
+    catch (e) { if (btn) btn.disabled = false; }
+    startPolling();
   });
   $('dl-queue-clear').addEventListener('click', async function () {
     try { await post('/downloads/queue/clear', {}); poll(); } catch (e) {}

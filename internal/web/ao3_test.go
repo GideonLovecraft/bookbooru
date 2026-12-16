@@ -98,3 +98,28 @@ func TestAO3ChapterUpdateCheck(t *testing.T) {
 		t.Fatal("unknown existing chapters should be checked")
 	}
 }
+
+func TestAO3QueueMatches(t *testing.T) {
+	current := downloadRequest{Source: "ao3", AO3ID: 123, Format: "html"}
+	cases := []struct {
+		name   string
+		req    downloadRequest
+		id     int64
+		format string
+		want   bool
+	}{
+		{"same work and format", current, 123, "html", true},
+		{"auto request matches", current, 123, "auto", true},
+		{"different format", current, 123, "epub", false},
+		{"different work", current, 124, "html", false},
+		{"different source", downloadRequest{Source: "ranobelib", AO3ID: 123, Format: "html"}, 123, "html", false},
+		{"running auto matches explicit format", downloadRequest{Source: "ao3", AO3ID: 123, Format: "auto"}, 123, "html", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ao3QueueMatches(tc.req, tc.id, tc.format); got != tc.want {
+				t.Fatalf("ao3QueueMatches = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
