@@ -513,7 +513,7 @@
         return;
       }
       start.disabled = false;
-      if (cancel) cancel.hidden = true;
+      if (cancel) cancel.hidden = !st.resumable;
       start.textContent = st.resumable ? 'Resume AO3 tag sync' : 'Fetch AO3 aliases + parents';
       if (st.resumable) {
         status.textContent = 'Paused; no AO3 requests are being made.';
@@ -541,6 +541,7 @@
       }
     });
     $('ao3-tags-cancel').addEventListener('click', async function () {
+      setFlash($('ao3-tags-msg'), 'Cancelling AO3 tag sync…', 'dl-hint');
       try { await post('/downloads/ao3/tags/cancel', {}); pollAO3Tags(); }
       catch (e) { setFlash($('ao3-tags-msg'), e.message, 'dl-error'); }
     });

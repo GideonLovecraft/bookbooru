@@ -233,10 +233,14 @@ func (s *Server) downloadsAO3TagsStatus(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) downloadsAO3TagsCancel(w http.ResponseWriter, r *http.Request) {
 	st := s.jobs.Get()
-	if st != nil && st.JobType == models.JobTypeAO3Tags && st.Running {
-		state := s.loadAO3TagState()
+	state := s.loadAO3TagState()
+	if state.InProgress {
 		state.InProgress = false
-		_ = s.saveAO3TagState(state)
+		if err := s.saveAO3TagState(state); err != nil {
+			logx.Warnf("AO3 tag sync: save cancelled state: %v", err)
+		}
+	}
+	if st != nil && st.JobType == models.JobTypeAO3Tags && st.Running {
 		s.jobs.Cancel()
 	}
 	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true})

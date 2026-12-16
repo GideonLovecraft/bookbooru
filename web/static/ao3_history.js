@@ -117,7 +117,7 @@
     var running = st.running || st.resumable;
     if (syncAll) syncAll.disabled = running;
     if (clearAll) clearAll.disabled = running;
-    if (cancel) cancel.hidden = !st.running;
+    if (cancel) cancel.hidden = !running;
     renderWait(st);
     if (running) {
       jobSeen = true;
