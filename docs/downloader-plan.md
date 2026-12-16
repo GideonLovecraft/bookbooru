@@ -161,6 +161,8 @@ AO3 notes (for the second adapter):
   works already downloaded here, then follows their parent and metatag chain and
   creates parent implications and synonym aliases. It runs as a background job, one
   tag page at a time, with the same rate-limit waits; it is not a full-fandom crawl.
+  Fetched tag pages are cached under the data directory; a rerun reuses them, and
+  an interrupted sync resumes after restart.
 
 ## Output contract
 

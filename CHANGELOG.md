@@ -11,7 +11,9 @@
 - **AO3 browser-session connection:** Connect AO3 browser opens a small Chrome/Edge window and saves the guest/Cloudflare browser cookies and user agent outside the repo for search/download requests. Sign in is optional for restricted works. Clear session removes them.
 - AO3 Connect now captures a guest/Cloudflare browser session automatically while the window is open, so no account or manual close is required for public works; Sign in is optional for restricted works.
 - **AO3 tag hierarchy sync (bounded):** a background job reads AO3 tag pages for tags already on downloaded AO3 works, follows their parent/metatag chain, then adds parent implications and synonym aliases. It runs sequentially with AO3 rate-limit waits and can be cancelled; it does not crawl whole fandoms.
+- AO3 tag sync now caches each fetched tag page outside the repo and persists an in-progress state. A rerun makes no AO3 requests for cached tags, and an interrupted sync resumes automatically after restart and fetches only missing tags.
 - AO3 accepts a direct work link as well as a search URL; Download all pages follows pagination and queues every result. Duplicate AO3 works are skipped unless the source now has more chapters, in which case the existing file is updated in place with the same Work/Edition IDs. Queued downloads execute one at a time.
+- **HTML and FB2 now run in the EPUB reader UI:** the existing Foliate reader and its full display settings (theme, typography, columns, pagination, search, bookmarks, highlights, TTS controls) are used for HTML and FB2 as well as EPUB. HTML is adapted in memory — the stored file is not converted — and large chapter containers are split into lazy-loaded sections for faster first render. PDF keeps its fixed-page reader.
 
 ## [v1.1.0] - 2026-12-15
 

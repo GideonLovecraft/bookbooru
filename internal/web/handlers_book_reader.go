@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -12,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"bookbooru/internal/book"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/models"
 )
@@ -137,21 +135,10 @@ func (s *Server) bookReaderHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	rawAnnotations, _ := json.Marshal(annotations)
 
-	var content string
-	switch img.FileType {
-	case models.FileTypeHTML:
-		if f, openErr := os.Open(img.CanonicalPath); openErr == nil {
-			raw, _ := io.ReadAll(io.LimitReader(f, 4<<20))
-			_ = f.Close()
-			content = book.SanitizeHTML(string(raw))
-		}
-	}
-
 	data := bookReaderData{
 		baseData:            s.base(r, "gallery", bm.Title+" - Reader - "+s.booruName()),
 		Image:               *img,
 		Book:                *bm,
-		Content:             template.HTML(content),
 		ProgressLocator:     locator,
 		ProgressLocatorType: locatorType,
 		ProgressPercent:     percent,

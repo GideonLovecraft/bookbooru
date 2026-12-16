@@ -1,7 +1,154 @@
 /* EPUB reader built on the foliate-view engine (same engine BookLore uses).
    Glue only: server persistence and Bookbooru's existing toolbar IDs. */
 const cfg = window.BOOKBOORU_READER;
-if (!cfg || cfg.type !== "epub") throw new Error("not an EPUB reader");
+if (!cfg || !["epub", "html", "fb2"].includes(cfg.type)) throw new Error("not a supported book reader");
+
+// HTML books are handed to the same Foliate view as an in-memory book. When
+// the HTML has chapter containers, split it into lazy-loaded sections so the
+// first screen does not have to paginate the entire file.
+function makeHTMLBook(text, bookCfg) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(text, "text/html");
+  doc.querySelectorAll("script, iframe, object, embed, link").forEach(el => el.remove());
+  doc.querySelectorAll("meta[http-equiv]").forEach(el => {
+    if ((el.getAttribute("http-equiv") || "").toLowerCase() === "refresh") el.remove();
+  });
+  doc.querySelectorAll("*").forEach(el => {
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase();
+      const javascript = (name === "href" || name === "src" || name === "xlink:href")
+        && /^\s*javascript:/i.test(attr.value);
+      if (name.startsWith("on") || javascript) el.removeAttribute(attr.name);
+    }
+  });
+  let headingID = 0;
+  doc.querySelectorAll("h1, h2, h3").forEach(heading => {
+    if (!heading.id) heading.id = "bb-heading-" + headingID++;
+  });
+  const headHTML = doc.head ? doc.head.innerHTML : "";
+  const sections = [];
+  const toc = [];
+  const sectionByID = new Map();
+  const anchorSection = new Map();
+  const meaningful = node => node.nodeType === 1 || (node.nodeType === 3 && node.textContent.trim());
+
+  function appendSection(nodes, wrapper) {
+    const index = sections.length;
+    const id = "content-" + index + ".html";
+    const holder = wrapper ? wrapper.cloneNode(false) : doc.createElement("div");
+    for (const node of nodes) holder.appendChild(node.cloneNode(true));
+    const content = holder.outerHTML;
+    const html = "<!DOCTYPE html><html><head>" + headHTML + "</head><body>" + content + "</body></html>";
+    let blobURL = "";
+    const section = {
+      id,
+      linear: "yes",
+      size: Math.max(1, holder.textContent.length),
+      createDocument: async () => parser.parseFromString(html, "text/html"),
+      load: async () => {
+        if (!blobURL) blobURL = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        return blobURL;
+      },
+      unload: () => {
+        if (blobURL) URL.revokeObjectURL(blobURL);
+        blobURL = "";
+      }
+    };
+    sections.push(section);
+    sectionByID.set(id, index);
+    holder.querySelectorAll("[id]").forEach(el => {
+      if (el.id) anchorSection.set(el.id, index);
+    });
+    holder.querySelectorAll("[name]").forEach(el => {
+      const name = el.getAttribute("name");
+      if (name) anchorSection.set(name, index);
+    });
+    holder.querySelectorAll("h1, h2, h3").forEach(heading => {
+      const label = (heading.textContent || "").trim();
+      if (label) toc.push({ label, href: id + "#" + encodeURIComponent(heading.id) });
+    });
+  }
+
+  const chapters = doc.getElementById("chapters");
+  if (chapters && chapters.parentElement === doc.body) {
+    const before = [], after = [];
+    let seen = false;
+    for (const node of doc.body.childNodes) {
+      if (node === chapters) { seen = true; continue; }
+      if (!seen) { if (meaningful(node)) before.push(node); }
+      else if (meaningful(node)) after.push(node);
+    }
+    const chapterNodes = Array.from(chapters.childNodes).filter(meaningful);
+    const startsChapter = node => node.nodeType === 1 && (
+      node.matches(".meta.group") ||
+      node.matches("h1, h2, h3") ||
+      !!node.querySelector(":scope > h1, :scope > h2, :scope > h3")
+    );
+    const groups = [];
+    let current = [];
+    for (const node of chapterNodes) {
+      if (startsChapter(node) && current.length) {
+        groups.push(current);
+        current = [];
+      }
+      current.push(node);
+    }
+    if (current.length) groups.push(current);
+    if (before.length) appendSection(before);
+    if (groups.length > 1) {
+      sections.length = 0;
+      toc.length = 0;
+      sectionByID.clear();
+      anchorSection.clear();
+      if (before.length) appendSection(before);
+      for (const group of groups) appendSection(group, chapters);
+      if (after.length) appendSection(after);
+    } else if (chapterNodes.length) {
+      appendSection(chapterNodes, chapters);
+      if (after.length) appendSection(after);
+    }
+  }
+  if (sections.length === 0) {
+    appendSection(Array.from(doc.body.childNodes).filter(meaningful));
+  }
+
+  return {
+    sections,
+    toc,
+    metadata: { language: bookCfg.language || "en" },
+    dir: doc.documentElement.getAttribute("dir") || "ltr",
+    rendition: { layout: "reflowable" },
+    splitTOCHref: href => href ? href.split("#") : [],
+    getTOCFragment: (document, id) => {
+      if (!id) return null;
+      let raw = id;
+      try { raw = decodeURIComponent(id); } catch (e) {}
+      return document.getElementById(raw) || document.querySelector(`[name="${CSS.escape(raw)}"]`);
+    },
+    resolveHref: href => {
+      const parts = String(href || "").split("#");
+      let path = parts[0] || "";
+      let fragment = parts[1] || "";
+      try { path = decodeURIComponent(path); } catch (e) {}
+      try { fragment = decodeURIComponent(fragment); } catch (e) {}
+      let index = 0;
+      if (path) {
+        if (!sectionByID.has(path)) return null;
+        index = sectionByID.get(path);
+      } else if (fragment && anchorSection.has(fragment)) {
+        index = anchorSection.get(fragment);
+      }
+      return {
+        index,
+        anchor: fragment
+          ? document => document.getElementById(fragment)
+            || document.querySelector(`[name="${CSS.escape(fragment)}"]`)
+          : () => 0
+      };
+    },
+    isExternal: uri => /^(https?:|mailto:|tel:)/i.test(String(uri || ""))
+  };
+}
 
 const viewer = document.getElementById("viewer");
 const pageLabel = document.getElementById("epub-page-label");
@@ -675,22 +822,28 @@ view.addEventListener("relocate", (e) => {
 view.addEventListener("draw-annotation", (e) => drawHighlight(e.detail));
 view.addEventListener("error", (e) => {
   console.error("foliate error", e.detail);
-  if (viewer) viewer.textContent = "This EPUB could not be opened.";
+  if (viewer) viewer.textContent = "This book could not be opened.";
 });
 
 try {
   const response = await fetch(cfg.file);
-  if (!response.ok) throw new Error("EPUB " + response.status);
+  if (!response.ok) throw new Error("book " + response.status);
   const blob = await response.blob();
-  const file = new File([blob], "book.epub", { type: "application/epub+zip" });
-  await view.open(file);
+  if (cfg.type === "html") {
+    await view.open(makeHTMLBook(await blob.text(), cfg));
+  } else {
+    const name = cfg.type === "fb2" ? "book.fb2" : "book.epub";
+    const type = cfg.type === "fb2" ? "application/x-fictionbook+xml" : "application/epub+zip";
+    await view.open(new File([blob], name, { type }));
+  }
+  const cfi = (cfg.locator || "").startsWith("epubcfi(") ? cfg.locator : "";
   try {
-    await view.init({ lastLocation: cfg.locator || undefined });
+    await view.init({ lastLocation: cfi || undefined });
   } catch (e) {
     // A stale CFI from an older reader must not leave a blank page.
     await view.init({});
   }
-  if (!(cfg.locator || "").startsWith("epubcfi(") && cfg.percent > 0) {
+  if (!cfi && cfg.percent > 0) {
     await view.goToFraction(cfg.percent);
   }
   applyStyles();
@@ -702,8 +855,8 @@ try {
   loadBookmarks();
   loadAnnotations();
 } catch (err) {
-  console.error("EPUB open failed", err);
-  viewer.textContent = "This EPUB could not be opened.";
+  console.error("book open failed", err);
+  viewer.textContent = "This book could not be opened.";
 }
 
 if (prevBtn) prevBtn.addEventListener("click", () => view.prev());
