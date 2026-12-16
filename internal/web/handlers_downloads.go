@@ -25,14 +25,16 @@ import (
 
 type downloadsPageData struct {
 	baseData
-	Source       string
-	LoggedIn     bool
-	User         string
-	AO3Connected bool
-	AO3User      string
-	APIBase      string
-	LoginURL     string
-	QueueOnly    bool
+	Source              string
+	LoggedIn            bool
+	User                string
+	AO3Connected        bool
+	AO3User             string
+	APIBase             string
+	LoginURL            string
+	QueueOnly           bool
+	AO3CurrentTags      []ao3TagCount
+	AO3CurrentWorkCount int
 }
 
 func (s *Server) downloadsIndex(w http.ResponseWriter, r *http.Request) {
@@ -65,11 +67,18 @@ func (s *Server) downloadsAO3Page(w http.ResponseWriter, r *http.Request) {
 	if s.ao3Auth != nil {
 		connected, user = s.ao3Auth.Status()
 	}
+	var currentTags []ao3TagCount
+	currentWorks := 0
+	if cx := s.active(); cx != nil {
+		currentTags, currentWorks = ao3CurrentBookTags(cx.GalleryPath)
+	}
 	s.renderTemplate(w, "downloads.html", downloadsPageData{
-		baseData:     s.base(r, "downloads", "Download AO3 - "+s.booruName()),
-		Source:       "ao3",
-		AO3Connected: connected,
-		AO3User:      user,
+		baseData:            s.base(r, "downloads", "Download AO3 - "+s.booruName()),
+		Source:              "ao3",
+		AO3Connected:        connected,
+		AO3User:             user,
+		AO3CurrentTags:      currentTags,
+		AO3CurrentWorkCount: currentWorks,
 	})
 }
 
@@ -368,6 +377,7 @@ type downloadJobStatus struct {
 	QueueCount int                 `json:"queue_count"`
 	Current    *downloadQueueItem  `json:"current,omitempty"`
 	Last       *downloadLastResult `json:"last,omitempty"`
+	Failures   []downloadFailure   `json:"failures,omitempty"`
 }
 
 type downloadQueueItem struct {
@@ -415,6 +425,12 @@ func (s *Server) recordRanobeResult(status, summary, errMsg string, req download
 		Total: total, Processed: processed, FinishedAt: time.Now().UnixMilli(),
 	}
 	s.ranobeQueueMu.Unlock()
+	switch status {
+	case "failed":
+		s.recordDownloadFailure(req, errMsg)
+	case "completed":
+		s.clearDownloadFailure(req)
+	}
 }
 
 func (s *Server) ranobeQueueItems() []downloadQueueItem {
@@ -461,6 +477,7 @@ func (s *Server) downloadsStatus(w http.ResponseWriter, r *http.Request) {
 	out.QueueCount = len(out.Queue)
 	out.Current = s.currentDownloadItem()
 	out.Last = s.ranobeLastResult()
+	out.Failures = s.downloadFailureList()
 	if until, kind, reason := ranobelib.DefaultLimiters().WaitInfo(); !until.IsZero() {
 		out.WaitUntil, out.WaitKind, out.WaitReason = until.UnixMilli(), kind, reason
 	}

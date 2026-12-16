@@ -119,16 +119,19 @@ type Server struct {
 
 	win pairWindow
 
-	downloads         downloadList
-	ranobeAuth        *ranobelib.Auth
-	ao3               *ao3.Client
-	ao3Auth           *ao3.Auth
-	ranobeQueueMu     sync.Mutex
-	ranobeQueue       []downloadRequest
-	ranobeCurrent     *downloadRequest
-	queueSeq          int64
-	ranobeLast        *downloadLastResult
-	downloadHistoryMu sync.Mutex
+	downloads              downloadList
+	ranobeAuth             *ranobelib.Auth
+	ao3                    *ao3.Client
+	ao3Auth                *ao3.Auth
+	ranobeQueueMu          sync.Mutex
+	ranobeQueue            []downloadRequest
+	ranobeCurrent          *downloadRequest
+	queueSeq               int64
+	ranobeLast             *downloadLastResult
+	downloadFailuresMu     sync.Mutex
+	downloadFailures       []downloadFailure
+	downloadFailuresLoaded bool
+	downloadHistoryMu      sync.Mutex
 }
 
 // Desktop.LogDir is not derived from the config: the command opens the
@@ -241,7 +244,6 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 	s.ensureImportDir()
 	s.peers.StartManaged(s.effectivePlugins())
 	s.openWindowOnNewInstall()
-	s.resumeAO3TagSyncOnStart()
 
 	return s, nil
 }
@@ -461,6 +463,10 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/cancel", s.downloadsCancel)
 	rt.write("POST /downloads/queue/clear", s.downloadsQueueClear)
 	rt.write("POST /downloads/queue/remove", s.downloadsQueueRemove)
+	rt.write("POST /downloads/failures/retry", s.downloadsFailureRetry)
+	rt.write("POST /downloads/failures/retry-all", s.downloadsFailureRetryAll)
+	rt.write("POST /downloads/failures/remove", s.downloadsFailureRemove)
+	rt.write("POST /downloads/failures/clear", s.downloadsFailureClear)
 	rt.write("POST /downloads/auth/start", s.downloadsAuthStart)
 	rt.write("POST /downloads/auth/complete", s.downloadsAuthComplete)
 	rt.write("POST /downloads/auth/logout", s.downloadsAuthLogout)

@@ -155,47 +155,6 @@ func (s *Server) recordAO3TagFailure(cx *library.Gallery, workID int64, message 
 	}
 }
 
-// resumeAO3TagSyncOnStart continues an interrupted sync after a restart. It
-// waits for the AO3 session and the single job lane, but never re-fetches a
-// tag page already present in the saved cache.
-func (s *Server) resumeAO3TagSyncOnStart() {
-	st := s.loadAO3TagState()
-	if !st.InProgress {
-		return
-	}
-	go func() {
-		ticker := time.NewTicker(10 * time.Second)
-		defer ticker.Stop()
-		select {
-		case <-time.After(5 * time.Second):
-		case <-s.done:
-			return
-		}
-		for {
-			st := s.loadAO3TagState()
-			if !st.InProgress {
-				return
-			}
-			if s.ao3Auth != nil {
-				if connected, _ := s.ao3Auth.Status(); connected {
-					cx := s.get(st.Gallery)
-					if st.Gallery == "" {
-						cx = s.active()
-					}
-					if cx != nil && cx.TagSvc != nil && s.beginAO3TagSync(cx, st.WorkID) == nil {
-						return
-					}
-				}
-			}
-			select {
-			case <-ticker.C:
-			case <-s.done:
-				return
-			}
-		}
-	}()
-}
-
 func (s *Server) downloadsAO3TagsStart(w http.ResponseWriter, r *http.Request) {
 	s.startAO3TagSync(w, r, 0)
 }

@@ -404,9 +404,12 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 			}
 		}
 		if format == "" {
-			return errors.New("AO3 offers no download format for this work")
+			return ao3NoDownloadMenuError(wp)
 		}
 	} else if _, ok := wp.Links[format]; !ok {
+		if len(wp.Links) == 0 {
+			return ao3NoDownloadMenuError(wp)
+		}
 		var available []string
 		for _, f := range []string{"epub", "html", "pdf", "mobi", "azw3"} {
 			if _, ok := wp.Links[f]; ok {
@@ -514,6 +517,14 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 	s.jobs.Complete(summary)
 	logx.Infof("AO3 downloaded work %d (%s): %s", wp.ID, format, filepath.Base(path))
 	return nil
+}
+
+func ao3NoDownloadMenuError(wp *ao3.WorkPage) error {
+	label := strings.TrimSpace(wp.Title)
+	if label == "" {
+		label = fmt.Sprintf("work %d", wp.ID)
+	}
+	return fmt.Errorf("AO3 work %d (%s) has no Download menu; it may be hidden, in an unrevealed collection, or have downloads disabled", wp.ID, label)
 }
 
 // ao3Retry waits through AO3's rate-limit window for a queued download; the

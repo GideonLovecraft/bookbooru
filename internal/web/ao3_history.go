@@ -31,6 +31,47 @@ type ao3DownloadedWork struct {
 	WorkUID      string
 }
 
+type ao3TagCount struct {
+	Name  string
+	Count int
+}
+
+// ao3CurrentBookTags is the exact tag set already on downloaded AO3 works. It
+// is a no-request preview for the Download page; AO3 tag pages are only read
+// when the user explicitly starts a sync.
+func ao3CurrentBookTags(galleryPath string) ([]ao3TagCount, int) {
+	works, err := ao3DownloadedWorks(galleryPath)
+	if err != nil {
+		return nil, 0
+	}
+	byKey := map[string]*ao3TagCount{}
+	for _, work := range works {
+		for _, name := range work.Tags {
+			key := ao3TagKey(name)
+			if key == "" {
+				continue
+			}
+			tag := byKey[key]
+			if tag == nil {
+				tag = &ao3TagCount{Name: name}
+				byKey[key] = tag
+			}
+			tag.Count++
+		}
+	}
+	tags := make([]ao3TagCount, 0, len(byKey))
+	for _, tag := range byKey {
+		tags = append(tags, *tag)
+	}
+	sort.Slice(tags, func(i, j int) bool {
+		if tags[i].Count != tags[j].Count {
+			return tags[i].Count > tags[j].Count
+		}
+		return strings.ToLower(tags[i].Name) < strings.ToLower(tags[j].Name)
+	})
+	return tags, len(works)
+}
+
 // ao3WorkTagHistory is the last tag-page pass for one downloaded work.
 type ao3WorkTagHistory struct {
 	WorkID         int64     `json:"work_id"`
