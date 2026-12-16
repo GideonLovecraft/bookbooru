@@ -366,10 +366,12 @@ type downloadJobStatus struct {
 	WaitReason string              `json:"wait_reason,omitempty"`
 	Queue      []downloadQueueItem `json:"queue,omitempty"`
 	QueueCount int                 `json:"queue_count"`
+	Current    *downloadQueueItem  `json:"current,omitempty"`
 	Last       *downloadLastResult `json:"last,omitempty"`
 }
 
 type downloadQueueItem struct {
+	ID       int64  `json:"id"`
 	Source   string `json:"source,omitempty"`
 	Format   string `json:"format,omitempty"`
 	Slug     string `json:"slug"`
@@ -380,6 +382,9 @@ type downloadQueueItem struct {
 type downloadLastResult struct {
 	Status     string `json:"status"`
 	Title      string `json:"title,omitempty"`
+	Source     string `json:"source,omitempty"`
+	Format     string `json:"format,omitempty"`
+	Slug       string `json:"slug,omitempty"`
 	Summary    string `json:"summary,omitempty"`
 	Error      string `json:"error,omitempty"`
 	Total      int    `json:"total"`
@@ -404,7 +409,8 @@ func (s *Server) recordRanobeResult(status, summary, errMsg string, req download
 	}
 	s.ranobeQueueMu.Lock()
 	s.ranobeLast = &downloadLastResult{
-		Status: status, Title: title, Summary: summary, Error: errMsg,
+		Status: status, Title: title, Source: req.Source, Format: req.Format, Slug: downloadSlug(req),
+		Summary: summary, Error: errMsg,
 		Total: total, Processed: processed, FinishedAt: time.Now().UnixMilli(),
 	}
 	s.ranobeQueueMu.Unlock()
@@ -415,21 +421,44 @@ func (s *Server) ranobeQueueItems() []downloadQueueItem {
 	defer s.ranobeQueueMu.Unlock()
 	out := make([]downloadQueueItem, 0, len(s.ranobeQueue))
 	for _, req := range s.ranobeQueue {
-		slug := req.Slug
-		if req.Source == "ao3" {
-			slug = strconv.FormatInt(req.AO3ID, 10)
-		}
-		out = append(out, downloadQueueItem{
-			Source: req.Source, Format: req.Format, Slug: slug, Title: req.Title, Chapters: len(req.Chapters),
-		})
+		out = append(out, downloadQueueItemFor(req))
 	}
 	return out
+}
+
+func downloadSlug(req downloadRequest) string {
+	if req.Source == "ao3" {
+		return strconv.FormatInt(req.AO3ID, 10)
+	}
+	return req.Slug
+}
+
+func downloadQueueItemFor(req downloadRequest) downloadQueueItem {
+	chapters := len(req.Chapters)
+	if req.Source == "ao3" {
+		chapters = ao3ChapterCount(req.AO3Chapters)
+	}
+	return downloadQueueItem{
+		ID: req.ID, Source: req.Source, Format: req.Format, Slug: downloadSlug(req),
+		Title: req.Title, Chapters: chapters,
+	}
+}
+
+func (s *Server) currentDownloadItem() *downloadQueueItem {
+	s.ranobeQueueMu.Lock()
+	defer s.ranobeQueueMu.Unlock()
+	if s.ranobeCurrent == nil {
+		return nil
+	}
+	item := downloadQueueItemFor(*s.ranobeCurrent)
+	return &item
 }
 
 func (s *Server) downloadsStatus(w http.ResponseWriter, r *http.Request) {
 	st := s.jobs.Get()
 	out := downloadJobStatus{Queue: s.ranobeQueueItems()}
 	out.QueueCount = len(out.Queue)
+	out.Current = s.currentDownloadItem()
 	out.Last = s.ranobeLastResult()
 	if until, kind, reason := ranobelib.DefaultLimiters().WaitInfo(); !until.IsZero() {
 		out.WaitUntil, out.WaitKind, out.WaitReason = until.UnixMilli(), kind, reason
@@ -459,7 +488,31 @@ func (s *Server) downloadsQueueClear(w http.ResponseWriter, r *http.Request) {
 	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *Server) downloadsQueueRemove(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad form data"})
+		return
+	}
+	id, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("id")), 10, 64)
+	if err != nil || id <= 0 {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid queue item"})
+		return
+	}
+	removed := false
+	s.ranobeQueueMu.Lock()
+	for i := range s.ranobeQueue {
+		if s.ranobeQueue[i].ID == id {
+			s.ranobeQueue = append(s.ranobeQueue[:i], s.ranobeQueue[i+1:]...)
+			removed = true
+			break
+		}
+	}
+	s.ranobeQueueMu.Unlock()
+	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true, "removed": removed})
+}
+
 type downloadRequest struct {
+	ID          int64
 	Source      string
 	Slug        string
 	Lang        string
@@ -574,6 +627,8 @@ func (s *Server) downloadsStart(w http.ResponseWriter, r *http.Request) {
 		Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	}
 	s.ranobeQueueMu.Lock()
+	s.queueSeq++
+	req.ID = s.queueSeq
 	if st := s.jobs.Get(); st != nil && st.Running {
 		if st.JobType == models.JobTypeDownload {
 			s.ranobeQueue = append(s.ranobeQueue, req)

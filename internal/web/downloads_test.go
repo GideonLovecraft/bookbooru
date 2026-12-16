@@ -1,10 +1,27 @@
 package web
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"bookbooru/internal/ranobelib"
 )
+
+func TestDownloadQueueRemove(t *testing.T) {
+	s := &Server{ranobeQueue: []downloadRequest{
+		{ID: 1, Title: "one"},
+		{ID: 2, Title: "two"},
+	}}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/downloads/queue/remove", strings.NewReader("id=1"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	s.downloadsQueueRemove(rec, req)
+	if rec.Code != http.StatusOK || len(s.ranobeQueue) != 1 || s.ranobeQueue[0].ID != 2 {
+		t.Fatalf("code=%d queue=%+v body=%s", rec.Code, s.ranobeQueue, rec.Body.String())
+	}
+}
 
 func TestParseRanobeInput(t *testing.T) {
 	slug, lang, err := parseRanobeInput("https://ranobelib.me/ru/book/26690--omniscient-readers-viewpoint-novel")

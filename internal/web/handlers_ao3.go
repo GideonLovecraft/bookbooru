@@ -251,6 +251,8 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 			skipped++
 			continue
 		}
+		s.queueSeq++
+		req.ID = s.queueSeq
 		s.ranobeQueue = append(s.ranobeQueue, req)
 		queued++
 	}

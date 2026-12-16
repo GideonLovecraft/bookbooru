@@ -22,6 +22,7 @@
 - AO3 work fetching now recognizes the adult-content warning even when its Continue control is localized or not a plain link, and retries the work page with `view_adult=true` instead of treating the warning page as a work with no formats.
 - Cancel acknowledges immediately, an AO3 work already downloading is no longer queued again, and the rate-limit status distinguishes a fresh HTTP 429 from a cooldown that is still active.
 - Download job progress, last result and the queue now live on their own `/downloads/queue` page instead of under the source forms.
+- The queue page now shows the current work's title, source, format and chapter count, and queued items have stable IDs with an individual **Cancel** action (plus Clear queue).
 - Added a `/logs` page that tails the app log; server/portable runs now write the same log file under `<data_path>/logs/bookbooru.log`.
 
 ## [v1.1.0] - 2026-12-15

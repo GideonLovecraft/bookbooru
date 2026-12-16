@@ -126,6 +126,7 @@ type Server struct {
 	ranobeQueueMu sync.Mutex
 	ranobeQueue   []downloadRequest
 	ranobeCurrent *downloadRequest
+	queueSeq      int64
 	ranobeLast    *downloadLastResult
 }
 
@@ -458,6 +459,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /downloads/status", s.downloadsStatus)
 	rt.write("POST /downloads/cancel", s.downloadsCancel)
 	rt.write("POST /downloads/queue/clear", s.downloadsQueueClear)
+	rt.write("POST /downloads/queue/remove", s.downloadsQueueRemove)
 	rt.write("POST /downloads/auth/start", s.downloadsAuthStart)
 	rt.write("POST /downloads/auth/complete", s.downloadsAuthComplete)
 	rt.write("POST /downloads/auth/logout", s.downloadsAuthLogout)

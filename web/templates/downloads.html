@@ -44,6 +44,14 @@
 .dl-hint { opacity: .75; font-size: .86rem; }
 .dl-error { color: #ff8c8c; white-space: pre-wrap; }
 .dl-ok { color: #8ee08e; }
+.dl-job-work { display: flex; flex-direction: column; gap: .15rem; margin: .1rem 0 .65rem; }
+.dl-work-title { font-weight: 600; overflow-wrap: anywhere; }
+.dl-work-meta { font-size: .8rem; opacity: .78; }
+.dl-queue-list { display: flex; flex-direction: column; }
+.dl-queue-row { display: flex; gap: .8rem; align-items: flex-start; justify-content: space-between; padding: .55rem 0; border-top: 1px solid var(--border, #333); }
+.dl-queue-row:first-child { border-top: 0; padding-top: .2rem; }
+.dl-queue-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .12rem; }
+.dl-queue-row .btn-secondary { flex: 0 0 auto; min-height: 32px; padding: 6px 10px; font-size: 12px; }
 .ao3-results { display: flex; flex-direction: column; gap: .55rem; margin-top: .7rem; max-height: 62vh; overflow: auto; }
 .ao3-work { display: flex; gap: .6rem; align-items: flex-start; border: 1px solid var(--border, #333); border-radius: 8px; padding: .6rem .7rem; }
 .ao3-work > input { margin-top: .25rem; flex: 0 0 auto; }
@@ -186,8 +194,10 @@
       {{end}}
 
       {{if .QueueOnly}}
+      <p id="dl-empty" class="dl-hint">No active or queued downloads.</p>
       <section class="dl-card" id="dl-job" hidden>
         <h2 id="dl-job-title">Downloading</h2>
+        <div id="dl-job-work" class="dl-job-work"></div>
         <div class="dl-row">
           <span id="dl-job-msg" class="dl-hint"></span>
           <span id="dl-job-count" class="dl-hint"></span>
@@ -203,13 +213,15 @@
 
       <section class="dl-card" id="dl-last" hidden>
         <h2>Last download</h2>
+        <div id="dl-last-meta" class="dl-hint"></div>
         <div id="dl-last-status" class="dl-hint"></div>
         <div id="dl-last-detail" class="dl-hint"></div>
       </section>
 
       <section class="dl-card" id="dl-queue" hidden>
-        <h2>Queued downloads</h2>
-        <div id="dl-queue-list" class="dl-hint"></div>
+        <h2>Queued downloads <span id="dl-queue-count" class="dl-hint"></span></h2>
+        <div id="dl-queue-list" class="dl-queue-list"></div>
+        <div id="dl-queue-msg" class="dl-hint"></div>
         <button type="button" id="dl-queue-clear" class="btn-secondary">Clear queue</button>
       </section>
       {{end}}

@@ -674,10 +674,31 @@
     try { await post('/downloads/queue/clear', {}); poll(); } catch (e) {}
   });
 
+  function downloadTitle(item) {
+    var title = item && item.title ? String(item.title) : '';
+    if ((!title || /^Untitled AO3 work$/i.test(title)) && item) {
+      if (item.source === 'ao3') title = item.slug ? 'AO3 work ' + item.slug : 'AO3 work';
+      else title = item.slug || 'Untitled download';
+    }
+    return title;
+  }
+
+  function downloadMeta(item) {
+    if (!item) return '';
+    var bits = [];
+    if (item.source === 'ao3') bits.push('AO3');
+    else if (item.source === 'ranobelib') bits.push('RanobeLIB');
+    if (item.format) bits.push(String(item.format).toUpperCase());
+    if (item.chapters > 0) bits.push(item.chapters + ' chapters');
+    return bits.join(' · ');
+  }
+
   function renderQueue(items) {
     if (!jobPage) return;
     var section = $('dl-queue');
     var list = $('dl-queue-list');
+    var count = $('dl-queue-count');
+    if (count) count.textContent = items && items.length ? '(' + items.length + ')' : '';
     if (!items || !items.length) {
       section.hidden = true;
       list.textContent = '';
@@ -687,14 +708,37 @@
     list.textContent = '';
     items.forEach(function (q, i) {
       var row = document.createElement('div');
-      row.className = 'dl-row';
-      var label = document.createElement('span');
-      if (q.source === 'ao3') {
-        label.textContent = (i + 1) + '. AO3 ' + String(q.format || 'auto').toUpperCase() + ' — ' + (q.title || ('work ' + q.slug));
-      } else {
-        label.textContent = (i + 1) + '. ' + (q.title || q.slug) + ' — ' + q.chapters + ' chapters';
+      row.className = 'dl-queue-row';
+      var main = document.createElement('div');
+      main.className = 'dl-queue-main';
+      var title = document.createElement('strong');
+      title.className = 'dl-work-title';
+      title.textContent = downloadTitle(q);
+      var meta = document.createElement('span');
+      meta.className = 'dl-work-meta';
+      meta.textContent = downloadMeta(q);
+      main.appendChild(title);
+      main.appendChild(meta);
+      row.appendChild(main);
+      if (q.id) {
+        var cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn-secondary';
+        cancel.textContent = 'Cancel';
+        cancel.title = 'Remove this queued download';
+        cancel.addEventListener('click', async function () {
+          cancel.disabled = true;
+          try {
+            var r = await post('/downloads/queue/remove', { id: String(q.id) });
+            setFlash($('dl-queue-msg'), r.removed ? 'Removed from queue.' : 'Already removed.', r.removed ? 'dl-ok' : 'dl-hint');
+            poll();
+          } catch (e) {
+            cancel.disabled = false;
+            setFlash($('dl-queue-msg'), e.message, 'dl-error');
+          }
+        });
+        row.appendChild(cancel);
       }
-      row.appendChild(label);
       list.appendChild(row);
     });
   }
@@ -712,6 +756,20 @@
         else heading = 'Download';
       }
       $('dl-job-title').textContent = heading;
+      var work = $('dl-job-work');
+      if (work) {
+        work.textContent = '';
+        if (st.current) {
+          var workTitle = document.createElement('strong');
+          workTitle.className = 'dl-work-title';
+          workTitle.textContent = downloadTitle(st.current);
+          var workMeta = document.createElement('span');
+          workMeta.className = 'dl-work-meta';
+          workMeta.textContent = downloadMeta(st.current);
+          work.appendChild(workTitle);
+          work.appendChild(workMeta);
+        }
+      }
       $('dl-job-msg').textContent = st.message || '';
       $('dl-job-summary').textContent = st.summary || '';
       $('dl-job-error').textContent = st.error || '';
@@ -729,11 +787,13 @@
     }
     if (st.last) {
       $('dl-last').hidden = false;
+      if ($('dl-last-meta')) $('dl-last-meta').textContent = downloadMeta(st.last);
       var label = st.last.status || '';
       if (label === 'completed') label = 'Completed';
       else if (label === 'failed') label = 'Failed';
       else if (label === 'cancelled') label = 'Cancelled';
-      $('dl-last-status').textContent = label + (st.last.title ? ': ' + st.last.title : '');
+      var lastTitle = downloadTitle(st.last);
+      $('dl-last-status').textContent = label + (lastTitle ? ': ' + lastTitle : '');
       $('dl-last-status').className = st.last.status === 'failed' ? 'dl-error' : 'dl-ok';
       var detail = '';
       if (st.last.total > 0) detail = (st.last.processed || 0) + ' / ' + st.last.total + ' chapters — ';
@@ -743,6 +803,7 @@
       $('dl-last').hidden = true;
     }
     renderQueue(st.queue || []);
+    if ($('dl-empty')) $('dl-empty').hidden = hasJob || !!(st.queue && st.queue.length) || !!st.last;
   }
 
   async function pollOnce() {
