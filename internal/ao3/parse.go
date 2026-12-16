@@ -509,7 +509,7 @@ func ParseWorkPage(pageURL string, body []byte) (*WorkPage, error) {
 	return &WorkPage{Work: w, Links: links}, nil
 }
 
-// adultProceedURL returns the "Yes, Continue" link for AO3's adult-content
+// adultProceedURL returns the continuation URL for AO3's adult-content
 // interstitial, or empty when the page is already the work.
 func adultProceedURL(body []byte, baseURL string) string {
 	doc, err := html.Parse(strings.NewReader(string(body)))
@@ -521,18 +521,29 @@ func adultProceedURL(body []byte, baseURL string) string {
 		return ""
 	}
 	caution := findFirst(doc, func(n *html.Node) bool {
-		return isElement(n) && n.Data == "p" && hasClass(n, "caution")
+		return isElement(n) && hasClass(n, "caution")
 	})
-	if caution == nil {
+	if caution == nil &&
+		!strings.Contains(strings.ToLower(textOf(doc)), "this work could have adult content") {
 		return ""
 	}
 	for _, a := range findAll(doc, isAnchor) {
+		href := attr(a, "href")
+		if strings.Contains(strings.ToLower(href), "view_adult=true") {
+			if resolved := resolveLink(base, href); resolved != "" {
+				return resolved
+			}
+		}
 		label := strings.ToLower(strings.TrimSpace(textOf(a)))
 		if strings.Contains(label, "continue") || strings.Contains(label, "proceed") {
-			if href := resolveLink(base, attr(a, "href")); href != "" {
-				return href
+			if resolved := resolveLink(base, href); resolved != "" {
+				return resolved
 			}
 		}
 	}
-	return ""
+	fallback := *base
+	query := fallback.Query()
+	query.Set("view_adult", "true")
+	fallback.RawQuery = query.Encode()
+	return fallback.String()
 }

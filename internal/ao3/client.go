@@ -251,7 +251,7 @@ func (c *Client) FetchWork(ctx context.Context, rawURL string) (*WorkPage, error
 	if err != nil {
 		return nil, err
 	}
-	if proceed := adultProceedURL(body, u); proceed != "" {
+	if proceed := adultProceedURL(body, u); proceed != "" && proceed != u {
 		body, err = c.request(ctx, proceed)
 		if err != nil {
 			return nil, err

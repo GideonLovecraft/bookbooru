@@ -160,6 +160,39 @@ func TestParseLockedAndProceed(t *testing.T) {
 	}
 }
 
+func TestAdultProceedFallbacks(t *testing.T) {
+	const base = "https://archiveofourown.org/works/1"
+	cases := []struct {
+		name string
+		body string
+		want string
+	}{
+		{
+			name: "localized label but view_adult link",
+			body: `<p class="caution notice">This work could have adult content.</p>
+				<ul class="actions"><li><a href="/works/1?view_adult=true">Продолжить</a></li></ul>`,
+			want: base + "?view_adult=true",
+		},
+		{
+			name: "caution without an anchor",
+			body: `<div class="caution">This work could have adult content.</div>`,
+			want: base + "?view_adult=true",
+		},
+		{
+			name: "no caution text",
+			body: `<h2 class="title">Work</h2>`,
+			want: "",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := adultProceedURL([]byte(tc.body), base); got != tc.want {
+				t.Fatalf("proceed=%q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestWorkIDFromURL(t *testing.T) {
 	if WorkIDFromURL("https://archiveofourown.org/works/429134") != 429134 {
 		t.Fatal("work link id")
