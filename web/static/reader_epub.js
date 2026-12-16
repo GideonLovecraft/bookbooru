@@ -240,7 +240,14 @@ function turnSectionAtScrollBoundary(e, direction) {
   const now = Date.now();
   if (now - wheelTurnAt < 450) return;
   wheelTurnAt = now;
-  if (direction > 0) view.next(); else view.prev();
+  const turn = direction > 0 ? view.next() : view.prev();
+  if (turn && typeof turn.then === "function") turn.then(focusReaderView).catch(() => {});
+}
+
+function focusReaderView() {
+  try {
+    if (view && view.renderer && view.renderer.focusView) view.renderer.focusView();
+  } catch (err) {}
 }
 let lastTocItem = null;
 let lastLinkOrigin = null;
@@ -721,7 +728,9 @@ function renderToc() {
         rememberLinkOrigin();
         lastTocItem = item;
         updateTocActive(item);
-        view.goTo(item.href);
+        setTocOpen(false);
+        const go = view.goTo(item.href);
+        if (go && typeof go.then === "function") go.then(focusReaderView).catch(() => {});
       });
       tocEntries.push({ href: item.href || "", label: item.label || "", el: b });
       tocList.append(b);
