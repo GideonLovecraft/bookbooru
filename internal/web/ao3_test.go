@@ -1,6 +1,8 @@
 package web
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"bookbooru/internal/ao3"
@@ -25,6 +27,28 @@ func TestAO3MetadataHelpers(t *testing.T) {
 	})
 	if len(tags) != 6 || tags[0].Category != "fandom" || tags[4].Category != "character" || tags[5].Category != "general" {
 		t.Fatalf("tags = %+v", tags)
+	}
+}
+
+func TestAO3UsedTags(t *testing.T) {
+	dir := t.TempDir()
+	sidecar := `{"extra":{"ao3_id":123},"tags":[
+		{"name":"Harry Potter","category":"character"},
+		{"name":"Humor","category":"general"},
+		{"name":"author:someone","category":"author"}
+	]}`
+	if err := os.WriteFile(filepath.Join(dir, "work.json"), []byte(sidecar), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tags, err := ao3UsedTags(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tags) != 2 || tags[0] != "Harry Potter" || tags[1] != "Humor" {
+		t.Fatalf("used tags = %v", tags)
+	}
+	if got := ao3BookCategory("Archive Warning"); got != "warning" {
+		t.Fatalf("category = %q", got)
 	}
 }
 

@@ -438,6 +438,7 @@ const (
 	JobTypeImport        = "import"
 	JobTypeConvert       = "convert"
 	JobTypeDownload      = "download"
+	JobTypeAO3Tags       = "ao3-tags"
 )
 
 type JobState struct {

@@ -347,6 +347,47 @@
       catch (e) { setFlash(ao3AuthMsg, e.message, 'dl-error'); }
     });
   }
+  var ao3TagsTimer = null;
+  function pollAO3Tags() {
+    fetch('/downloads/ao3/tags/status').then(function (r) { return r.json(); }).then(function (st) {
+      var status = $('ao3-tags-status'), msg = $('ao3-tags-msg');
+      var start = $('ao3-tags-start'), cancel = $('ao3-tags-cancel');
+      if (!status || !start) return;
+      if (st.running) {
+        start.disabled = true;
+        if (cancel) cancel.hidden = false;
+        var counts = st.total > 0 ? (' (' + (st.processed || 0) + '/' + st.total + ')') : '';
+        status.textContent = (st.message || 'AO3 tag sync running…') + counts;
+        setFlash(msg, 'Sequential AO3 requests; waits through rate limits.', 'dl-hint');
+        ao3TagsTimer = setTimeout(pollAO3Tags, 1500);
+        return;
+      }
+      start.disabled = false;
+      if (cancel) cancel.hidden = true;
+      if (st.error) setFlash(msg, st.error, 'dl-error');
+      else if (st.summary) setFlash(msg, st.summary, 'dl-ok');
+      else setFlash(msg, '', 'dl-hint');
+      status.textContent = st.summary ? 'Finished.' : 'Not started.';
+    }).catch(function () { ao3TagsTimer = setTimeout(pollAO3Tags, 2000); });
+  }
+  if ($('ao3-tags-start')) {
+    $('ao3-tags-start').addEventListener('click', async function () {
+      this.disabled = true;
+      setFlash($('ao3-tags-msg'), 'Starting AO3 tag sync…', 'dl-hint');
+      try {
+        await post('/downloads/ao3/tags/start', {});
+        pollAO3Tags();
+      } catch (e) {
+        this.disabled = false;
+        setFlash($('ao3-tags-msg'), e.message, 'dl-error');
+      }
+    });
+    $('ao3-tags-cancel').addEventListener('click', async function () {
+      try { await post('/downloads/ao3/tags/cancel', {}); pollAO3Tags(); }
+      catch (e) { setFlash($('ao3-tags-msg'), e.message, 'dl-error'); }
+    });
+    pollAO3Tags();
+  }
   }
 
   function ao3Restore() {

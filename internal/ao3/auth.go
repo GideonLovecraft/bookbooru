@@ -84,6 +84,9 @@ func readSession(path string) (Session, bool) {
 func (a *Auth) Status() (connected bool, user string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if strings.EqualFold(strings.TrimSpace(a.session.User), "Log In") {
+		return a.session.Cookie != "", ""
+	}
 	return a.session.Cookie != "", a.session.User
 }
 
@@ -379,7 +382,7 @@ var ready=location.hostname.indexOf('archiveofourown.org')>=0 && document.readyS
 var logged=b.classList.contains('logged-in');
 var user='';
 var u=document.querySelector('#header .user a, #header a[href^="/users/"][href*="/pseuds/"], .user a[href^="/users/"]');
-if(u) user=(u.textContent||'').trim();
+if(logged && u) user=(u.textContent||'').trim();
 return JSON.stringify({logged:logged,ready:ready,user:user,title:title,ua:navigator.userAgent||''});
 })()`
 	if err := conn.WriteJSON(map[string]any{

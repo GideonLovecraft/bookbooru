@@ -494,7 +494,11 @@ func (s *Server) ao3Retry(ctx context.Context, fn func() error) error {
 			if left <= 0 {
 				break
 			}
-			s.jobs.Update(0, 1, fmt.Sprintf("AO3 rate-limited; waiting %ds…", int(left.Seconds())+1))
+			processed, total := 0, 0
+			if st := s.jobs.Get(); st != nil {
+				processed, total = st.Processed, st.Total
+			}
+			s.jobs.Update(processed, total, fmt.Sprintf("AO3 rate-limited; waiting %ds…", int(left.Seconds())+1))
 			step := time.Second
 			if left < step {
 				step = left

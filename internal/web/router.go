@@ -466,6 +466,9 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/ao3/auth/window/start", s.downloadsAO3AuthStart)
 	rt.read("GET /downloads/ao3/auth/window/status", s.downloadsAO3AuthStatus)
 	rt.write("POST /downloads/ao3/auth/clear", s.downloadsAO3AuthClear)
+	rt.write("POST /downloads/ao3/tags/start", s.downloadsAO3TagsStart)
+	rt.read("GET /downloads/ao3/tags/status", s.downloadsAO3TagsStatus)
+	rt.write("POST /downloads/ao3/tags/cancel", s.downloadsAO3TagsCancel)
 	rt.read("GET /", s.notFoundHandler)
 
 	// Switches the active gallery when the image lives in another one.

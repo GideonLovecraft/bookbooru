@@ -157,6 +157,10 @@ AO3 notes (for the second adapter):
 - Fetch the work page only for selected works; respect 429/Retry-After and remember the
   pause process-wide. Search retries automatically after the advertised pause with a
   visible countdown; queued downloads wait through it and keep a job countdown.
+- AO3 tag hierarchy sync is bounded: it reads AO3 tag pages only for source tags on
+  works already downloaded here, then follows their parent and metatag chain and
+  creates parent implications and synonym aliases. It runs as a background job, one
+  tag page at a time, with the same rate-limit waits; it is not a full-fandom crawl.
 
 ## Output contract
 

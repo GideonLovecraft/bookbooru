@@ -136,6 +136,17 @@
         <div id="ao3-auth-window-msg" class="dl-hint"></div>
       </section>
 
+      <section class="dl-card" id="ao3-tags-card">
+        <h2>AO3 tag hierarchy</h2>
+        <div id="ao3-tags-status" class="dl-hint">Not started.</div>
+        <div class="dl-row" style="margin:.6rem 0">
+          <button type="button" id="ao3-tags-start" class="btn-primary">Sync tags from downloaded AO3 works</button>
+          <button type="button" id="ao3-tags-cancel" class="btn-secondary" hidden>Cancel tag sync</button>
+        </div>
+        <p class="dl-hint">Reads AO3 tag pages for tags already on downloaded AO3 works and their parent chain, then imports parent implications and synonyms as aliases. Runs in the background, sequentially, with AO3 rate-limit waits; only tags used in this library.</p>
+        <div id="ao3-tags-msg" class="dl-hint"></div>
+      </section>
+
       <section class="dl-card" id="ao3-card">
         <h2>AO3 search</h2>
         <div class="dl-row">
