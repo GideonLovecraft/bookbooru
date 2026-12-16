@@ -78,3 +78,16 @@ func TestClientRateLimit(t *testing.T) {
 		t.Fatalf("requests=%d, expected the client to remember the pause", requests)
 	}
 }
+
+func TestRequestGapJitter(t *testing.T) {
+	base := time.Second
+	for i := 0; i < 50; i++ {
+		gap := requestGap(base)
+		if gap < base || gap >= 2*base {
+			t.Fatalf("gap %s outside [%s, %s)", gap, base, 2*base)
+		}
+	}
+	if requestGap(0) != 0 {
+		t.Fatal("zero delay should stay disabled")
+	}
+}

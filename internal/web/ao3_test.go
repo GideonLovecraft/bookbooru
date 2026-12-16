@@ -1,12 +1,18 @@
 package web
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"bookbooru/internal/ao3"
 	"bookbooru/internal/config"
+	"bookbooru/internal/jobs"
+	"bookbooru/internal/library"
+	"bookbooru/internal/tags"
 )
 
 func TestAO3MetadataHelpers(t *testing.T) {
@@ -63,13 +69,17 @@ func TestAO3TagStateRoundTrip(t *testing.T) {
 	want := ao3TagSyncState{
 		InProgress: true,
 		Gallery:    "default",
+		WorkID:     7,
 		Pages:      map[string]*ao3.TagPage{"harry potter": page},
+		History: map[string]ao3WorkTagHistory{
+			"7": {WorkID: 7, Total: 1, Downloaded: 1, Status: "complete"},
+		},
 	}
 	if err := s.saveAO3TagState(want); err != nil {
 		t.Fatal(err)
 	}
 	got := s.loadAO3TagState()
-	if !got.InProgress || got.Gallery != "default" || got.Pages["harry potter"] == nil {
+	if !got.InProgress || got.Gallery != "default" || got.WorkID != 7 || got.Pages["harry potter"] == nil || got.History["7"].Downloaded != 1 {
 		t.Fatalf("state = %+v", got)
 	}
 	got.InProgress = false
@@ -78,6 +88,193 @@ func TestAO3TagStateRoundTrip(t *testing.T) {
 	}
 	if again := s.loadAO3TagState(); again.InProgress || again.Pages["harry potter"] == nil {
 		t.Fatalf("reloaded state = %+v", again)
+	}
+}
+
+func TestAO3DownloadedWorksAndTagHistory(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a.json", `{"title":"Work A","author":"Auth","extra":{"ao3_id":7},"tags":[
+		{"name":"Fandom F","category":"fandom"},
+		{"name":"Character A","category":"character"}]}`)
+	write("b.json", `{"title":"Work A","extra":{"ao3_id":7},"tags":[
+		{"name":"Character B","category":"character"}]}`)
+	write("other.json", `{"title":"Local","tags":[{"name":"Fandom F","category":"fandom"}]}`)
+	works, err := ao3DownloadedWorks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(works) != 1 || works[0].ID != 7 || len(works[0].Tags) != 3 || works[0].Title != "Work A" || works[0].Author != "Auth" {
+		t.Fatalf("works = %+v", works)
+	}
+	used, err := ao3UsedTags(dir)
+	if err != nil || len(used) != 3 {
+		t.Fatalf("used = %v, err = %v", used, err)
+	}
+	state := ao3TagSyncState{Pages: map[string]*ao3.TagPage{
+		"fandom f":    {Name: "Fandom F"},
+		"character b": {Name: "Character B"},
+	}}
+	h := ao3WorkTagHistoryFor(works[0], state, map[string]bool{"fandom f": true})
+	if h.Total != 3 || h.Skipped != 1 || h.Downloaded != 1 || h.Failed != 1 || h.Status != "partial" {
+		t.Fatalf("history = %+v", h)
+	}
+	if len(h.SkippedTags) != 1 || h.SkippedTags[0] != "Fandom F" || len(h.DownloadedTags) != 1 || h.DownloadedTags[0] != "Character B" {
+		t.Fatalf("history tags = %+v", h)
+	}
+}
+
+func testAO3Category(t *testing.T, cx *library.Gallery, name string) int64 {
+	t.Helper()
+	if id, ok, err := tags.CategoryIDByName(cx.DB, name); err == nil && ok {
+		return id
+	}
+	c, err := cx.TagSvc.CreateCategory(name, "#888888")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c.ID
+}
+
+func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
+	dir := t.TempDir()
+	galleryDir := filepath.Join(dir, "gallery")
+	dataDir := filepath.Join(dir, "data")
+	if err := os.MkdirAll(galleryDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sidecar := `{"title":"Work A","source":"https://archiveofourown.org/works/7","extra":{"ao3_id":7},"tags":[
+		{"name":"Old Fandom","category":"fandom"},
+		{"name":"Character A","category":"character"},
+		{"name":"Old Merger","category":"fandom"}]}`
+	if err := os.WriteFile(filepath.Join(galleryDir, "work.json"), []byte(sidecar), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requests := 0
+	ao3Srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		switch r.URL.Path {
+		case "/tags/Old Fandom":
+			_, _ = w.Write([]byte(`<div class="tag home profile"><h2 class="heading">Old Fandom</h2>
+				<p>This tag belongs to the Fandom Category.</p>
+				<div class="synonym listbox group"><ul><li><a href="/tags/Fandom Alias">Fandom Alias</a></li></ul></div></div>`))
+		case "/tags/Character A":
+			_, _ = w.Write([]byte(`<div class="tag home profile"><h2 class="heading">Character A</h2>
+				<p>This tag belongs to the Character Category.</p>
+				<div class="parent listbox group"><ul><li><a href="/tags/Old Fandom">Old Fandom</a></li></ul></div></div>`))
+		case "/tags/Old Merger":
+			_, _ = w.Write([]byte(`<div class="tag home profile"><h2 class="heading">Old Merger</h2>
+				<p>This tag belongs to the Fandom Category.</p>
+				<div class="merger module"><a href="/tags/New Fandom">New Fandom</a></div></div>`))
+		case "/tags/New Fandom":
+			_, _ = w.Write([]byte(`<div class="tag home profile"><h2 class="heading">New Fandom</h2>
+				<p>This tag belongs to the Fandom Category.</p></div>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ao3Srv.Close()
+
+	cx, err := library.Open(config.Gallery{
+		Name: "test", GalleryPath: galleryDir, DBPath: filepath.Join(dir, "library.db"), ThumbnailsPath: filepath.Join(dir, "thumbs"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cx.Close()
+	fandomCat := testAO3Category(t, cx, "fandom")
+	characterCat := testAO3Category(t, cx, "character")
+	fandom, err := cx.TagSvc.GetOrCreateTagFrom("Old Fandom", fandomCat, "book")
+	if err != nil {
+		t.Fatal(err)
+	}
+	character, err := cx.TagSvc.GetOrCreateTagFrom("Character A", characterCat, "book")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldMerger, err := cx.TagSvc.GetOrCreateTagFrom("Old Merger", fandomCat, "book")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileRes, err := cx.DB.Write.Exec(
+		`INSERT INTO files (sha256, canonical_path, folder_path, file_type, file_size, origin) VALUES ('sha-ao3', 'test.html', '', 'html', 1, 'test')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileID, _ := fileRes.LastInsertId()
+	if err := cx.TagSvc.AddTagToImage(fileID, oldMerger.ID, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	client := ao3.NewClient()
+	client.BaseURL = ao3Srv.URL
+	client.HTTP = ao3Srv.Client()
+	client.Delay = 0
+	s := &Server{
+		cfg:  &config.Config{Paths: config.PathsConfig{DataPath: dataDir}},
+		jobs: jobs.NewManager(),
+		ao3:  client,
+	}
+	if err := s.runAO3TagSync(context.Background(), cx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if requests != 4 {
+		t.Fatalf("requests = %d", requests)
+	}
+	fandomAfter, err := cx.TagSvc.GetTag(fandom.ID)
+	if err != nil || fandomAfter.Origin != "ao3" || fandomAfter.ID != fandom.ID {
+		t.Fatalf("fandom after = %+v, err = %v", fandomAfter, err)
+	}
+	characterAfter, err := cx.TagSvc.GetTag(character.ID)
+	if err != nil || characterAfter.Origin != "ao3" || characterAfter.ID != character.ID {
+		t.Fatalf("character after = %+v, err = %v", characterAfter, err)
+	}
+	var aliasID int64
+	if err := cx.DB.Read.QueryRow(`SELECT id FROM tags WHERE name = ? AND category_id = ? AND is_alias = 1`,
+		"fandom_alias", fandomCat).Scan(&aliasID); err != nil {
+		t.Fatal(err)
+	}
+	alias, err := cx.TagSvc.GetTag(aliasID)
+	if err != nil || !alias.IsAlias || alias.CanonicalTagID == nil || *alias.CanonicalTagID != fandom.ID {
+		t.Fatalf("alias = %+v, err = %v", alias, err)
+	}
+	implied, err := cx.TagSvc.ImpliedBy(fandom.ID)
+	if err != nil || len(implied) != 1 || implied[0].ParentID != character.ID {
+		t.Fatalf("implied = %+v, err = %v", implied, err)
+	}
+	newFandom, err := cx.TagSvc.FindTag("New Fandom", fandomCat)
+	if err != nil || newFandom == nil || newFandom.Origin != "ao3" {
+		t.Fatalf("new fandom = %+v, err = %v", newFandom, err)
+	}
+	oldMergerAfter, err := cx.TagSvc.GetTag(oldMerger.ID)
+	if err != nil || !oldMergerAfter.IsAlias || oldMergerAfter.Origin != "ao3" || oldMergerAfter.CanonicalTagID == nil || *oldMergerAfter.CanonicalTagID != newFandom.ID {
+		t.Fatalf("merged tag = %+v, err = %v", oldMergerAfter, err)
+	}
+	var fileTagID int64
+	if err := cx.DB.Read.QueryRow(`SELECT tag_id FROM work_tags WHERE file_id = ?`, fileID).Scan(&fileTagID); err != nil {
+		t.Fatal(err)
+	}
+	if fileTagID != newFandom.ID {
+		t.Fatalf("work tag = %d, want %d", fileTagID, newFandom.ID)
+	}
+	state := s.loadAO3TagState()
+	h := state.History["7"]
+	if h.Total != 3 || h.Downloaded != 3 || h.Skipped != 0 || h.Failed != 0 {
+		t.Fatalf("history = %+v", h)
+	}
+	if err := s.runAO3TagSync(context.Background(), cx, 7); err != nil {
+		t.Fatal(err)
+	}
+	if requests != 4 {
+		t.Fatalf("second pass refetched pages: requests = %d", requests)
+	}
+	h = s.loadAO3TagState().History["7"]
+	if h.Downloaded != 0 || h.Skipped != 3 {
+		t.Fatalf("second history = %+v", h)
 	}
 }
 

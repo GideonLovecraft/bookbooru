@@ -474,6 +474,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/ao3/tags/start", s.downloadsAO3TagsStart)
 	rt.read("GET /downloads/ao3/tags/status", s.downloadsAO3TagsStatus)
 	rt.write("POST /downloads/ao3/tags/cancel", s.downloadsAO3TagsCancel)
+	rt.read("GET /downloads/ao3/history", s.downloadsAO3HistoryPage)
+	rt.write("POST /downloads/ao3/history/retry", s.downloadsAO3HistoryRetry)
 	rt.read("GET /logs", s.logsPage)
 	rt.read("GET /logs/data", s.logsData)
 	rt.read("GET /", s.notFoundHandler)

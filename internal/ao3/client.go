@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand"
 	"net/http"
 	"net/url"
 	"strings"
@@ -23,7 +24,8 @@ type Client struct {
 	BaseURL string
 	HTTP    *http.Client
 	// Delay is the minimum gap between any two AO3 requests. The reference
-	// allows zero by default, but a steady gap avoids provoking bot checks.
+	// allows zero by default. A random extra gap makes requests less regular
+	// than a fixed interval, which avoids provoking bot checks.
 	Delay time.Duration
 	// Cookie is an optional AO3 browser session cookie for restricted works.
 	Cookie string
@@ -39,7 +41,7 @@ func NewClient() *Client {
 	return &Client{
 		BaseURL: BaseURL,
 		HTTP:    &http.Client{Timeout: requestTimeout},
-		Delay:   2 * time.Second,
+		Delay:   4 * time.Second,
 	}
 }
 
@@ -104,7 +106,7 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 		return nil, &RateLimitError{RetryAfter: time.Until(c.blockedUntil), Cached: true}
 	}
 	if c.Delay > 0 && !c.lastRequest.IsZero() {
-		if wait := c.Delay - time.Since(c.lastRequest); wait > 0 {
+		if wait := requestGap(c.Delay) - time.Since(c.lastRequest); wait > 0 {
 			if err := sleepContext(ctx, wait); err != nil {
 				return nil, err
 			}
@@ -182,6 +184,14 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 		return body, nil
 	}
 	return nil, errors.New("AO3 request failed")
+}
+
+// requestGap returns a gap in [base, 2*base).
+func requestGap(base time.Duration) time.Duration {
+	if base <= 0 {
+		return 0
+	}
+	return base + time.Duration(rand.Int63n(int64(base)))
 }
 
 func retryAfter(raw string) time.Duration {

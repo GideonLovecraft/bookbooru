@@ -416,6 +416,7 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 		return ctx.Err()
 	}
 	title := firstNonEmpty(wp.Title, req.Title, "Untitled AO3 work")
+	req.Title = title
 	author := firstNonEmpty(strings.Join(wp.Authors, ", "), "Unknown")
 	ext := format
 	base := ao3DownloadName(wp.ID, author, title)

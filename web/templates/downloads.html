@@ -12,6 +12,10 @@
       <span class="filter-label">Queue</span>
       <a class="filter-btn{{if .QueueOnly}} active{{end}}" href="/downloads/queue">Download queue</a>
     </nav>
+    <nav class="filter-group dl-source-group" aria-label="Download history">
+      <span class="filter-label">History</span>
+      <a class="filter-btn" href="/downloads/ao3/history">AO3 downloads</a>
+    </nav>
   </div>
 </div>
 {{template "layout_mid" .}}
@@ -156,8 +160,9 @@
         <div class="dl-row" style="margin:.6rem 0">
           <button type="button" id="ao3-tags-start" class="btn-primary">Sync tags from downloaded AO3 works</button>
           <button type="button" id="ao3-tags-cancel" class="btn-secondary" hidden>Cancel tag sync</button>
+          <a class="btn-secondary" href="/downloads/ao3/history">Download history</a>
         </div>
-        <p class="dl-hint">Reads AO3 tag pages for tags already on downloaded AO3 works and their parent chain, then imports parent implications and synonyms as aliases. Runs in the background, sequentially, with AO3 rate-limit waits; only tags used in this library.</p>
+        <p class="dl-hint">Reads AO3 tag pages for tags already on downloaded AO3 works and their parent chain. Canonical tags, aliases and parent implications come from those site pages; existing book-created rows are adopted into AO3-origin tags. Runs in the background, sequentially, with randomized AO3 request spacing and rate-limit waits; only tags used in this library, no fandom children.</p>
         <div id="ao3-tags-msg" class="dl-hint"></div>
       </section>
 

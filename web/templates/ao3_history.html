@@ -1,0 +1,95 @@
+{{define "ao3_history.html"}}
+{{template "layout_head_bare" .}}
+<style>
+.ao3-history { max-width: 1120px; margin: 0 auto; padding: 1rem 0 3rem; }
+.ao3h-head { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: .8rem; }
+.ao3h-head h1 { margin: .1rem 0 .25rem; }
+.ao3h-kicker { margin: 0 0 .25rem; font-size: .84rem; opacity: .75; }
+.ao3h-kicker a { color: inherit; }
+.ao3h-sub, .ao3h-note { opacity: .78; font-size: .86rem; max-width: 74ch; }
+.ao3h-note { margin: .35rem 0 .9rem; }
+.ao3h-msg { min-height: 1.2rem; margin: .35rem 0 .6rem; font-size: .88rem; }
+.ao3h-msg.busy { opacity: .8; }
+.ao3h-msg.error { color: #ff8c8c; }
+.ao3h-msg.ok { color: #8ee08e; }
+.ao3h-list { display: flex; flex-direction: column; gap: .8rem; }
+.ao3h-card { background: var(--panel, #1d1d1f); border: 1px solid var(--border, #333); border-radius: 10px; padding: .85rem 1rem; }
+.ao3h-row { display: flex; gap: .9rem; align-items: flex-start; justify-content: space-between; }
+.ao3h-main { min-width: 0; flex: 1; }
+.ao3h-main h2 { margin: 0 0 .2rem; font-size: 1.05rem; line-height: 1.3; overflow-wrap: anywhere; }
+.ao3h-main h2 a { color: inherit; }
+.ao3h-meta { font-size: .82rem; opacity: .78; overflow-wrap: anywhere; }
+.ao3h-row .btn-secondary { flex: 0 0 auto; min-height: 34px; padding: 7px 12px; font-size: 12px; }
+.ao3h-stats { display: flex; flex-wrap: wrap; gap: .35rem .8rem; margin-top: .55rem; font-size: .84rem; opacity: .9; }
+.ao3h-stats strong { font-size: 1rem; }
+.ao3h-tags { margin-top: .45rem; }
+.ao3h-tags summary { cursor: pointer; font-size: .84rem; opacity: .85; }
+.ao3h-taglist { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 .1rem; }
+.ao3h-tag { font-size: .78rem; padding: .1rem .45rem; border: 1px solid var(--border, #444); border-radius: 999px; opacity: .9; overflow-wrap: anywhere; }
+.ao3h-empty { padding: 1.2rem 0; opacity: .75; }
+</style>
+<div class="ao3-history" data-csrf="{{.CSRFToken}}">
+  <div class="ao3h-head">
+    <div>
+      <p class="ao3h-kicker"><a href="/downloads/ao3">← AO3 download</a></p>
+      <h1>AO3 download history</h1>
+      <p class="ao3h-sub">Works downloaded from AO3. Tag definitions come from AO3 tag pages; the work tags only supply the names.</p>
+    </div>
+    <a class="btn-secondary" href="/downloads/ao3">Back to AO3 downloads</a>
+  </div>
+  <div id="ao3-history-msg" class="ao3h-msg" role="status"></div>
+  {{if .Rows}}
+  <p class="ao3h-note">“Downloaded” means the AO3 tag page was fetched in the last pass. “Skipped” means its page was already cached. Retry uses cached pages and fetches only missing ones; it never crawls fandom children.</p>
+  <div class="ao3h-list">
+    {{range .Rows}}
+    <section class="ao3h-card">
+      <div class="ao3h-row">
+        <div class="ao3h-main">
+          <h2><a href="{{.URL}}" target="_blank" rel="noopener">{{.Title}}</a></h2>
+          <div class="ao3h-meta">
+            {{if .Author}}by {{.Author}} · {{end}}AO3 {{.WorkID}}{{if .Format}} · {{.Format}}{{end}} · {{.Total}} {{plural .Total "tag" "tags"}}{{if not .DownloadedAt.IsZero}} · file updated {{.DownloadedAt.Format "2006-01-02"}}{{end}}
+          </div>
+        </div>
+        {{if .Total}}<button type="button" class="btn-secondary" data-retry-work="{{.WorkID}}">{{if .HasHistory}}Retry tag download{{else}}Download tags{{end}}</button>{{end}}
+      </div>
+      {{if .HasHistory}}
+      <div class="ao3h-stats">
+        <span><strong>{{.Downloaded}}</strong> downloaded</span>
+        <span><strong>{{.Skipped}}</strong> skipped (already cached)</span>
+        <span><strong>{{.Failed}}</strong> failed</span>
+        {{if not .UpdatedAt.IsZero}}<span>last tag attempt {{.UpdatedAt.Format "2006-01-02 15:04"}}</span>{{end}}
+      </div>
+      {{if .DownloadedTags}}
+      <details class="ao3h-tags">
+        <summary>Downloaded tags ({{len .DownloadedTags}})</summary>
+        <div class="ao3h-taglist">{{range .DownloadedTags}}<span class="ao3h-tag">{{.}}</span>{{end}}</div>
+      </details>
+      {{end}}
+      {{if .SkippedTags}}
+      <details class="ao3h-tags">
+        <summary>Skipped existing tags ({{len .SkippedTags}})</summary>
+        <div class="ao3h-taglist">{{range .SkippedTags}}<span class="ao3h-tag">{{.}}</span>{{end}}</div>
+      </details>
+      {{end}}
+      {{if .FailedTags}}
+      <details class="ao3h-tags">
+        <summary>Failed tags ({{len .FailedTags}})</summary>
+        <div class="ao3h-taglist">{{range .FailedTags}}<span class="ao3h-tag">{{.}}</span>{{end}}</div>
+      </details>
+      {{end}}
+      {{else}}
+      <div class="ao3h-stats">
+        <span>No tag download recorded yet.</span>
+        {{if .Cached}}<span>{{.Cached}} of {{.Total}} tag pages already cached</span>{{end}}
+      </div>
+      {{end}}
+    </section>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="ao3h-empty">No downloaded AO3 works found.</div>
+  {{end}}
+</div>
+<script src="/static/ao3_history.js"></script>
+{{template "layout_end" .}}
+{{end}}

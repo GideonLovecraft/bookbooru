@@ -128,6 +128,18 @@ func (s *Service) FindTag(name string, categoryID int64) (*models.Tag, error) {
 	return tag, err
 }
 
+// AdoptOrigin records that a site tag page now owns this tag row. The row is
+// reused so existing work links keep pointing at it.
+func (s *Service) AdoptOrigin(id int64, origin string) error {
+	if origin == "" {
+		return nil
+	}
+	return s.inWriteTx(func(tx *sql.Tx) error {
+		_, err := tx.Exec(`UPDATE tags SET origin = ? WHERE id = ? AND origin <> ?`, origin, id, origin)
+		return err
+	})
+}
+
 func getOrCreateTagTx(tx *sql.Tx, name string, categoryID int64, origin string) (*models.Tag, error) {
 	tag, err := lookupTag(tx, name, categoryID)
 	if err != nil || tag != nil {
@@ -158,9 +170,9 @@ func lookupTag(q db.RowQuerier, name string, categoryID int64) (*models.Tag, err
 	var createdAt string
 	var canonicalID sql.NullInt64
 	err := q.QueryRow(
-		`SELECT id, name, category_id, usage_count, is_alias, canonical_tag_id, created_at, rejected, rejected_drops FROM tags WHERE name = ? AND category_id = ?`,
+		`SELECT id, name, category_id, usage_count, is_alias, canonical_tag_id, created_at, rejected, rejected_drops, origin FROM tags WHERE name = ? AND category_id = ?`,
 		name, categoryID,
-	).Scan(&tag.ID, &tag.Name, &tag.CategoryID, &tag.UsageCount, &tag.IsAlias, &canonicalID, &createdAt, &tag.Rejected, &tag.RejectedDrops)
+	).Scan(&tag.ID, &tag.Name, &tag.CategoryID, &tag.UsageCount, &tag.IsAlias, &canonicalID, &createdAt, &tag.Rejected, &tag.RejectedDrops, &tag.Origin)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -175,9 +187,9 @@ func lookupTag(q db.RowQuerier, name string, categoryID int64) (*models.Tag, err
 		var canon models.Tag
 		var canonCreated string
 		if err := q.QueryRow(
-			`SELECT id, name, category_id, usage_count, is_alias, created_at, rejected, rejected_drops FROM tags WHERE id = ?`,
+			`SELECT id, name, category_id, usage_count, is_alias, created_at, rejected, rejected_drops, origin FROM tags WHERE id = ?`,
 			canonicalID.Int64,
-		).Scan(&canon.ID, &canon.Name, &canon.CategoryID, &canon.UsageCount, &canon.IsAlias, &canonCreated, &canon.Rejected, &canon.RejectedDrops); err != nil {
+		).Scan(&canon.ID, &canon.Name, &canon.CategoryID, &canon.UsageCount, &canon.IsAlias, &canonCreated, &canon.Rejected, &canon.RejectedDrops, &canon.Origin); err != nil {
 			return nil, fmt.Errorf("resolving canonical %d for alias %q: %w", canonicalID.Int64, tag.Name, err)
 		}
 		canon.CreatedAt, _ = time.Parse(time.RFC3339, canonCreated)
