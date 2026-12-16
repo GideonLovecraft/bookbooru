@@ -18,7 +18,18 @@ const (
 	requestTimeout = 60 * time.Second
 	maxBodyBytes   = 128 << 20
 	maxRetries     = 3
+	// AO3's checked-in Rack::Attack default is 300 requests per 300 seconds
+	// per IP (config/config.yml). Stay far below it, and use an hourly cap so
+	// long tag crawls cannot turn into a sustained scrape.
+	DefaultMaxPerHour = 240
 )
+
+// WaitInfo is the current pacer delay, if any, exposed to the UI.
+type WaitInfo struct {
+	Until  time.Time
+	Kind   string
+	Reason string
+}
 
 type Client struct {
 	BaseURL string
@@ -27,6 +38,8 @@ type Client struct {
 	// allows zero by default. A random extra gap makes requests less regular
 	// than a fixed interval, which avoids provoking bot checks.
 	Delay time.Duration
+	// MaxPerHour caps request starts in a rolling hour. Zero disables the cap.
+	MaxPerHour int
 	// Cookie is an optional AO3 browser session cookie for restricted works.
 	Cookie string
 	// UserAgent is the browser user agent captured with that session.
@@ -35,13 +48,18 @@ type Client struct {
 	mu           sync.Mutex
 	lastRequest  time.Time
 	blockedUntil time.Time
+
+	paceMu       sync.Mutex
+	requestTimes []time.Time
+	wait         WaitInfo
 }
 
 func NewClient() *Client {
 	return &Client{
-		BaseURL: BaseURL,
-		HTTP:    &http.Client{Timeout: requestTimeout},
-		Delay:   4 * time.Second,
+		BaseURL:    BaseURL,
+		HTTP:       &http.Client{Timeout: requestTimeout},
+		Delay:      5 * time.Second,
+		MaxPerHour: DefaultMaxPerHour,
 	}
 }
 
@@ -105,18 +123,14 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 	if !c.blockedUntil.IsZero() && time.Now().Before(c.blockedUntil) {
 		return nil, &RateLimitError{RetryAfter: time.Until(c.blockedUntil), Cached: true}
 	}
-	if c.Delay > 0 && !c.lastRequest.IsZero() {
-		if wait := requestGap(c.Delay) - time.Since(c.lastRequest); wait > 0 {
-			if err := sleepContext(ctx, wait); err != nil {
-				return nil, err
-			}
-		}
-	}
 	hc := c.HTTP
 	if hc == nil {
 		hc = &http.Client{Timeout: requestTimeout}
 	}
 	for attempt := 0; attempt < maxRetries; attempt++ {
+		if err := c.pace(ctx); err != nil {
+			return nil, err
+		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 		if err != nil {
 			return nil, err
@@ -135,8 +149,9 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 		if c.Cookie != "" {
 			req.Header.Set("Cookie", c.Cookie)
 		}
-		resp, err := hc.Do(req)
 		c.lastRequest = time.Now()
+		c.recordRequest(c.lastRequest)
+		resp, err := hc.Do(req)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -186,12 +201,74 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 	return nil, errors.New("AO3 request failed")
 }
 
-// requestGap returns a gap in [base, 2*base).
+func (c *Client) pace(ctx context.Context) error {
+	now := time.Now()
+	var wait time.Duration
+	kind, reason := "", ""
+	if c.Delay > 0 && !c.lastRequest.IsZero() {
+		if d := requestGap(c.Delay) - now.Sub(c.lastRequest); d > wait {
+			wait = d
+			kind, reason = "spacing", "AO3 request spacing"
+		}
+	}
+	c.paceMu.Lock()
+	cutoff := now.Add(-time.Hour)
+	for len(c.requestTimes) > 0 && !c.requestTimes[0].After(cutoff) {
+		c.requestTimes = c.requestTimes[1:]
+	}
+	if c.MaxPerHour > 0 && len(c.requestTimes) >= c.MaxPerHour {
+		if d := c.requestTimes[0].Add(time.Hour).Sub(now); d > wait {
+			wait = d
+			kind, reason = "hourly", "AO3 hourly request cap"
+		}
+	}
+	c.paceMu.Unlock()
+	if wait <= 0 {
+		return nil
+	}
+	c.paceMu.Lock()
+	c.wait = WaitInfo{Until: now.Add(wait), Kind: kind, Reason: reason}
+	c.paceMu.Unlock()
+	err := sleepContext(ctx, wait)
+	c.paceMu.Lock()
+	c.wait = WaitInfo{}
+	c.paceMu.Unlock()
+	return err
+}
+
+func (c *Client) recordRequest(at time.Time) {
+	c.paceMu.Lock()
+	c.requestTimes = append(c.requestTimes, at)
+	c.paceMu.Unlock()
+}
+
+// WaitInfo reports the pacer delay the status UI should show, if any.
+func (c *Client) WaitInfo() WaitInfo {
+	c.paceMu.Lock()
+	defer c.paceMu.Unlock()
+	return c.wait
+}
+
+// HourUsage reports request starts in the rolling last hour.
+func (c *Client) HourUsage() (int, int) {
+	c.paceMu.Lock()
+	defer c.paceMu.Unlock()
+	cutoff := time.Now().Add(-time.Hour)
+	count := 0
+	for _, t := range c.requestTimes {
+		if t.After(cutoff) {
+			count++
+		}
+	}
+	return count, c.MaxPerHour
+}
+
+// requestGap returns a gap in [base, 3*base).
 func requestGap(base time.Duration) time.Duration {
 	if base <= 0 {
 		return 0
 	}
-	return base + time.Duration(rand.Int63n(int64(base)))
+	return base + time.Duration(rand.Int63n(int64(2*base)))
 }
 
 func retryAfter(raw string) time.Duration {

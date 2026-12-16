@@ -360,7 +360,13 @@
         start.textContent = 'Syncing AO3 tags…';
         var counts = st.total > 0 ? (' (' + (st.processed || 0) + '/' + st.total + ')') : '';
         status.textContent = (st.message || 'AO3 tag sync running…') + counts;
-        setFlash(msg, 'Sequential AO3 requests; waits through rate limits.', 'dl-hint');
+        if (st.wait_until) {
+          var wait = Math.max(0, Math.ceil((st.wait_until - Date.now()) / 1000));
+          if (wait > 0) status.textContent += ' · next AO3 request in ' + wait + 's';
+        }
+        setFlash(msg, st.hour_limit
+          ? ('AO3 requests this hour: ' + (st.hour_requests || 0) + ' / ' + st.hour_limit + '.')
+          : 'Sequential AO3 requests; waits through rate limits.', 'dl-hint');
         ao3TagsTimer = setTimeout(pollAO3Tags, 1500);
         return;
       }

@@ -107,9 +107,7 @@ func (s *Server) runAO3TagSyncJob(ctx context.Context, cx *library.Gallery, work
 	defer func() {
 		if v := recover(); v != nil {
 			logx.Errorf("AO3 tag sync panic: %v", v)
-			st := s.loadAO3TagState()
-			st.InProgress = false
-			_ = s.saveAO3TagState(st)
+			s.recordAO3TagFailure(cx, workID, "AO3 tag sync failed unexpectedly")
 			s.jobs.Fail("AO3 tag sync failed unexpectedly")
 		}
 	}()
@@ -129,10 +127,31 @@ func (s *Server) runAO3TagSyncJob(ctx context.Context, cx *library.Gallery, work
 			s.jobs.Complete("AO3 tag sync cancelled")
 			return
 		}
-		st := s.loadAO3TagState()
-		st.InProgress = false
-		_ = s.saveAO3TagState(st)
+		s.recordAO3TagFailure(cx, workID, err.Error())
 		s.jobs.Fail(err.Error())
+	}
+}
+
+func (s *Server) recordAO3TagFailure(cx *library.Gallery, workID int64, message string) {
+	state := s.loadAO3TagState()
+	works, _ := ao3DownloadedWorks(cx.GalleryPath)
+	if state.History == nil {
+		state.History = map[string]ao3WorkTagHistory{}
+	}
+	now := time.Now().UTC()
+	for _, work := range works {
+		if workID != 0 && work.ID != workID {
+			continue
+		}
+		key := ao3WorkHistoryKey(work.ID)
+		h := state.History[key]
+		h.WorkID, h.Title, h.Author, h.Format = work.ID, work.Title, work.Author, work.Format
+		h.Error, h.Status, h.UpdatedAt = message, "error", now
+		state.History[key] = h
+	}
+	state.InProgress = false
+	if err := s.saveAO3TagState(state); err != nil {
+		logx.Warnf("AO3 tag sync: save failure state: %v", err)
 	}
 }
 
@@ -238,6 +257,17 @@ func (s *Server) downloadsAO3TagsStatus(w http.ResponseWriter, r *http.Request) 
 		out["message"] = st.Message
 		out["summary"] = st.Summary
 		out["error"] = st.Error
+	}
+	if s.ao3 != nil {
+		if wait := s.ao3.WaitInfo(); !wait.Until.IsZero() {
+			out["wait_until"] = wait.Until.UnixMilli()
+			out["wait_kind"] = wait.Kind
+			out["wait_reason"] = wait.Reason
+		}
+		if used, limit := s.ao3.HourUsage(); limit > 0 {
+			out["hour_requests"] = used
+			out["hour_limit"] = limit
+		}
 	}
 	writeDownloadJSON(w, http.StatusOK, out)
 }
@@ -360,6 +390,7 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 	visited := map[string]bool{}
 	pages := map[string]*ao3.TagPage{}
 	processed, networkFetches, cacheHits, skipped := 0, 0, 0, 0
+	fetchErrors := map[string]string{}
 	for len(queue) > 0 {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -384,12 +415,14 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 					return ctx.Err()
 				}
 				skipped++
+				fetchErrors[key] = err.Error()
 				logx.Warnf("AO3 tag sync: %q: %v", name, err)
 				continue
 			}
 			page = fetchedPage
 			if page == nil || page.Name == "" {
 				skipped++
+				fetchErrors[key] = "AO3 returned an empty tag page"
 				continue
 			}
 			state.Pages[key] = page
@@ -602,7 +635,9 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 		state.History = map[string]ao3WorkTagHistory{}
 	}
 	for _, work := range works {
-		state.History[ao3WorkHistoryKey(work.ID)] = ao3WorkTagHistoryFor(work, state, cacheBefore)
+		h := ao3WorkTagHistoryFor(work, state, cacheBefore)
+		h.Error = ao3HistoryError(h, fetchErrors)
+		state.History[ao3WorkHistoryKey(work.ID)] = h
 	}
 	state.InProgress = false
 	if err := s.saveAO3TagState(state); err != nil {

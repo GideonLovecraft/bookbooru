@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -13,6 +14,7 @@ import (
 
 	"bookbooru/internal/ao3"
 	"bookbooru/internal/book"
+	"bookbooru/internal/library"
 )
 
 // ao3DownloadedWork is one AO3 work present in the library sidecars. Tags are
@@ -26,6 +28,7 @@ type ao3DownloadedWork struct {
 	URL          string
 	DownloadedAt time.Time
 	Tags         []string
+	WorkUID      string
 }
 
 // ao3WorkTagHistory is the last tag-page pass for one downloaded work.
@@ -43,6 +46,7 @@ type ao3WorkTagHistory struct {
 	DownloadedTags []string  `json:"downloaded_tags,omitempty"`
 	SkippedTags    []string  `json:"skipped_tags,omitempty"`
 	FailedTags     []string  `json:"failed_tags,omitempty"`
+	Error          string    `json:"error,omitempty"`
 }
 
 func ao3WorkHistoryKey(id int64) string { return strconv.FormatInt(id, 10) }
@@ -82,7 +86,7 @@ func ao3WorkFromSidecar(path string, m book.Metadata, info fs.FileInfo) (ao3Down
 	tags := ao3SidecarTagNames(m)
 	return ao3DownloadedWork{
 		ID: id, Title: m.Title, Author: m.Author, Format: format, URL: url,
-		DownloadedAt: info.ModTime(), Tags: tags,
+		DownloadedAt: sidecarDownloadedAt(m, info.ModTime()), Tags: tags, WorkUID: m.WorkUID,
 	}, true
 }
 
@@ -149,6 +153,9 @@ func ao3DownloadedWorks(galleryPath string) ([]ao3DownloadedWork, error) {
 			}
 			if existing.URL == "" {
 				existing.URL = work.URL
+			}
+			if existing.WorkUID == "" {
+				existing.WorkUID = work.WorkUID
 			}
 			if work.DownloadedAt.After(existing.DownloadedAt) {
 				existing.DownloadedAt = work.DownloadedAt
@@ -243,15 +250,43 @@ func ao3WorkTagHistoryFor(work ao3DownloadedWork, state ao3TagSyncState, cacheBe
 	return h
 }
 
+func ao3HistoryError(h ao3WorkTagHistory, fetchErrors map[string]string) string {
+	if h.Failed == 0 {
+		return ""
+	}
+	var parts []string
+	for _, tag := range h.FailedTags {
+		if msg := fetchErrors[ao3TagKey(tag)]; msg != "" {
+			parts = append(parts, tag+": "+msg)
+			if len(parts) == 3 {
+				break
+			}
+		}
+	}
+	if len(parts) == 0 {
+		return fmt.Sprintf("%d tag page(s) could not be read; retry this work.", h.Failed)
+	}
+	if h.Failed > len(parts) {
+		parts = append(parts, fmt.Sprintf("and %d more", h.Failed-len(parts)))
+	}
+	return strings.Join(parts, "; ")
+}
+
 type ao3HistoryRow struct {
 	WorkID         int64
 	Title          string
 	Author         string
 	Format         string
 	URL            string
+	SourceURL      string
+	BookURL        string
 	DownloadedAt   time.Time
 	Total          int
-	Cached         int
+	Loaded         int
+	LoadedPct      int
+	Remaining      int
+	LoadedTags     []string
+	RemainingTags  []string
 	HasHistory     bool
 	Downloaded     int
 	Skipped        int
@@ -261,45 +296,108 @@ type ao3HistoryRow struct {
 	FailedTags     []string
 	UpdatedAt      time.Time
 	Status         string
+	Error          string
 }
 
 type ao3HistoryPageData struct {
 	baseData
-	Rows []ao3HistoryRow
+	Rows       []ao3HistoryRow
+	Page       int
+	TotalPages int
+	Total      int
+	Base       string
 }
 
-func (s *Server) downloadsAO3HistoryPage(w http.ResponseWriter, r *http.Request) {
-	cx := s.active()
-	var works []ao3DownloadedWork
-	if cx != nil {
-		works, _ = ao3DownloadedWorks(cx.GalleryPath)
+func (s *Server) ao3HistoryRows(cx *library.Gallery) []ao3HistoryRow {
+	if cx == nil {
+		return nil
 	}
+	works, _ := ao3DownloadedWorks(cx.GalleryPath)
+	s.downloadHistoryMu.Lock()
+	historyState := s.loadDownloadHistoryState()
+	s.downloadHistoryMu.Unlock()
 	state := s.loadAO3TagState()
 	rows := make([]ao3HistoryRow, 0, len(works))
 	for _, work := range works {
+		key := ao3WorkHistoryKey(work.ID)
+		if historyTimeHidden(historyState.AO3Hidden, historyState.AO3ClearedAt, key, work.DownloadedAt) {
+			continue
+		}
 		row := ao3HistoryRow{
 			WorkID: work.ID, Title: work.Title, Author: work.Author, Format: work.Format,
-			URL: work.URL, DownloadedAt: work.DownloadedAt, Total: len(work.Tags),
-		}
-		for _, tag := range work.Tags {
-			if state.Pages[ao3TagKey(tag)] != nil {
-				row.Cached++
-			}
+			URL: work.URL, SourceURL: work.URL, DownloadedAt: work.DownloadedAt, Total: len(work.Tags),
+			BookURL: s.localWorkURL(cx, work.WorkUID),
 		}
 		if row.Title == "" {
 			row.Title = "AO3 work " + strconv.FormatInt(work.ID, 10)
+		}
+		for _, tag := range work.Tags {
+			if state.Pages[ao3TagKey(tag)] != nil {
+				row.Loaded++
+				row.LoadedTags = append(row.LoadedTags, tag)
+			} else {
+				row.Remaining++
+				row.RemainingTags = append(row.RemainingTags, tag)
+			}
+		}
+		if row.Total > 0 {
+			row.LoadedPct = row.Loaded * 100 / row.Total
 		}
 		if h, ok := state.History[ao3WorkHistoryKey(work.ID)]; ok {
 			row.HasHistory = true
 			row.Downloaded, row.Skipped, row.Failed = h.Downloaded, h.Skipped, h.Failed
 			row.DownloadedTags, row.SkippedTags, row.FailedTags = h.DownloadedTags, h.SkippedTags, h.FailedTags
 			row.UpdatedAt, row.Status = h.UpdatedAt, h.Status
+			row.Error = h.Error
 		}
 		rows = append(rows, row)
 	}
+	return rows
+}
+
+func (s *Server) ao3HistoryPage(cx *library.Gallery, page int) (rows []ao3HistoryRow, current, totalPages, total int) {
+	all := s.ao3HistoryRows(cx)
+	total = len(all)
+	start, end, totalPages, current := historyPage(total, page)
+	if start < 0 {
+		start = 0
+	}
+	if end > len(all) {
+		end = len(all)
+	}
+	return all[start:end], current, totalPages, total
+}
+
+func (s *Server) downloadsAO3HistoryPage(w http.ResponseWriter, r *http.Request) {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	rows, current, totalPages, total := s.ao3HistoryPage(s.active(), page)
 	s.renderTemplate(w, "ao3_history.html", ao3HistoryPageData{
 		baseData: s.base(r, "downloads", "AO3 download history - "+s.booruName()),
-		Rows:     rows,
+		Rows:     rows, Page: current, TotalPages: totalPages, Total: total,
+		Base: "/downloads/ao3/history?page=",
+	})
+}
+
+type ao3HistoryProgressRow struct {
+	WorkID        int64    `json:"work_id"`
+	Loaded        int      `json:"loaded"`
+	Remaining     int      `json:"remaining"`
+	LoadedTags    []string `json:"loaded_tags"`
+	RemainingTags []string `json:"remaining_tags"`
+}
+
+func (s *Server) downloadsAO3HistoryProgress(w http.ResponseWriter, r *http.Request) {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	rows, current, totalPages, total := s.ao3HistoryPage(s.active(), page)
+	out := make([]ao3HistoryProgressRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ao3HistoryProgressRow{
+			WorkID: row.WorkID, Loaded: row.Loaded, Remaining: row.Remaining,
+			LoadedTags: row.LoadedTags, RemainingTags: row.RemainingTags,
+		})
+	}
+	writeDownloadJSON(w, http.StatusOK, map[string]any{
+		"ok": true, "page": current, "pages": totalPages, "total": total, "rows": out,
 	})
 }
 

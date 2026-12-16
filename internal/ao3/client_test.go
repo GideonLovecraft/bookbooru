@@ -83,11 +83,74 @@ func TestRequestGapJitter(t *testing.T) {
 	base := time.Second
 	for i := 0; i < 50; i++ {
 		gap := requestGap(base)
-		if gap < base || gap >= 2*base {
-			t.Fatalf("gap %s outside [%s, %s)", gap, base, 2*base)
+		if gap < base || gap >= 3*base {
+			t.Fatalf("gap %s outside [%s, %s)", gap, base, 3*base)
 		}
 	}
 	if requestGap(0) != 0 {
 		t.Fatal("zero delay should stay disabled")
 	}
+}
+
+func TestClientHourlyRequestCap(t *testing.T) {
+	requests := 0
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		_, _ = w.Write([]byte(searchFixture))
+	}))
+	defer srv.Close()
+	c := NewClient()
+	c.BaseURL = srv.URL
+	c.HTTP = srv.Client()
+	c.Delay = 0
+	c.MaxPerHour = 1
+	if _, err := c.FetchSearch(context.Background(), srv.URL+"/works/search"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := c.FetchSearch(ctx, srv.URL+"/works/search"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("second request err = %v", err)
+	}
+	if requests != 1 {
+		t.Fatalf("requests = %d, expected the hourly cap to delay the second", requests)
+	}
+}
+
+func TestClientWaitInfo(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(searchFixture))
+	}))
+	defer srv.Close()
+	c := NewClient()
+	c.BaseURL = srv.URL
+	c.HTTP = srv.Client()
+	c.Delay = 0
+	c.MaxPerHour = 1
+	if _, err := c.FetchSearch(context.Background(), srv.URL+"/works/search"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = c.FetchSearch(ctx, srv.URL+"/works/search")
+	}()
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		if wait := c.WaitInfo(); !wait.Until.IsZero() {
+			if wait.Kind != "hourly" {
+				cancel()
+				<-done
+				t.Fatalf("wait = %+v", wait)
+			}
+			cancel()
+			<-done
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	<-done
+	t.Fatal("wait info was never set")
 }

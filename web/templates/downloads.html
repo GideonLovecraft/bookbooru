@@ -1,23 +1,6 @@
 {{define "downloads.html"}}
 {{template "layout_head" .}}
-<div id="sidebar-inner">
-  <div class="sidebar-section">
-    <h3 class="tags-filter-heading">Downloads</h3>
-    <nav class="filter-group dl-source-group" aria-label="Download source">
-      <span class="filter-label">Source</span>
-      <a class="filter-btn{{if eq .Source "ranobelib"}} active{{end}}" href="/downloads/ranobelib">RanobeLIB</a>
-      <a class="filter-btn{{if eq .Source "ao3"}} active{{end}}" href="/downloads/ao3">AO3</a>
-    </nav>
-    <nav class="filter-group dl-source-group" aria-label="Download queue">
-      <span class="filter-label">Queue</span>
-      <a class="filter-btn{{if .QueueOnly}} active{{end}}" href="/downloads/queue">Download queue</a>
-    </nav>
-    <nav class="filter-group dl-source-group" aria-label="Download history">
-      <span class="filter-label">History</span>
-      <a class="filter-btn" href="/downloads/ao3/history">AO3 downloads</a>
-    </nav>
-  </div>
-</div>
+{{template "partials/downloads_sidebar.html" dict "Source" .Source "QueueOnly" .QueueOnly "History" ""}}
 {{template "layout_mid" .}}
 <style>
 [hidden] { display: none !important; }
@@ -89,6 +72,7 @@
         <div class="dl-row" style="margin:.6rem 0">
           {{if not .LoggedIn}}<button type="button" id="dl-auth-window" class="btn-primary">Login in small browser window</button>{{end}}
           <button type="button" id="dl-auth-logout" class="btn-secondary"{{if not .LoggedIn}} hidden{{end}}>Log out</button>
+          <a class="btn-secondary" href="/downloads/ranobelib/history">Download history</a>
         </div>
         <p class="dl-hint">Opens a small Chrome/Edge window with a persistent RanobeLIB profile. Sign in there (the site may open its own auth provider); the window captures the login and closes automatically. First time needs a sign-in; the profile is reused next time.</p>
         <p class="dl-hint"><strong>Fallback:</strong> if you’re already logged in in your current browser, drag <a id="dl-bookmarklet" class="btn-secondary" href="#" title="Drag this to your bookmarks bar">Send login to Bookbooru</a> to your bookmarks bar, then click it on the RanobeLIB tab.</p>

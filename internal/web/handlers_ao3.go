@@ -458,10 +458,11 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 		Published: wp.Published, Updated: wp.Updated, Year: ao3Year(wp.Published),
 		Source: wp.URL, Tags: ao3WorkTags(wp.Work),
 		Extra: map[string]any{
-			"ao3_id":       wp.ID,
-			"ao3_format":   format,
-			"ao3_url":      wp.URL,
-			"ao3_language": wp.Language,
+			"ao3_id":        wp.ID,
+			"ao3_format":    format,
+			"ao3_url":       wp.URL,
+			"ao3_language":  wp.Language,
+			"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
 		},
 	}
 	sidecar, err := json.MarshalIndent(meta, "", "  ")

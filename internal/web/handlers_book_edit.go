@@ -255,6 +255,17 @@ func (s *Server) writeBookSidecar(img *models.File, bm models.BookMetadata, form
 		Updated:     bm.Updated,
 		Source:      bm.Source,
 	}
+	if raw := strings.TrimSpace(bm.Extra); raw != "" {
+		var extra map[string]any
+		if json.Unmarshal([]byte(raw), &extra) == nil {
+			meta.Extra = extra
+		}
+	}
+	if meta.Extra == nil {
+		if old, ok := book.ReadSidecar(img.CanonicalPath); ok {
+			meta.Extra = old.Extra
+		}
+	}
 	if wk, err := works.ByFile(s.db(), img.ID); err == nil && wk != nil {
 		meta.WorkUID = wk.UID
 		if e := wk.EditionForFile(img.ID); e != nil {

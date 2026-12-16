@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"bookbooru/internal/ao3"
 	"bookbooru/internal/config"
@@ -129,6 +130,64 @@ func TestAO3DownloadedWorksAndTagHistory(t *testing.T) {
 	}
 }
 
+func TestDownloadHistoryPaginationAndHidden(t *testing.T) {
+	now := time.Now()
+	if _, _, pages, page := historyPage(0, 0); pages != 0 || page != 1 {
+		t.Fatalf("empty pagination pages=%d page=%d", pages, page)
+	}
+	start, end, pages, page := historyPage(51, 9)
+	if pages != 3 || page != 3 || start != 50 || end != 51 {
+		t.Fatalf("pagination start=%d end=%d pages=%d page=%d", start, end, pages, page)
+	}
+	if !historyTimeHidden(map[string]time.Time{"a": now}, time.Time{}, "a", now.Add(-time.Second)) {
+		t.Fatal("hidden entry should hide an older sidecar")
+	}
+	if historyTimeHidden(map[string]time.Time{"a": now}, time.Time{}, "a", now.Add(time.Second)) {
+		t.Fatal("re-downloaded work should reappear")
+	}
+	if !historyTimeHidden(nil, now, "b", now.Add(-time.Second)) {
+		t.Fatal("cleared history should hide older work")
+	}
+	if historyTimeHidden(nil, now, "b", now.Add(time.Second)) {
+		t.Fatal("new download after clear should appear")
+	}
+	dir := t.TempDir()
+	s := &Server{cfg: &config.Config{Paths: config.PathsConfig{DataPath: dir}}}
+	st := downloadHistoryState{
+		AO3Hidden:       map[string]time.Time{"7": now},
+		AO3ClearedAt:    now,
+		RanobeHidden:    map[string]time.Time{"u": now},
+		RanobeClearedAt: now,
+	}
+	if err := s.saveDownloadHistoryState(st); err != nil {
+		t.Fatal(err)
+	}
+	got := s.loadDownloadHistoryState()
+	if got.AO3Hidden["7"].IsZero() || got.RanobeHidden["u"].IsZero() || got.AO3ClearedAt.IsZero() || got.RanobeClearedAt.IsZero() {
+		t.Fatalf("history state = %+v", got)
+	}
+}
+
+func TestRanobeDownloadedWorks(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("book.json", `{"title":"Book","author":"Auth","source":"https://ranobelib.me/ru/book/2--book",
+		"work_uid":"uid-2","extra":{"ranobelib_id":2,"ranobelib_volume":"3","ranobelib_branch":"Branch"}}`)
+	write("other.json", `{"title":"Other","tags":[]}`)
+	works, err := ranobeDownloadedWorks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(works) != 1 || works[0].Title != "Book" || works[0].Volume != "3" || works[0].Branch != "Branch" || works[0].Key != "uid-2" {
+		t.Fatalf("works = %+v", works)
+	}
+}
+
 func testAO3Category(t *testing.T, cx *library.Gallery, name string) int64 {
 	t.Helper()
 	if id, ok, err := tags.CategoryIDByName(cx.DB, name); err == nil && ok {
@@ -210,6 +269,11 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if err := cx.TagSvc.AddTagToImage(fileID, oldMerger.ID, false, nil); err != nil {
 		t.Fatal(err)
 	}
+	for _, tag := range []int64{fandom.ID, character.ID} {
+		if err := cx.TagSvc.AddTagToImage(fileID, tag, false, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
 	client := ao3.NewClient()
 	client.BaseURL = ao3Srv.URL
 	client.HTTP = ao3Srv.Client()
@@ -254,12 +318,13 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if err != nil || !oldMergerAfter.IsAlias || oldMergerAfter.Origin != "ao3" || oldMergerAfter.CanonicalTagID == nil || *oldMergerAfter.CanonicalTagID != newFandom.ID {
 		t.Fatalf("merged tag = %+v, err = %v", oldMergerAfter, err)
 	}
-	var fileTagID int64
-	if err := cx.DB.Read.QueryRow(`SELECT tag_id FROM work_tags WHERE file_id = ?`, fileID).Scan(&fileTagID); err != nil {
+	var kept int
+	if err := cx.DB.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ? AND tag_id IN (?, ?, ?)`,
+		fileID, fandom.ID, character.ID, newFandom.ID).Scan(&kept); err != nil {
 		t.Fatal(err)
 	}
-	if fileTagID != newFandom.ID {
-		t.Fatalf("work tag = %d, want %d", fileTagID, newFandom.ID)
+	if kept != 3 {
+		t.Fatalf("work tags kept = %d, want the download tags plus the merged canonical", kept)
 	}
 	state := s.loadAO3TagState()
 	h := state.History["7"]

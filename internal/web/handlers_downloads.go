@@ -926,6 +926,7 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 				"ranobelib_slug":      novel.SlugURL,
 				"ranobelib_branch_id": usedBranch,
 				"ranobelib_branch":    translator,
+				"downloaded_at":       time.Now().UTC().Format(time.RFC3339Nano),
 			},
 		}
 		sidecar, err := json.MarshalIndent(meta, "", "  ")

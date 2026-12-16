@@ -1,0 +1,56 @@
+(function () {
+  var root = document.querySelector('.ranobe-history');
+  if (!root) return;
+  var msg = document.getElementById('ranobe-history-msg');
+  var csrf = root.getAttribute('data-csrf') || '';
+  var buttons = root.querySelectorAll('[data-history-delete]');
+  var clearAll = document.getElementById('ranobe-history-clear');
+
+  function setMsg(text, kind) {
+    if (!msg) return;
+    msg.textContent = text || '';
+    msg.className = 'rh-msg' + (kind ? ' ' + kind : '');
+  }
+
+  function post(url, params) {
+    var body = new URLSearchParams();
+    Object.keys(params || {}).forEach(function (key) { body.set(key, params[key]); });
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': csrf },
+      body: body.toString()
+    }).then(async function (response) {
+      var data = {};
+      try { data = await response.json(); } catch (error) { data = {}; }
+      if (!response.ok || !data.ok) throw new Error(data.error || 'Request failed.');
+      return data;
+    });
+  }
+
+  buttons.forEach(function (button) {
+    button.addEventListener('click', async function () {
+      if (!window.confirm('Delete this entry from RanobeLIB download history? The book stays.')) return;
+      try {
+        await post('/downloads/history/delete', {
+          source: button.getAttribute('data-source'),
+          key: button.getAttribute('data-key')
+        });
+        window.location.reload();
+      } catch (error) {
+        setMsg(error.message, 'error');
+      }
+    });
+  });
+
+  if (clearAll) {
+    clearAll.addEventListener('click', async function () {
+      if (!window.confirm('Delete all RanobeLIB download history? The books stay.')) return;
+      try {
+        await post('/downloads/history/clear', { source: 'ranobelib' });
+        window.location.reload();
+      } catch (error) {
+        setMsg(error.message, 'error');
+      }
+    });
+  }
+})();

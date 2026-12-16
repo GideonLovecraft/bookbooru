@@ -2,12 +2,15 @@
   var root = document.querySelector('.ao3-history');
   if (!root) return;
   var msg = document.getElementById('ao3-history-msg');
-  var buttons = Array.prototype.slice.call(root.querySelectorAll('[data-retry-work]'));
+  var waitEl = document.getElementById('ao3-history-wait');
+  var usageEl = document.getElementById('ao3-history-usage');
+  var syncAll = document.getElementById('ao3-history-sync-all');
+  var cancel = document.getElementById('ao3-history-cancel');
+  var clearAll = document.getElementById('ao3-history-clear');
+  var page = root.getAttribute('data-page') || '1';
   var csrf = root.getAttribute('data-csrf') || '';
-
-  function setButtons(disabled) {
-    buttons.forEach(function (button) { button.disabled = disabled; });
-  }
+  var jobSeen = false;
+  var progressBusy = false;
 
   function setMsg(text, kind) {
     if (!msg) return;
@@ -15,31 +18,119 @@
     msg.className = 'ao3h-msg' + (kind ? ' ' + kind : '');
   }
 
-  async function jobStatus() {
-    var response = await fetch('/downloads/ao3/tags/status');
-    if (!response.ok) throw new Error('Could not read the tag job status.');
-    return await response.json();
+  function setButtons(disabled) {
+    root.querySelectorAll('[data-retry-work], [data-history-delete], #ao3-history-sync-all, #ao3-history-clear').forEach(function (button) {
+      button.disabled = disabled;
+    });
+  }
+
+  function post(url, params) {
+    var body = new URLSearchParams();
+    Object.keys(params || {}).forEach(function (key) { body.set(key, params[key]); });
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': csrf },
+      body: body.toString()
+    }).then(async function (response) {
+      var data = {};
+      try { data = await response.json(); } catch (error) { data = {}; }
+      if (!response.ok || !data.ok) throw new Error(data.error || 'Request failed.');
+      return data;
+    });
+  }
+
+  function status() {
+    return fetch('/downloads/ao3/tags/status').then(function (response) {
+      if (!response.ok) throw new Error('Could not read the tag job status.');
+      return response.json();
+    });
+  }
+
+  function secondsLeft(until) {
+    return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  }
+
+  function renderWait(st) {
+    var running = st.running || st.resumable;
+    var wait = '';
+    if (running && st.wait_until) {
+      var kind = st.wait_kind ? ' (' + st.wait_kind + ')' : '';
+      wait = 'Next AO3 request in ' + secondsLeft(st.wait_until) + 's' + kind + '.';
+    }
+    if (waitEl) waitEl.textContent = wait;
+    if (usageEl) {
+      usageEl.textContent = st.hour_limit ? ('AO3 requests this hour: ' + (st.hour_requests || 0) + ' / ' + st.hour_limit) : '';
+    }
+  }
+
+  function replaceTags(container, tags) {
+    if (!container) return;
+    container.textContent = '';
+    (tags || []).forEach(function (tag) {
+      var el = document.createElement('span');
+      el.className = 'ao3h-tag';
+      el.textContent = tag;
+      container.appendChild(el);
+    });
+  }
+
+  function refreshProgress() {
+    if (progressBusy) return;
+    progressBusy = true;
+    fetch('/downloads/ao3/history/progress?page=' + encodeURIComponent(page))
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (data) {
+        if (!data || !data.rows) return;
+        data.rows.forEach(function (row) {
+          var card = root.querySelector('[data-ao3-work="' + row.work_id + '"]');
+          if (!card) return;
+          var loadCount = card.querySelector('[data-load-count]');
+          var leftCount = card.querySelector('[data-left-count]');
+          var loadSummary = card.querySelector('[data-load-summary]');
+          var leftSummary = card.querySelector('[data-left-summary]');
+          var bar = card.querySelector('[data-load-bar]');
+          if (loadCount) loadCount.textContent = String(row.loaded || 0);
+          if (leftCount) leftCount.textContent = String(row.remaining || 0);
+          if (loadSummary) loadSummary.textContent = String((row.loaded_tags || []).length);
+          if (leftSummary) leftSummary.textContent = String((row.remaining_tags || []).length);
+          if (bar) {
+            var total = (row.loaded || 0) + (row.remaining || 0);
+            bar.style.width = total > 0 ? Math.round(row.loaded * 100 / total) + '%' : '0%';
+          }
+          replaceTags(card.querySelector('[data-load-tags]'), row.loaded_tags);
+          replaceTags(card.querySelector('[data-left-tags]'), row.remaining_tags);
+        });
+      })
+      .catch(function () {})
+      .finally(function () { progressBusy = false; });
   }
 
   async function check(reloadWhenDone) {
     var st;
     try {
-      st = await jobStatus();
+      st = await status();
     } catch (error) {
       setButtons(false);
       setMsg(error.message, 'error');
       return;
     }
-    if (st.running || st.resumable) {
+    var running = st.running || st.resumable;
+    if (syncAll) syncAll.disabled = running;
+    if (clearAll) clearAll.disabled = running;
+    if (cancel) cancel.hidden = !st.running;
+    renderWait(st);
+    if (running) {
+      jobSeen = true;
       setButtons(true);
       var text = st.message || (st.resumable ? 'AO3 tag sync is waiting to resume.' : 'AO3 tag download is running…');
       if (st.total > 0) text += ' (' + (st.processed || 0) + '/' + st.total + ')';
       setMsg(text, 'busy');
+      refreshProgress();
       setTimeout(function () { check(true); }, 1500);
       return;
     }
     setButtons(false);
-    if (reloadWhenDone) {
+    if (reloadWhenDone && jobSeen) {
       if (st.error) {
         setMsg(st.error, 'error');
         return;
@@ -48,28 +139,15 @@
       return;
     }
     if (st.error) setMsg(st.error, 'error');
-    else if (st.summary && msg && !msg.textContent) setMsg(st.summary, 'ok');
+    else if (st.summary && (!msg || !msg.textContent)) setMsg(st.summary, 'ok');
   }
 
-  async function retry(workID, button) {
+  async function start(url, body, button) {
     setButtons(true);
     setMsg('Starting AO3 tag download…', 'busy');
-    var body = new URLSearchParams();
-    body.set('work_id', String(workID));
     try {
-      var response = await fetch('/downloads/ao3/history/retry', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'X-CSRF-Token': csrf
-        },
-        body: body.toString()
-      });
-      var data = {};
-      try { data = await response.json(); } catch (error) { data = {}; }
-      if (!response.ok || !data.ok) {
-        throw new Error(data.error || 'Could not start the AO3 tag download.');
-      }
+      await post(url, body || {});
+      jobSeen = true;
       setMsg('AO3 tag download started…', 'busy');
       check(true);
     } catch (error) {
@@ -79,9 +157,54 @@
     }
   }
 
-  buttons.forEach(function (button) {
+  root.querySelectorAll('[data-retry-work]').forEach(function (button) {
     button.addEventListener('click', function () {
-      retry(button.getAttribute('data-retry-work'), button);
+      start('/downloads/ao3/history/retry', { work_id: button.getAttribute('data-retry-work') }, button);
+    });
+  });
+  if (syncAll) {
+    syncAll.addEventListener('click', function () {
+      start('/downloads/ao3/tags/start', {}, syncAll);
+    });
+  }
+  if (cancel) {
+    cancel.addEventListener('click', async function () {
+      try {
+        await post('/downloads/ao3/tags/cancel', {});
+        setMsg('Cancelling AO3 tag sync…', 'busy');
+        check(true);
+      } catch (error) {
+        setMsg(error.message, 'error');
+      }
+    });
+  }
+  if (clearAll) {
+    clearAll.addEventListener('click', async function () {
+      if (!window.confirm('Delete all AO3 download history? The downloaded books and tags stay.')) return;
+      try {
+        setButtons(true);
+        await post('/downloads/history/clear', { source: 'ao3' });
+        window.location.reload();
+      } catch (error) {
+        setButtons(false);
+        setMsg(error.message, 'error');
+      }
+    });
+  }
+  root.querySelectorAll('[data-history-delete]').forEach(function (button) {
+    button.addEventListener('click', async function () {
+      if (!window.confirm('Delete this entry from AO3 download history? The book and tags stay.')) return;
+      try {
+        setButtons(true);
+        await post('/downloads/history/delete', {
+          source: button.getAttribute('data-source'),
+          key: button.getAttribute('data-key')
+        });
+        window.location.reload();
+      } catch (error) {
+        setButtons(false);
+        setMsg(error.message, 'error');
+      }
     });
   });
 

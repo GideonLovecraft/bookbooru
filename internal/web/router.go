@@ -119,15 +119,16 @@ type Server struct {
 
 	win pairWindow
 
-	downloads     downloadList
-	ranobeAuth    *ranobelib.Auth
-	ao3           *ao3.Client
-	ao3Auth       *ao3.Auth
-	ranobeQueueMu sync.Mutex
-	ranobeQueue   []downloadRequest
-	ranobeCurrent *downloadRequest
-	queueSeq      int64
-	ranobeLast    *downloadLastResult
+	downloads         downloadList
+	ranobeAuth        *ranobelib.Auth
+	ao3               *ao3.Client
+	ao3Auth           *ao3.Auth
+	ranobeQueueMu     sync.Mutex
+	ranobeQueue       []downloadRequest
+	ranobeCurrent     *downloadRequest
+	queueSeq          int64
+	ranobeLast        *downloadLastResult
+	downloadHistoryMu sync.Mutex
 }
 
 // Desktop.LogDir is not derived from the config: the command opens the
@@ -476,6 +477,10 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/ao3/tags/cancel", s.downloadsAO3TagsCancel)
 	rt.read("GET /downloads/ao3/history", s.downloadsAO3HistoryPage)
 	rt.write("POST /downloads/ao3/history/retry", s.downloadsAO3HistoryRetry)
+	rt.read("GET /downloads/ao3/history/progress", s.downloadsAO3HistoryProgress)
+	rt.read("GET /downloads/ranobelib/history", s.downloadsRanobeHistoryPage)
+	rt.write("POST /downloads/history/delete", s.downloadsHistoryDelete)
+	rt.write("POST /downloads/history/clear", s.downloadsHistoryClear)
 	rt.read("GET /logs", s.logsPage)
 	rt.read("GET /logs/data", s.logsData)
 	rt.read("GET /", s.notFoundHandler)
@@ -772,7 +777,8 @@ func isNoisyPath(path string) bool {
 	switch path {
 	case "/internal/job/status", "/internal/monloader-status", "/health",
 		"/internal/workers", "/internal/tagger-stats", "/internal/plugins/pairing", "/api/v1/pair/status",
-		"/logs/data":
+		"/logs/data", "/downloads/status", "/downloads/ao3/tags/status",
+		"/downloads/ao3/history/progress", "/downloads/ao3/auth/window/status":
 		return true
 	}
 	return strings.HasPrefix(path, "/static/") || strings.HasPrefix(path, "/thumbnails/") || api.IsBooruFile(path)
