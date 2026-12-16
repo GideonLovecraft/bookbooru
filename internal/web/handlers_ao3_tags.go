@@ -232,7 +232,7 @@ func ao3BookCategory(raw string) string {
 		return "character"
 	case "relationship":
 		return "relationship"
-	case "freeform":
+	case "freeform", "additionaltags":
 		return "general"
 	case "archivewarning":
 		return "warning"

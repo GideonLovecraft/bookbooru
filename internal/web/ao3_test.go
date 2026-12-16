@@ -29,6 +29,9 @@ func TestAO3MetadataHelpers(t *testing.T) {
 	if len(tags) != 6 || tags[0].Category != "fandom" || tags[4].Category != "character" || tags[5].Category != "general" {
 		t.Fatalf("tags = %+v", tags)
 	}
+	if got := ao3BookCategory("Additional Tags"); got != "general" {
+		t.Fatalf("Additional Tags category = %q", got)
+	}
 }
 
 func TestAO3UsedTags(t *testing.T) {
