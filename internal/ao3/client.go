@@ -7,6 +7,7 @@ import (
 	"io"
 	"math/rand"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"sync"
@@ -55,9 +56,10 @@ type Client struct {
 }
 
 func NewClient() *Client {
+	jar, _ := cookiejar.New(nil)
 	return &Client{
 		BaseURL:    BaseURL,
-		HTTP:       &http.Client{Timeout: requestTimeout},
+		HTTP:       &http.Client{Timeout: requestTimeout, Jar: jar},
 		Delay:      5 * time.Second,
 		MaxPerHour: DefaultMaxPerHour,
 	}

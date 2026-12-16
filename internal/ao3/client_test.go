@@ -53,6 +53,42 @@ func TestClientFetchAndDownload(t *testing.T) {
 	}
 }
 
+func TestClientFetchWorkKeepsAdultConsentCookie(t *testing.T) {
+	const warning = `<html><body><p class="caution notice"><h2>Adult Content Warning</h2>
+This work could have adult content. <a href="/works/429134?view_adult=true">Yes, Continue</a></p></body></html>`
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/works/429134":
+			if r.URL.Query().Get("view_adult") == "true" {
+				http.SetCookie(w, &http.Cookie{Name: "view_adult", Value: "true", Path: "/"})
+				http.Redirect(w, r, "/works/429134/chapters/2", http.StatusFound)
+				return
+			}
+			_, _ = w.Write([]byte(warning))
+		case "/works/429134/chapters/2":
+			if c, err := r.Cookie("view_adult"); err != nil || c.Value != "true" {
+				_, _ = w.Write([]byte(warning))
+				return
+			}
+			_, _ = w.Write([]byte(workFixture))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	c := NewClient()
+	c.BaseURL = srv.URL
+	c.HTTP.Transport = srv.Client().Transport
+	c.Delay = 0
+	wp, err := c.FetchWork(context.Background(), srv.URL+"/works/429134")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wp.Title != "Difference of Opinion" || wp.Links["html"] == "" {
+		t.Fatalf("wp = %+v", wp)
+	}
+}
+
 func TestClientRateLimit(t *testing.T) {
 	requests := 0
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
