@@ -219,7 +219,7 @@ let currentIndex = 0;
 let totalLocations = 0;
 let currentLocation = 1;
 let lastFraction = 0;
-let wheelTurnAt = 0;
+let turningSection = false;
 
 function atScrollBoundary(direction) {
   const renderer = view && view.renderer;
@@ -235,13 +235,15 @@ function atScrollBoundary(direction) {
 }
 
 function turnSectionAtScrollBoundary(e, direction) {
-  if (!atScrollBoundary(direction)) return;
+  if (turningSection || !atScrollBoundary(direction)) return;
   e.preventDefault();
-  const now = Date.now();
-  if (now - wheelTurnAt < 450) return;
-  wheelTurnAt = now;
+  turningSection = true;
   const turn = direction > 0 ? view.next() : view.prev();
-  if (turn && typeof turn.then === "function") turn.then(focusReaderView).catch(() => {});
+  if (turn && typeof turn.then === "function") {
+    turn.then(focusReaderView, () => {}).finally(() => { turningSection = false; });
+  } else {
+    turningSection = false;
+  }
 }
 
 function focusReaderView() {

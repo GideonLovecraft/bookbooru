@@ -17,6 +17,7 @@
 
 ### Fixed
 - HTML/FB2 scroll mode now advances to the next or previous chapter when the wheel reaches a section boundary instead of stopping at the end of the current chapter.
+- Removed the scroll-mode transition cooldown that could stall fast chapter-to-chapter scrolling; chapter turns now wait for the actual section load instead.
 - Selecting a chapter in the chapters list now closes the list and focuses the reader, so wheel scrolling continues into subsequent chapters without an extra click.
 
 ## [v1.1.0] - 2026-12-15
