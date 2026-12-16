@@ -19,7 +19,7 @@
   }
 
   function setButtons(disabled) {
-    root.querySelectorAll('[data-retry-work], [data-history-delete], #ao3-history-sync-all, #ao3-history-clear').forEach(function (button) {
+    root.querySelectorAll('[data-retry-work], [data-history-delete], [data-redownload-ao3], #ao3-history-sync-all, #ao3-history-clear').forEach(function (button) {
       button.disabled = disabled;
     });
   }
@@ -160,6 +160,23 @@
   root.querySelectorAll('[data-retry-work]').forEach(function (button) {
     button.addEventListener('click', function () {
       start('/downloads/ao3/history/retry', { work_id: button.getAttribute('data-retry-work') }, button);
+    });
+  });
+  root.querySelectorAll('[data-redownload-ao3]').forEach(function (button) {
+    button.addEventListener('click', async function () {
+      if (!window.confirm('Download this AO3 work again and replace its library file? New chapters and tags will be fetched.')) return;
+      setButtons(true);
+      setMsg('Starting AO3 redownload…', 'busy');
+      try {
+        await post('/downloads/ao3/history/redownload', {
+          work_id: button.getAttribute('data-work-id'),
+          format: button.getAttribute('data-format') || ''
+        });
+        window.location.href = '/downloads/queue';
+      } catch (error) {
+        setButtons(false);
+        setMsg(error.message, 'error');
+      }
     });
   });
   if (syncAll) {

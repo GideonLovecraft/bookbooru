@@ -377,6 +377,7 @@ type downloadQueueItem struct {
 	Slug     string `json:"slug"`
 	Title    string `json:"title,omitempty"`
 	Chapters int    `json:"chapters"`
+	Force    bool   `json:"force,omitempty"`
 }
 
 type downloadLastResult struct {
@@ -440,7 +441,7 @@ func downloadQueueItemFor(req downloadRequest) downloadQueueItem {
 	}
 	return downloadQueueItem{
 		ID: req.ID, Source: req.Source, Format: req.Format, Slug: downloadSlug(req),
-		Title: req.Title, Chapters: chapters,
+		Title: req.Title, Chapters: chapters, Force: req.Force,
 	}
 }
 
@@ -522,9 +523,37 @@ type downloadRequest struct {
 	AO3URL      string
 	AO3Chapters string
 	BranchID    int64
+	Volume      string
 	Chapters    []ranobelib.ChapterKey
+	Force       bool
 	Gallery     string
 	GalleryDir  string
+}
+
+// queueDownloadRequest adds a request to the single download lane. It queues
+// behind a download but refuses to displace another kind of job.
+func (s *Server) queueDownloadRequest(req downloadRequest) (bool, error) {
+	s.ranobeQueueMu.Lock()
+	defer s.ranobeQueueMu.Unlock()
+	st := s.jobs.Get()
+	if st != nil && st.Running && st.JobType != models.JobTypeDownload {
+		return false, fmt.Errorf("another job is running")
+	}
+	s.queueSeq++
+	req.ID = s.queueSeq
+	if st != nil && st.Running {
+		s.ranobeQueue = append(s.ranobeQueue, req)
+		return true, nil
+	}
+	if len(s.ranobeQueue) > 0 {
+		s.ranobeQueue = append(s.ranobeQueue, req)
+		req = s.ranobeQueue[0]
+		s.ranobeQueue = s.ranobeQueue[1:]
+	}
+	if err := s.launchDownloadLocked(req); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 // launchDownloadLocked starts one download; the caller holds
@@ -796,14 +825,27 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 	}
 	var selected []ranobelib.Chapter
 	seen := map[string]bool{}
-	for _, k := range req.Chapters {
-		key := ranobeChapterKey(k.Volume, k.Number)
-		if seen[key] {
-			continue
+	if req.Force && strings.TrimSpace(req.Volume) != "" {
+		volume := strings.TrimSpace(req.Volume)
+		for _, ch := range chapters {
+			v := strings.TrimSpace(ch.Volume)
+			if v == "" {
+				v = "1"
+			}
+			if v == volume {
+				selected = append(selected, ch)
+			}
 		}
-		seen[key] = true
-		if ch, ok := byKey[key]; ok {
-			selected = append(selected, ch)
+	} else {
+		for _, k := range req.Chapters {
+			key := ranobeChapterKey(k.Volume, k.Number)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			if ch, ok := byKey[key]; ok {
+				selected = append(selected, ch)
+			}
 		}
 	}
 	if len(selected) == 0 {
@@ -844,9 +886,33 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 
 	for _, vol := range volumeOrder {
 		volChapters := groups[vol]
+		var forced ranobeExisting
+		forceTarget := false
+		branchID := req.BranchID
+		if req.Force {
+			forced, forceTarget = s.findRanobeExisting(novel.ID, vol)
+			if forceTarget && branchID == 0 {
+				branchID = forced.BranchID
+			}
+		}
 		title := novelTitle
 		if multi {
 			title = novelTitle + " — Том " + vol
+		}
+		if req.Force && forceTarget {
+			if forced.Title != "" {
+				title = forced.Title
+			} else if old, ok := book.ReadSidecar(forced.Path); ok && old.Title != "" {
+				title = old.Title
+			}
+		} else if req.Force && strings.TrimSpace(req.Title) != "" {
+			title = req.Title
+		}
+		if !req.Force && s.hasRanobeDownload(novel.ID, vol) {
+			processed += len(volChapters)
+			s.jobs.Update(processed, totalChapters, fmt.Sprintf("Volume %s already in library; skipping…", vol))
+			logx.Infof("RanobeLIB download skipped (already in library): %s volume %s", novel.SlugURL, vol)
+			continue
 		}
 		var ebookChapters []ranobelib.EbookChapter
 		var teamNames []string
@@ -857,7 +923,7 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			branch := pickRanobeBranch(ch, req.BranchID)
+			branch := pickRanobeBranch(ch, branchID)
 			if firstBranch {
 				usedBranch = branch.BranchID
 				firstBranch = false
@@ -898,22 +964,43 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 		if err := ranobelib.BuildEPUB(ctx, c, ebook, &epub); err != nil {
 			return fmt.Errorf("build EPUB for volume %s: %w", vol, err)
 		}
-		if s.hasRanobeDownload(novel.ID, vol) {
+		if !req.Force && s.hasRanobeDownload(novel.ID, vol) {
 			logx.Infof("RanobeLIB download skipped (already in library): %s volume %s", novel.SlugURL, vol)
 			continue
 		}
-		base := fmt.Sprintf("ranobelib_%d", novel.ID)
-		if multi {
-			base += "_v" + vol
+		workUID, editionUID := randomUID(), randomUID()
+		var epubPath, sidecarPath string
+		if req.Force && forceTarget && forced.Path != "" {
+			epubPath = forced.Path
+			sidecarPath = book.SidecarPath(epubPath)
+			if forced.WorkUID != "" {
+				workUID = forced.WorkUID
+			}
+			if forced.EditionUID != "" {
+				editionUID = forced.EditionUID
+			}
+			if old, ok := book.ReadSidecar(epubPath); ok {
+				if forced.WorkUID == "" && old.WorkUID != "" {
+					workUID = old.WorkUID
+				}
+				if forced.EditionUID == "" && old.EditionUID != "" {
+					editionUID = old.EditionUID
+				}
+			}
+		} else {
+			base := fmt.Sprintf("ranobelib_%d", novel.ID)
+			if multi {
+				base += "_v" + vol
+			}
+			base += " - " + safeDownloadName(title) + " - " + safeDownloadName(firstNonEmpty(author, "Unknown"))
+			epubPath, sidecarPath = uniqueDownloadTarget(req.GalleryDir, base+".epub")
 		}
-		base += " - " + safeDownloadName(title) + " - " + safeDownloadName(firstNonEmpty(author, "Unknown"))
-		epubPath, sidecarPath := uniqueDownloadTarget(req.GalleryDir, base+".epub")
 		tags := make([]book.Tag, 0, len(sourceTags))
 		for _, name := range sourceTags {
 			tags = append(tags, book.Tag{Name: name, Category: "general"})
 		}
 		meta := book.Metadata{
-			WorkUID: randomUID(), EditionUID: randomUID(), IsOriginal: true,
+			WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
 			Translator: translator, Publisher: novel.PublisherName(),
 			Title: title, Author: author, Type: "light_novel",
 			Series: novelTitle, SeriesIndex: vol, Language: lang,

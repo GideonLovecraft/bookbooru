@@ -696,6 +696,7 @@
     else if (item.source === 'ranobelib') bits.push('RanobeLIB');
     if (item.format) bits.push(String(item.format).toUpperCase());
     if (item.chapters > 0) bits.push(item.chapters + ' chapters');
+    if (item.force) bits.push('redownload');
     return bits.join(' · ');
   }
 

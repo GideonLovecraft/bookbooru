@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	bookpkg "bookbooru/internal/book"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/markup"
 	"bookbooru/internal/models"
@@ -102,7 +103,7 @@ type detailData struct {
 	baseData
 	Image             models.File
 	Filename          string
-	WorkTags         []models.WorkTag
+	WorkTags          []models.WorkTag
 	SDMeta            *models.SDMetadata
 	ComfyMeta         *models.ComfyUIMetadata
 	ComfyNodes        []models.ComfyNode
@@ -139,8 +140,8 @@ type detailData struct {
 	EnabledTaggers []tagger.TaggerStatus
 	TaggersPresent bool
 	TaggerReason   string
-	WorkTaggers   []string
-	FileSources   []string
+	WorkTaggers    []string
+	FileSources    []string
 	HasUserTags    bool
 	HasStaleTags   bool
 	TagSidebar     tagSidebar
@@ -248,31 +249,32 @@ type bookBookmark struct {
 
 type bookPageData struct {
 	baseData
-	Image           models.File
-	Book            models.BookMetadata
-	Tags            []models.WorkTag
-	Collections     []models.Collection
-	AllShelves      []string
-	Reviews         []models.WorkReview
-	Bookmarks       []bookBookmark
-	SameAuthor      []relatedBook
-	SameSeries      []relatedBook
-	SameYear        []relatedBook
-	AuthorTagID     int64
-	AuthorTagForm   string
-	SeriesTagID     int64
-	SeriesTagForm   string
-	YearLabel       string
-	Filename        string
-	FileStem        string
-	ProgressPercent int
-	CoverNotice     string
-	Notice          string
-	SidebarURL      string
-	Work            *workPageView
-	ReadFileID      int64
-	ReadProgress    int
-	ReadLabel       string
+	Image            models.File
+	Book             models.BookMetadata
+	Tags             []models.WorkTag
+	Collections      []models.Collection
+	AllShelves       []string
+	Reviews          []models.WorkReview
+	Bookmarks        []bookBookmark
+	SameAuthor       []relatedBook
+	SameSeries       []relatedBook
+	SameYear         []relatedBook
+	AuthorTagID      int64
+	AuthorTagForm    string
+	SeriesTagID      int64
+	SeriesTagForm    string
+	YearLabel        string
+	Filename         string
+	FileStem         string
+	ProgressPercent  int
+	CoverNotice      string
+	Notice           string
+	SidebarURL       string
+	RedownloadSource string
+	Work             *workPageView
+	ReadFileID       int64
+	ReadProgress     int
+	ReadLabel        string
 }
 
 func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.File, workTags []models.WorkTag, collections []models.Collection, current ...*works.Work) {
@@ -298,6 +300,12 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	filename := filepath.Base(img.CanonicalPath)
 	if img.IsGhost {
 		filename = ""
+	}
+	redownloadSource := downloadSourceLabel(book.Extra)
+	if redownloadSource == "" && img.CanonicalPath != "" {
+		if side, ok := bookpkg.ReadSidecar(img.CanonicalPath); ok {
+			redownloadSource = downloadSourceLabelMap(side.Extra)
+		}
 	}
 	year := strings.TrimSpace(book.Year)
 	if year == "" && len(book.Published) >= 4 && book.Published[:4] >= "1000" && book.Published[:4] <= "2999" {
@@ -333,32 +341,33 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		seriesTagID, seriesTagForm = t.ID, metadataTagForm("series", t.Name)
 	}
 	s.renderTemplate(w, "book_detail.html", bookPageData{
-		baseData:        s.base(r, "gallery", book.Title+" - "+s.booruName()),
-		Image:           *img,
-		Book:            *book,
-		Work:            s.buildWorkPageView(wk),
-		ReadFileID:      readFileID,
-		ReadProgress:    readProgress,
-		ReadLabel:       readLabel,
-		Tags:            workTags,
-		Collections:     collections,
-		AllShelves:      shelfNames,
-		Reviews:         s.workReviews(img.ID),
-		Bookmarks:       s.bookBookmarks(img.ID),
-		SameAuthor:      s.relatedBooks("author", book.Author, img.ID),
-		SameSeries:      s.relatedBooks("series", book.Series, img.ID),
-		SameYear:        s.relatedBooks("year", year, img.ID),
-		AuthorTagID:     authorTagID,
-		AuthorTagForm:   authorTagForm,
-		SeriesTagID:     seriesTagID,
-		SeriesTagForm:   seriesTagForm,
-		YearLabel:       year,
-		Filename:        filename,
-		FileStem:        strings.TrimSuffix(filename, filepath.Ext(filename)),
-		ProgressPercent: int(math.Round(progress * 100)),
-		CoverNotice:     coverNotice,
-		Notice:          notice,
-		SidebarURL:      buildSidebarURL("", []int64{img.ID}) + "&book=1",
+		baseData:         s.base(r, "gallery", book.Title+" - "+s.booruName()),
+		Image:            *img,
+		Book:             *book,
+		Work:             s.buildWorkPageView(wk),
+		ReadFileID:       readFileID,
+		ReadProgress:     readProgress,
+		ReadLabel:        readLabel,
+		Tags:             workTags,
+		Collections:      collections,
+		AllShelves:       shelfNames,
+		Reviews:          s.workReviews(img.ID),
+		Bookmarks:        s.bookBookmarks(img.ID),
+		SameAuthor:       s.relatedBooks("author", book.Author, img.ID),
+		SameSeries:       s.relatedBooks("series", book.Series, img.ID),
+		SameYear:         s.relatedBooks("year", year, img.ID),
+		AuthorTagID:      authorTagID,
+		AuthorTagForm:    authorTagForm,
+		SeriesTagID:      seriesTagID,
+		SeriesTagForm:    seriesTagForm,
+		YearLabel:        year,
+		Filename:         filename,
+		FileStem:         strings.TrimSuffix(filename, filepath.Ext(filename)),
+		ProgressPercent:  int(math.Round(progress * 100)),
+		CoverNotice:      coverNotice,
+		Notice:           notice,
+		SidebarURL:       buildSidebarURL("", []int64{img.ID}) + "&book=1",
+		RedownloadSource: redownloadSource,
 	})
 }
 

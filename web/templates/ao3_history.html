@@ -75,6 +75,7 @@
         </div>
         <div class="ao3h-buttons">
           {{if .Total}}<button type="button" class="btn-secondary" data-retry-work="{{.WorkID}}">{{if .HasHistory}}Retry tag download{{else}}Download tags{{end}}</button>{{end}}
+          <button type="button" class="btn-secondary" data-redownload-ao3 data-work-id="{{.WorkID}}" data-format="{{.Format}}" title="Fetch a fresh copy from AO3 and replace this file">Redownload</button>
           {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">Source: AO3</a>{{end}}
           <button type="button" class="btn-secondary" data-history-delete data-source="ao3" data-key="{{.WorkID}}">Delete from history</button>
         </div>

@@ -22,8 +22,10 @@ type ranobeDownloadedWork struct {
 	Author       string
 	Format       string
 	SourceURL    string
+	Slug         string
 	Volume       string
 	Branch       string
+	BranchID     int64
 	Chapters     string
 	Language     string
 	DownloadedAt time.Time
@@ -63,16 +65,14 @@ func ranobeDownloadedWorks(galleryPath string) ([]ranobeDownloadedWork, error) {
 		if id == 0 {
 			return nil
 		}
-		volume, _ := m.Extra["ranobelib_volume"].(string)
-		if volume == "" {
-			switch rawVolume := m.Extra["ranobelib_volume"].(type) {
-			case float64:
-				volume = strconv.FormatInt(int64(rawVolume), 10)
-			case string:
-				volume = rawVolume
+		volume := extraStringValue(m.Extra, "ranobelib_volume")
+		branch, _ := m.Extra["ranobelib_branch"].(string)
+		slug := extraStringValue(m.Extra, "ranobelib_slug")
+		if slug == "" {
+			if parsed, _, err := parseRanobeInput(m.Source); err == nil {
+				slug = parsed
 			}
 		}
-		branch, _ := m.Extra["ranobelib_branch"].(string)
 		format := filepath.Ext(strings.TrimSuffix(path, ".json"))
 		format = strings.TrimPrefix(format, ".")
 		key := m.WorkUID
@@ -81,7 +81,8 @@ func ranobeDownloadedWorks(galleryPath string) ([]ranobeDownloadedWork, error) {
 		}
 		works = append(works, ranobeDownloadedWork{
 			Key: key, WorkUID: m.WorkUID, RanobeID: id, Title: m.Title, Author: m.Author,
-			Format: format, SourceURL: m.Source, Volume: volume, Branch: branch,
+			Format: format, SourceURL: m.Source, Slug: slug, Volume: volume, Branch: branch,
+			BranchID: extraInt64Value(m.Extra, "ranobelib_branch_id"),
 			Chapters: m.Chapters, Language: m.Language, DownloadedAt: sidecarDownloadedAt(m, info.ModTime()),
 		})
 		return nil
@@ -155,4 +156,39 @@ func (s *Server) downloadsRanobeHistoryPage(w http.ResponseWriter, r *http.Reque
 		Rows:     rows[start:end], Page: current, TotalPages: totalPages, Total: len(rows),
 		Base: "/downloads/ranobelib/history?page=",
 	})
+}
+
+func (s *Server) downloadsRanobeHistoryRedownload(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad form data"})
+		return
+	}
+	key := strings.TrimSpace(r.FormValue("key"))
+	if key == "" {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid RanobeLIB work"})
+		return
+	}
+	cx := s.active()
+	if cx == nil {
+		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "no active library"})
+		return
+	}
+	works, err := ranobeDownloadedWorks(cx.GalleryPath)
+	if err != nil {
+		writeDownloadJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	for _, work := range works {
+		if work.Key != key {
+			continue
+		}
+		queued, err := s.startRanobeRedownload(cx, work.RanobeID, work.Slug, work.Language, work.Title, work.Volume, work.BranchID)
+		if err != nil {
+			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued})
+		return
+	}
+	writeDownloadJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "RanobeLIB work not found in downloaded sidecars"})
 }

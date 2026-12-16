@@ -96,9 +96,11 @@ func (s *Server) writeAO3Error(w http.ResponseWriter, err error) {
 }
 
 type ao3Existing struct {
-	Path     string
-	Chapters string
-	Format   string
+	Path       string
+	Chapters   string
+	Format     string
+	WorkUID    string
+	EditionUID string
 }
 
 func ao3ChapterCount(raw string) int {
@@ -114,20 +116,34 @@ func ao3ChapterCount(raw string) int {
 // findAO3Existing returns library files for the same AO3 work. format "auto"
 // considers every format; an explicit format only that format.
 func (s *Server) findAO3Existing(id int64, format string) []ao3Existing {
+	return s.findAO3ExistingMode(id, format, false)
+}
+
+func (s *Server) findAO3ExistingMode(id int64, format string, includeMissing bool) []ao3Existing {
 	cx := s.active()
 	if cx == nil {
 		return nil
 	}
-	rows, err := cx.DB.Read.Query(`SELECT f.canonical_path, bm.chapters, bm.extra FROM book_metadata bm
-		JOIN files f ON f.id = bm.file_id WHERE f.is_missing = 0 AND bm.extra LIKE '%ao3_id%'`)
+	where := `bm.extra LIKE '%ao3_id%'`
+	if !includeMissing {
+		where += ` AND f.is_missing = 0`
+	}
+	rows, err := cx.DB.Read.Query(`SELECT f.canonical_path, bm.chapters, bm.extra,
+		COALESCE(w.uid, ''), COALESCE(e.uid, '')
+		FROM book_metadata bm
+		JOIN files f ON f.id = bm.file_id
+		LEFT JOIN work_files wf ON wf.file_id = f.id
+		LEFT JOIN works w ON w.id = wf.work_id
+		LEFT JOIN editions e ON e.id = wf.edition_id
+		WHERE ` + where + ` ORDER BY f.is_missing, f.id`)
 	if err != nil {
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
 	var out []ao3Existing
 	for rows.Next() {
-		var path, existingChapters, extraRaw string
-		if rows.Scan(&path, &existingChapters, &extraRaw) != nil {
+		var path, existingChapters, extraRaw, workUID, editionUID string
+		if rows.Scan(&path, &existingChapters, &extraRaw, &workUID, &editionUID) != nil {
 			continue
 		}
 		var extra map[string]any
@@ -142,7 +158,10 @@ func (s *Server) findAO3Existing(id int64, format string) []ao3Existing {
 		if format != "" && format != "auto" && !strings.EqualFold(existingFormat, format) {
 			continue
 		}
-		out = append(out, ao3Existing{Path: path, Chapters: existingChapters, Format: existingFormat})
+		out = append(out, ao3Existing{
+			Path: path, Chapters: existingChapters, Format: existingFormat,
+			WorkUID: workUID, EditionUID: editionUID,
+		})
 	}
 	return out
 }
@@ -397,7 +416,10 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 		return fmt.Errorf("AO3 does not offer %s for this work (available: %s)", strings.ToUpper(format), firstNonEmpty(strings.Join(available, ", "), "none"))
 	}
 	existing := s.findAO3Existing(wp.ID, format)
-	if ao3ShouldSkip(existing, wp.Chapters) {
+	if req.Force {
+		existing = s.findAO3ExistingMode(wp.ID, format, true)
+	}
+	if !req.Force && ao3ShouldSkip(existing, wp.Chapters) {
 		summary := fmt.Sprintf("AO3 work %d is already up to date (%s chapters).", wp.ID, firstNonEmpty(wp.Chapters, "same"))
 		s.recordRanobeResult("completed", summary, "", req, 1, 1)
 		s.jobs.Complete(summary)
@@ -432,6 +454,12 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 			if old.EditionUID != "" {
 				editionUID = old.EditionUID
 			}
+		}
+		if existing[0].WorkUID != "" {
+			workUID = existing[0].WorkUID
+		}
+		if existing[0].EditionUID != "" {
+			editionUID = existing[0].EditionUID
 		}
 	} else {
 		updating = false

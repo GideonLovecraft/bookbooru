@@ -63,6 +63,12 @@
           {{if gt .ReadProgress 0}}Continue{{if .ReadLabel}} · {{.ReadLabel}}{{end}}{{else if .ReadLabel}}Read · {{.ReadLabel}}{{else}}Start reading{{end}}
         </a>
         <a class="btn-secondary" href="/books/{{.Image.ID}}/edit">Edit metadata</a>
+        {{if .RedownloadSource}}
+        <button type="button" id="book-redownload" class="btn-secondary"
+                data-file-id="{{.Image.ID}}" data-csrf="{{.CSRFToken}}"
+                title="Fetch a fresh copy from the source and replace this file">Redownload from {{.RedownloadSource}}</button>
+        <span id="book-redownload-msg" class="field-hint" role="status"></span>
+        {{end}}
         {{if .Work}}
         {{if not .Image.IsGhost}}
         <button type="button" class="btn-secondary" onclick="openBookPlace(this)"
@@ -360,5 +366,6 @@
   </form>
 </dialog>
 
+{{if .RedownloadSource}}<script src="/static/book_redownload.js"></script>{{end}}
 {{template "layout_end" .}}
 {{end}}

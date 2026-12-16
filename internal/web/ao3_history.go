@@ -413,3 +413,45 @@ func (s *Server) downloadsAO3HistoryRetry(w http.ResponseWriter, r *http.Request
 	}
 	s.startAO3TagSync(w, r, id)
 }
+
+func (s *Server) downloadsAO3HistoryRedownload(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad form data"})
+		return
+	}
+	id, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("work_id")), 10, 64)
+	if err != nil || id <= 0 {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid AO3 work"})
+		return
+	}
+	cx := s.active()
+	if cx == nil {
+		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "no active library"})
+		return
+	}
+	format := strings.TrimSpace(r.FormValue("format"))
+	title, sourceURL := "", ""
+	if works, err := ao3DownloadedWorks(cx.GalleryPath); err == nil {
+		for _, work := range works {
+			if work.ID != id {
+				continue
+			}
+			if title == "" {
+				title = work.Title
+			}
+			if sourceURL == "" {
+				sourceURL = work.URL
+			}
+			if format == "" {
+				format = work.Format
+			}
+			break
+		}
+	}
+	queued, err := s.startAO3Redownload(cx, id, format, title, sourceURL)
+	if err != nil {
+		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued})
+}

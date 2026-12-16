@@ -54,6 +54,7 @@
           </div>
         </div>
         <div class="rh-buttons">
+          <button type="button" class="btn-secondary" data-redownload-ranobe data-key="{{.Key}}" title="Fetch the volume again from RanobeLIB and replace this file">Redownload</button>
           {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">Source: RanobeLIB</a>{{end}}
           <button type="button" class="btn-secondary" data-history-delete data-source="ranobelib" data-key="{{.Key}}">Delete from history</button>
         </div>

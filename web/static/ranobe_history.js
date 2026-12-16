@@ -4,6 +4,7 @@
   var msg = document.getElementById('ranobe-history-msg');
   var csrf = root.getAttribute('data-csrf') || '';
   var buttons = root.querySelectorAll('[data-history-delete]');
+  var redownloads = root.querySelectorAll('[data-redownload-ranobe]');
   var clearAll = document.getElementById('ranobe-history-clear');
 
   function setMsg(text, kind) {
@@ -37,6 +38,21 @@
         });
         window.location.reload();
       } catch (error) {
+        setMsg(error.message, 'error');
+      }
+    });
+  });
+
+  redownloads.forEach(function (button) {
+    button.addEventListener('click', async function () {
+      if (!window.confirm('Download this RanobeLIB volume again and replace its library file? New chapters will be fetched.')) return;
+      button.disabled = true;
+      setMsg('Starting RanobeLIB redownload…', 'busy');
+      try {
+        await post('/downloads/ranobelib/history/redownload', { key: button.getAttribute('data-key') });
+        window.location.href = '/downloads/queue';
+      } catch (error) {
+        button.disabled = false;
         setMsg(error.message, 'error');
       }
     });
