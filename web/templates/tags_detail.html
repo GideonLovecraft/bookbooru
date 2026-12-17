@@ -128,7 +128,7 @@
     {{end}}
   </section>
 
-  <div id="tag-path" hx-get="/tags/{{.Tag.ID}}/rules" hx-trigger="load, tag-relations-changed from:body, implication-added from:body, monloader-status-changed from:body, tag-path-resize" hx-vals='js:{w: this.clientWidth}' hx-swap="innerHTML"></div>
+  <div id="tag-path" hx-get="/tags/{{.Tag.ID}}/rules" hx-trigger="load, tag-relations-changed from:body, implication-added from:body, tag-path-resize" hx-vals='js:{w: this.clientWidth}' hx-swap="innerHTML"></div>
   {{else}}
   <div class="tag-detail-top">
     <section class="tag-detail-section" id="tag-note">
@@ -166,7 +166,7 @@
   </div>
 
   {{if not .IsRating}}
-  <div id="tag-path" hx-get="/tags/{{.Tag.ID}}/rules" hx-trigger="load, tag-relations-changed from:body, implication-added from:body, monloader-status-changed from:body, tag-path-resize" hx-vals='js:{w: this.clientWidth}' hx-swap="innerHTML"></div>
+  <div id="tag-path" hx-get="/tags/{{.Tag.ID}}/rules" hx-trigger="load, tag-relations-changed from:body, implication-added from:body, tag-path-resize" hx-vals='js:{w: this.clientWidth}' hx-swap="innerHTML"></div>
   {{end}}
 
   <hr class="tag-detail-sep">

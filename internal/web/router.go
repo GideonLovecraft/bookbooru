@@ -574,6 +574,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /tags", s.tagsHandler)
 	rt.read("GET /tags/{id}", s.tagDetailHandler)
 	rt.read("GET /tags/{id}/usage", s.tagUsagePanelHandler)
+	rt.free("GET /tags/{id}/rules", s.tagRulesPanel)
 	rt.read("POST /tags/batch-category", s.batchTagCategoryPost)
 	rt.read("POST /tags/batch-alias", s.batchTagAliasPost)
 	rt.read("POST /tags/merge-folded", s.batchMergeFoldedPost)

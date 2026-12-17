@@ -33,6 +33,7 @@
 - **HTML and FB2 now run in the EPUB reader UI:** the existing Foliate reader and its full display settings (theme, typography, columns, pagination, search, bookmarks, highlights, TTS controls) are used for HTML and FB2 as well as EPUB. HTML is adapted in memory — the stored file is not converted — and large chapter containers are split into lazy-loaded sections for faster first render. PDF keeps its fixed-page reader.
 
 ### Fixed
+- Restored the **Where this tag comes from** graph on tag pages. Its route is wired again and its source lanes now show book-side provenance — metadata, book sidecar/embedded tags (AO3, RanobeLIB, local), and AO3 tag pages — instead of the old monloader/tagger lanes.
 - HTML/FB2 scroll mode now advances to the next or previous chapter when the wheel reaches a section boundary instead of stopping at the end of the current chapter.
 - Removed the scroll-mode transition cooldown that could stall fast chapter-to-chapter scrolling; chapter turns now wait for the actual section load instead.
 - Selecting a chapter in the chapters list now closes the list and focuses the reader, so wheel scrolling continues into subsequent chapters without an extra click.

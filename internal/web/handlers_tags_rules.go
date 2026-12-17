@@ -2,26 +2,19 @@ package web
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"html"
 	"html/template"
 	"math"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"bookbooru/internal/models"
-	"bookbooru/internal/monloader"
-	"bookbooru/internal/peer"
-	"bookbooru/internal/shared/contract"
 	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/shared/webui"
-	"bookbooru/internal/tagger"
 	"bookbooru/internal/tags"
 )
 
@@ -222,9 +215,8 @@ func (p tagPath) hasTaggerLane() bool {
 
 func colored(text, color string) pathPart { return pathPart{Text: text, Color: color} }
 
-// A free route, for the monloader wait: the reads run under the gallery
-// lock on either side of it, and a gallery switched meanwhile ends the
-// render rather than mixing two galleries' tags.
+// A free route: the reads run under the library lock and a library switched
+// meanwhile ends the render rather than mixing two libraries' tags.
 func (s *Server) tagRulesPanel(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathInt64(w, r, "id")
 	if !ok {
@@ -259,90 +251,31 @@ func (s *Server) tagRulesPanel(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	answers, state := s.tagRulesAnswers(r.Context(), tag, aliases)
 	s.set.RLock()
 	defer s.set.RUnlock()
 	if s.active() != cx {
 		w.Header().Set("X-Bookbooru-Gallery", s.activeGallery())
-		http.Error(w, "The active gallery changed; reload the page.", http.StatusConflict)
+		http.Error(w, "The active library changed; reload the page.", http.StatusConflict)
 		return
 	}
 	// The page sends its width; the frame's padding and border come off it.
 	avail, _ := strconv.ParseFloat(r.URL.Query().Get("w"), 64)
-	path := s.buildTagPath(tag, aliases, answers, state)
+	path := s.buildTagPath(tag, aliases)
 	s.renderTemplate(w, "partials/tag_rules.html", map[string]any{
-		"SVG":       tagPathSVG(tag, path, avail-30),
-		"Rows":      path.rows(),
-		"Gallery":   path.galleryRows(),
-		"Monloader": path.Monloader,
-		"Taggers":   path.Taggers,
+		"SVG":     tagPathSVG(tag, path, avail-30),
+		"Rows":    path.rows(),
+		"Gallery": path.galleryRows(),
 	})
 }
 
-// tagRulesAnswers asks monloader about the tag and its first aliases; state
-// is unpaired, paused, old, rejected, unreachable or live.
-func (s *Server) tagRulesAnswers(ctx context.Context, tag *models.Tag, aliases []models.Tag) ([]contract.TagRules, string) {
-	switch {
-	case !s.pairedWith(monloader.App):
-		return nil, "unpaired"
-	case s.ml.Paused():
-		return nil, "paused"
-	case s.ml.Status().Conn == peer.ConnRejected:
-		return nil, "rejected"
-	case !s.ml.Usable():
-		return nil, "unreachable"
-	}
-	names := []contract.TagName{{Tag: tag.Name, Category: tag.CategoryName}}
-	for _, a := range aliases[:min(len(aliases), maxRulesAliases)] {
-		names = append(names, contract.TagName{Tag: a.Name, Category: a.CategoryName})
-	}
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-	defer cancel()
-	answers, err := s.ml.TagRulesFor(ctx, names)
-	if errors.Is(err, monloader.ErrNoRules) {
-		return nil, "old"
-	}
-	if err != nil || len(answers) == 0 {
-		logx.Warnf("monloader rules for %s: %v", tag.Name, err)
-		return nil, "unreachable"
-	}
-	return answers, "live"
-}
-
-func (s *Server) buildTagPath(tag *models.Tag, aliases []models.Tag, answers []contract.TagRules, state string) tagPath {
+func (s *Server) buildTagPath(tag *models.Tag, aliases []models.Tag) tagPath {
 	colors := s.categoryColors()
 	catColor := func(cat string) string { return string(webui.CategoryColor(colors[cat])) }
-	p := tagPath{Monloader: state, GalleryName: s.activeGallery(), Category: tag.CategoryName, CatColor: catColor(tag.CategoryName)}
-	web := s.monloaderWebBase()
+	p := tagPath{GalleryName: s.activeGallery(), Category: tag.CategoryName, CatColor: catColor(tag.CategoryName)}
 
-	var own, spelled []pathLane
+	var own []pathLane
 	quiet := aliases
-	if state == "live" {
-		own = siteLanes(tag.Name, tag.CategoryName, answers[0], web, catColor)
-		spelled, quiet = aliasLanes(tag.CategoryName, aliases, answers[1:], web, catColor)
-	}
-	if p.Monloader != "live" {
-		note := pathLane{Kind: "note", Name: "monloader", NameClass: "dim",
-			Span: &pathBox{Parts: []pathPart{part("not paired, no site lanes  ", "dim"), part("[pair…]", "link")}, Href: "/settings#plugins"}}
-		switch p.Monloader {
-		case "paused":
-			note.Span = &pathBox{Parts: []pathPart{part("paused, no site lanes", "dim")}}
-		case "rejected":
-			note.Span = &pathBox{Parts: []pathPart{part("auth rejected, no site lanes", "dim")}}
-		case "unreachable":
-			note.Span = &pathBox{Parts: []pathPart{part("unreachable, no site lanes", "dim")}}
-		case "old":
-			note.Span = &pathBox{Parts: []pathPart{part("monloader v1.14.0 or newer shows site lanes", "dim")}}
-		}
-		own = []pathLane{note}
-	}
-	ownTaggers, aliasTaggers := s.taggerLanes(tag, aliases, catColor)
-	for _, l := range ownTaggers {
-		if l.Steps[0].State != "off" {
-			p.Taggers++
-		}
-	}
-	own = append(own, ownTaggers...)
+	own = append(own, s.bookSourceLanes(tag)...)
 	own = append(own, pathLane{Kind: "span", Name: "you", NameClass: "fg", Span: &pathBox{Parts: []pathPart{part("pages, batch, API, import", "fg")}}})
 	p.Bands = []pathBand{{Label: "as " + tag.Name, Lanes: own}}
 
@@ -351,7 +284,6 @@ func (s *Server) buildTagPath(tag *models.Tag, aliases []models.Tag, answers []c
 		if shared := sharedCategory(aliases); shared != "" {
 			band.Count += ", all " + shared
 		}
-		band.Lanes = append(spelled, aliasTaggers...)
 		if len(quiet) > 0 {
 			var list []pathPart
 			for i, a := range quiet {
@@ -387,9 +319,9 @@ func (s *Server) buildTagPath(tag *models.Tag, aliases []models.Tag, answers []c
 		}
 		band := pathBand{Label: "through an implication", Count: fmt.Sprintf(" · %d tag%s that %s this one", n, plural(n), adds)}
 		for _, im := range parents[:min(n, maxImplicationLanes)] {
-			lane := pathLane{Kind: "implies", Name: im.ParentName, NameColor: catColor(im.ParentCategoryName), NameHref: fmt.Sprintf("/tags/%d", im.ParentID), LineNote: "no image yet"}
+			lane := pathLane{Kind: "implies", Name: im.ParentName, NameColor: catColor(im.ParentCategoryName), NameHref: fmt.Sprintf("/tags/%d", im.ParentID), LineNote: "no book yet"}
 			if parent, err := s.tagSvc().GetTag(im.ParentID); err == nil && parent.UsageCount > 0 {
-				lane.LineNote = fmt.Sprintf("%d image%s", parent.UsageCount, plural(parent.UsageCount))
+				lane.LineNote = fmt.Sprintf("%d book%s", parent.UsageCount, plural(parent.UsageCount))
 			}
 			band.Lanes = append(band.Lanes, lane)
 		}
@@ -417,7 +349,7 @@ func (s *Server) buildTagPath(tag *models.Tag, aliases []models.Tag, answers []c
 		}
 	}
 
-	p.Image = pathGallery{Title: "the image", State: "on", Lines: []pathLine{{Parts: []pathPart{part(fmt.Sprintf("%d image%s", tag.UsageCount, plural(tag.UsageCount)), "dim")}}}}
+	p.Image = pathGallery{Title: "the book", State: "on", Lines: []pathLine{{Parts: []pathPart{part(fmt.Sprintf("%d book%s", tag.UsageCount, plural(tag.UsageCount)), "dim")}}}}
 	if tag.UsageCount == 0 || tag.Rejected {
 		p.Image.State = "off"
 	}
@@ -435,142 +367,55 @@ func (s *Server) buildTagPath(tag *models.Tag, aliases []models.Tag, answers []c
 }
 
 // Sites with nothing naming the tag fold into one lane; the PTR never does.
-func siteLanes(name, cat string, rules contract.TagRules, web string, catColor func(string) string) []pathLane {
-	lanes, sites := allSitesLane(name, cat, rules.Sites, web, catColor)
-	var folded []contract.TagRule
-	for _, r := range sites {
-		if r.Rule == contract.RuleNone && len(r.MappedFrom) == 0 && len(r.RenamedFrom) == 0 && len(r.RenamedFromGlobal) == 0 && r.Blacklist == "" && r.Kept && r.Kind != contract.KindLookup {
-			folded = append(folded, r)
-			continue
+// bookSourceLanes shows which book-side sources actually apply the tag.
+// monbooru's rule lanes described remote source rules; Bookbooru's sources
+// are local metadata, sidecar/embedded tags and AO3 tag pages.
+func (s *Server) bookSourceLanes(tag *models.Tag) []pathLane {
+	svc := s.tagSvc()
+	if svc == nil {
+		return nil
+	}
+	labels, err := svc.UsedByLabels()
+	if err != nil {
+		logx.Warnf("tag path: source labels for %s: %v", tag.Name, err)
+		return nil
+	}
+	used, err := svc.UsedByForTags([]int64{tag.ID}, labels)
+	if err != nil {
+		logx.Warnf("tag path: sources for %s: %v", tag.Name, err)
+		return nil
+	}
+	var lanes []pathLane
+	seen := map[string]bool{}
+	add := func(name, text string) {
+		if seen[name] {
+			return
 		}
-		lanes = append(lanes, siteLane(name, cat, r, web, catColor))
+		seen[name] = true
+		lanes = append(lanes, pathLane{
+			Kind: "span", Name: name, NameClass: "fg",
+			Span: &pathBox{Parts: []pathPart{part(text, "fg")}},
+		})
 	}
-	switch len(folded) {
-	case 0:
-	case 1:
-		lanes = append(lanes, siteLane(name, cat, folded[0], web, catColor))
-	default:
-		lane := siteLane(name, cat, folded[0], web, catColor)
-		lane.Name, lane.NameClass, lane.Site = fmt.Sprintf("%d other sites", len(folded)), "dim", ""
-		lane.Steps[0].Href = ""
-		lanes = append(lanes, lane)
+	for _, label := range used[tag.ID] {
+		switch label {
+		case "metadata":
+			add("metadata", "author, series, year, type, status, rating")
+		case "book":
+			add("book sources", "sidecar and embedded tags · AO3, RanobeLIB, local")
+		case "bookbooru":
+			add("bookbooru", "derived format and meta tags")
+		case "user":
+			// The dedicated "you" lane below covers manual adds.
+		default:
+			add(label, "source tags")
+		}
 	}
-	if len(lanes) == 0 {
-		lanes = []pathLane{{Kind: "note", Name: "monloader", NameClass: "dim", Span: &pathBox{Parts: []pathPart{part("no site configured", "dim")}}}}
+	if tag.Origin == "ao3" {
+		add("AO3 tag pages", "tag definitions, aliases and parent implications")
 	}
 	return lanes
 }
-
-// Sites that only monloader's tag rules for all sites touch answer alike, so
-// two or more of them share one lane; the PTR keeps its own.
-func allSitesLane(name, cat string, sites []contract.TagRule, web string, catColor func(string) string) (lanes []pathLane, rest []contract.TagRule) {
-	var shared []contract.TagRule
-	for _, r := range sites {
-		touched := r.RuleList == contract.ListGlobal || (r.Rule == contract.RuleNone && len(r.RenamedFromGlobal) > 0)
-		if touched && r.Kind != contract.KindLookup && r.Blacklist == "" && len(r.MappedFrom) == 0 && len(r.RenamedFrom) == 0 {
-			shared = append(shared, r)
-		} else {
-			rest = append(rest, r)
-		}
-	}
-	if len(shared) < 2 {
-		return nil, sites
-	}
-	lane := siteLane(name, cat, shared[0], web, catColor)
-	lane.Name, lane.Site = "all sites", ""
-	lane.Steps[0].Right = ""
-	return []pathLane{lane}, rest
-}
-
-func siteLane(name, cat string, r contract.TagRule, web string, catColor func(string) string) pathLane {
-	lane := pathLane{Kind: "site", Name: r.Site, NameClass: "ml", Site: r.Kind}
-	tagCat := cat
-	isPTR := r.Kind == contract.KindLookup
-	ruleHref, rulesHref := "", ""
-	if web != "" {
-		ruleHref = web + "/settings?site=" + url.QueryEscape(r.Site) + "&tab=mapping&q=" + url.QueryEscape(name)
-		rulesHref = web + "/settings#rules"
-	}
-	step1 := &pathBox{Href: ruleHref}
-	if r.RuleList == contract.ListGlobal {
-		step1.Href = rulesHref
-	}
-	if r.Builtin {
-		step1.Right = "built-in"
-	}
-	switch r.Rule {
-	case contract.RuleDrop:
-		step1.Parts, step1.State = []pathPart{part("tag rule: ", "fg"), part("drop", "err")}, "stop"
-		lane.Steps[0] = step1
-		return lane
-	case contract.RuleRename, contract.RuleMove:
-		targetCat, _, _ := strings.Cut(r.Target, ":")
-		if !strings.Contains(r.Target, ":") {
-			targetCat = cat
-		}
-		step1.Parts, step1.State = []pathPart{part("tag rule → ", "fg"), colored(r.Target, catColor(targetCat))}, "away"
-		lane.Steps[0] = step1
-		return lane
-	}
-	switch {
-	case len(r.RenamedFrom)+len(r.RenamedFromGlobal) > 0:
-		names := slices.Concat(r.RenamedFrom, r.RenamedFromGlobal)
-		step1.Parts = []pathPart{part("tag rule: ", "fg"), colored(strings.Join(names, ", "), catColor(cat)), part(" → here", "dim")}
-		if len(r.RenamedFrom) == 0 {
-			step1.Href = rulesHref
-		}
-	case len(r.MappedFrom) > 0:
-		step1.Parts = []pathPart{part("category map: "+strings.Join(r.MappedFrom, ", ")+" → ", "fg"), colored(cat, catColor(cat))}
-	default:
-		step1.Parts = []pathPart{part("no rule", "dim")}
-	}
-	lane.Steps[0] = step1
-
-	step2 := &pathBox{Parts: []pathPart{part("passes", "dim")}, Href: rulesHref}
-	if r.Blacklist != "" {
-		list := "global list"
-		if r.Blacklist == contract.ListSite {
-			list = r.Site + "'s own list"
-			if web != "" {
-				step2.Href = web + "/settings?site=" + url.QueryEscape(r.Site) + "&tab=mapping"
-			}
-		}
-		switch {
-		case r.BlacklistCondition != nil && *r.BlacklistCondition != "":
-			step2.Parts, step2.State = []pathPart{part("skip", "warn")}, "cond"
-			step2.Note = "only with " + *r.BlacklistCondition
-		// An older monloader names no condition, so a longer line is shown
-		// whole rather than parsed here.
-		case r.BlacklistCondition == nil && len(strings.Fields(r.BlacklistLine)) > 1:
-			step2.Parts, step2.State = []pathPart{part("skip", "warn")}, "cond"
-			step2.Note = r.BlacklistLine
-		default:
-			step2.Parts, step2.State = []pathPart{part("skip", "err")}, "stop"
-			step2.Note = list + ": post skipped"
-			if isPTR {
-				step2.Note = list + ": answer skipped"
-			}
-			lane.Steps[1] = step2
-			return lane
-		}
-	}
-	lane.Steps[1] = step2
-
-	step3 := &pathBox{Parts: []pathPart{colored(cat+" ", catColor(cat)), part("kept", "fg")}, Href: rulesHref, Shared: cat == tagCat}
-	if !r.Kept {
-		step3.Parts, step3.State = []pathPart{colored(cat+" ", catColor(cat)), part("off", "err")}, "stop"
-		step3.Shared = false
-		step3.Note = "post sent without it"
-		if isPTR {
-			step3.Note = "answer sent without it"
-		}
-	}
-	lane.Steps[2] = step3
-	return lane
-}
-
-// maxRulesAliases keeps the batched call under monloader's limit of 50.
-const maxRulesAliases = 49
 
 const maxImplicationLanes = 6
 
@@ -589,47 +434,6 @@ func sharedCategory(aliases []models.Tag) string {
 		}
 	}
 	return aliases[0].CategoryName
-}
-
-// A spelling no site does anything with joins the quiet list; one a site
-// drops, renames or skips gets that site's lane, the others folded beside it.
-func aliasLanes(cat string, aliases []models.Tag, answers []contract.TagRules, web string, catColor func(string) string) (lanes []pathLane, quiet []models.Tag) {
-	for i, a := range aliases {
-		if i >= len(answers) {
-			quiet = append(quiet, aliases[i:]...)
-			break
-		}
-		loud, sites := allSitesLane(a.Name, a.CategoryName, answers[i].Sites, web, catColor)
-		var folded []contract.TagRule
-		for _, r := range sites {
-			if r.Rule == contract.RuleNone && r.Blacklist == "" && r.Kept && len(r.RenamedFrom) == 0 && len(r.RenamedFromGlobal) == 0 {
-				folded = append(folded, r)
-				continue
-			}
-			loud = append(loud, siteLane(a.Name, a.CategoryName, r, web, catColor))
-		}
-		if len(loud) == 0 {
-			quiet = append(quiet, a)
-			continue
-		}
-		if len(folded) > 0 {
-			lane := siteLane(a.Name, a.CategoryName, folded[0], web, catColor)
-			if len(folded) > 1 {
-				lane.Name, lane.NameClass, lane.Site = fmt.Sprintf("%d other sites", len(folded)), "dim", ""
-				lane.Steps[0].Href = ""
-			}
-			loud = append(loud, lane)
-		}
-		lead := []pathPart{colored(spelling(a, cat), catColor(a.CategoryName)), part(": ", "fg")}
-		for _, l := range loud {
-			l.Steps[0].Parts = append(slices.Clone(lead), l.Steps[0].Parts...)
-			if a.CategoryName != cat && l.Steps[2] != nil {
-				l.Steps[2].Shared = false
-			}
-			lanes = append(lanes, l)
-		}
-	}
-	return lanes, quiet
 }
 
 // A plain tag of another category under this tag's name or one of its
@@ -653,87 +457,6 @@ func (s *Server) elsewhereLines(tag *models.Tag, aliases []models.Tag) []pathLin
 		lines = append(lines, pathLine{Parts: []pathPart{part(name, "warn"), part(" exists  ", "dim"), part("[alias it]", "link")}, AliasInto: t.ID, AliasName: name})
 	}
 	return lines
-}
-
-// One lane per tagger whose label file reaches the name, and one more when
-// a label lands on a spelling of it; a tagger off for this gallery shows
-// so on the name's own lane, and one that knows neither has no lane.
-func (s *Server) taggerLanes(tag *models.Tag, aliases []models.Tag, catColor func(string) string) (own, spelled []pathLane) {
-	cfg := s.cfgSnapshot()
-	catIDs, _ := s.categoryChoices()
-	active := s.activeGallery()
-	reaches := func(v tagger.LabelView, name, cat string) bool {
-		return v.TagName == name && (v.Muted || v.CatName == cat)
-	}
-	names := map[string]bool{tag.Name: true}
-	for _, a := range aliases {
-		names[a.Name] = true
-	}
-	for _, t := range tagger.DiscoverTaggers(cfg) {
-		if t.Malformed {
-			continue
-		}
-		views, err := tagger.LabelsNamed(s.dataPath(), t.Name, catIDs, names)
-		if err != nil {
-			continue
-		}
-		i := slices.IndexFunc(views, func(v tagger.LabelView) bool { return reaches(v, tag.Name, tag.CategoryName) })
-		if !t.Enabled || !t.AppliesToGallery(active) {
-			if i >= 0 {
-				own = append(own, offTaggerLane(t))
-			}
-			continue
-		}
-		if i >= 0 {
-			own = append(own, taggerLane(t, views[i], tag.Name, tag.CategoryName, catColor))
-		}
-	spellings:
-		for _, a := range aliases {
-			for _, v := range views {
-				if reaches(v, a.Name, a.CategoryName) {
-					lane := taggerLane(t, v, a.Name, a.CategoryName, catColor)
-					lane.Steps[0].Parts = append([]pathPart{colored(spelling(a, tag.CategoryName), catColor(a.CategoryName)), part(": ", "fg")}, lane.Steps[0].Parts...)
-					spelled = append(spelled, lane)
-					break spellings
-				}
-			}
-		}
-	}
-	return own, spelled
-}
-
-func taggerLane(t tagger.TaggerStatus, v tagger.LabelView, name, cat string, catColor func(string) string) pathLane {
-	lane := pathLane{Kind: "tagger", Name: t.Name, NameClass: "tg"}
-	configure := "/settings?tagger=" + url.QueryEscape(t.Name) + "&panel="
-	layer := map[string]string{"custom": "yours", "default": "bundled"}[v.Rule]
-	maps := &pathBox{Href: configure + "mappings&q=" + url.QueryEscape(v.Source), Right: layer}
-	switch {
-	case v.Muted:
-		maps.Parts, maps.State = []pathPart{part("drop", "err")}, "stop"
-		lane.Steps[0] = maps
-		return lane
-	case v.Source != name:
-		maps.Parts = []pathPart{part(v.Source, "dim"), part(" → here", "fg")}
-	default:
-		maps.Parts = []pathPart{part("no rule", "dim")}
-	}
-	lane.Steps[0] = maps
-	threshold := tagger.CategoryThreshold(t.ConfidenceThreshold, t.CategoryThresholds, cat)
-	cats := &pathBox{Href: configure + "thresholds", Parts: []pathPart{colored(cat+" ", catColor(cat)), part(fmt.Sprintf("≥ %.2f", threshold), "fg")}}
-	if slices.Contains(t.DisabledCategories, cat) {
-		cats.Parts, cats.State = []pathPart{colored(cat+" ", catColor(cat)), part("off", "err")}, "stop"
-	}
-	lane.Steps[1] = cats
-	return lane
-}
-
-func offTaggerLane(t tagger.TaggerStatus) pathLane {
-	off := &pathBox{State: "off", Parts: []pathPart{part("off for this gallery ", "dim"), part("›", "link")},
-		Href: "/settings?tagger=" + url.QueryEscape(t.Name) + "&panel=galleries"}
-	if !t.Enabled {
-		off.Parts, off.Href = []pathPart{part("turned off ", "dim"), part("›", "link")}, "/settings#tagger"
-	}
-	return pathLane{Kind: "tagger", Name: t.Name, NameClass: "dim", Steps: [3]*pathBox{off}}
 }
 
 // The drawing's columns: the source, monloader's three steps, the tagger's
@@ -1023,7 +746,7 @@ func tagPathSVG(tag *models.Tag, p tagPath, avail float64) template.HTML {
 	if p.hasTaggerLane() {
 		heads = append(heads, head{c.tx, "1 mappings", "Configure → mappings"}, head{c.tcx, "3 categories kept", "Configure → thresholds"})
 	}
-	heads = append(heads, head{c.gx, "4-6 gallery rules · " + p.GalleryName, "this gallery"})
+	heads = append(heads, head{c.gx, "4-6 library rules · " + p.GalleryName, "this library"})
 	for _, h := range heads {
 		b.text(h.x, 40, h.name, "fg", 11, "start", false)
 		if h.sub != "" {
@@ -1257,7 +980,7 @@ func tagPathSVG(tag *models.Tag, p tagPath, avail float64) template.HTML {
 		b.line(c.bus+8, min(passC[0], mid), c.bus+8, max(passC[len(passC)-1], mid), false, false)
 		b.line(c.bus+8, mid, c.gx, mid, true, false)
 	}
-	// Within the 8px the drawing leaves right of the gallery column.
+	// Within the 8px the drawing leaves right of the library column.
 	b.f(`<rect x="%g" y="%g" width="%g" height="%g" fill="none" class="tp-slink" stroke-dasharray="2 3" opacity="0.55"/>`, c.gx-6, alY-12, c.gw+12, imY+imH+12-(alY-12))
 	iy := imY + imH + 30
 	if !stopped {
