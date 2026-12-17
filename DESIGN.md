@@ -1,6 +1,11 @@
 # bookbooru — monbooru fork plan
 
-Status: **plan for approval. No fork edits yet.**
+> **Current product identity:** Bookbooru is a **booru for books**. Tags,
+> global tags, tag search/rules and the Booru-compatible API are core product
+> surfaces, not image-era leftovers. See `AGENTS.md`; the Keep/Drop table in
+> this early plan is not current authority for removing them.
+
+Status: **early fork plan, kept for history.**
 Upstream: `monbooru/monbooru` (Go, AGPL-3.0), kept as the `upstream` git remote. Our project is **bookbooru**.
 
 ## Decision
