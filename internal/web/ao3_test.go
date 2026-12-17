@@ -223,7 +223,7 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 		case "/tags/Old Fandom":
 			_, _ = w.Write([]byte(`<div class="tag home profile"><h2 class="heading">Old Fandom</h2>
 				<p>This tag belongs to the Fandom Category.</p>
-				<div class="synonym listbox group"><ul><li><a href="/tags/Fandom Alias">Fandom Alias</a></li></ul></div></div>`))
+				<div class="synonym listbox group"><ul><li><a href="/tags/Fandom Alias">Fandom Alias</a></li><li><a href="/tags/Quoted">"Quoted" Alias</a></li></ul></div></div>`))
 		case "/tags/Character A":
 			_, _ = w.Write([]byte(`<div class="tag home profile"><h2 class="heading">Character A</h2>
 				<p>This tag belongs to the Character Category.</p>
@@ -307,6 +307,15 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	alias, err := cx.TagSvc.GetTag(aliasID)
 	if err != nil || !alias.IsAlias || alias.CanonicalTagID == nil || *alias.CanonicalTagID != fandom.ID {
 		t.Fatalf("alias = %+v, err = %v", alias, err)
+	}
+	var quotedAliasID int64
+	if err := cx.DB.Read.QueryRow(`SELECT id FROM tags WHERE name = ? AND category_id = ? AND is_alias = 1`,
+		"quoted_alias", fandomCat).Scan(&quotedAliasID); err != nil {
+		t.Fatal(err)
+	}
+	quotedAlias, err := cx.TagSvc.GetTag(quotedAliasID)
+	if err != nil || !quotedAlias.IsAlias || quotedAlias.CanonicalTagID == nil || *quotedAlias.CanonicalTagID != fandom.ID {
+		t.Fatalf("quoted alias = %+v, err = %v", quotedAlias, err)
 	}
 	implied, err := cx.TagSvc.ImpliedBy(fandom.ID)
 	if err != nil || len(implied) != 0 {

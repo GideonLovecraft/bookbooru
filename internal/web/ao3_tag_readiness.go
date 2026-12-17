@@ -29,7 +29,7 @@ type ao3TagReadiness struct {
 }
 
 func ao3DBTagKey(name string, categoryID int64) string {
-	return fmt.Sprintf("%d|%s", categoryID, tagpkg.NormalizeTagName(name))
+	return fmt.Sprintf("%d|%s", categoryID, tagpkg.NormalizeName(name))
 }
 
 func newAO3TagReadiness(cx *library.Gallery) *ao3TagReadiness {
@@ -134,6 +134,9 @@ func (r *ao3TagReadiness) pageReady(page *ao3.TagPage, pages map[string]*ao3.Tag
 	}
 	for _, synonym := range page.Synonyms {
 		if ao3TagKey(synonym) == ao3TagKey(page.Name) {
+			continue
+		}
+		if tagpkg.NormalizeName(synonym) == "" {
 			continue
 		}
 		alias := r.resolve(synonym, categoryID)

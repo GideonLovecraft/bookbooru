@@ -42,7 +42,11 @@ func (s *Server) applyAO3TagPage(ctx context.Context, cx *library.Gallery, page 
 		return stats, nil
 	}
 	if page.Merger != "" {
-		canonical, err := cx.TagSvc.GetOrCreateTagFrom(page.Merger, catID, "ao3")
+		merger := tagpkg.NormalizeName(page.Merger)
+		if merger == "" {
+			return stats, nil
+		}
+		canonical, err := cx.TagSvc.GetOrCreateTagFrom(merger, catID, "ao3")
 		if err != nil {
 			stats.Errors++
 			logx.Warnf("AO3 tag sync: create canonical tag %q: %v", page.Merger, err)
@@ -69,7 +73,11 @@ func (s *Server) applyAO3TagPage(ctx context.Context, cx *library.Gallery, page 
 		}
 		return stats, nil
 	}
-	tag, err := cx.TagSvc.GetOrCreateTagFrom(page.Name, catID, "ao3")
+	name := tagpkg.NormalizeName(page.Name)
+	if name == "" {
+		return stats, nil
+	}
+	tag, err := cx.TagSvc.GetOrCreateTagFrom(name, catID, "ao3")
 	if err != nil {
 		stats.Errors++
 		logx.Warnf("AO3 tag sync: create tag %q: %v", page.Name, err)
@@ -85,6 +93,9 @@ func (s *Server) applyAO3TagPage(ctx context.Context, cx *library.Gallery, page 
 	stats.Tags++
 	for _, synonym := range page.Synonyms {
 		if ao3TagKey(synonym) == ao3TagKey(page.Name) {
+			continue
+		}
+		if tagpkg.NormalizeName(synonym) == "" {
 			continue
 		}
 		if alias, err := s.ao3AliasOrMerge(cx, synonym, catID, tag.ID); err == nil {
@@ -114,7 +125,7 @@ func (s *Server) addAO3RelationshipImplications(cx *library.Gallery, page *ao3.T
 	if err != nil || !ok {
 		return 0, 1
 	}
-	child, err := cx.TagSvc.FindTag(page.Name, catID)
+	child, err := cx.TagSvc.FindTag(tagpkg.NormalizeName(page.Name), catID)
 	if err != nil || child == nil {
 		return 0, 1
 	}
@@ -140,7 +151,7 @@ func (s *Server) addAO3RelationshipImplications(cx *library.Gallery, page *ao3.T
 		if parentPage.Merger != "" {
 			canonicalName = parentPage.Merger
 		}
-		parent, err := cx.TagSvc.FindTag(canonicalName, parentCatID)
+		parent, err := cx.TagSvc.FindTag(tagpkg.NormalizeName(canonicalName), parentCatID)
 		if err != nil || parent == nil || parent.ID == child.ID {
 			continue
 		}

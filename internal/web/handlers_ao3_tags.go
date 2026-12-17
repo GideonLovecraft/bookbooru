@@ -301,6 +301,10 @@ func (s *Server) ao3EnsureCategory(cx *library.Gallery, name string) (int64, err
 // tag already used by works cannot simply become an alias, so merge it instead
 // of leaving those works attached to the old row.
 func (s *Server) ao3AliasOrMerge(cx *library.Gallery, name string, catID, canonicalID int64) (*models.Tag, error) {
+	name = tags.NormalizeName(name)
+	if name == "" {
+		return nil, tags.ErrInvalidTagName
+	}
 	alias, err := cx.TagSvc.CreateAliasFrom(name, catID, canonicalID, "ao3")
 	if err == nil {
 		return alias, nil
@@ -309,8 +313,11 @@ func (s *Server) ao3AliasOrMerge(cx *library.Gallery, name string, catID, canoni
 		return nil, err
 	}
 	existing, findErr := cx.TagSvc.FindTag(name, catID)
-	if findErr != nil || existing == nil || existing.ID == canonicalID {
+	if findErr != nil || existing == nil {
 		return nil, err
+	}
+	if existing.ID == canonicalID {
+		return existing, nil
 	}
 	if mergeErr := cx.TagSvc.MergeTags(existing.ID, canonicalID); mergeErr != nil {
 		return nil, mergeErr
