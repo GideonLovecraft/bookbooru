@@ -366,6 +366,21 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if len(rows) != 1 || rows[0].Synced != 2 || rows[0].PendingCached != 1 || rows[0].PendingFetch != 0 {
 		t.Fatalf("missing alias readiness = %+v", rows)
 	}
+	used, err := ao3UsedTags(galleryDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cached, missing := ao3CachedTagPages(used, s.loadAO3TagState())
+	if missing {
+		t.Fatal("expected every dependency page to be cached")
+	}
+	if _, err := s.applyAO3TagPages(context.Background(), cx, cached); err != nil {
+		t.Fatal(err)
+	}
+	rows = s.ao3HistoryRows(cx)
+	if len(rows) != 1 || rows[0].Synced != 3 || rows[0].PendingCached != 0 {
+		t.Fatalf("cache-first apply readiness = %+v", rows)
+	}
 }
 
 func TestAO3ChapterUpdateCheck(t *testing.T) {

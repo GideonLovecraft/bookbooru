@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -350,6 +349,15 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 	if state.Pages == nil {
 		state.Pages = map[string]*ao3.TagPage{}
 	}
+	if !force {
+		if cachedPages, missing := ao3CachedTagPages(used, state); missing && len(cachedPages) > 0 {
+			s.jobs.Update(0, len(used), "Applying cached AO3 tag pages…")
+			if _, err := s.applyAO3TagPages(ctx, cx, cachedPages); err != nil {
+				return err
+			}
+			s.jobs.Update(0, len(used), progressMessage)
+		}
+	}
 	queue := append([]string(nil), used...)
 	visited := map[string]bool{}
 	pages := map[string]*ao3.TagPage{}
@@ -431,173 +439,19 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 	}
 	s.jobs.Update(processed, processed, "Applying AO3 tag hierarchy…")
 
-	sorted := make([]*ao3.TagPage, 0, len(pages))
-	for _, page := range pages {
-		sorted = append(sorted, page)
+	stats, err := s.applyAO3TagPages(ctx, cx, pages)
+	if err != nil {
+		return err
 	}
-	sort.Slice(sorted, func(i, j int) bool { return strings.ToLower(sorted[i].Name) < strings.ToLower(sorted[j].Name) })
-
-	categoryIDs := map[string]int64{}
-	for _, page := range sorted {
-		cat := ao3BookCategory(page.Category)
-		if cat == "" || cat == "rating" {
-			continue
-		}
-		if _, ok := categoryIDs[cat]; ok {
-			continue
-		}
-		id, err := s.ao3EnsureCategory(cx, cat)
-		if err != nil {
-			logx.Warnf("AO3 tag sync: category %q: %v", cat, err)
-			continue
-		}
-		categoryIDs[cat] = id
-	}
-
-	tagByKey := map[string]*models.Tag{}
-	createdTags, createdAliases, createdImplications, adoptedTags, tagErrors := 0, 0, 0, 0, 0
-	for _, page := range sorted {
-		if page.Merger != "" {
-			continue
-		}
-		cat := ao3BookCategory(page.Category)
-		catID := categoryIDs[cat]
-		if cat == "" || cat == "rating" || catID == 0 {
-			continue
-		}
-		tag, err := cx.TagSvc.GetOrCreateTagFrom(page.Name, catID, "ao3")
-		if err != nil {
-			tagErrors++
-			logx.Warnf("AO3 tag sync: create tag %q: %v", page.Name, err)
-			continue
-		}
-		if tag.Origin != "ao3" {
-			if err := cx.TagSvc.AdoptOrigin(tag.ID, "ao3"); err != nil {
-				logx.Warnf("AO3 tag sync: adopt tag %q: %v", page.Name, err)
-			} else {
-				adoptedTags++
-			}
-		}
-		tagByKey[ao3TagKey(page.Name)] = tag
-		createdTags++
-	}
-	// A merger target normally was queued and fetched, but keep the alias
-	// useful even if its page was skipped.
-	for _, page := range sorted {
-		if page.Merger == "" {
-			continue
-		}
-		key := ao3TagKey(page.Merger)
-		if tagByKey[key] != nil {
-			continue
-		}
-		cat := ao3BookCategory(page.Category)
-		catID := categoryIDs[cat]
-		if cat == "" || cat == "rating" || catID == 0 {
-			continue
-		}
-		tag, err := cx.TagSvc.GetOrCreateTagFrom(page.Merger, catID, "ao3")
-		if err != nil {
-			tagErrors++
-			logx.Warnf("AO3 tag sync: create canonical tag %q: %v", page.Merger, err)
-			continue
-		}
-		if tag.Origin != "ao3" {
-			if err := cx.TagSvc.AdoptOrigin(tag.ID, "ao3"); err != nil {
-				logx.Warnf("AO3 tag sync: adopt tag %q: %v", page.Merger, err)
-			} else {
-				adoptedTags++
-			}
-		}
-		tagByKey[key] = tag
-		createdTags++
-	}
-	for _, page := range sorted {
-		cat := ao3BookCategory(page.Category)
-		catID := categoryIDs[cat]
-		if cat == "" || cat == "rating" || catID == 0 {
-			continue
-		}
-		if page.Merger != "" {
-			canonical := tagByKey[ao3TagKey(page.Merger)]
-			if canonical == nil {
-				continue
-			}
-			if alias, err := s.ao3AliasOrMerge(cx, page.Name, catID, canonical.ID); err == nil {
-				if alias.Origin != "ao3" {
-					if err := cx.TagSvc.AdoptOrigin(alias.ID, "ao3"); err != nil {
-						logx.Warnf("AO3 tag sync: adopt alias %q: %v", page.Name, err)
-					} else {
-						adoptedTags++
-					}
-				}
-				createdAliases++
-			} else {
-				tagErrors++
-			}
-			continue
-		}
-		canonical := tagByKey[ao3TagKey(page.Name)]
-		if canonical == nil {
-			continue
-		}
-		for _, synonym := range page.Synonyms {
-			if ao3TagKey(synonym) == ao3TagKey(page.Name) {
-				continue
-			}
-			if alias, err := s.ao3AliasOrMerge(cx, synonym, catID, canonical.ID); err == nil {
-				if alias.Origin != "ao3" {
-					if err := cx.TagSvc.AdoptOrigin(alias.ID, "ao3"); err != nil {
-						logx.Warnf("AO3 tag sync: adopt alias %q: %v", synonym, err)
-					} else {
-						adoptedTags++
-					}
-				}
-				createdAliases++
-			} else {
-				tagErrors++
-			}
-		}
-	}
-	for _, page := range sorted {
-		if page.Merger != "" {
-			continue
-		}
-		child := tagByKey[ao3TagKey(page.Name)]
-		if child == nil {
-			continue
-		}
-		parents := append(append([]string(nil), page.Parents...), page.MetaTags...)
-		for _, parentName := range parents {
-			key := ao3TagKey(parentName)
-			if pp := pages[key]; pp != nil && pp.Merger != "" {
-				key = ao3TagKey(pp.Merger)
-			}
-			parent := tagByKey[key]
-			if parent == nil || parent.ID == child.ID {
-				continue
-			}
-			isNew, err := cx.TagSvc.AddImplicationFrom(child.ID, parent.ID, "ao3")
-			if err != nil {
-				if !errors.Is(err, tags.ErrImplicationSelf) {
-					tagErrors++
-				}
-				continue
-			}
-			if isNew {
-				createdImplications++
-			}
-		}
-	}
-	summary := fmt.Sprintf("AO3 tags synced: %d pages (%d fetched, %d cached), %d tags, %d aliases, %d implications", processed, networkFetches, cacheHits, createdTags, createdAliases, createdImplications)
-	if adoptedTags > 0 {
-		summary += fmt.Sprintf(" (%d adopted from book)", adoptedTags)
+	summary := fmt.Sprintf("AO3 tags synced: %d pages (%d fetched, %d cached), %d tags, %d aliases, %d implications", processed, networkFetches, cacheHits, stats.Tags, stats.Aliases, stats.Implications)
+	if stats.Adopted > 0 {
+		summary += fmt.Sprintf(" (%d adopted from book)", stats.Adopted)
 	}
 	if skipped > 0 {
 		summary += fmt.Sprintf(" (%d pages skipped)", skipped)
 	}
-	if tagErrors > 0 {
-		summary += fmt.Sprintf(" (%d tag steps skipped)", tagErrors)
+	if stats.Errors > 0 {
+		summary += fmt.Sprintf(" (%d tag steps skipped)", stats.Errors)
 	}
 	summary += "."
 	if state.History == nil {
