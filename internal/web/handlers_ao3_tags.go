@@ -254,6 +254,25 @@ func (s *Server) downloadsAO3TagsCancel(w http.ResponseWriter, r *http.Request) 
 	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *Server) clearAO3TagHistoryPost(w http.ResponseWriter, r *http.Request) {
+	if st := s.jobs.Get(); st != nil && st.JobType == models.JobTypeAO3Tags && st.Running {
+		writeInlineFlash(w, "err", "Stop the AO3 tag sync before deleting its cache and history.")
+		return
+	}
+	if err := s.clearAO3TagHistory(); err != nil {
+		writeInlineFlash(w, "err", "Could not delete AO3 tag history: "+err.Error())
+		return
+	}
+	writeInlineFlash(w, "ok", "Deleted AO3 tag cache and last-pass tag history.")
+}
+
+func (s *Server) clearAO3TagHistory() error {
+	return s.saveAO3TagState(ao3TagSyncState{
+		Pages:   map[string]*ao3.TagPage{},
+		History: map[string]ao3WorkTagHistory{},
+	})
+}
+
 func ao3BookCategory(raw string) string {
 	switch strings.ToLower(strings.ReplaceAll(strings.TrimSpace(raw), " ", "")) {
 	case "fandom":

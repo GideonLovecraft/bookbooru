@@ -656,6 +656,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /settings/maintenance/unused-tags", s.unusedTagsPost)
 	rt.read("GET /settings/maintenance/reset-tags", s.resetTagsGet)
 	rt.read("POST /settings/maintenance/reset-tags", s.resetTagsPost)
+	rt.read("POST /settings/maintenance/clear-ao3-tags", s.clearAO3TagHistoryPost)
 	rt.read("POST /settings/maintenance/tag-conflicts", s.tagCategoryConflictsPost)
 	rt.read("POST /settings/maintenance/find-folded-duplicates", s.findFoldedDuplicatesPost)
 	rt.read("POST /settings/maintenance/rebuild-thumbnails", s.rebuildThumbnailsPost)

@@ -92,6 +92,13 @@ func TestAO3TagStateRoundTrip(t *testing.T) {
 	if again := s.loadAO3TagState(); again.InProgress || again.Pages["harry potter"] == nil {
 		t.Fatalf("reloaded state = %+v", again)
 	}
+	if err := s.clearAO3TagHistory(); err != nil {
+		t.Fatal(err)
+	}
+	cleared := s.loadAO3TagState()
+	if cleared.InProgress || len(cleared.Pages) != 0 || len(cleared.History) != 0 || cleared.WorkID != 0 {
+		t.Fatalf("cleared state = %+v", cleared)
+	}
 }
 
 func TestAO3DownloadedWorksAndTagHistory(t *testing.T) {

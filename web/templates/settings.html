@@ -762,6 +762,7 @@
               {{template "maintenance_row" dict "Title" "Find old tag spellings" "Desc" "Find tags an older version saved simplified, then merge them on the Tags page (Old spellings filter)" "URL" "/settings/maintenance/find-folded-duplicates" "Verb" "Scan" "Mark" "report" "JobKick" true}}
               {{template "maintenance_row" dict "Title" "Unused tags" "Desc" "Delete the tags no book carries; ones with aliases, implications or a note are kept unless you say so" "Verb" "Remove…" "Dialog" "unused-tags-dialog"}}
               {{template "maintenance_row" dict "Title" "Reset tags" "Desc" "Delete every tag, alias and implication in the gallery" "Verb" "Reset…" "Dialog" "reset-tags-dialog" "Mark" "long job"}}
+              {{template "maintenance_row" dict "Title" "AO3 tag cache & history" "Desc" "Delete cached AO3 tag pages and the last-pass tag history for all libraries; books and library tags stay" "URL" "/settings/maintenance/clear-ao3-tags" "Verb" "Delete" "Danger" true "Confirm" "Delete all cached AO3 tag pages and tag-sync history?" "ConfirmDanger" "Books and library tags stay. The next AO3 tag pass fetches pages again." "ConfirmOK" "Delete"}}
             </tbody>
           </table>
           </div>
@@ -1021,5 +1022,4 @@
 
 {{template "layout_end" .}}
 {{end}}
-
 
