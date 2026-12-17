@@ -26,6 +26,12 @@ type ao3ApplyStats struct {
 // is not cached yet, meaning the fetch phase will make network requests.
 func ao3CachedTagPages(used []string, state ao3TagSyncState) (pages map[string]*ao3.TagPage, missing bool) {
 	queue := append([]string(nil), used...)
+	scheduled := make(map[string]bool, len(queue))
+	for _, name := range queue {
+		if key := ao3TagKey(name); key != "" {
+			scheduled[key] = true
+		}
+	}
 	seen := map[string]bool{}
 	pages = map[string]*ao3.TagPage{}
 	for len(queue) > 0 {
@@ -43,12 +49,14 @@ func ao3CachedTagPages(used []string, state ao3TagSyncState) (pages map[string]*
 		seen[key] = true
 		pages[ao3TagKey(page.Name)] = page
 		for _, parent := range append(append([]string(nil), page.Parents...), page.MetaTags...) {
-			if pk := ao3TagKey(parent); pk != "" && !seen[pk] {
+			if pk := ao3TagKey(parent); pk != "" && !scheduled[pk] {
+				scheduled[pk] = true
 				queue = append(queue, parent)
 			}
 		}
 		if page.Merger != "" {
-			if mk := ao3TagKey(page.Merger); mk != "" && !seen[mk] {
+			if mk := ao3TagKey(page.Merger); mk != "" && !scheduled[mk] {
+				scheduled[mk] = true
 				queue = append(queue, page.Merger)
 			}
 		}

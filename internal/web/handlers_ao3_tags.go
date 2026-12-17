@@ -359,6 +359,12 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 		}
 	}
 	queue := append([]string(nil), used...)
+	scheduled := make(map[string]bool, len(queue))
+	for _, name := range queue {
+		if key := ao3TagKey(name); key != "" {
+			scheduled[key] = true
+		}
+	}
 	visited := map[string]bool{}
 	pages := map[string]*ao3.TagPage{}
 	fetched := map[string]bool{}
@@ -419,13 +425,15 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 		pages[ao3TagKey(page.Name)] = page
 		for _, parent := range append(append([]string(nil), page.Parents...), page.MetaTags...) {
 			pk := ao3TagKey(parent)
-			if pk != "" && !visited[pk] {
+			if pk != "" && !scheduled[pk] {
+				scheduled[pk] = true
 				queue = append(queue, parent)
 			}
 		}
 		if page.Merger != "" {
 			mk := ao3TagKey(page.Merger)
-			if mk != "" && !visited[mk] {
+			if mk != "" && !scheduled[mk] {
+				scheduled[mk] = true
 				queue = append(queue, page.Merger)
 			}
 		}
