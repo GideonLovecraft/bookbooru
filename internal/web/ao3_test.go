@@ -333,6 +333,9 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if h.Total != 3 || h.Downloaded != 3 || h.Skipped != 0 || h.Failed != 0 {
 		t.Fatalf("history = %+v", h)
 	}
+	if len(h.AddedTags) != 3 {
+		t.Fatalf("first-pass additions = %v", h.AddedTags)
+	}
 	rows := s.ao3HistoryRows(cx)
 	if len(rows) != 1 || rows[0].Synced != 3 || rows[0].PendingCached != 0 || rows[0].PendingFetch != 0 {
 		t.Fatalf("history readiness = %+v", rows)
@@ -347,6 +350,13 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if h.Downloaded != 0 || h.Skipped != 3 {
 		t.Fatalf("second history = %+v", h)
 	}
+	if len(h.AddedTags) != 0 {
+		t.Fatalf("second-pass additions = %v", h.AddedTags)
+	}
+	rows = s.ao3HistoryRows(cx)
+	if len(rows) != 1 || rows[0].Synced != 0 || rows[0].Skipped != 3 {
+		t.Fatalf("second-pass additions readiness = %+v", rows)
+	}
 	if err := s.runAO3TagSync(context.Background(), cx, 7, true); err != nil {
 		t.Fatal(err)
 	}
@@ -358,14 +368,14 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 		t.Fatalf("forced history = %+v", h)
 	}
 	rows = s.ao3HistoryRows(cx)
-	if len(rows) != 1 || rows[0].Synced != 3 || rows[0].PendingCached != 0 || rows[0].PendingFetch != 0 {
+	if len(rows) != 1 || rows[0].Synced != 0 || rows[0].Skipped != 3 || rows[0].PendingCached != 0 || rows[0].PendingFetch != 0 {
 		t.Fatalf("forced readiness = %+v", rows)
 	}
 	if _, err := cx.DB.Write.Exec(`DELETE FROM tags WHERE name = ? AND category_id = ?`, "fandom_alias", fandomCat); err != nil {
 		t.Fatal(err)
 	}
 	rows = s.ao3HistoryRows(cx)
-	if len(rows) != 1 || rows[0].Synced != 2 || rows[0].PendingCached != 1 || rows[0].PendingFetch != 0 {
+	if len(rows) != 1 || rows[0].Synced != 0 || rows[0].Skipped != 2 || rows[0].PendingCached != 1 || rows[0].PendingFetch != 0 {
 		t.Fatalf("missing alias readiness = %+v", rows)
 	}
 }
@@ -476,6 +486,9 @@ func TestAO3TagSyncScopesDependenciesAndStreams(t *testing.T) {
 	if h.Total != 2 || h.Downloaded != 2 || h.Skipped != 0 || h.Failed != 0 {
 		t.Fatalf("history = %+v", h)
 	}
+	if len(h.AddedTags) != 2 {
+		t.Fatalf("additions = %v", h.AddedTags)
+	}
 	rows := s.ao3HistoryRows(cx)
 	if len(rows) != 1 || rows[0].Synced != 2 || rows[0].PendingCached != 0 || rows[0].PendingFetch != 0 {
 		t.Fatalf("readiness = %+v", rows)
@@ -487,6 +500,17 @@ func TestAO3TagSyncScopesDependenciesAndStreams(t *testing.T) {
 	}
 	if strings.Join(order, "|") != strings.Join(wantOrder, "|") {
 		t.Fatalf("force fetch order = %v, want %v", order, wantOrder)
+	}
+	liveState := s.loadAO3TagState()
+	liveState.InProgress = true
+	liveState.BeforeReady = map[string]map[string]bool{"8": {"a rel": false, "z gen": false}}
+	liveState.History["8"] = ao3WorkTagHistory{WorkID: 8, Title: "Work R", Total: 2}
+	if err := s.saveAO3TagState(liveState); err != nil {
+		t.Fatal(err)
+	}
+	rows = s.ao3HistoryRows(cx)
+	if len(rows) != 1 || rows[0].Synced != 2 || rows[0].Skipped != 0 {
+		t.Fatalf("live additions readiness = %+v", rows)
 	}
 }
 

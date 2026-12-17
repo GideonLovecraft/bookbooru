@@ -12,11 +12,22 @@
   var csrf = root.getAttribute('data-csrf') || '';
   var jobSeen = false;
   var progressBusy = false;
+  var pollTimer = null;
+  var reloading = false;
+  var lastProcessed = 0;
+  var lastTagToast = '';
 
   function setMsg(text, kind) {
     if (!msg) return;
     msg.textContent = text || '';
     msg.className = 'ao3h-msg' + (kind ? ' ' + kind : '');
+  }
+
+  function flash(text, kind) {
+    if (!text || typeof window.showActionFlash !== 'function') return;
+    var holder = document.createElement('div');
+    holder.textContent = text;
+    window.showActionFlash(holder.innerHTML, kind || 'ok');
   }
 
   function setButtons(disabled) {
@@ -88,7 +99,7 @@
           var syncedCount = card.querySelector('[data-synced-count]');
           var cachedCount = card.querySelector('[data-cached-count]');
           var fetchCount = card.querySelector('[data-fetch-count]');
-          var failedCount = card.querySelector('[data-failed-count]');
+          var skippedCount = card.querySelector('[data-skipped-count]');
           var syncedSummary = card.querySelector('[data-synced-summary]');
           var cachedSummary = card.querySelector('[data-cached-summary]');
           var fetchSummary = card.querySelector('[data-fetch-summary]');
@@ -96,7 +107,7 @@
           if (syncedCount) syncedCount.textContent = String(row.synced || 0);
           if (cachedCount) cachedCount.textContent = String(row.pending_cached || 0);
           if (fetchCount) fetchCount.textContent = String(row.pending_fetch || 0);
-          if (failedCount) failedCount.textContent = String(row.failed || 0);
+          if (skippedCount) skippedCount.textContent = String(row.skipped || 0);
           if (syncedSummary) syncedSummary.textContent = String((row.synced_tags || []).length);
           if (cachedSummary) cachedSummary.textContent = String((row.pending_cached_tags || []).length);
           if (fetchSummary) fetchSummary.textContent = String((row.pending_fetch_tags || []).length);
@@ -107,20 +118,28 @@
           replaceTags(card.querySelector('[data-synced-tags]'), row.synced_tags, 'synced');
           replaceTags(card.querySelector('[data-cached-tags]'), row.pending_cached_tags, 'pending-cached');
           replaceTags(card.querySelector('[data-fetch-tags]'), row.pending_fetch_tags, 'pending-fetch');
-          replaceTags(card.querySelector('[data-failed-tags]'), row.failed_tags, 'failed');
+          replaceTags(card.querySelector('[data-skipped-tags]'), row.skipped_tags, 'skipped');
         });
       })
       .catch(function () {})
       .finally(function () { progressBusy = false; });
   }
 
+  function nextPoll(reloadWhenDone) {
+    if (reloading) return;
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(function () { check(reloadWhenDone); }, 1500);
+  }
+
   async function check(reloadWhenDone) {
     var st;
+    refreshProgress();
     try {
       st = await status();
     } catch (error) {
       setButtons(false);
       setMsg(error.message, 'error');
+      nextPoll(reloadWhenDone);
       return;
     }
     var running = st.running || st.resumable;
@@ -129,26 +148,53 @@
     if (cancel) cancel.hidden = !running;
     renderWait(st);
     if (running) {
+      if (!jobSeen) {
+        lastProcessed = 0;
+        lastTagToast = '';
+      }
       jobSeen = true;
       setButtons(true);
+      var processed = Number(st.processed) || 0;
+      var tagName = '';
+      if (st.message && st.message.indexOf('Reading AO3 tag ') === 0) {
+        tagName = st.message.slice('Reading AO3 tag '.length).trim();
+        if (tagName === 'pages…') tagName = '';
+      }
+      if (tagName && tagName !== lastTagToast) {
+        lastTagToast = tagName;
+        if (processed - lastProcessed > 1) {
+          flash('Processed ' + (processed - lastProcessed) + ' AO3 tags; latest: ' + tagName, 'ok');
+        } else {
+          flash('Tag processed: ' + tagName, 'ok');
+        }
+      }
+      lastProcessed = processed;
       var text = st.message || (st.resumable ? 'AO3 tag sync is waiting to resume.' : 'AO3 tag download is running…');
       if (st.total > 0) text += ' (' + (st.processed || 0) + '/' + st.total + ')';
       setMsg(text, 'busy');
-      refreshProgress();
-      setTimeout(function () { check(true); }, 1500);
+      nextPoll(true);
       return;
     }
     setButtons(false);
     if (reloadWhenDone && jobSeen) {
       if (st.error) {
         setMsg(st.error, 'error');
+        jobSeen = false;
+        nextPoll(false);
         return;
       }
-      window.location.reload();
+      if (st.summary) {
+        setMsg(st.summary, 'ok');
+        flash(st.summary, 'ok');
+      }
+      reloading = true;
+      clearTimeout(pollTimer);
+      setTimeout(function () { window.location.reload(); }, 2000);
       return;
     }
     if (st.error) setMsg(st.error, 'error');
     else if (st.summary && (!msg || !msg.textContent)) setMsg(st.summary, 'ok');
+    nextPoll(reloadWhenDone);
   }
 
   async function start(url, body, button) {
@@ -157,6 +203,9 @@
     try {
       await post(url, body || {});
       jobSeen = true;
+      lastProcessed = 0;
+      lastTagToast = '';
+      reloading = false;
       setMsg('AO3 tag download started…', 'busy');
       check(true);
     } catch (error) {

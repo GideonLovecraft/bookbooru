@@ -25,6 +25,9 @@ type ao3TagSyncState struct {
 	StartedAt  time.Time                    `json:"started_at,omitempty"`
 	Pages      map[string]*ao3.TagPage      `json:"pages,omitempty"`
 	History    map[string]ao3WorkTagHistory `json:"history,omitempty"`
+	// BeforeReady is the per-work readiness snapshot for the active pass. It
+	// lets the history page show newly synced tags while the pass is running.
+	BeforeReady map[string]map[string]bool `json:"before_ready,omitempty"`
 }
 
 func (s *Server) ao3TagStatePath() string {
@@ -94,6 +97,7 @@ func (s *Server) beginAO3TagSync(cx *library.Gallery, workID int64, force bool) 
 	st.Gallery = cx.Name
 	st.WorkID = workID
 	st.StartedAt = time.Now().UTC()
+	st.BeforeReady = nil
 	if err := s.saveAO3TagState(st); err != nil {
 		logx.Warnf("AO3 tag sync: save resume state: %v", err)
 	}
@@ -121,6 +125,7 @@ func (s *Server) runAO3TagSyncJob(ctx context.Context, cx *library.Gallery, work
 			if !stopping {
 				st := s.loadAO3TagState()
 				st.InProgress = false
+				st.BeforeReady = nil
 				_ = s.saveAO3TagState(st)
 			}
 			s.jobs.Complete("AO3 tag sync cancelled")
@@ -146,9 +151,11 @@ func (s *Server) recordAO3TagFailure(cx *library.Gallery, workID int64, message 
 		h := state.History[key]
 		h.WorkID, h.Title, h.Author, h.Format = work.ID, work.Title, work.Author, work.Format
 		h.Error, h.Status, h.UpdatedAt = message, "error", now
+		h.AddedTags = nil
 		state.History[key] = h
 	}
 	state.InProgress = false
+	state.BeforeReady = nil
 	if err := s.saveAO3TagState(state); err != nil {
 		logx.Warnf("AO3 tag sync: save failure state: %v", err)
 	}
@@ -236,6 +243,7 @@ func (s *Server) downloadsAO3TagsCancel(w http.ResponseWriter, r *http.Request) 
 	state := s.loadAO3TagState()
 	if state.InProgress {
 		state.InProgress = false
+		state.BeforeReady = nil
 		if err := s.saveAO3TagState(state); err != nil {
 			logx.Warnf("AO3 tag sync: save cancelled state: %v", err)
 		}
@@ -335,6 +343,7 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 	if len(used) == 0 {
 		st := s.loadAO3TagState()
 		st.InProgress = false
+		st.BeforeReady = nil
 		_ = s.saveAO3TagState(st)
 		s.jobs.Complete("No AO3 tags were found on downloaded works.")
 		return nil
@@ -348,6 +357,20 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 	state := s.loadAO3TagState()
 	if state.Pages == nil {
 		state.Pages = map[string]*ao3.TagPage{}
+	}
+	beforeReadiness := newAO3TagReadiness(cx)
+	state.BeforeReady = map[string]map[string]bool{}
+	for _, work := range works {
+		ready := make(map[string]bool, len(work.Tags))
+		for _, name := range work.Tags {
+			key := ao3TagKey(name)
+			page := state.Pages[key]
+			ready[key] = page != nil && beforeReadiness.pageReady(page, state.Pages)
+		}
+		state.BeforeReady[ao3WorkHistoryKey(work.ID)] = ready
+	}
+	if err := s.saveAO3TagState(state); err != nil {
+		logx.Warnf("AO3 tag sync: save readiness snapshot: %v", err)
 	}
 	visited := map[string]bool{}
 	applied := map[string]bool{}
@@ -467,14 +490,27 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 		summary += fmt.Sprintf(" (%d tag steps skipped)", stats.Errors)
 	}
 	summary += "."
+	afterReadiness := newAO3TagReadiness(cx)
 	if state.History == nil {
 		state.History = map[string]ao3WorkTagHistory{}
 	}
 	for _, work := range works {
 		h := ao3WorkTagHistoryFor(work, state, fetched, failed)
 		h.Error = ao3HistoryError(h, fetchErrors)
+		before := state.BeforeReady[ao3WorkHistoryKey(work.ID)]
+		for _, name := range work.Tags {
+			key := ao3TagKey(name)
+			if before[key] || failed[key] {
+				continue
+			}
+			page := state.Pages[key]
+			if page != nil && afterReadiness.pageReady(page, state.Pages) {
+				h.AddedTags = append(h.AddedTags, name)
+			}
+		}
 		state.History[ao3WorkHistoryKey(work.ID)] = h
 	}
+	state.BeforeReady = nil
 	state.InProgress = false
 	if err := s.saveAO3TagState(state); err != nil {
 		logx.Warnf("AO3 tag sync: clear resume state: %v", err)

@@ -87,6 +87,7 @@ type ao3WorkTagHistory struct {
 	DownloadedTags []string  `json:"downloaded_tags,omitempty"`
 	SkippedTags    []string  `json:"skipped_tags,omitempty"`
 	FailedTags     []string  `json:"failed_tags,omitempty"`
+	AddedTags      []string  `json:"added_tags,omitempty"`
 	Error          string    `json:"error,omitempty"`
 }
 
@@ -329,17 +330,15 @@ type ao3HistoryRow struct {
 	SyncedPct         int
 	PendingCached     int
 	PendingFetch      int
+	Skipped           int
 	SyncedTags        []string
 	PendingCachedTags []string
 	PendingFetchTags  []string
+	SkippedTags       []string
 	HasHistory        bool
 	Downloaded        int
-	Skipped           int
-	Failed            int
+	LastCached        int
 	LastFailed        int
-	DownloadedTags    []string
-	SkippedTags       []string
-	FailedTags        []string
 	UpdatedAt         time.Time
 	Status            string
 	Error             string
@@ -379,27 +378,46 @@ func (s *Server) ao3HistoryRows(cx *library.Gallery) []ao3HistoryRow {
 			row.Title = "AO3 work " + strconv.FormatInt(work.ID, 10)
 		}
 		history, hasHistory := state.History[ao3WorkHistoryKey(work.ID)]
+		beforeLive, live := state.BeforeReady[ao3WorkHistoryKey(work.ID)]
+		live = live && state.InProgress
 		failedSet := map[string]bool{}
-		if hasHistory {
+		addedSet := map[string]bool{}
+		if live {
+			for _, name := range work.Tags {
+				key := ao3TagKey(name)
+				if beforeLive[key] {
+					continue
+				}
+				if page := state.Pages[key]; page != nil && readiness.pageReady(page, state.Pages) {
+					addedSet[key] = true
+				}
+			}
+		} else if hasHistory {
 			for _, name := range history.FailedTags {
 				failedSet[ao3TagKey(name)] = true
+			}
+			for _, name := range history.AddedTags {
+				addedSet[ao3TagKey(name)] = true
 			}
 		}
 		for _, tag := range work.Tags {
 			key := ao3TagKey(tag)
 			switch {
-			case failedSet[key]:
-				row.Failed++
-				row.FailedTags = append(row.FailedTags, tag)
+			case !live && failedSet[key]:
+				row.Skipped++
+				row.SkippedTags = append(row.SkippedTags, tag)
 			case state.Pages[key] == nil:
 				row.PendingFetch++
 				row.PendingFetchTags = append(row.PendingFetchTags, tag)
-			case readiness.pageReady(state.Pages[key], state.Pages):
+			case !readiness.pageReady(state.Pages[key], state.Pages):
+				row.PendingCached++
+				row.PendingCachedTags = append(row.PendingCachedTags, tag)
+			case addedSet[key]:
 				row.Synced++
 				row.SyncedTags = append(row.SyncedTags, tag)
 			default:
-				row.PendingCached++
-				row.PendingCachedTags = append(row.PendingCachedTags, tag)
+				row.Skipped++
+				row.SkippedTags = append(row.SkippedTags, tag)
 			}
 		}
 		if row.Total > 0 {
@@ -407,9 +425,8 @@ func (s *Server) ao3HistoryRows(cx *library.Gallery) []ao3HistoryRow {
 		}
 		if hasHistory {
 			row.HasHistory = true
-			row.Downloaded, row.Skipped = history.Downloaded, history.Skipped
+			row.Downloaded, row.LastCached = history.Downloaded, history.Skipped
 			row.LastFailed = history.Failed
-			row.DownloadedTags, row.SkippedTags = history.DownloadedTags, history.SkippedTags
 			row.UpdatedAt, row.Status = history.UpdatedAt, history.Status
 			row.Error = history.Error
 		}
@@ -447,11 +464,11 @@ type ao3HistoryProgressRow struct {
 	Synced            int      `json:"synced"`
 	PendingCached     int      `json:"pending_cached"`
 	PendingFetch      int      `json:"pending_fetch"`
-	Failed            int      `json:"failed"`
+	Skipped           int      `json:"skipped"`
 	SyncedTags        []string `json:"synced_tags"`
 	PendingCachedTags []string `json:"pending_cached_tags"`
 	PendingFetchTags  []string `json:"pending_fetch_tags"`
-	FailedTags        []string `json:"failed_tags"`
+	SkippedTags       []string `json:"skipped_tags"`
 }
 
 func (s *Server) downloadsAO3HistoryProgress(w http.ResponseWriter, r *http.Request) {
@@ -462,9 +479,9 @@ func (s *Server) downloadsAO3HistoryProgress(w http.ResponseWriter, r *http.Requ
 		out = append(out, ao3HistoryProgressRow{
 			WorkID: row.WorkID, Total: row.Total, Synced: row.Synced,
 			PendingCached: row.PendingCached, PendingFetch: row.PendingFetch,
-			Failed: row.Failed, SyncedTags: row.SyncedTags,
+			Skipped: row.Skipped, SyncedTags: row.SyncedTags,
 			PendingCachedTags: row.PendingCachedTags, PendingFetchTags: row.PendingFetchTags,
-			FailedTags: row.FailedTags,
+			SkippedTags: row.SkippedTags,
 		})
 	}
 	writeDownloadJSON(w, http.StatusOK, map[string]any{
