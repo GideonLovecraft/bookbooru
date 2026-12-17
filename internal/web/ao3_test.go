@@ -387,6 +387,19 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if len(rows) != 1 || rows[0].Synced != 0 || rows[0].Skipped != 2 || rows[0].PendingCached != 1 || rows[0].PendingFetch != 0 {
 		t.Fatalf("missing alias readiness = %+v", rows)
 	}
+	failedState := s.loadAO3TagState()
+	failedHistory := failedState.History["7"]
+	failedHistory.Failed = 1
+	failedHistory.FailedTags = []string{"Old Fandom"}
+	failedState.History["7"] = failedHistory
+	if err := s.saveAO3TagState(failedState); err != nil {
+		t.Fatal(err)
+	}
+	rows = s.ao3HistoryRows(cx)
+	if len(rows) != 1 || rows[0].Skipped != 3 || len(rows[0].SkippedTags) != 2 ||
+		len(rows[0].FailedTags) != 1 || rows[0].FailedTags[0] != "Old Fandom" {
+		t.Fatalf("failed skip split = %+v", rows)
+	}
 }
 
 func TestAO3TagSyncScopesDependenciesAndStreams(t *testing.T) {

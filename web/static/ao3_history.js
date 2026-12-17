@@ -119,6 +119,7 @@
           replaceTags(card.querySelector('[data-cached-tags]'), row.pending_cached_tags, 'pending-cached');
           replaceTags(card.querySelector('[data-fetch-tags]'), row.pending_fetch_tags, 'pending-fetch');
           replaceTags(card.querySelector('[data-skipped-tags]'), row.skipped_tags, 'skipped');
+          replaceTags(card.querySelector('[data-failed-tags]'), row.failed_tags, 'failed');
         });
       })
       .catch(function () {})

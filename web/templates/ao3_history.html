@@ -50,12 +50,14 @@
 .ao3h-tag.pending-cached { border-color: #b08a32; background: rgba(230, 195, 92, .12); color: #f0d58a; }
 .ao3h-tag.pending-fetch { border-color: #c36a21; background: rgba(255, 174, 92, .12); color: #ffc08a; }
 .ao3h-tag.skipped { border-color: #5a6070; background: rgba(160, 166, 180, .10); color: #c2c7d1; }
+.ao3h-tag.failed { border-color: #a94444; background: rgba(255, 107, 107, .12); color: #ff9c9c; }
 .ao3h-legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .35rem 0 .9rem; font-size: .82rem; opacity: .92; }
 .ao3h-dot { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; margin-right: .28rem; vertical-align: middle; }
 .ao3h-dot.synced { background: #58b56b; }
 .ao3h-dot.pending-cached { background: #e6c35c; }
 .ao3h-dot.pending-fetch { background: #ffae5c; }
 .ao3h-dot.skipped { background: #8a8f99; }
+.ao3h-dot.failed { background: #ff6b6b; }
 .ao3h-empty { padding: 1.2rem 0; opacity: .75; }
 </style>
 <div class="ao3-history" data-csrf="{{.CSRFToken}}" data-page="{{.Page}}">
@@ -80,7 +82,8 @@
     <span><i class="ao3h-dot synced"></i><strong>Synced</strong> — added to the library in the last request.</span>
     <span><i class="ao3h-dot pending-cached"></i><strong>Pending — cached</strong> — AO3 tag page is cached, but the library still lacks some aliases/relationships.</span>
     <span><i class="ao3h-dot pending-fetch"></i><strong>Pending — needs fetch</strong> — no AO3 tag page has been fetched yet.</span>
-    <span><i class="ao3h-dot skipped"></i><strong>Skipped</strong> — not added in the last request: already synced before, or its page was not fetched.</span>
+    <span><i class="ao3h-dot skipped"></i><strong>Skipped</strong> — already synced before this request.</span>
+    <span><i class="ao3h-dot failed"></i><strong>Skipped</strong> — its page could not be fetched (red).</span>
   </div>
   <p class="ao3h-note">The bar is the share of this work’s tags added in the last request. Last-pass counts are fetched / already cached / skipped. The top job counter also includes parent tag pages.</p>
   {{template "partials/pagination.html" (dict "Base" .Base "Page" .Page "Total" .TotalPages)}}
@@ -123,10 +126,11 @@
         <summary>Pending — needs fetch (<span data-fetch-summary>{{len .PendingFetchTags}}</span>)</summary>
         <div class="ao3h-taglist" data-fetch-tags>{{range .PendingFetchTags}}<span class="ao3h-tag pending-fetch">{{.}}</span>{{end}}</div>
       </details>
-      {{if .SkippedTags}}
+      {{if .Skipped}}
       <details class="ao3h-tags">
-        <summary>Skipped tags ({{len .SkippedTags}})</summary>
-        <div class="ao3h-taglist" data-skipped-tags>{{range .SkippedTags}}<span class="ao3h-tag skipped">{{.}}</span>{{end}}</div>
+        <summary>Skipped tags ({{.Skipped}})</summary>
+        {{if .SkippedTags}}<div class="ao3h-taglist" data-skipped-tags>{{range .SkippedTags}}<span class="ao3h-tag skipped">{{.}}</span>{{end}}</div>{{end}}
+        {{if .FailedTags}}<div class="ao3h-taglist" data-failed-tags title="Could not be fetched in the last pass">{{range .FailedTags}}<span class="ao3h-tag failed">{{.}}</span>{{end}}</div>{{end}}
       </details>
       {{end}}
     </section>
