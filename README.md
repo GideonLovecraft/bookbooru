@@ -1,138 +1,196 @@
-# bookbooru
+# Bookbooru
+
+![Bookbooru](web/static/logo.png)
 
 A local, tag-first **booru for books** — EPUB, FB2, PDF and HTML.
 
-Fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0): same single Go
-binary, one SQLite database per library, file watcher, tags and search — with the
-image gallery replaced by a book library and in-browser reader. Tags, global tags,
-tag search and the booru-compatible API are core surfaces, not leftovers.
+Bookbooru is a fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0)
+that keeps the booru spine and replaces images with books. The tag engine is the
+base of the product: categories, aliases, implications, global tags, tag search
+and tag-driven navigation are not optional extras. Books are ordinary files in
+ordinary folders; each library is one SQLite database. Everything runs from a
+single Go binary with an embedded web UI and in-browser readers.
 
-Project identity, bases and working history:
-[`docs/project-brief.md`](docs/project-brief.md).
-
-**Version 1.1.0**
+**Version 1.2.0** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/GideonLovecraft/bookbooru/releases) · [Project brief](docs/project-brief.md)
 
 ## Features
 
-- Book library with covers, metadata, series, tags, shelves and reading progress.
-- **RanobeLIB downloader page** (`/downloads`): load a novel, choose translation branch and
-  chapters/volumes, and save each volume as a standalone EPUB + sidecar into the library.
-  Login uses the normal browser (small Chrome/Edge window or a one-click bookmarklet);
-  source tags are embedded in the EPUB and sidecar.
-- **AO3 search/download:** paste an AO3 search URL, browse the scraped result cards with
-  tags/count/pagination, select works across pages, and queue them with a format choice
-  (HTML works during AO3’s current outage; EPUB/PDF/MOBI/AZW3 when offered).
-- **Work / Edition / File model**: one book page per work, one edition per language, formats and copies, merge / Add copy / Remove / Delete, and metadata-driven Related books with tag aliases.
-- In-browser readers for EPUB, FB2, PDF and HTML.
-- Bookmarks and annotations.
-- **Read aloud** with Kokoro, English and Russian, running on WebGPU.
-- Sentence prefetch: the next sentence is synthesized while the current one plays.
-- **PDF text handling**:
-  - native PDF text layer first;
-  - OCR fallback when the page is a scan;
-  - PaddleOCR PP-OCRv5 English/Russian;
-  - PP-DocLayout for paragraphs and reading order;
-  - OCR text layer and readable text view.
+### Library and organization
+
+- Book library with covers, metadata, series, tags, shelves, inbox and reading progress.
+- **Work / Edition / File model:** one book page per work, one edition per language, formats and copies, merge / Add copy / Remove / Delete, and metadata-driven related books with tag aliases.
+- Booru-style search, tag categories, aliases, implications, saved searches and a **tag provenance graph** showing where a tag came from.
+- Global tags, shared across libraries in the same Bookbooru instance.
+- Single binary, embedded web UI, no Docker, Postgres, Redis, Node runtime or separate frontend build.
+
+### Reading
+
+- In-browser readers for EPUB, FB2, PDF and HTML. EPUB/FB2/HTML use the Foliate reader; PDF uses pdf.js.
+- Reading progress, bookmarks, annotations, ratings, reviews, chapters/TOC, themes and reader typography.
+- **Read aloud** with Kokoro, English and Russian voices, running on WebGPU, with sentence prefetch.
+- **PDF text handling:** native PDF text layer first; optional OCR fallback with PaddleOCR English/Russian, layout/reading-order support, an OCR text layer and a readable text view.
+
+### Acquisition
+
+- **AO3 search and download:** paste an AO3 search URL, browse result cards across pages, select works and queue them with a format choice. Browser-session capture handles AO3’s consent/Cloudflare flow; 429/Retry-After pacing and a queue/history UI are included.
+- **RanobeLIB downloader:** load a novel, choose a translation branch and chapters/volumes, and save each volume as EPUB + sidecar. Source tags are embedded in the EPUB and sidecar.
+- **AO3 tag hierarchy sync:** bounded link/relationship crawling from downloaded-work tags, cached and resumable, with aliases/implications, force refresh, diagnostics and a resumable progress state.
+- Download queue, per-item cancel, retry, history, redownload and failure recovery.
+
+### Models
+
 - **Model manager** in Settings:
   - Kokoro English + 28 voices;
   - Kokoro-ru;
-  - PaddleOCR English, Russian and layout;
+  - PaddleOCR English, Russian and layout models;
   - download, remove, status and local model loading.
-- Single binary, embedded web UI, no Docker/Postgres/Redis/Node runtime.
+- Models are not bundled in the release archives; download them from Settings. They live under the app’s model folder.
 
-No full-text index/search over book text or OCR text is included in 1.1.
+## Download
+
+Current release assets are on the [GitHub Releases page](https://github.com/GideonLovecraft/bookbooru/releases):
+
+| Platform | Asset |
+|---|---|
+| Windows — installed build | `bookbooru-v1.2.0-windows-installed.exe` |
+| Windows — portable build | `bookbooru-v1.2.0-windows-portable.zip` |
+| Linux — Debian/Ubuntu (amd64) | `bookbooru-v1.2.0-linux-amd64.deb` |
+
+SHA-256 checksums are published as `SHA256SUMS.txt` with the release.
 
 ## Install
 
-### Portable
+### Windows — installed build
+
+The installed build is a standalone per-user build. There is no separate setup wizard: download the `.exe`, run it, and the first-run wizard opens in your browser.
+
+It uses:
+
+```text
+%APPDATA%\bookbooru\bookbooru.toml
+%LOCALAPPDATA%\bookbooru
+%LOCALAPPDATA%\bookbooru\models
+```
+
+### Windows — portable build
 
 1. Unzip the portable archive anywhere writable.
-2. Double-click `bookbooru.exe`.
-3. First-run wizard opens in your browser.
+2. Run `bookbooru.exe`.
+3. The first-run wizard opens in your browser.
 
-Everything stays in that folder:
+The portable folder contains an empty `bookbooru.toml` marker. That marker is what makes the app keep everything in the folder:
 
 ```text
 bookbooru.exe
-bookbooru.toml      # empty marker; app fills it
+bookbooru.toml      # empty marker; the app fills it
 data/
 data/models/
 gallery/
 ```
 
-No config editing. No PowerShell.
+No config editing and no PowerShell needed.
 
-### Installed
+### Linux — Debian/Ubuntu package
 
-Run the standalone `bookbooru.exe` without the portable marker. It uses:
-
-```text
-%APPDATA%\bookbooru\bookbooru.toml
-%LOCALAPPDATA%\bookbooru\data
-%LOCALAPPDATA%\bookbooru\models
-```
-
-Same double-click, same wizard.
-
-## Build
-
-Windows:
-
-```powershell
-$env:CGO_ENABLED="0"
-go build -ldflags "-H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.1.0" -o bookbooru.exe ./cmd/bookbooru
-```
-
-Linux/macOS:
+The `.deb` installs the `bookbooru` binary, a desktop launcher and icons:
 
 ```sh
-CGO_ENABLED=0 go build \
-  -ldflags "-X bookbooru/internal/web.Version=v1.1.0" \
-  -o bookbooru ./cmd/bookbooru
+sudo apt install ./bookbooru-v1.2.0-linux-amd64.deb
 ```
+
+Launch **Bookbooru** from the application menu, or run:
+
+```sh
+bookbooru -desktop
+```
+
+The desktop profile uses:
+
+```text
+~/.config/bookbooru/bookbooru.toml
+~/.local/share/bookbooru
+~/.local/share/bookbooru/models
+```
+
+For a headless/server run, use `bookbooru -desktop=false` with a config file and set `[server].bind_address` as needed. The default port is **8460**.
+
+The Debian package is built for `amd64`. See [packaging](packaging) for the package builder.
+
+## First run
+
+The first run opens a browser wizard. Choose the library folder and settings there.
+The app serves its UI on the configured `bind_address`; the default is
+`127.0.0.1:8460`. A single instance can manage multiple libraries from the config.
+
+## Data locations
+
+| Profile | Config | Data | Models |
+|---|---|---|---|
+| Windows installed | `%APPDATA%\bookbooru\bookbooru.toml` | `%LOCALAPPDATA%\bookbooru` | `%LOCALAPPDATA%\bookbooru\models` |
+| Windows portable | `<folder>\bookbooru.toml` | `<folder>\data` | `<folder>\data\models` |
+| Linux .deb | `~/.config/bookbooru/bookbooru.toml` | `~/.local/share/bookbooru` | `~/.local/share/bookbooru/models` |
+
+The library folder is chosen in the wizard. Books remain ordinary files on disk; SQLite and covers live under the data folder.
+
+## Build from source
+
+Go **1.27.4** or newer is required. Use `CGO_ENABLED=0`.
+
+### Windows
+
+```powershell
+$env:CGO_ENABLED = "0"
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.2.0" -o bookbooru.exe ./cmd/bookbooru
+```
+
+This is the same binary used for both Windows builds. For the portable build, put an empty `bookbooru.toml` next to it before zipping.
+
+### Linux
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.2.0" \
+  -o dist/bookbooru-linux-amd64 ./cmd/bookbooru
+python3 packaging/build-deb.py dist/bookbooru-linux-amd64
+```
+
+The Debian builder writes `dist/bookbooru-v1.2.0-linux-amd64.deb`.
+
+### Tests
+
+```sh
+go test ./...
+go vet ./...
+```
+
+`make test` and `make build` are also available on Unix-like shells.
 
 ## Ports
 
 - **8460** — release / portable default
-- **8461** — demo
-- **8471** — tests
+- **8461** — local demo
+- **8471** — local tests
 
 Do not mix them. Details: [docs/ports.md](docs/ports.md).
 
-## Models
+## Runtime notes
 
-Models live under the app folder:
+- **TTS and OCR use WebGPU** where available. Use a current Chrome/Edge build for the best results. PP-DocLayout runs in WASM/CPU because its pooling kernel is not implemented in the WebGPU backend.
+- Models stay loaded for the reader session and are released when the reader page is left, the OCR language changes or the TTS engine changes. See [docs/model-lifecycle.md](docs/model-lifecycle.md).
+- The active integration API is `/api/v1/*`. The booru-compatible API source inherited from monbooru is retained; see [docs/project-brief.md](docs/project-brief.md) for the project’s non-negotiable surfaces.
 
-```text
-portable:   <app folder>\data\models
-installed:  %LOCALAPPDATA%\bookbooru\models
-```
+## Known gaps
 
-Use **Settings → Models** to download/remove them. Readers prefer local files and
-fall back to Hugging Face when a model is missing. The model folder is shown in
-Settings; nothing is hardcoded to a particular drive or folder.
-
-Runtime policy: models stay loaded for the reader session. They are unloaded when
-the reader page is left, OCR language changes, or the TTS engine changes. See
-[docs/model-lifecycle.md](docs/model-lifecycle.md).
-
-## GPU
-
-- Kokoro TTS: fp32 on WebGPU.
-- PaddleOCR text detection/recognition: WebGPU.
-- PP-DocLayout: WASM, because its `MaxPool` (`ceil_mode`) kernel is not implemented
-  in ONNX Runtime WebGPU. Forcing it to WebGPU fails.
-
-## Status
-
-1.1 is a usable local release, not a polished commercial reader. Known gaps:
-
-- PP-DocLayout runs on CPU.
-- OCR layout is strong for prose, weaker for complex tables/columns.
-- No book/OCR text search index.
-- EPUB and PDF read-aloud still use separate front-end controllers, though they
-  share the model layer for PDF.
+- No full-text index/search over book text or OCR text.
+- PP-DocLayout runs on CPU/WASM.
+- OCR layout is strong for prose, weaker for complex tables and columns.
+- EPUB and PDF read-aloud still use separate front-end controllers, though they share the PDF model layer.
+- The Debian package is currently `amd64` only.
 
 ## License
 
 AGPL-3.0, inherited from monbooru. See [LICENSE](LICENSE).
+
+The project is a personal-first tool; forks and pull requests are welcome, but
+no client ecosystem or cloud account is required. See [CONTRIBUTING.md](CONTRIBUTING.md)
+and the [issue tracker](https://github.com/GideonLovecraft/bookbooru/issues).

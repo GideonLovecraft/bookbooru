@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bookbooru
+Comment=Local tag-first booru for books
+Exec=bookbooru -desktop
+Icon=bookbooru
+Terminal=false
+Categories=Office;Utility;
+Keywords=books;library;tags;booru;reader;
