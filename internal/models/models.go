@@ -47,6 +47,10 @@ const (
 	TagSourceBookbooru = "bookbooru"
 	// TagSourceBook attributes a book file's embedded or sidecar tags.
 	TagSourceBook = "book"
+	// TagSourceAO3 attributes tags from an AO3 download's sidecar.
+	TagSourceAO3 = "ao3"
+	// TagSourceRanobeLIB attributes tags from a RanobeLIB download's sidecar.
+	TagSourceRanobeLIB = "ranobelib"
 	// TagSourceMetadata attributes the author/series/year/type/status/rating
 	// tags derived from the book's own metadata. They are replaced whenever the
 	// metadata changes, and aliases resolve to the canonical tag on add.

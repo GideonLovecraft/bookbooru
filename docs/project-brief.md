@@ -266,5 +266,5 @@ Use these rules before proposing or applying cleanup:
 - The cleanup changes from the audit are not applied.
 - Tags, global tags, tag UI and the Booru-compatible API source are restored.
 - The Booru-compatible API still has its pre-existing mount/wiring gap.
-- The tag provenance graph is wired at `GET /tags/{id}/rules` and shows book-side metadata, sidecar/embedded tags (AO3, RanobeLIB, local) and AO3 tag pages.
+- The tag provenance graph is wired at `GET /tags/{id}/rules` and shows book-side metadata, embedded/local book tags, AO3 download tags, RanobeLIB download tags and AO3 tag pages.
 - Documentation commits follow `7065e40`; they do not change runtime behavior.

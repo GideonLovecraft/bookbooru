@@ -147,7 +147,7 @@ func RefreshBookMeta(h Handle, path string) error {
 	}); err != nil {
 		return err
 	}
-	if err := ApplyBookTags(h, fileID, res.Meta.Tags); err != nil {
+	if err := ApplyBookTags(h, fileID, res.Meta.Tags, bookTagSource(res.Meta.Extra), fileType); err != nil {
 		return err
 	}
 	return GenerateBookMetadataTags(h, fileID)
@@ -182,15 +182,43 @@ func RestoreEmbeddedBookMeta(database *db.DB, fileID int64) (bool, error) {
 	return true, nil
 }
 
+// bookTagSource reads the download identity already stored in a book sidecar.
+// Local books and manually authored sidecars stay under the generic book source.
+func bookTagSource(extra map[string]any) string {
+	if _, ok := extra["ao3_id"]; ok {
+		return models.TagSourceAO3
+	}
+	if _, ok := extra["ranobelib_id"]; ok {
+		return models.TagSourceRanobeLIB
+	}
+	return models.TagSourceBook
+}
+
 // ApplyBookTags replaces the book-file-derived tags, keeping manual tags.
-func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag) error {
-	if _, _, err := h.TagSvc.DropSourceFromWorkTags(fileID, models.TagSourceBook, nil); err != nil {
-		return fmt.Errorf("drop old book tags: %w", err)
+// source is where the sidecar tags came from; the file's format tag stays under
+// the generic book source, not a download source tag.
+func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag, source, fileType string) error {
+	for _, drop := range []string{models.TagSourceBook, models.TagSourceAO3, models.TagSourceRanobeLIB} {
+		if _, _, err := h.TagSvc.DropSourceFromWorkTags(fileID, drop, nil); err != nil {
+			return fmt.Errorf("drop old book tags: %w", err)
+		}
 	}
-	if len(bookTags) == 0 {
-		return nil
+	source = strings.TrimSpace(source)
+	if source == "" {
+		source = models.TagSourceBook
 	}
-	groups := make(map[int64][]string)
+	format := ""
+	if models.MediaKind(fileType) == "book" {
+		format = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(fileType), "."))
+	}
+	hasFormat := false
+	groups := make(map[string]map[int64][]string)
+	add := func(tagSource string, catID int64, name string) {
+		if groups[tagSource] == nil {
+			groups[tagSource] = make(map[int64][]string)
+		}
+		groups[tagSource][catID] = append(groups[tagSource][catID], name)
+	}
 	for _, t := range bookTags {
 		name := strings.TrimSpace(t.Name)
 		if name == "" {
@@ -210,15 +238,29 @@ func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag) error {
 		if err != nil {
 			return err
 		}
-		groups[catID] = append(groups[catID], name)
-	}
-	for catID, names := range groups {
-		ids, err := h.TagSvc.GetOrCreateTagsFrom(names, catID, models.TagSourceBook)
-		if err != nil {
-			return fmt.Errorf("create book tags: %w", err)
+		tagSource := source
+		if format != "" && strings.EqualFold(name, format) && strings.EqualFold(category, "general") {
+			tagSource = models.TagSourceBook
+			hasFormat = true
 		}
-		if _, err := h.TagSvc.SyncSourceTags(fileID, ids, models.TagSourceBook, false); err != nil {
-			return fmt.Errorf("apply book tags: %w", err)
+		add(tagSource, catID, name)
+	}
+	if format != "" && !hasFormat {
+		catID, err := ensureTagCategory(h.DB, h.TagSvc, "general")
+		if err != nil {
+			return err
+		}
+		add(models.TagSourceBook, catID, format)
+	}
+	for tagSource, byCat := range groups {
+		for catID, names := range byCat {
+			ids, err := h.TagSvc.GetOrCreateTagsFrom(names, catID, tagSource)
+			if err != nil {
+				return fmt.Errorf("create book tags: %w", err)
+			}
+			if _, err := h.TagSvc.SyncSourceTags(fileID, ids, tagSource, false); err != nil {
+				return fmt.Errorf("apply book tags: %w", err)
+			}
 		}
 	}
 	return nil

@@ -402,9 +402,13 @@ func (s *Server) bookSourceLanes(tag *models.Tag) []pathLane {
 		case "metadata":
 			add("metadata", "author, series, year, type, status, rating")
 		case "book":
-			add("book sources", "sidecar and embedded tags · AO3, RanobeLIB, local")
+			add("book sources", "embedded and local sidecar tags")
+		case models.TagSourceAO3:
+			add("AO3 download", "tags from an AO3 sidecar")
+		case models.TagSourceRanobeLIB:
+			add("RanobeLIB download", "tags from a RanobeLIB sidecar")
 		case "bookbooru":
-			add("bookbooru", "derived format and meta tags")
+			add("bookbooru", "derived meta tags")
 		case "user":
 			// The dedicated "you" lane below covers manual adds.
 		default:

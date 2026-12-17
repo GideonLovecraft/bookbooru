@@ -781,7 +781,7 @@ func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeN
 	if err := ApplyMetaTags(h, fileID); err != nil {
 		logx.Warnf("%s: meta tags for %q: %v", logCtx, path, err)
 	}
-	if err := ApplyBookTags(h, fileID, facts.bookTags); err != nil {
+	if err := ApplyBookTags(h, fileID, facts.bookTags, facts.bookTagSource, fileType); err != nil {
 		logx.Warnf("%s: book tags for %q: %v", logCtx, path, err)
 	}
 	if err := GenerateBookMetadataTags(h, fileID); err != nil {

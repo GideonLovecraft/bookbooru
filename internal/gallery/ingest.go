@@ -12,7 +12,6 @@ import (
 	_ "image/png"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	_ "golang.org/x/image/webp"
@@ -345,7 +344,7 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.File, ing
 	if err := ApplyMetaTags(h, imgID); err != nil {
 		logx.Warnf("ingest: meta tags for %q: %v", path, err)
 	}
-	if err := ApplyBookTags(h, imgID, facts.bookTags); err != nil {
+	if err := ApplyBookTags(h, imgID, facts.bookTags, facts.bookTagSource, fileType); err != nil {
 		logx.Warnf("ingest: book tags for %q: %v", path, err)
 	}
 	if err := GenerateBookMetadataTags(h, imgID); err != nil {
@@ -431,6 +430,7 @@ type fileFacts struct {
 	manga         *models.MangaMetadata
 	bookMeta      *models.BookMetadata
 	bookTags      []book.Tag
+	bookTagSource string
 	workUID       string
 	editionUID    string
 	sd            *models.SDMetadata
@@ -486,23 +486,13 @@ func deriveFileFacts(path, fileType, logCtx string) (fileFacts, error) {
 			f.bookMeta.Characters = int64(chars)
 		}
 		f.bookTags = res.Meta.Tags
-		f.bookTags = appendFormatTag(f.bookTags, strings.ToLower(fileType))
+		f.bookTagSource = bookTagSource(res.Meta.Extra)
 		f.workUID = res.Meta.WorkUID
 		f.editionUID = res.Meta.EditionUID
 	default:
 		f.width, f.height = stillDimensions(path, fileType)
 	}
 	return f, nil
-}
-
-// appendFormatTag marks a book with its source format as a plain general tag.
-func appendFormatTag(tags []book.Tag, format string) []book.Tag {
-	for _, t := range tags {
-		if strings.EqualFold(t.Category, "general") && strings.EqualFold(t.Name, format) {
-			return tags
-		}
-	}
-	return append(tags, book.Tag{Name: format, Category: "general"})
 }
 
 // ExtractGenerationMeta reads a video's recipe from its container tags,
