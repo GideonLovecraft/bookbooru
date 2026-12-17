@@ -4,6 +4,8 @@
 > global tags, tag search/rules and the Booru-compatible API are core product
 > surfaces, not image-era leftovers. See `AGENTS.md`; the Keep/Drop table in
 > this early plan is not current authority for removing them.
+> Full identity, bases, reference examples and history:
+> [`docs/project-brief.md`](docs/project-brief.md).
 
 Status: **early fork plan, kept for history.**
 Upstream: `monbooru/monbooru` (Go, AGPL-3.0), kept as the `upstream` git remote. Our project is **bookbooru**.

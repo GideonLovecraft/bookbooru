@@ -1,10 +1,14 @@
 # bookbooru
 
-A local, reader-first library for **EPUB, FB2, PDF and HTML** books.
+A local, tag-first **booru for books** — EPUB, FB2, PDF and HTML.
 
 Fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0): same single Go
 binary, one SQLite database per library, file watcher, tags and search — with the
-image gallery replaced by a book library and in-browser reader.
+image gallery replaced by a book library and in-browser reader. Tags, global tags,
+tag search and the booru-compatible API are core surfaces, not leftovers.
+
+Project identity, bases and working history:
+[`docs/project-brief.md`](docs/project-brief.md).
 
 **Version 1.1.0**
 

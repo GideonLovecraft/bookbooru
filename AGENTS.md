@@ -37,3 +37,6 @@ The booru layer is the base of the project, not leftover monbooru code.
 `DESIGN.md` is an early fork plan kept for history. Its Keep/Drop table is not
 the current product authority. When it conflicts with this brief, this brief
 wins.
+
+Full project definition, bases, example references and the working history are
+in [`docs/project-brief.md`](docs/project-brief.md).
