@@ -34,25 +34,40 @@
 .ao3h-buttons .btn-primary, .ao3h-buttons .btn-secondary { min-height: 32px; padding: 6px 10px; font-size: 12px; }
 .ao3h-buttons a.btn-secondary { display: inline-flex; align-items: center; text-decoration: none; }
 .ao3h-progress { height: 8px; background: #333; border-radius: 999px; overflow: hidden; margin: .6rem 0 .35rem; }
-.ao3h-progress span { display: block; height: 100%; background: #6aa7ff; transition: width .2s; }
+.ao3h-progress span { display: block; height: 100%; background: #58b56b; transition: width .2s; }
 .ao3h-stats { display: flex; flex-wrap: wrap; gap: .35rem .8rem; font-size: .84rem; opacity: .9; }
 .ao3h-stats strong { font-size: 1rem; }
+.ao3h-stats .synced strong { color: #8ee08e; }
+.ao3h-stats .pending-cached strong { color: #e6c35c; }
+.ao3h-stats .pending-fetch strong { color: #ffae5c; }
+.ao3h-stats .failed strong { color: #ff8c8c; }
 .ao3h-error { color: #ff8c8c; font-size: .82rem; margin-top: .4rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ao3h-tags { margin-top: .45rem; }
 .ao3h-tags summary { cursor: pointer; font-size: .84rem; opacity: .85; }
 .ao3h-taglist { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 .1rem; max-height: 18rem; overflow: auto; }
 .ao3h-tag { font-size: .78rem; padding: .1rem .45rem; border: 1px solid var(--border, #444); border-radius: 999px; opacity: .9; overflow-wrap: anywhere; }
+.ao3h-tag.synced { border-color: #3f8f55; background: rgba(88, 181, 107, .13); color: #9fe6af; }
+.ao3h-tag.pending-cached { border-color: #b08a32; background: rgba(230, 195, 92, .12); color: #f0d58a; }
+.ao3h-tag.pending-fetch { border-color: #c36a21; background: rgba(255, 174, 92, .12); color: #ffc08a; }
+.ao3h-tag.failed { border-color: #a94444; background: rgba(255, 107, 107, .12); color: #ff9c9c; }
+.ao3h-legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .35rem 0 .9rem; font-size: .82rem; opacity: .92; }
+.ao3h-dot { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; margin-right: .28rem; vertical-align: middle; }
+.ao3h-dot.synced { background: #58b56b; }
+.ao3h-dot.pending-cached { background: #e6c35c; }
+.ao3h-dot.pending-fetch { background: #ffae5c; }
+.ao3h-dot.failed { background: #ff6b6b; }
 .ao3h-empty { padding: 1.2rem 0; opacity: .75; }
 </style>
 <div class="ao3-history" data-csrf="{{.CSRFToken}}" data-page="{{.Page}}">
   <div class="ao3h-head">
     <div>
       <p class="ao3h-kicker"><a href="/downloads/ao3">← AO3 download</a></p>
-      <h1>AO3 download history</h1>
+      <h1>AO3 downloads and tags</h1>
       <p class="ao3h-sub">Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names, aliases and parent implications.</p>
     </div>
     <div class="ao3h-actions">
-      <button type="button" id="ao3-history-sync-all" class="btn-primary">Sync all AO3 tags</button>
+      <button type="button" id="ao3-history-sync-all" class="btn-primary">Sync missing AO3 tags</button>
+      <button type="button" id="ao3-history-force-all" class="btn-secondary" title="Re-fetch every used AO3 tag page and update old definitions, ignoring the cache">Force refresh all AO3 tags</button>
       <button type="button" id="ao3-history-cancel" class="btn-secondary" hidden>Cancel tag sync</button>
       <button type="button" id="ao3-history-clear" class="btn-secondary">Delete all history</button>
     </div>
@@ -61,7 +76,13 @@
   <div id="ao3-history-wait" class="ao3h-wait"></div>
   <div id="ao3-history-usage" class="ao3h-usage"></div>
   {{if .Rows}}
-  <p class="ao3h-note">“Loaded” means the AO3 tag page is cached and excluded from the next fetch. Aliases and parent implications are applied when a tag pass finishes. “Skipped” in the last-pass line counts tag pages that were already cached. The top job counter also counts parent tag pages; the loaded/left counts here are only this work’s tags.</p>
+  <div class="ao3h-legend">
+    <span><i class="ao3h-dot synced"></i><strong>Synced</strong> — canonical tag, aliases and parent implications are already in the library; a normal sync skips fetching its AO3 tag page.</span>
+    <span><i class="ao3h-dot pending-cached"></i><strong>Pending — cached</strong> — AO3 tag page is cached, but the library still lacks some aliases/relationships.</span>
+    <span><i class="ao3h-dot pending-fetch"></i><strong>Pending — needs fetch</strong> — no AO3 tag page has been fetched yet.</span>
+    <span><i class="ao3h-dot failed"></i><strong>Failed</strong> — failed in the last tag pass.</span>
+  </div>
+  <p class="ao3h-note">The bar is the share of this work’s tags that are fully synced. Last-pass counts are fetched / bypassed (cache reused) / failed. The top job counter also includes parent tag pages.</p>
   {{template "partials/pagination.html" (dict "Base" .Base "Page" .Page "Total" .TotalPages)}}
   <div class="ao3h-list">
     {{range .Rows}}
@@ -74,31 +95,38 @@
           </div>
         </div>
         <div class="ao3h-buttons">
-          {{if .Total}}<button type="button" class="btn-secondary" data-retry-work="{{.WorkID}}">{{if .HasHistory}}Retry tag download{{else}}Download tags{{end}}</button>{{end}}
+          {{if .Total}}<button type="button" class="btn-secondary" data-retry-work="{{.WorkID}}" title="Fetch missing AO3 tag pages and apply cached ones">Sync tags</button>{{end}}
+          <button type="button" class="btn-secondary" data-force-work="{{.WorkID}}" title="Re-fetch every tag page for this work, ignoring the cache">Force tags</button>
           <button type="button" class="btn-secondary" data-redownload-ao3 data-work-id="{{.WorkID}}" data-format="{{.Format}}" title="Fetch a fresh copy from AO3 and replace this file">Redownload</button>
           {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">Source: AO3</a>{{end}}
           <button type="button" class="btn-secondary" data-history-delete data-source="ao3" data-key="{{.WorkID}}">Delete from history</button>
         </div>
       </div>
-      <div class="ao3h-progress"><span data-load-bar style="width:{{.LoadedPct}}%"></span></div>
+      <div class="ao3h-progress" title="Synced {{.Synced}} of {{.Total}}"><span data-synced-bar style="width:{{.SyncedPct}}%"></span></div>
       <div class="ao3h-stats">
-        <span><strong data-load-count>{{.Loaded}}</strong> loaded of {{.Total}}</span>
-        <span><strong data-left-count>{{.Remaining}}</strong> left</span>
-        {{if .HasHistory}}<span>last pass: {{.Downloaded}} downloaded · {{.Skipped}} skipped · {{.Failed}} failed</span>{{end}}
+        <span class="synced"><strong data-synced-count>{{.Synced}}</strong> synced of {{.Total}}</span>
+        <span class="pending-cached"><strong data-cached-count>{{.PendingCached}}</strong> pending — cached</span>
+        <span class="pending-fetch"><strong data-fetch-count>{{.PendingFetch}}</strong> pending — needs fetch</span>
+        {{if .Failed}}<span class="failed"><strong data-failed-count>{{.Failed}}</strong> failed</span>{{end}}
+        {{if .HasHistory}}<span>last pass: {{.Downloaded}} fetched · {{.Skipped}} bypassed (cache reused) · {{.LastFailed}} failed</span>{{end}}
       </div>
       {{if .Error}}<div class="ao3h-error">{{.Error}}</div>{{end}}
       <details class="ao3h-tags" open>
-        <summary>Loaded tags (<span data-load-summary>{{len .LoadedTags}}</span>)</summary>
-        <div class="ao3h-taglist" data-load-tags>{{range .LoadedTags}}<span class="ao3h-tag">{{.}}</span>{{end}}</div>
+        <summary>Synced tags (<span data-synced-summary>{{len .SyncedTags}}</span>)</summary>
+        <div class="ao3h-taglist" data-synced-tags>{{range .SyncedTags}}<span class="ao3h-tag synced">{{.}}</span>{{end}}</div>
       </details>
       <details class="ao3h-tags" open>
-        <summary>Tags left (<span data-left-summary>{{len .RemainingTags}}</span>)</summary>
-        <div class="ao3h-taglist" data-left-tags>{{range .RemainingTags}}<span class="ao3h-tag">{{.}}</span>{{end}}</div>
+        <summary>Pending — cached (<span data-cached-summary>{{len .PendingCachedTags}}</span>)</summary>
+        <div class="ao3h-taglist" data-cached-tags>{{range .PendingCachedTags}}<span class="ao3h-tag pending-cached">{{.}}</span>{{end}}</div>
+      </details>
+      <details class="ao3h-tags" open>
+        <summary>Pending — needs fetch (<span data-fetch-summary>{{len .PendingFetchTags}}</span>)</summary>
+        <div class="ao3h-taglist" data-fetch-tags>{{range .PendingFetchTags}}<span class="ao3h-tag pending-fetch">{{.}}</span>{{end}}</div>
       </details>
       {{if .FailedTags}}
       <details class="ao3h-tags">
         <summary>Failed tags ({{len .FailedTags}})</summary>
-        <div class="ao3h-taglist">{{range .FailedTags}}<span class="ao3h-tag">{{.}}</span>{{end}}</div>
+        <div class="ao3h-taglist" data-failed-tags>{{range .FailedTags}}<span class="ao3h-tag failed">{{.}}</span>{{end}}</div>
       </details>
       {{end}}
     </section>

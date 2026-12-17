@@ -5,6 +5,7 @@
   var waitEl = document.getElementById('ao3-history-wait');
   var usageEl = document.getElementById('ao3-history-usage');
   var syncAll = document.getElementById('ao3-history-sync-all');
+  var forceAll = document.getElementById('ao3-history-force-all');
   var cancel = document.getElementById('ao3-history-cancel');
   var clearAll = document.getElementById('ao3-history-clear');
   var page = root.getAttribute('data-page') || '1';
@@ -19,7 +20,7 @@
   }
 
   function setButtons(disabled) {
-    root.querySelectorAll('[data-retry-work], [data-history-delete], [data-redownload-ao3], #ao3-history-sync-all, #ao3-history-clear').forEach(function (button) {
+    root.querySelectorAll('[data-retry-work], [data-force-work], [data-history-delete], [data-redownload-ao3], #ao3-history-sync-all, #ao3-history-force-all, #ao3-history-clear').forEach(function (button) {
       button.disabled = disabled;
     });
   }
@@ -63,12 +64,12 @@
     }
   }
 
-  function replaceTags(container, tags) {
+  function replaceTags(container, tags, kind) {
     if (!container) return;
     container.textContent = '';
     (tags || []).forEach(function (tag) {
       var el = document.createElement('span');
-      el.className = 'ao3h-tag';
+      el.className = 'ao3h-tag' + (kind ? ' ' + kind : '');
       el.textContent = tag;
       container.appendChild(el);
     });
@@ -84,21 +85,29 @@
         data.rows.forEach(function (row) {
           var card = root.querySelector('[data-ao3-work="' + row.work_id + '"]');
           if (!card) return;
-          var loadCount = card.querySelector('[data-load-count]');
-          var leftCount = card.querySelector('[data-left-count]');
-          var loadSummary = card.querySelector('[data-load-summary]');
-          var leftSummary = card.querySelector('[data-left-summary]');
-          var bar = card.querySelector('[data-load-bar]');
-          if (loadCount) loadCount.textContent = String(row.loaded || 0);
-          if (leftCount) leftCount.textContent = String(row.remaining || 0);
-          if (loadSummary) loadSummary.textContent = String((row.loaded_tags || []).length);
-          if (leftSummary) leftSummary.textContent = String((row.remaining_tags || []).length);
+          var syncedCount = card.querySelector('[data-synced-count]');
+          var cachedCount = card.querySelector('[data-cached-count]');
+          var fetchCount = card.querySelector('[data-fetch-count]');
+          var failedCount = card.querySelector('[data-failed-count]');
+          var syncedSummary = card.querySelector('[data-synced-summary]');
+          var cachedSummary = card.querySelector('[data-cached-summary]');
+          var fetchSummary = card.querySelector('[data-fetch-summary]');
+          var bar = card.querySelector('[data-synced-bar]');
+          if (syncedCount) syncedCount.textContent = String(row.synced || 0);
+          if (cachedCount) cachedCount.textContent = String(row.pending_cached || 0);
+          if (fetchCount) fetchCount.textContent = String(row.pending_fetch || 0);
+          if (failedCount) failedCount.textContent = String(row.failed || 0);
+          if (syncedSummary) syncedSummary.textContent = String((row.synced_tags || []).length);
+          if (cachedSummary) cachedSummary.textContent = String((row.pending_cached_tags || []).length);
+          if (fetchSummary) fetchSummary.textContent = String((row.pending_fetch_tags || []).length);
           if (bar) {
-            var total = (row.loaded || 0) + (row.remaining || 0);
-            bar.style.width = total > 0 ? Math.round(row.loaded * 100 / total) + '%' : '0%';
+            var total = row.total || 0;
+            bar.style.width = total > 0 ? Math.round((row.synced || 0) * 100 / total) + '%' : '0%';
           }
-          replaceTags(card.querySelector('[data-load-tags]'), row.loaded_tags);
-          replaceTags(card.querySelector('[data-left-tags]'), row.remaining_tags);
+          replaceTags(card.querySelector('[data-synced-tags]'), row.synced_tags, 'synced');
+          replaceTags(card.querySelector('[data-cached-tags]'), row.pending_cached_tags, 'pending-cached');
+          replaceTags(card.querySelector('[data-fetch-tags]'), row.pending_fetch_tags, 'pending-fetch');
+          replaceTags(card.querySelector('[data-failed-tags]'), row.failed_tags, 'failed');
         });
       })
       .catch(function () {})
@@ -162,6 +171,15 @@
       start('/downloads/ao3/history/retry', { work_id: button.getAttribute('data-retry-work') }, button);
     });
   });
+  root.querySelectorAll('[data-force-work]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (!window.confirm('Force refresh every AO3 tag page for this work? This ignores the cache and re-fetches all work tags and their parent pages.')) return;
+      start('/downloads/ao3/history/retry', {
+        work_id: button.getAttribute('data-force-work'),
+        force: '1'
+      }, button);
+    });
+  });
   root.querySelectorAll('[data-redownload-ao3]').forEach(function (button) {
     button.addEventListener('click', async function () {
       if (!window.confirm('Download this AO3 work again and replace its library file? New chapters and tags will be fetched.')) return;
@@ -182,6 +200,12 @@
   if (syncAll) {
     syncAll.addEventListener('click', function () {
       start('/downloads/ao3/tags/start', {}, syncAll);
+    });
+  }
+  if (forceAll) {
+    forceAll.addEventListener('click', function () {
+      if (!window.confirm('Force refresh all AO3 tags? This ignores the cache and re-fetches every used tag and parent page, making many AO3 requests.')) return;
+      start('/downloads/ao3/tags/start', { force: '1' }, forceAll);
     });
   }
   if (cancel) {

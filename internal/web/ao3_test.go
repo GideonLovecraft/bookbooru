@@ -121,7 +121,7 @@ func TestAO3DownloadedWorksAndTagHistory(t *testing.T) {
 		"fandom f":    {Name: "Fandom F"},
 		"character b": {Name: "Character B"},
 	}}
-	h := ao3WorkTagHistoryFor(works[0], state, map[string]bool{"fandom f": true})
+	h := ao3WorkTagHistoryFor(works[0], state, map[string]bool{"character b": true}, nil)
 	if h.Total != 3 || h.Skipped != 1 || h.Downloaded != 1 || h.Failed != 1 || h.Status != "partial" {
 		t.Fatalf("history = %+v", h)
 	}
@@ -283,7 +283,7 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 		jobs: jobs.NewManager(),
 		ao3:  client,
 	}
-	if err := s.runAO3TagSync(context.Background(), cx, 0); err != nil {
+	if err := s.runAO3TagSync(context.Background(), cx, 0, false); err != nil {
 		t.Fatal(err)
 	}
 	if requests != 4 {
@@ -331,7 +331,11 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if h.Total != 3 || h.Downloaded != 3 || h.Skipped != 0 || h.Failed != 0 {
 		t.Fatalf("history = %+v", h)
 	}
-	if err := s.runAO3TagSync(context.Background(), cx, 7); err != nil {
+	rows := s.ao3HistoryRows(cx)
+	if len(rows) != 1 || rows[0].Synced != 3 || rows[0].PendingCached != 0 || rows[0].PendingFetch != 0 {
+		t.Fatalf("history readiness = %+v", rows)
+	}
+	if err := s.runAO3TagSync(context.Background(), cx, 7, false); err != nil {
 		t.Fatal(err)
 	}
 	if requests != 4 {
@@ -340,6 +344,27 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	h = s.loadAO3TagState().History["7"]
 	if h.Downloaded != 0 || h.Skipped != 3 {
 		t.Fatalf("second history = %+v", h)
+	}
+	if err := s.runAO3TagSync(context.Background(), cx, 7, true); err != nil {
+		t.Fatal(err)
+	}
+	if requests != 8 {
+		t.Fatalf("force pass refetched pages: requests = %d", requests)
+	}
+	h = s.loadAO3TagState().History["7"]
+	if h.Downloaded != 3 || h.Skipped != 0 || h.Failed != 0 {
+		t.Fatalf("forced history = %+v", h)
+	}
+	rows = s.ao3HistoryRows(cx)
+	if len(rows) != 1 || rows[0].Synced != 3 || rows[0].PendingCached != 0 || rows[0].PendingFetch != 0 {
+		t.Fatalf("forced readiness = %+v", rows)
+	}
+	if _, err := cx.DB.Write.Exec(`DELETE FROM tags WHERE name = ? AND category_id = ?`, "fandom_alias", fandomCat); err != nil {
+		t.Fatal(err)
+	}
+	rows = s.ao3HistoryRows(cx)
+	if len(rows) != 1 || rows[0].Synced != 2 || rows[0].PendingCached != 1 || rows[0].PendingFetch != 0 {
+		t.Fatalf("missing alias readiness = %+v", rows)
 	}
 }
 

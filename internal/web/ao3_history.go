@@ -259,9 +259,9 @@ func ao3UsedTags(galleryPath string) ([]string, error) {
 	return ao3UniqueWorkTags(works), nil
 }
 
-// ao3WorkTagHistoryFor classifies each work tag against the tag-page cache.
-// A cache hit means this pass reused an existing AO3 tag page.
-func ao3WorkTagHistoryFor(work ao3DownloadedWork, state ao3TagSyncState, cacheBefore map[string]bool) ao3WorkTagHistory {
+// ao3WorkTagHistoryFor classifies each work tag against what this pass
+// fetched, what was already cached, and what failed.
+func ao3WorkTagHistoryFor(work ao3DownloadedWork, state ao3TagSyncState, fetched, failed map[string]bool) ao3WorkTagHistory {
 	h := ao3WorkTagHistory{
 		WorkID: work.ID, Title: work.Title, Author: work.Author, Format: work.Format,
 		UpdatedAt: time.Now().UTC(), Total: len(work.Tags),
@@ -269,12 +269,15 @@ func ao3WorkTagHistoryFor(work ao3DownloadedWork, state ao3TagSyncState, cacheBe
 	for _, name := range work.Tags {
 		key := ao3TagKey(name)
 		switch {
-		case cacheBefore[key]:
-			h.Skipped++
-			h.SkippedTags = append(h.SkippedTags, name)
-		case state.Pages[key] != nil:
+		case failed[key]:
+			h.Failed++
+			h.FailedTags = append(h.FailedTags, name)
+		case fetched[key]:
 			h.Downloaded++
 			h.DownloadedTags = append(h.DownloadedTags, name)
+		case state.Pages[key] != nil:
+			h.Skipped++
+			h.SkippedTags = append(h.SkippedTags, name)
 		default:
 			h.Failed++
 			h.FailedTags = append(h.FailedTags, name)
@@ -314,30 +317,33 @@ func ao3HistoryError(h ao3WorkTagHistory, fetchErrors map[string]string) string 
 }
 
 type ao3HistoryRow struct {
-	WorkID         int64
-	Title          string
-	Author         string
-	Format         string
-	URL            string
-	SourceURL      string
-	BookURL        string
-	DownloadedAt   time.Time
-	Total          int
-	Loaded         int
-	LoadedPct      int
-	Remaining      int
-	LoadedTags     []string
-	RemainingTags  []string
-	HasHistory     bool
-	Downloaded     int
-	Skipped        int
-	Failed         int
-	DownloadedTags []string
-	SkippedTags    []string
-	FailedTags     []string
-	UpdatedAt      time.Time
-	Status         string
-	Error          string
+	WorkID            int64
+	Title             string
+	Author            string
+	Format            string
+	URL               string
+	SourceURL         string
+	BookURL           string
+	DownloadedAt      time.Time
+	Total             int
+	Synced            int
+	SyncedPct         int
+	PendingCached     int
+	PendingFetch      int
+	SyncedTags        []string
+	PendingCachedTags []string
+	PendingFetchTags  []string
+	HasHistory        bool
+	Downloaded        int
+	Skipped           int
+	Failed            int
+	LastFailed        int
+	DownloadedTags    []string
+	SkippedTags       []string
+	FailedTags        []string
+	UpdatedAt         time.Time
+	Status            string
+	Error             string
 }
 
 type ao3HistoryPageData struct {
@@ -358,6 +364,7 @@ func (s *Server) ao3HistoryRows(cx *library.Gallery) []ao3HistoryRow {
 	historyState := s.loadDownloadHistoryState()
 	s.downloadHistoryMu.Unlock()
 	state := s.loadAO3TagState()
+	readiness := newAO3TagReadiness(cx)
 	rows := make([]ao3HistoryRow, 0, len(works))
 	for _, work := range works {
 		key := ao3WorkHistoryKey(work.ID)
@@ -372,24 +379,40 @@ func (s *Server) ao3HistoryRows(cx *library.Gallery) []ao3HistoryRow {
 		if row.Title == "" {
 			row.Title = "AO3 work " + strconv.FormatInt(work.ID, 10)
 		}
+		history, hasHistory := state.History[ao3WorkHistoryKey(work.ID)]
+		failedSet := map[string]bool{}
+		if hasHistory {
+			for _, name := range history.FailedTags {
+				failedSet[ao3TagKey(name)] = true
+			}
+		}
 		for _, tag := range work.Tags {
-			if state.Pages[ao3TagKey(tag)] != nil {
-				row.Loaded++
-				row.LoadedTags = append(row.LoadedTags, tag)
-			} else {
-				row.Remaining++
-				row.RemainingTags = append(row.RemainingTags, tag)
+			key := ao3TagKey(tag)
+			switch {
+			case failedSet[key]:
+				row.Failed++
+				row.FailedTags = append(row.FailedTags, tag)
+			case state.Pages[key] == nil:
+				row.PendingFetch++
+				row.PendingFetchTags = append(row.PendingFetchTags, tag)
+			case readiness.pageReady(state.Pages[key], state.Pages):
+				row.Synced++
+				row.SyncedTags = append(row.SyncedTags, tag)
+			default:
+				row.PendingCached++
+				row.PendingCachedTags = append(row.PendingCachedTags, tag)
 			}
 		}
 		if row.Total > 0 {
-			row.LoadedPct = row.Loaded * 100 / row.Total
+			row.SyncedPct = row.Synced * 100 / row.Total
 		}
-		if h, ok := state.History[ao3WorkHistoryKey(work.ID)]; ok {
+		if hasHistory {
 			row.HasHistory = true
-			row.Downloaded, row.Skipped, row.Failed = h.Downloaded, h.Skipped, h.Failed
-			row.DownloadedTags, row.SkippedTags, row.FailedTags = h.DownloadedTags, h.SkippedTags, h.FailedTags
-			row.UpdatedAt, row.Status = h.UpdatedAt, h.Status
-			row.Error = h.Error
+			row.Downloaded, row.Skipped = history.Downloaded, history.Skipped
+			row.LastFailed = history.Failed
+			row.DownloadedTags, row.SkippedTags = history.DownloadedTags, history.SkippedTags
+			row.UpdatedAt, row.Status = history.UpdatedAt, history.Status
+			row.Error = history.Error
 		}
 		rows = append(rows, row)
 	}
@@ -413,18 +436,23 @@ func (s *Server) downloadsAO3HistoryPage(w http.ResponseWriter, r *http.Request)
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	rows, current, totalPages, total := s.ao3HistoryPage(s.active(), page)
 	s.renderTemplate(w, "ao3_history.html", ao3HistoryPageData{
-		baseData: s.base(r, "downloads", "AO3 download history - "+s.booruName()),
+		baseData: s.base(r, "downloads", "AO3 downloads and tags - "+s.booruName()),
 		Rows:     rows, Page: current, TotalPages: totalPages, Total: total,
 		Base: "/downloads/ao3/history?page=",
 	})
 }
 
 type ao3HistoryProgressRow struct {
-	WorkID        int64    `json:"work_id"`
-	Loaded        int      `json:"loaded"`
-	Remaining     int      `json:"remaining"`
-	LoadedTags    []string `json:"loaded_tags"`
-	RemainingTags []string `json:"remaining_tags"`
+	WorkID            int64    `json:"work_id"`
+	Total             int      `json:"total"`
+	Synced            int      `json:"synced"`
+	PendingCached     int      `json:"pending_cached"`
+	PendingFetch      int      `json:"pending_fetch"`
+	Failed            int      `json:"failed"`
+	SyncedTags        []string `json:"synced_tags"`
+	PendingCachedTags []string `json:"pending_cached_tags"`
+	PendingFetchTags  []string `json:"pending_fetch_tags"`
+	FailedTags        []string `json:"failed_tags"`
 }
 
 func (s *Server) downloadsAO3HistoryProgress(w http.ResponseWriter, r *http.Request) {
@@ -433,8 +461,11 @@ func (s *Server) downloadsAO3HistoryProgress(w http.ResponseWriter, r *http.Requ
 	out := make([]ao3HistoryProgressRow, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, ao3HistoryProgressRow{
-			WorkID: row.WorkID, Loaded: row.Loaded, Remaining: row.Remaining,
-			LoadedTags: row.LoadedTags, RemainingTags: row.RemainingTags,
+			WorkID: row.WorkID, Total: row.Total, Synced: row.Synced,
+			PendingCached: row.PendingCached, PendingFetch: row.PendingFetch,
+			Failed: row.Failed, SyncedTags: row.SyncedTags,
+			PendingCachedTags: row.PendingCachedTags, PendingFetchTags: row.PendingFetchTags,
+			FailedTags: row.FailedTags,
 		})
 	}
 	writeDownloadJSON(w, http.StatusOK, map[string]any{
