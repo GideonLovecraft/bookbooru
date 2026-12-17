@@ -478,8 +478,16 @@ func (s *Server) downloadsStatus(w http.ResponseWriter, r *http.Request) {
 	out.Current = s.currentDownloadItem()
 	out.Last = s.ranobeLastResult()
 	out.Failures = s.downloadFailureList()
-	if until, kind, reason := ranobelib.DefaultLimiters().WaitInfo(); !until.IsZero() {
-		out.WaitUntil, out.WaitKind, out.WaitReason = until.UnixMilli(), kind, reason
+	if out.Current != nil && out.Current.Source == "ao3" {
+		if s.ao3 != nil {
+			if wait := s.ao3.WaitInfo(); !wait.Until.IsZero() {
+				out.WaitUntil, out.WaitKind, out.WaitReason = wait.Until.UnixMilli(), wait.Kind, wait.Reason
+			}
+		}
+	} else {
+		if until, kind, reason := ranobelib.DefaultLimiters().WaitInfo(); !until.IsZero() {
+			out.WaitUntil, out.WaitKind, out.WaitReason = until.UnixMilli(), kind, reason
+		}
 	}
 	if st != nil && st.JobType == models.JobTypeDownload {
 		out.Running = st.Running

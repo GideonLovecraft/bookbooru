@@ -6,7 +6,7 @@
   var csrf = page.getAttribute('data-csrf') || '';
   var state = {
     novel: null, url: '', slug: '', payload: null, polling: false,
-    ao3: { page: null, pages: [], rootURL: '', url: '', selected: {}, format: 'auto', retryTimer: null }
+    ao3: { page: null, pages: [], rootURL: '', url: '', selected: {}, format: 'auto', retryTimer: null, waitTimer: null }
   };
   var STORAGE = 'bookbooru.downloads.v1';
   var AO3_STORAGE = 'bookbooru.ao3.v1';
@@ -154,19 +154,53 @@
   async function ao3WalkAllPages(onPage) {
     var start = state.ao3.rootURL || (state.ao3.page && state.ao3.page.url);
     if (!start) throw new Error('Load an AO3 search first.');
-    var seen = {}, url = start, count = 0;
-    while (url && !seen[url]) {
-      seen[url] = true;
-      if (!ao3FindLoadedURL(url)) {
-        setFlash($('ao3-flash'), 'Loading AO3 search page ' + (state.ao3.pages.length + 1) + '…', 'dl-hint');
+    ao3WaitStart();
+    try {
+      var seen = {}, url = start, count = 0;
+      while (url && !seen[url]) {
+        seen[url] = true;
+        if (!ao3FindLoadedURL(url)) {
+          setFlash($('ao3-flash'), 'Loading AO3 search page ' + (state.ao3.pages.length + 1) + '…', 'dl-hint');
+        }
+        var page = await ao3GetPage(url);
+        count++;
+        await onPage(page, count);
+        url = page.next_url;
       }
-      var page = await ao3GetPage(url);
-      count++;
-      await onPage(page, count);
-      url = page.next_url;
+      ao3RenderPagesBar();
+      return count;
+    } finally {
+      ao3WaitStop();
     }
-    ao3RenderPagesBar();
-    return count;
+  }
+
+  function ao3WaitStop() {
+    if (state.ao3.waitTimer) {
+      clearInterval(state.ao3.waitTimer);
+      state.ao3.waitTimer = null;
+    }
+    var el = $('ao3-wait');
+    if (el) el.textContent = '';
+  }
+
+  function ao3WaitPoll() {
+    fetch('/downloads/ao3/tags/status', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (st) {
+      var el = $('ao3-wait');
+      if (!el || !state.ao3.waitTimer) return;
+      if (!st.wait_until) {
+        el.textContent = '';
+        return;
+      }
+      var wait = Math.max(0, Math.ceil((st.wait_until - Date.now()) / 1000));
+      el.textContent = wait > 0
+        ? 'Waiting ' + wait + 's — ' + (st.wait_reason || 'AO3 request spacing')
+        : '';
+    }).catch(function () {});
+  }
+
+  function ao3WaitStart() {
+    if (!state.ao3.waitTimer) state.ao3.waitTimer = setInterval(ao3WaitPoll, 500);
+    ao3WaitPoll();
   }
 
   function ao3Render(page) {
@@ -275,6 +309,7 @@
     }
     setFlash($('ao3-flash'), 'Loading AO3 search…', 'dl-hint');
     $('ao3-load').disabled = true;
+    ao3WaitStart();
     try {
       var r = await post('/downloads/ao3/search', { url: url });
       state.ao3.url = url;
@@ -307,6 +342,7 @@
         setFlash($('ao3-flash'), e.message, 'dl-error');
       }
     } finally {
+      ao3WaitStop();
       $('ao3-load').disabled = false;
     }
   }
@@ -1049,7 +1085,7 @@
       var wait = 0;
       if (st.running && st.wait_until) wait = Math.max(0, Math.ceil((st.wait_until - Date.now()) / 1000));
       $('dl-job-wait').textContent = wait > 0
-        ? 'Rate limit: waiting ' + wait + 's (' + (st.wait_kind || 'API') + ', ' + (st.wait_reason || 'request budget') + ')'
+        ? 'Waiting ' + wait + 's — ' + (st.wait_reason || st.wait_kind || 'request budget')
         : '';
       $('dl-cancel').disabled = !st.running;
     } else {
