@@ -63,7 +63,7 @@
     <div>
       <p class="ao3h-kicker"><a href="/downloads/ao3">← AO3 download</a></p>
       <h1>AO3 downloads and tags</h1>
-      <p class="ao3h-sub">Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names, aliases and parent implications.</p>
+      <p class="ao3h-sub">Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names and aliases; relationship tags also imply their listed characters.</p>
     </div>
     <div class="ao3h-actions">
       <button type="button" id="ao3-history-sync-all" class="btn-primary">Sync missing AO3 tags</button>
@@ -77,7 +77,7 @@
   <div id="ao3-history-usage" class="ao3h-usage"></div>
   {{if .Rows}}
   <div class="ao3h-legend">
-    <span><i class="ao3h-dot synced"></i><strong>Synced</strong> — canonical tag, aliases and parent implications are already in the library; a normal sync skips fetching its AO3 tag page.</span>
+    <span><i class="ao3h-dot synced"></i><strong>Synced</strong> — canonical tag and aliases are already in the library; relationship tags also have their listed character implications. A normal sync skips fetching its AO3 tag page.</span>
     <span><i class="ao3h-dot pending-cached"></i><strong>Pending — cached</strong> — AO3 tag page is cached, but the library still lacks some aliases/relationships.</span>
     <span><i class="ao3h-dot pending-fetch"></i><strong>Pending — needs fetch</strong> — no AO3 tag page has been fetched yet.</span>
     <span><i class="ao3h-dot failed"></i><strong>Failed</strong> — failed in the last tag pass.</span>

@@ -18,7 +18,8 @@ type ao3DBTag struct {
 }
 
 // ao3TagReadiness answers whether a cached AO3 tag page has actually landed
-// in the library database: canonical tag, aliases and implication edges.
+// in the library database: canonical tag, aliases and, for relationship tags,
+// their direct character implications.
 type ao3TagReadiness struct {
 	categoryIDs  map[string]int64
 	tags         map[string]*ao3DBTag
@@ -140,8 +141,10 @@ func (r *ao3TagReadiness) pageReady(page *ao3.TagPage, pages map[string]*ao3.Tag
 			return false
 		}
 	}
-	parents := append(append([]string(nil), page.Parents...), page.MetaTags...)
-	for _, parentName := range parents {
+	if category != "relationship" {
+		return true
+	}
+	for _, parentName := range page.Parents {
 		parentPage := pages[ao3TagKey(parentName)]
 		if parentPage == nil {
 			return false

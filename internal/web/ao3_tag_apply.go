@@ -3,14 +3,11 @@ package web
 import (
 	"context"
 	"errors"
-	"sort"
-	"strings"
 
 	"bookbooru/internal/ao3"
 	"bookbooru/internal/library"
-	"bookbooru/internal/models"
 	"bookbooru/internal/shared/logx"
-	"bookbooru/internal/tags"
+	tagpkg "bookbooru/internal/tags"
 )
 
 type ao3ApplyStats struct {
@@ -21,232 +18,142 @@ type ao3ApplyStats struct {
 	Errors       int
 }
 
-// ao3CachedTagPages returns the dependency closure that is already present in
-// the tag-page cache. missing reports whether any requested tag or parent page
-// is not cached yet, meaning the fetch phase will make network requests.
-func ao3CachedTagPages(used []string, state ao3TagSyncState) (pages map[string]*ao3.TagPage, missing bool) {
-	queue := append([]string(nil), used...)
-	scheduled := make(map[string]bool, len(queue))
-	for _, name := range queue {
-		if key := ao3TagKey(name); key != "" {
-			scheduled[key] = true
-		}
-	}
-	seen := map[string]bool{}
-	pages = map[string]*ao3.TagPage{}
-	for len(queue) > 0 {
-		name := queue[0]
-		queue = queue[1:]
-		key := ao3TagKey(name)
-		if key == "" || seen[key] {
-			continue
-		}
-		page := state.Pages[key]
-		if page == nil {
-			missing = true
-			continue
-		}
-		seen[key] = true
-		pages[ao3TagKey(page.Name)] = page
-		for _, parent := range append(append([]string(nil), page.Parents...), page.MetaTags...) {
-			if pk := ao3TagKey(parent); pk != "" && !scheduled[pk] {
-				scheduled[pk] = true
-				queue = append(queue, parent)
-			}
-		}
-		if page.Merger != "" {
-			if mk := ao3TagKey(page.Merger); mk != "" && !scheduled[mk] {
-				scheduled[mk] = true
-				queue = append(queue, page.Merger)
-			}
-		}
-	}
-	return pages, missing
-}
-
-// applyAO3TagPages writes cached or freshly fetched AO3 tag pages into the
-// library. Cache-first callers can invoke it before a slow fetch phase; a
-// final call over the complete closure makes relationships to newly fetched
-// parents converge too.
-func (s *Server) applyAO3TagPages(ctx context.Context, cx *library.Gallery, pages map[string]*ao3.TagPage) (ao3ApplyStats, error) {
+// applyAO3TagPage writes one cached/fetched page immediately. It deliberately
+// does not follow parents or metatags: the caller scopes dependency expansion.
+func (s *Server) applyAO3TagPage(ctx context.Context, cx *library.Gallery, page *ao3.TagPage) (ao3ApplyStats, error) {
 	var stats ao3ApplyStats
-	if len(pages) == 0 {
-		return stats, nil
-	}
 	if err := ctx.Err(); err != nil {
 		return stats, err
 	}
-	sorted := make([]*ao3.TagPage, 0, len(pages))
-	for _, page := range pages {
-		sorted = append(sorted, page)
+	if page == nil {
+		return stats, nil
 	}
-	sort.Slice(sorted, func(i, j int) bool { return strings.ToLower(sorted[i].Name) < strings.ToLower(sorted[j].Name) })
-
-	categoryIDs := map[string]int64{}
-	for _, page := range sorted {
-		if err := ctx.Err(); err != nil {
-			return stats, err
-		}
-		cat := ao3BookCategory(page.Category)
-		if cat == "" || cat == "rating" {
-			continue
-		}
-		if _, ok := categoryIDs[cat]; ok {
-			continue
-		}
-		id, err := s.ao3EnsureCategory(cx, cat)
-		if err != nil {
-			logx.Warnf("AO3 tag sync: category %q: %v", cat, err)
-			continue
-		}
-		categoryIDs[cat] = id
+	cat := ao3BookCategory(page.Category)
+	if cat == "" || cat == "rating" {
+		return stats, nil
 	}
-
-	tagByKey := map[string]*models.Tag{}
-	for _, page := range sorted {
-		if err := ctx.Err(); err != nil {
-			return stats, err
-		}
-		if page.Merger != "" {
-			continue
-		}
-		cat := ao3BookCategory(page.Category)
-		catID := categoryIDs[cat]
-		if cat == "" || cat == "rating" || catID == 0 {
-			continue
-		}
-		tag, err := cx.TagSvc.GetOrCreateTagFrom(page.Name, catID, "ao3")
-		if err != nil {
-			stats.Errors++
-			logx.Warnf("AO3 tag sync: create tag %q: %v", page.Name, err)
-			continue
-		}
-		if tag.Origin != "ao3" {
-			if err := cx.TagSvc.AdoptOrigin(tag.ID, "ao3"); err != nil {
-				logx.Warnf("AO3 tag sync: adopt tag %q: %v", page.Name, err)
-			} else {
-				stats.Adopted++
-			}
-		}
-		tagByKey[ao3TagKey(page.Name)] = tag
-		stats.Tags++
+	catID, err := s.ao3EnsureCategory(cx, cat)
+	if err != nil {
+		stats.Errors++
+		logx.Warnf("AO3 tag sync: category %q: %v", cat, err)
+		return stats, nil
 	}
-	// A merger target normally was queued and fetched, but keep the alias
-	// useful even if its page was skipped.
-	for _, page := range sorted {
-		if err := ctx.Err(); err != nil {
-			return stats, err
-		}
-		if page.Merger == "" {
-			continue
-		}
-		key := ao3TagKey(page.Merger)
-		if tagByKey[key] != nil {
-			continue
-		}
-		cat := ao3BookCategory(page.Category)
-		catID := categoryIDs[cat]
-		if cat == "" || cat == "rating" || catID == 0 {
-			continue
-		}
-		tag, err := cx.TagSvc.GetOrCreateTagFrom(page.Merger, catID, "ao3")
+	if catID == 0 {
+		return stats, nil
+	}
+	if page.Merger != "" {
+		canonical, err := cx.TagSvc.GetOrCreateTagFrom(page.Merger, catID, "ao3")
 		if err != nil {
 			stats.Errors++
 			logx.Warnf("AO3 tag sync: create canonical tag %q: %v", page.Merger, err)
-			continue
+			return stats, nil
 		}
-		if tag.Origin != "ao3" {
-			if err := cx.TagSvc.AdoptOrigin(tag.ID, "ao3"); err != nil {
+		if canonical.Origin != "ao3" {
+			if err := cx.TagSvc.AdoptOrigin(canonical.ID, "ao3"); err != nil {
 				logx.Warnf("AO3 tag sync: adopt tag %q: %v", page.Merger, err)
 			} else {
 				stats.Adopted++
 			}
 		}
-		tagByKey[key] = tag
-		stats.Tags++
+		if alias, err := s.ao3AliasOrMerge(cx, page.Name, catID, canonical.ID); err == nil {
+			if alias.Origin != "ao3" {
+				if err := cx.TagSvc.AdoptOrigin(alias.ID, "ao3"); err != nil {
+					logx.Warnf("AO3 tag sync: adopt alias %q: %v", page.Name, err)
+				} else {
+					stats.Adopted++
+				}
+			}
+			stats.Aliases++
+		} else {
+			stats.Errors++
+		}
+		return stats, nil
 	}
-	for _, page := range sorted {
-		if err := ctx.Err(); err != nil {
-			return stats, err
-		}
-		cat := ao3BookCategory(page.Category)
-		catID := categoryIDs[cat]
-		if cat == "" || cat == "rating" || catID == 0 {
-			continue
-		}
-		if page.Merger != "" {
-			canonical := tagByKey[ao3TagKey(page.Merger)]
-			if canonical == nil {
-				continue
-			}
-			if alias, err := s.ao3AliasOrMerge(cx, page.Name, catID, canonical.ID); err == nil {
-				if alias.Origin != "ao3" {
-					if err := cx.TagSvc.AdoptOrigin(alias.ID, "ao3"); err != nil {
-						logx.Warnf("AO3 tag sync: adopt alias %q: %v", page.Name, err)
-					} else {
-						stats.Adopted++
-					}
-				}
-				stats.Aliases++
-			} else {
-				stats.Errors++
-			}
-			continue
-		}
-		canonical := tagByKey[ao3TagKey(page.Name)]
-		if canonical == nil {
-			continue
-		}
-		for _, synonym := range page.Synonyms {
-			if ao3TagKey(synonym) == ao3TagKey(page.Name) {
-				continue
-			}
-			if alias, err := s.ao3AliasOrMerge(cx, synonym, catID, canonical.ID); err == nil {
-				if alias.Origin != "ao3" {
-					if err := cx.TagSvc.AdoptOrigin(alias.ID, "ao3"); err != nil {
-						logx.Warnf("AO3 tag sync: adopt alias %q: %v", synonym, err)
-					} else {
-						stats.Adopted++
-					}
-				}
-				stats.Aliases++
-			} else {
-				stats.Errors++
-			}
+	tag, err := cx.TagSvc.GetOrCreateTagFrom(page.Name, catID, "ao3")
+	if err != nil {
+		stats.Errors++
+		logx.Warnf("AO3 tag sync: create tag %q: %v", page.Name, err)
+		return stats, nil
+	}
+	if tag.Origin != "ao3" {
+		if err := cx.TagSvc.AdoptOrigin(tag.ID, "ao3"); err != nil {
+			logx.Warnf("AO3 tag sync: adopt tag %q: %v", page.Name, err)
+		} else {
+			stats.Adopted++
 		}
 	}
-	for _, page := range sorted {
-		if err := ctx.Err(); err != nil {
-			return stats, err
-		}
-		if page.Merger != "" {
+	stats.Tags++
+	for _, synonym := range page.Synonyms {
+		if ao3TagKey(synonym) == ao3TagKey(page.Name) {
 			continue
 		}
-		child := tagByKey[ao3TagKey(page.Name)]
-		if child == nil {
-			continue
-		}
-		parents := append(append([]string(nil), page.Parents...), page.MetaTags...)
-		for _, parentName := range parents {
-			key := ao3TagKey(parentName)
-			if pp := pages[key]; pp != nil && pp.Merger != "" {
-				key = ao3TagKey(pp.Merger)
-			}
-			parent := tagByKey[key]
-			if parent == nil || parent.ID == child.ID {
-				continue
-			}
-			isNew, err := cx.TagSvc.AddImplicationFrom(child.ID, parent.ID, "ao3")
-			if err != nil {
-				if !errors.Is(err, tags.ErrImplicationSelf) {
-					stats.Errors++
+		if alias, err := s.ao3AliasOrMerge(cx, synonym, catID, tag.ID); err == nil {
+			if alias.Origin != "ao3" {
+				if err := cx.TagSvc.AdoptOrigin(alias.ID, "ao3"); err != nil {
+					logx.Warnf("AO3 tag sync: adopt alias %q: %v", synonym, err)
+				} else {
+					stats.Adopted++
 				}
-				continue
 			}
-			if isNew {
-				stats.Implications++
-			}
+			stats.Aliases++
+		} else {
+			stats.Errors++
 		}
 	}
 	return stats, nil
+}
+
+// addAO3RelationshipImplications connects a relationship tag only to the
+// direct character pages that were processed for it. It never follows general
+// tag parents, metatags or children.
+func (s *Server) addAO3RelationshipImplications(cx *library.Gallery, page *ao3.TagPage, state *ao3TagSyncState, applied map[string]bool) (implications, errCount int) {
+	if page == nil || page.Merger != "" || ao3BookCategory(page.Category) != "relationship" {
+		return 0, 0
+	}
+	catID, ok, err := tagpkg.CategoryIDByName(cx.DB, "relationship")
+	if err != nil || !ok {
+		return 0, 1
+	}
+	child, err := cx.TagSvc.FindTag(page.Name, catID)
+	if err != nil || child == nil {
+		return 0, 1
+	}
+	for _, parentName := range page.Parents {
+		key := ao3TagKey(parentName)
+		if key == "" || !applied[key] {
+			continue
+		}
+		parentPage := state.Pages[key]
+		if parentPage == nil {
+			continue
+		}
+		parentCat := ao3BookCategory(parentPage.Category)
+		if parentCat == "" || parentCat == "rating" {
+			continue
+		}
+		parentCatID, err := s.ao3EnsureCategory(cx, parentCat)
+		if err != nil || parentCatID == 0 {
+			errCount++
+			continue
+		}
+		canonicalName := parentPage.Name
+		if parentPage.Merger != "" {
+			canonicalName = parentPage.Merger
+		}
+		parent, err := cx.TagSvc.FindTag(canonicalName, parentCatID)
+		if err != nil || parent == nil || parent.ID == child.ID {
+			continue
+		}
+		isNew, err := cx.TagSvc.AddImplicationFrom(child.ID, parent.ID, "ao3")
+		if err != nil {
+			if !errors.Is(err, tagpkg.ErrImplicationSelf) {
+				errCount++
+			}
+			continue
+		}
+		if isNew {
+			implications++
+		}
+	}
+	return implications, errCount
 }

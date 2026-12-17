@@ -247,7 +247,6 @@ func ao3UniqueWorkTags(works []ao3DownloadedWork) []string {
 			names = append(names, name)
 		}
 	}
-	sort.Strings(names)
 	return names
 }
 

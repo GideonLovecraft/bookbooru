@@ -349,39 +349,30 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 	if state.Pages == nil {
 		state.Pages = map[string]*ao3.TagPage{}
 	}
-	if !force {
-		if cachedPages, missing := ao3CachedTagPages(used, state); missing && len(cachedPages) > 0 {
-			s.jobs.Update(0, len(used), "Applying cached AO3 tag pages…")
-			if _, err := s.applyAO3TagPages(ctx, cx, cachedPages); err != nil {
-				return err
-			}
-			s.jobs.Update(0, len(used), progressMessage)
-		}
-	}
-	queue := append([]string(nil), used...)
-	scheduled := make(map[string]bool, len(queue))
-	for _, name := range queue {
-		if key := ao3TagKey(name); key != "" {
-			scheduled[key] = true
-		}
-	}
 	visited := map[string]bool{}
-	pages := map[string]*ao3.TagPage{}
+	applied := map[string]bool{}
+	processing := map[string]bool{}
+	scheduled := map[string]bool{}
+	topLevel := map[string]bool{}
+	for _, name := range used {
+		if key := ao3TagKey(name); key != "" {
+			topLevel[key] = true
+		}
+	}
 	fetched := map[string]bool{}
 	failed := map[string]bool{}
 	processed, networkFetches, cacheHits, skipped := 0, 0, 0, 0
 	fetchErrors := map[string]string{}
-	for len(queue) > 0 {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		name := queue[0]
-		queue = queue[1:]
+	stats := ao3ApplyStats{}
+	var process func(name string, expand bool) error
+	process = func(name string, expand bool) error {
 		key := ao3TagKey(name)
-		if key == "" || visited[key] {
-			continue
+		if key == "" || visited[key] || processing[key] {
+			return nil
 		}
-		visited[key] = true
+		scheduled[key] = true
+		processing[key] = true
+		defer delete(processing, key)
 		page := state.Pages[key]
 		if page == nil || force {
 			var fetchedPage *ao3.TagPage
@@ -398,14 +389,16 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 				failed[key] = true
 				fetchErrors[key] = err.Error()
 				logx.Warnf("AO3 tag sync: %q: %v", name, err)
-				continue
+				visited[key] = true
+				return nil
 			}
 			page = fetchedPage
 			if page == nil || page.Name == "" {
 				skipped++
 				failed[key] = true
 				fetchErrors[key] = "AO3 returned an empty tag page"
-				continue
+				visited[key] = true
+				return nil
 			}
 			state.Pages[key] = page
 			state.Pages[ao3TagKey(page.Name)] = page
@@ -419,37 +412,49 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 		}
 		if page == nil || page.Name == "" {
 			skipped++
-			continue
+			visited[key] = true
+			return nil
 		}
+		pageStats, err := s.applyAO3TagPage(ctx, cx, page)
+		if err != nil {
+			return err
+		}
+		stats.Tags += pageStats.Tags
+		stats.Aliases += pageStats.Aliases
+		stats.Adopted += pageStats.Adopted
+		stats.Errors += pageStats.Errors
 		processed++
-		pages[ao3TagKey(page.Name)] = page
-		for _, parent := range append(append([]string(nil), page.Parents...), page.MetaTags...) {
-			pk := ao3TagKey(parent)
-			if pk != "" && !scheduled[pk] {
-				scheduled[pk] = true
-				queue = append(queue, parent)
-			}
-		}
+		visited[key] = true
+		visited[ao3TagKey(page.Name)] = true
+		applied[key] = true
+		applied[ao3TagKey(page.Name)] = true
 		if page.Merger != "" {
-			mk := ao3TagKey(page.Merger)
-			if mk != "" && !scheduled[mk] {
-				scheduled[mk] = true
-				queue = append(queue, page.Merger)
+			if err := process(page.Merger, false); err != nil {
+				return err
 			}
+		} else if (expand || topLevel[key]) && ao3BookCategory(page.Category) == "relationship" {
+			for _, parent := range page.Parents {
+				if err := process(parent, false); err != nil {
+					return err
+				}
+			}
+			implications, errs := s.addAO3RelationshipImplications(cx, page, &state, applied)
+			stats.Implications += implications
+			stats.Errors += errs
 		}
-		s.jobs.Update(processed, len(visited)+len(queue), fmt.Sprintf("Reading AO3 tag %s", page.Name))
+		s.jobs.Update(processed, len(scheduled), fmt.Sprintf("Reading AO3 tag %s", page.Name))
+		return nil
+	}
+	for _, name := range used {
+		if err := process(name, true); err != nil {
+			return err
+		}
 	}
 	if processed == 0 {
 		return errors.New("no AO3 tag pages could be read")
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
-	}
-	s.jobs.Update(processed, processed, "Applying AO3 tag hierarchy…")
-
-	stats, err := s.applyAO3TagPages(ctx, cx, pages)
-	if err != nil {
-		return err
 	}
 	summary := fmt.Sprintf("AO3 tags synced: %d pages (%d fetched, %d cached), %d tags, %d aliases, %d implications", processed, networkFetches, cacheHits, stats.Tags, stats.Aliases, stats.Implications)
 	if stats.Adopted > 0 {

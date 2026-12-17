@@ -2,10 +2,12 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -307,8 +309,8 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 		t.Fatalf("alias = %+v, err = %v", alias, err)
 	}
 	implied, err := cx.TagSvc.ImpliedBy(fandom.ID)
-	if err != nil || len(implied) != 1 || implied[0].ParentID != character.ID {
-		t.Fatalf("implied = %+v, err = %v", implied, err)
+	if err != nil || len(implied) != 0 {
+		t.Fatalf("general-tag parent should not be crawled: implied = %+v, err = %v", implied, err)
 	}
 	newFandom, err := cx.TagSvc.FindTag("New Fandom", fandomCat)
 	if err != nil || newFandom == nil || newFandom.Origin != "ao3" {
@@ -366,20 +368,125 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if len(rows) != 1 || rows[0].Synced != 2 || rows[0].PendingCached != 1 || rows[0].PendingFetch != 0 {
 		t.Fatalf("missing alias readiness = %+v", rows)
 	}
-	used, err := ao3UsedTags(galleryDir)
+}
+
+func TestAO3TagSyncScopesDependenciesAndStreams(t *testing.T) {
+	dir := t.TempDir()
+	galleryDir := filepath.Join(dir, "gallery")
+	dataDir := filepath.Join(dir, "data")
+	if err := os.MkdirAll(galleryDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sidecar := `{"title":"Work R","source":"https://archiveofourown.org/works/8","extra":{"ao3_id":8},"tags":[
+		{"name":"A Rel","category":"relationship"},
+		{"name":"Z Gen","category":"general"}]}`
+	if err := os.WriteFile(filepath.Join(galleryDir, "work.json"), []byte(sidecar), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tagPage := func(name, category string, parents, metas []string) string {
+		var b strings.Builder
+		fmt.Fprintf(&b, `<div class="tag home profile"><h2 class="heading">%s</h2><p>This tag belongs to the %s Category.</p>`, name, category)
+		if len(parents) > 0 {
+			b.WriteString(`<div class="parent listbox group"><ul>`)
+			for _, parent := range parents {
+				fmt.Fprintf(&b, `<li><a href="/tags/x">%s</a></li>`, parent)
+			}
+			b.WriteString(`</ul></div>`)
+		}
+		if len(metas) > 0 {
+			b.WriteString(`<div class="meta listbox group"><ul>`)
+			for _, meta := range metas {
+				fmt.Fprintf(&b, `<li><a href="/tags/x">%s</a></li>`, meta)
+			}
+			b.WriteString(`</ul></div>`)
+		}
+		b.WriteString(`</div>`)
+		return b.String()
+	}
+	var order []string
+	ao3Srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		order = append(order, r.URL.Path)
+		switch r.URL.Path {
+		case "/tags/A Rel":
+			_, _ = w.Write([]byte(tagPage("A Rel", "Relationship", []string{"Char One", "Char Two"}, []string{"Meta M"})))
+		case "/tags/Char One":
+			_, _ = w.Write([]byte(tagPage("Char One", "Character", []string{"Fandom F"}, []string{"Meta M"})))
+		case "/tags/Char Two":
+			_, _ = w.Write([]byte(tagPage("Char Two", "Character", []string{"Fandom F"}, nil)))
+		case "/tags/Z Gen":
+			_, _ = w.Write([]byte(tagPage("Z Gen", "Freeform", []string{"Fandom F"}, []string{"Meta M"})))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ao3Srv.Close()
+
+	cx, err := library.Open(config.Gallery{
+		Name: "test", GalleryPath: galleryDir, DBPath: filepath.Join(dir, "library.db"), ThumbnailsPath: filepath.Join(dir, "thumbs"),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	cached, missing := ao3CachedTagPages(used, s.loadAO3TagState())
-	if missing {
-		t.Fatal("expected every dependency page to be cached")
+	defer cx.Close()
+	client := ao3.NewClient()
+	client.BaseURL = ao3Srv.URL
+	client.HTTP = ao3Srv.Client()
+	client.Delay = 0
+	s := &Server{
+		cfg:  &config.Config{Paths: config.PathsConfig{DataPath: dataDir}},
+		jobs: jobs.NewManager(),
+		ao3:  client,
 	}
-	if _, err := s.applyAO3TagPages(context.Background(), cx, cached); err != nil {
+	if err := s.runAO3TagSync(context.Background(), cx, 8, false); err != nil {
 		t.Fatal(err)
 	}
-	rows = s.ao3HistoryRows(cx)
-	if len(rows) != 1 || rows[0].Synced != 3 || rows[0].PendingCached != 0 {
-		t.Fatalf("cache-first apply readiness = %+v", rows)
+	wantOrder := []string{"/tags/A Rel", "/tags/Char One", "/tags/Char Two", "/tags/Z Gen"}
+	if strings.Join(order, "|") != strings.Join(wantOrder, "|") {
+		t.Fatalf("fetch order = %v, want %v", order, wantOrder)
+	}
+	var extra int
+	if err := cx.DB.Read.QueryRow(`SELECT COUNT(*) FROM tags WHERE name IN (?, ?)`, "fandom_f", "meta_m").Scan(&extra); err != nil {
+		t.Fatal(err)
+	}
+	if extra != 0 {
+		t.Fatalf("general-tag parents were crawled: %d extra tags", extra)
+	}
+	relCat := testAO3Category(t, cx, "relationship")
+	characterCat := testAO3Category(t, cx, "character")
+	rel, err := cx.TagSvc.FindTag("A Rel", relCat)
+	if err != nil || rel == nil {
+		t.Fatalf("relationship tag = %+v, err = %v", rel, err)
+	}
+	charOne, err := cx.TagSvc.FindTag("Char One", characterCat)
+	if err != nil || charOne == nil {
+		t.Fatalf("Char One = %+v, err = %v", charOne, err)
+	}
+	var relEdges int
+	if err := cx.DB.Read.QueryRow(`SELECT COUNT(*) FROM tag_implications WHERE parent_tag_id = ?`, rel.ID).Scan(&relEdges); err != nil {
+		t.Fatal(err)
+	}
+	if relEdges != 2 {
+		t.Fatalf("relationship implications = %d, want 2", relEdges)
+	}
+	implied, err := cx.TagSvc.ImpliedBy(charOne.ID)
+	if err != nil || len(implied) != 1 || implied[0].ParentID != rel.ID {
+		t.Fatalf("Char One implications = %+v, err = %v", implied, err)
+	}
+	h := s.loadAO3TagState().History["8"]
+	if h.Total != 2 || h.Downloaded != 2 || h.Skipped != 0 || h.Failed != 0 {
+		t.Fatalf("history = %+v", h)
+	}
+	rows := s.ao3HistoryRows(cx)
+	if len(rows) != 1 || rows[0].Synced != 2 || rows[0].PendingCached != 0 || rows[0].PendingFetch != 0 {
+		t.Fatalf("readiness = %+v", rows)
+	}
+
+	order = nil
+	if err := s.runAO3TagSync(context.Background(), cx, 8, true); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(order, "|") != strings.Join(wantOrder, "|") {
+		t.Fatalf("force fetch order = %v, want %v", order, wantOrder)
 	}
 }
 
