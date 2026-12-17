@@ -5,7 +5,7 @@
             {{if .Dialog}}
             <button type="button" class="btn-sm" onclick="openMaintenanceDialog({{.Dialog}})">{{.Verb}}</button>
             {{else}}
-            <form hx-post="{{.URL}}" hx-target="#flash-maintenance" hx-swap="innerHTML"
+            <form hx-post="{{.URL}}" hx-target="{{if .Target}}{{.Target}}{{else}}#flash-maintenance{{end}}" hx-swap="innerHTML"
                   {{if .JobKick}}hx-on::after-request="if(event.detail.successful){refreshJobStatus()}"
                   {{end}}{{if .Confirm}}hx-confirm="{{.Confirm}}"
                   {{if .ConfirmDanger}}data-confirm-danger="{{.ConfirmDanger}}"
@@ -24,6 +24,7 @@
   <nav class="settings-nav">
     {{if .DesktopProfile}}<a href="#desktop">Desktop</a>{{end}}
     <a href="#general">General</a>
+    <a href="#downloads">Downloads</a>
     <a href="#tts-models">Models</a>
     <a href="#galleries">Libraries</a>
     <a href="#plugins">Plugins<span id="settings-pair-count" class="nav-count">{{with len .PluginPairing.Requests.Rows}} ({{.}}){{end}}</span></a>
@@ -157,6 +158,19 @@
     }
   }
   </script>
+
+  <section id="downloads" class="settings-section">
+    {{template "webui/settings_section_header" dict "Title" "Downloads" "Hint" "AO3 download cache and tag-sync history. Applies to all libraries."}}
+    <div id="flash-downloads"></div>
+    <div class="table-scroll">
+      <table class="maintenance-table">
+        <tbody>
+          {{template "maintenance_row" dict "Title" "AO3 tag cache" "Desc" "Drop cached AO3 tag pages; the next AO3 tag pass fetches them again. Books and library tags stay" "URL" "/settings/maintenance/drop-ao3-tag-cache" "Verb" "Drop" "Danger" true "Confirm" "Drop every cached AO3 tag page?" "ConfirmDanger" "The next AO3 tag pass must fetch them again. Books and library tags stay." "ConfirmOK" "Drop" "Target" "#flash-downloads"}}
+          {{template "maintenance_row" dict "Title" "AO3 tag history" "Desc" "Delete the last-pass AO3 tag history and added counts. Cached tag pages stay" "URL" "/settings/maintenance/clear-ao3-tag-history" "Verb" "Delete" "Danger" true "Confirm" "Delete all AO3 tag history?" "ConfirmDanger" "Cached AO3 tag pages stay. Books and library tags stay." "ConfirmOK" "Delete" "Target" "#flash-downloads"}}
+        </tbody>
+      </table>
+    </div>
+  </section>
 
   <section id="tts-models" class="settings-section">
     {{template "webui/settings_section_header" dict "Title" "Read-aloud models" "Hint" "Model files and available voices."}}
@@ -762,7 +776,6 @@
               {{template "maintenance_row" dict "Title" "Find old tag spellings" "Desc" "Find tags an older version saved simplified, then merge them on the Tags page (Old spellings filter)" "URL" "/settings/maintenance/find-folded-duplicates" "Verb" "Scan" "Mark" "report" "JobKick" true}}
               {{template "maintenance_row" dict "Title" "Unused tags" "Desc" "Delete the tags no book carries; ones with aliases, implications or a note are kept unless you say so" "Verb" "Remove…" "Dialog" "unused-tags-dialog"}}
               {{template "maintenance_row" dict "Title" "Reset tags" "Desc" "Delete every tag, alias and implication in the gallery" "Verb" "Reset…" "Dialog" "reset-tags-dialog" "Mark" "long job"}}
-              {{template "maintenance_row" dict "Title" "AO3 tag cache & history" "Desc" "Delete cached AO3 tag pages and the last-pass tag history for all libraries; books and library tags stay" "URL" "/settings/maintenance/clear-ao3-tags" "Verb" "Delete" "Danger" true "Confirm" "Delete all cached AO3 tag pages and tag-sync history?" "ConfirmDanger" "Books and library tags stay. The next AO3 tag pass fetches pages again." "ConfirmOK" "Delete"}}
             </tbody>
           </table>
           </div>
@@ -1022,4 +1035,3 @@
 
 {{template "layout_end" .}}
 {{end}}
-

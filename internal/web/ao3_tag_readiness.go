@@ -106,19 +106,23 @@ func (r *ao3TagReadiness) resolve(name string, categoryID int64) *ao3DBTag {
 }
 
 func (r *ao3TagReadiness) pageReady(page *ao3.TagPage, pages map[string]*ao3.TagPage) bool {
+	return r.pageProblem(page, pages) == ""
+}
+
+func (r *ao3TagReadiness) pageProblem(page *ao3.TagPage, pages map[string]*ao3.TagPage) string {
 	if page == nil || !r.usable {
-		return false
+		return "library database unavailable"
 	}
 	category := ao3BookCategory(page.Category)
 	if category == "rating" {
-		return true
+		return ""
 	}
 	if category == "" {
-		return false
+		return "unknown tag category"
 	}
 	categoryID := r.categoryIDs[category]
 	if categoryID == 0 {
-		return false
+		return "category missing from library"
 	}
 	name := page.Name
 	if page.Merger != "" {
@@ -126,11 +130,17 @@ func (r *ao3TagReadiness) pageReady(page *ao3.TagPage, pages map[string]*ao3.Tag
 	}
 	canonical := r.resolve(name, categoryID)
 	if canonical == nil {
-		return false
+		return "canonical tag missing"
 	}
 	if page.Merger != "" {
 		alias := r.resolve(page.Name, categoryID)
-		return alias != nil && alias.ID == canonical.ID
+		if alias == nil {
+			return "merger alias missing"
+		}
+		if alias.ID != canonical.ID {
+			return "merger alias points to another tag"
+		}
+		return ""
 	}
 	for _, synonym := range page.Synonyms {
 		if ao3TagKey(synonym) == ao3TagKey(page.Name) {
@@ -140,28 +150,31 @@ func (r *ao3TagReadiness) pageReady(page *ao3.TagPage, pages map[string]*ao3.Tag
 			continue
 		}
 		alias := r.resolve(synonym, categoryID)
-		if alias == nil || alias.ID != canonical.ID {
-			return false
+		if alias == nil {
+			return "synonym alias missing: " + synonym
+		}
+		if alias.ID != canonical.ID {
+			return "synonym alias points to another tag: " + synonym
 		}
 	}
 	if category != "relationship" {
-		return true
+		return ""
 	}
 	for _, parentName := range page.Parents {
 		parentPage := pages[ao3TagKey(parentName)]
 		if parentPage == nil {
-			return false
+			return "parent page not cached: " + parentName
 		}
 		parentCategory := ao3BookCategory(parentPage.Category)
 		if parentCategory == "rating" {
 			continue
 		}
 		if parentCategory == "" {
-			return false
+			return "parent page has unknown category: " + parentName
 		}
 		parentCategoryID := r.categoryIDs[parentCategory]
 		if parentCategoryID == 0 {
-			return false
+			return "parent category missing from library: " + parentName
 		}
 		parentName = parentPage.Name
 		if parentPage.Merger != "" {
@@ -169,14 +182,14 @@ func (r *ao3TagReadiness) pageReady(page *ao3.TagPage, pages map[string]*ao3.Tag
 		}
 		parent := r.resolve(parentName, parentCategoryID)
 		if parent == nil {
-			return false
+			return "parent tag missing: " + parentName
 		}
 		if parent.ID == canonical.ID {
 			continue
 		}
 		if !r.implications[canonical.ID][parent.ID] {
-			return false
+			return "missing implication: " + parentName
 		}
 	}
-	return true
+	return ""
 }

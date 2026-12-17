@@ -73,6 +73,7 @@ func TestAO3TagStateRoundTrip(t *testing.T) {
 		InProgress: true,
 		Gallery:    "default",
 		WorkID:     7,
+		Force:      true,
 		Pages:      map[string]*ao3.TagPage{"harry potter": page},
 		History: map[string]ao3WorkTagHistory{
 			"7": {WorkID: 7, Total: 1, Downloaded: 1, Status: "complete"},
@@ -82,7 +83,7 @@ func TestAO3TagStateRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := s.loadAO3TagState()
-	if !got.InProgress || got.Gallery != "default" || got.WorkID != 7 || got.Pages["harry potter"] == nil || got.History["7"].Downloaded != 1 {
+	if !got.InProgress || got.Gallery != "default" || got.WorkID != 7 || !got.Force || got.Pages["harry potter"] == nil || got.History["7"].Downloaded != 1 {
 		t.Fatalf("state = %+v", got)
 	}
 	got.InProgress = false
@@ -92,12 +93,65 @@ func TestAO3TagStateRoundTrip(t *testing.T) {
 	if again := s.loadAO3TagState(); again.InProgress || again.Pages["harry potter"] == nil {
 		t.Fatalf("reloaded state = %+v", again)
 	}
-	if err := s.clearAO3TagHistory(); err != nil {
+	dropped, err := s.dropAO3TagCache()
+	if err != nil {
 		t.Fatal(err)
 	}
+	if dropped != 1 {
+		t.Fatalf("dropped pages = %d", dropped)
+	}
+	afterDrop := s.loadAO3TagState()
+	if len(afterDrop.Pages) != 0 || len(afterDrop.History) != 1 {
+		t.Fatalf("cache drop state = %+v", afterDrop)
+	}
+	removed, err := s.clearAO3TagHistoryData()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removed != 1 {
+		t.Fatalf("removed history = %d", removed)
+	}
 	cleared := s.loadAO3TagState()
-	if cleared.InProgress || len(cleared.Pages) != 0 || len(cleared.History) != 0 || cleared.WorkID != 0 {
-		t.Fatalf("cleared state = %+v", cleared)
+	if len(cleared.History) != 0 {
+		t.Fatalf("history clear state = %+v", cleared)
+	}
+	if err := s.resumeAO3TagSync(nil); err == nil {
+		t.Fatal("resume should require a paused tag sync")
+	}
+}
+
+func TestAO3CacheOnlyPassAppliesWithoutNetwork(t *testing.T) {
+	dir := t.TempDir()
+	galleryDir := filepath.Join(dir, "gallery")
+	if err := os.MkdirAll(galleryDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cx, err := library.Open(config.Gallery{
+		Name: "test", GalleryPath: galleryDir, DBPath: filepath.Join(dir, "library.db"), ThumbnailsPath: filepath.Join(dir, "thumbs"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cx.Close()
+	s := &Server{cfg: &config.Config{Paths: config.PathsConfig{DataPath: filepath.Join(dir, "data")}}}
+	state := ao3TagSyncState{Pages: map[string]*ao3.TagPage{
+		"cached relationship": {Name: "Cached Relationship", Category: "Relationship", Parents: []string{"Char One"}},
+		"char one":            {Name: "Char One", Category: "Character"},
+	}}
+	if err := s.applyCachedAO3TagPages(context.Background(), cx, []string{"Cached Relationship"}, &state); err != nil {
+		t.Fatal(err)
+	}
+	rel, err := cx.TagSvc.FindTag("Cached Relationship", testAO3Category(t, cx, "relationship"))
+	if err != nil || rel == nil {
+		t.Fatalf("relationship = %+v, err = %v", rel, err)
+	}
+	char, err := cx.TagSvc.FindTag("Char One", testAO3Category(t, cx, "character"))
+	if err != nil || char == nil {
+		t.Fatalf("character = %+v, err = %v", char, err)
+	}
+	implied, err := cx.TagSvc.ImpliedBy(char.ID)
+	if err != nil || len(implied) != 1 || implied[0].ParentID != rel.ID {
+		t.Fatalf("implied = %+v, err = %v", implied, err)
 	}
 }
 
@@ -373,6 +427,28 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if len(rows) != 1 || rows[0].Synced != 0 || rows[0].Skipped != 3 {
 		t.Fatalf("second-pass additions readiness = %+v", rows)
 	}
+	resumed := s.loadAO3TagState()
+	resumed.InProgress = true
+	resumed.BeforeReady = map[string]map[string]bool{"7": {
+		"old fandom": false, "character a": false, "old merger": false,
+	}}
+	if err := s.saveAO3TagState(resumed); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.runAO3TagSync(context.Background(), cx, 7, false); err != nil {
+		t.Fatal(err)
+	}
+	if requests != 4 {
+		t.Fatalf("resumed pass refetched pages: requests = %d", requests)
+	}
+	h = s.loadAO3TagState().History["7"]
+	if len(h.AddedTags) != 3 {
+		t.Fatalf("resumed additions = %v", h.AddedTags)
+	}
+	rows = s.ao3HistoryRows(cx)
+	if len(rows) != 1 || rows[0].Synced != 3 || rows[0].Skipped != 0 {
+		t.Fatalf("resumed baseline readiness = %+v", rows)
+	}
 	if err := s.runAO3TagSync(context.Background(), cx, 7, true); err != nil {
 		t.Fatal(err)
 	}
@@ -393,6 +469,9 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	rows = s.ao3HistoryRows(cx)
 	if len(rows) != 1 || rows[0].Synced != 0 || rows[0].Skipped != 2 || rows[0].PendingCached != 1 || rows[0].PendingFetch != 0 {
 		t.Fatalf("missing alias readiness = %+v", rows)
+	}
+	if !strings.Contains(rows[0].PendingCachedReasons["Old Fandom"], "Fandom Alias") {
+		t.Fatalf("missing alias reason = %+v", rows[0].PendingCachedReasons)
 	}
 	failedState := s.loadAO3TagState()
 	failedHistory := failedState.History["7"]

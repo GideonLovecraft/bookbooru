@@ -18,6 +18,60 @@ type ao3ApplyStats struct {
 	Errors       int
 }
 
+// applyCachedAO3TagPages applies every cached page in the selected work scope
+// without making an AO3 request. Missing pages are left for the normal network
+// pass; this only shortens the window where an already-cached page sits
+// unapplied behind a rate-limited request.
+func (s *Server) applyCachedAO3TagPages(ctx context.Context, cx *library.Gallery, used []string, state *ao3TagSyncState) error {
+	topLevel := make(map[string]bool, len(used))
+	for _, name := range used {
+		if key := ao3TagKey(name); key != "" {
+			topLevel[key] = true
+		}
+	}
+	seen := map[string]bool{}
+	applied := map[string]bool{}
+	processing := map[string]bool{}
+	var process func(name string, expand bool) error
+	process = func(name string, expand bool) error {
+		key := ao3TagKey(name)
+		if key == "" || seen[key] || processing[key] {
+			return nil
+		}
+		page := state.Pages[key]
+		if page == nil {
+			return nil
+		}
+		processing[key] = true
+		defer delete(processing, key)
+		if _, err := s.applyAO3TagPage(ctx, cx, page); err != nil {
+			return err
+		}
+		seen[key] = true
+		seen[ao3TagKey(page.Name)] = true
+		applied[key] = true
+		applied[ao3TagKey(page.Name)] = true
+		if page.Merger != "" {
+			return process(page.Merger, false)
+		}
+		if (expand || topLevel[key]) && ao3BookCategory(page.Category) == "relationship" {
+			for _, parent := range page.Parents {
+				if err := process(parent, false); err != nil {
+					return err
+				}
+			}
+			s.addAO3RelationshipImplications(cx, page, state, applied)
+		}
+		return nil
+	}
+	for _, name := range used {
+		if err := process(name, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // applyAO3TagPage writes one cached/fetched page immediately. It deliberately
 // does not follow parents or metatags: the caller scopes dependency expansion.
 func (s *Server) applyAO3TagPage(ctx context.Context, cx *library.Gallery, page *ao3.TagPage) (ao3ApplyStats, error) {

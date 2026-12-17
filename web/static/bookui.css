@@ -50,7 +50,7 @@ body {
   backdrop-filter: blur(14px);
 }
 #logo { gap: 10px; margin-right: 6px; }
-#logo img { width: 30px; height: 30px; border-radius: 8px; }
+#logo img { width: 36px; height: 36px; border-radius: 8px; }
 #logo > span {
   font-family: "Inter", "Segoe UI", sans-serif;
   font-size: 17px;

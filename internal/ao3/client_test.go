@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -91,6 +92,7 @@ This work could have adult content. <a href="/works/429134?view_adult=true">Yes,
 
 func TestClientRateLimit(t *testing.T) {
 	requests := 0
+	cooldown := filepath.Join(t.TempDir(), "cooldown.json")
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		w.Header().Set("Retry-After", "60")
@@ -101,6 +103,7 @@ func TestClientRateLimit(t *testing.T) {
 	c.BaseURL = srv.URL
 	c.HTTP = srv.Client()
 	c.Delay = 0
+	c.SetCooldownPath(cooldown)
 
 	_, err := c.FetchSearch(context.Background(), srv.URL+"/works/search")
 	var limited *RateLimitError
@@ -112,6 +115,17 @@ func TestClientRateLimit(t *testing.T) {
 	}
 	if requests != 1 {
 		t.Fatalf("requests=%d, expected the client to remember the pause", requests)
+	}
+	restarted := NewClient()
+	restarted.BaseURL = srv.URL
+	restarted.HTTP = srv.Client()
+	restarted.Delay = 0
+	restarted.SetCooldownPath(cooldown)
+	if _, err := restarted.FetchSearch(context.Background(), srv.URL+"/works/search"); !errors.As(err, &limited) || !limited.Cached {
+		t.Fatalf("restarted client err=%v", err)
+	}
+	if requests != 1 {
+		t.Fatalf("requests=%d, expected the persisted cooldown to skip the request", requests)
 	}
 }
 

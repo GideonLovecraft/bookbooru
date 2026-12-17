@@ -132,6 +132,7 @@ type Server struct {
 	downloadFailures       []downloadFailure
 	downloadFailuresLoaded bool
 	downloadHistoryMu      sync.Mutex
+	ao3TagMu               sync.Mutex
 }
 
 // Desktop.LogDir is not derived from the config: the command opens the
@@ -189,6 +190,7 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 	if base := strings.TrimSpace(os.Getenv("BOOKBOORU_AO3_BASE_URL")); base != "" {
 		s.ao3.BaseURL = base
 	}
+	s.ao3.SetCooldownPath(filepath.Join(cfg.Paths.DataPath, "ao3", "cooldown.json"))
 	s.ao3Auth = ao3.NewAuth(s.ao3, cfg.Paths.DataPath)
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
 	jobManager.OnEnd(func() {
@@ -483,6 +485,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/ao3/tags/cancel", s.downloadsAO3TagsCancel)
 	rt.read("GET /downloads/ao3/history", s.downloadsAO3HistoryPage)
 	rt.write("POST /downloads/ao3/history/retry", s.downloadsAO3HistoryRetry)
+	rt.write("POST /downloads/ao3/tags/resume", s.downloadsAO3TagsResume)
 	rt.read("GET /downloads/ao3/history/progress", s.downloadsAO3HistoryProgress)
 	rt.read("GET /downloads/ranobelib/history", s.downloadsRanobeHistoryPage)
 	rt.write("POST /downloads/ao3/history/redownload", s.downloadsAO3HistoryRedownload)
@@ -656,7 +659,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /settings/maintenance/unused-tags", s.unusedTagsPost)
 	rt.read("GET /settings/maintenance/reset-tags", s.resetTagsGet)
 	rt.read("POST /settings/maintenance/reset-tags", s.resetTagsPost)
-	rt.read("POST /settings/maintenance/clear-ao3-tags", s.clearAO3TagHistoryPost)
+	rt.read("POST /settings/maintenance/drop-ao3-tag-cache", s.dropAO3TagCachePost)
+	rt.read("POST /settings/maintenance/clear-ao3-tag-history", s.clearAO3TagHistoryPost)
 	rt.read("POST /settings/maintenance/tag-conflicts", s.tagCategoryConflictsPost)
 	rt.read("POST /settings/maintenance/find-folded-duplicates", s.findFoldedDuplicatesPost)
 	rt.read("POST /settings/maintenance/rebuild-thumbnails", s.rebuildThumbnailsPost)

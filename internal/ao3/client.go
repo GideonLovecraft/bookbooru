@@ -2,6 +2,7 @@ package ao3
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,8 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +48,8 @@ type Client struct {
 	Cookie string
 	// UserAgent is the browser user agent captured with that session.
 	UserAgent string
+	// CooldownPath is where a 429 until-time is kept across restarts.
+	CooldownPath string
 
 	mu           sync.Mutex
 	lastRequest  time.Time
@@ -63,6 +68,50 @@ func NewClient() *Client {
 		Delay:      5 * time.Second,
 		MaxPerHour: DefaultMaxPerHour,
 	}
+}
+
+// SetCooldownPath installs a persistent 429 deadline and loads any still-live
+// deadline from a previous process.
+func (c *Client) SetCooldownPath(path string) {
+	c.mu.Lock()
+	c.CooldownPath = strings.TrimSpace(path)
+	c.mu.Unlock()
+	c.loadCooldown()
+}
+
+func (c *Client) loadCooldown() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.CooldownPath == "" {
+		return
+	}
+	raw, err := os.ReadFile(c.CooldownPath)
+	if err != nil {
+		return
+	}
+	var state struct {
+		Until time.Time `json:"until"`
+	}
+	if json.Unmarshal(raw, &state) != nil || !time.Now().Before(state.Until) {
+		return
+	}
+	c.blockedUntil = state.Until
+}
+
+func (c *Client) saveCooldownLocked() {
+	if c.CooldownPath == "" || c.blockedUntil.IsZero() {
+		return
+	}
+	raw, err := json.Marshal(struct {
+		Until time.Time `json:"until"`
+	}{Until: c.blockedUntil})
+	if err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(c.CooldownPath), 0o700); err != nil {
+		return
+	}
+	_ = os.WriteFile(c.CooldownPath, append(raw, '\n'), 0o600)
 }
 
 // SetSession installs the browser cookies/user agent captured from a real
@@ -184,6 +233,7 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 				pause = 5 * time.Minute
 			}
 			c.blockedUntil = time.Now().Add(pause)
+			c.saveCooldownLocked()
 			return nil, &RateLimitError{RetryAfter: pause}
 		}
 		if isBotChallenge(string(body)) {

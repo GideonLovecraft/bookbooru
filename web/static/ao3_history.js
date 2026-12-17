@@ -6,6 +6,7 @@
   var usageEl = document.getElementById('ao3-history-usage');
   var syncAll = document.getElementById('ao3-history-sync-all');
   var forceAll = document.getElementById('ao3-history-force-all');
+  var resume = document.getElementById('ao3-history-resume');
   var cancel = document.getElementById('ao3-history-cancel');
   var clearAll = document.getElementById('ao3-history-clear');
   var page = root.getAttribute('data-page') || '1';
@@ -64,6 +65,10 @@
 
   function renderWait(st) {
     var running = st.running || st.resumable;
+    if (resume) {
+      resume.hidden = !(st.resumable && !st.running);
+      if (!resume.hidden) resume.disabled = false;
+    }
     var wait = '';
     if (running && st.wait_until) {
       var kind = st.wait_kind ? ' (' + st.wait_kind + ')' : '';
@@ -83,6 +88,19 @@
       el.className = 'ao3h-tag' + (kind ? ' ' + kind : '');
       el.textContent = tag;
       container.appendChild(el);
+    });
+  }
+
+  function replaceReasons(container, reasons) {
+    if (!container) return;
+    container.textContent = '';
+    Object.keys(reasons || {}).forEach(function (tag) {
+      var li = document.createElement('li');
+      var name = document.createElement('strong');
+      name.textContent = tag;
+      li.appendChild(name);
+      li.appendChild(document.createTextNode(' — ' + reasons[tag]));
+      container.appendChild(li);
     });
   }
 
@@ -120,6 +138,7 @@
           replaceTags(card.querySelector('[data-fetch-tags]'), row.pending_fetch_tags, 'pending-fetch');
           replaceTags(card.querySelector('[data-skipped-tags]'), row.skipped_tags, 'skipped');
           replaceTags(card.querySelector('[data-failed-tags]'), row.failed_tags, 'failed');
+          replaceReasons(card.querySelector('[data-cached-reasons]'), row.pending_cached_reasons);
         });
       })
       .catch(function () {})
@@ -256,6 +275,12 @@
     forceAll.addEventListener('click', function () {
       if (!window.confirm('Force refresh all AO3 tags? This ignores the cache and re-fetches every used tag and parent page, making many AO3 requests.')) return;
       start('/downloads/ao3/tags/start', { force: '1' }, forceAll);
+    });
+  }
+  if (resume) {
+    resume.addEventListener('click', function () {
+      resume.disabled = true;
+      start('/downloads/ao3/tags/resume', {}, resume);
     });
   }
   if (cancel) {

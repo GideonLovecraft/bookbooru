@@ -45,6 +45,7 @@
 .ao3h-tags { margin-top: .45rem; }
 .ao3h-tags summary { cursor: pointer; font-size: .84rem; opacity: .85; }
 .ao3h-taglist { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 .1rem; max-height: 18rem; overflow: auto; }
+.ao3h-reasons { margin: .2rem 0 .1rem; padding-left: 1.1rem; font-size: .78rem; opacity: .85; max-height: 12rem; overflow: auto; }
 .ao3h-tag { font-size: .78rem; padding: .1rem .45rem; border: 1px solid var(--border, #444); border-radius: 999px; opacity: .9; overflow-wrap: anywhere; }
 .ao3h-tag.synced { border-color: #3f8f55; background: rgba(88, 181, 107, .13); color: #9fe6af; }
 .ao3h-tag.pending-cached { border-color: #b08a32; background: rgba(230, 195, 92, .12); color: #f0d58a; }
@@ -70,6 +71,7 @@
     <div class="ao3h-actions">
       <button type="button" id="ao3-history-sync-all" class="btn-primary">Sync missing AO3 tags</button>
       <button type="button" id="ao3-history-force-all" class="btn-secondary" title="Re-fetch every used AO3 tag page and update old definitions, ignoring the cache">Force refresh all AO3 tags</button>
+      <button type="button" id="ao3-history-resume" class="btn-primary" hidden>Resume tag sync</button>
       <button type="button" id="ao3-history-cancel" class="btn-secondary" hidden>Cancel tag sync</button>
       <button type="button" id="ao3-history-clear" class="btn-secondary">Delete all history</button>
     </div>
@@ -121,6 +123,7 @@
       <details class="ao3h-tags" open>
         <summary>Pending — cached (<span data-cached-summary>{{len .PendingCachedTags}}</span>)</summary>
         <div class="ao3h-taglist" data-cached-tags>{{range .PendingCachedTags}}<span class="ao3h-tag pending-cached">{{.}}</span>{{end}}</div>
+        <ul class="ao3h-reasons" data-cached-reasons>{{range $tag, $reason := .PendingCachedReasons}}<li><strong>{{$tag}}</strong> — {{$reason}}</li>{{end}}</ul>
       </details>
       <details class="ao3h-tags" open>
         <summary>Pending — needs fetch (<span data-fetch-summary>{{len .PendingFetchTags}}</span>)</summary>
