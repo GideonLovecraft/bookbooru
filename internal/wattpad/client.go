@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	nethtml "golang.org/x/net/html"
@@ -21,16 +24,29 @@ const (
 )
 
 type Client struct {
-	BaseURL string
-	HTTP    *http.Client
-	UA      string
+	BaseURL    string
+	HTTP       *http.Client
+	UA         string
+	Delay      time.Duration
+	MaxPerHour int
+	paceMu     sync.Mutex
+	lastFetch  time.Time
+	fetches    []time.Time
 }
 
 func NewClient() *Client {
-	return &Client{BaseURL: BaseURL, HTTP: &http.Client{Timeout: 60 * time.Second}, UA: defaultUA}
+	return &Client{
+		BaseURL: BaseURL, HTTP: &http.Client{Timeout: 60 * time.Second}, UA: defaultUA,
+		Delay: 2 * time.Second, MaxPerHour: 240,
+	}
 }
 
 func (c *Client) get(ctx context.Context, rawURL string) ([]byte, error) {
+	c.paceMu.Lock()
+	defer c.paceMu.Unlock()
+	if err := c.waitTurn(ctx); err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
@@ -52,6 +68,44 @@ func (c *Client) get(ctx context.Context, rawURL string) ([]byte, error) {
 	return body, nil
 }
 
+func (c *Client) waitTurn(ctx context.Context) error {
+	now := time.Now()
+	var wait time.Duration
+	if c.Delay > 0 && !c.lastFetch.IsZero() {
+		if d := wattpadRequestGap(c.Delay) - now.Sub(c.lastFetch); d > wait {
+			wait = d
+		}
+	}
+	cutoff := now.Add(-time.Hour)
+	for len(c.fetches) > 0 && !c.fetches[0].After(cutoff) {
+		c.fetches = c.fetches[1:]
+	}
+	if c.MaxPerHour > 0 && len(c.fetches) >= c.MaxPerHour {
+		if d := c.fetches[0].Add(time.Hour).Sub(now); d > wait {
+			wait = d
+		}
+	}
+	if wait > 0 {
+		t := time.NewTimer(wait)
+		defer t.Stop()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-t.C:
+		}
+	}
+	c.lastFetch = time.Now()
+	c.fetches = append(c.fetches, c.lastFetch)
+	return nil
+}
+
+func wattpadRequestGap(base time.Duration) time.Duration {
+	if base <= 0 {
+		return 0
+	}
+	return base + time.Duration(rand.Int63n(int64(2*base)))
+}
+
 func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -65,7 +119,8 @@ func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error)
 		if err != nil {
 			return nil, err
 		}
-		if !strings.HasSuffix(strings.ToLower(u.Hostname()), "wattpad.com") {
+		host := strings.ToLower(u.Hostname())
+		if host != "wattpad.com" && !strings.HasSuffix(host, ".wattpad.com") {
 			return nil, fmt.Errorf("only wattpad.com links are supported")
 		}
 		path := strings.Trim(u.Path, "/")
@@ -77,7 +132,7 @@ func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error)
 			if err != nil {
 				return nil, err
 			}
-			return &Listing{URL: story.URL, Total: 1, Works: []Story{*story}}, nil
+			return &Listing{URL: story.URL, Total: 1, Page: 1, Works: []Story{*story}}, nil
 		}
 		parts := strings.Split(path, "/")
 		if len(parts) >= 2 && parts[0] == "search" {
@@ -110,7 +165,8 @@ func (c *Client) fetchSearchURL(ctx context.Context, raw string) (*Listing, erro
 	if err := json.Unmarshal(body, &response); err != nil {
 		return nil, fmt.Errorf("decode Wattpad search: %w", err)
 	}
-	out := &Listing{URL: raw, Total: response.Total, NextURL: response.NextURL, Works: make([]Story, 0, len(response.Stories))}
+	page, prevURL := wattpadListingPage(raw)
+	out := &Listing{URL: raw, Total: response.Total, Page: page, PrevURL: prevURL, NextURL: response.NextURL, Works: make([]Story, 0, len(response.Stories))}
 	for _, story := range response.Stories {
 		out.Works = append(out.Works, convertStory(story))
 	}
@@ -118,6 +174,28 @@ func (c *Client) fetchSearchURL(ctx context.Context, raw string) (*Listing, erro
 		out.Total = len(out.Works)
 	}
 	return out, nil
+}
+
+func wattpadListingPage(rawURL string) (int, string) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return 1, ""
+	}
+	q := u.Query()
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	if limit <= 0 {
+		limit = searchLimit
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	if offset == 0 {
+		return 1, ""
+	}
+	q.Set("offset", strconv.Itoa(max(0, offset-limit)))
+	u.RawQuery = q.Encode()
+	return offset/limit + 1, u.String()
 }
 
 func (c *Client) FetchStory(ctx context.Context, raw string) (*Story, error) {

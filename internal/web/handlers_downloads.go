@@ -545,24 +545,25 @@ func (s *Server) downloadsQueueRemove(w http.ResponseWriter, r *http.Request) {
 }
 
 type downloadRequest struct {
-	ID          int64
-	Source      string
-	Slug        string
-	Lang        string
-	Title       string
-	Format      string
-	AO3ID       int64
-	AO3URL      string
-	AO3Chapters string
-	FFNID       int64
-	FFNURL      string
-	FFNChapters string
-	BranchID    int64
-	Volume      string
-	Chapters    []ranobelib.ChapterKey
-	Force       bool
-	Gallery     string
-	GalleryDir  string
+	ID              int64
+	Source          string
+	Slug            string
+	Lang            string
+	Title           string
+	Format          string
+	AO3ID           int64
+	AO3URL          string
+	AO3Chapters     string
+	FFNID           int64
+	FFNURL          string
+	FFNChapters     string
+	WattpadChapters string
+	BranchID        int64
+	Volume          string
+	Chapters        []ranobelib.ChapterKey
+	Force           bool
+	Gallery         string
+	GalleryDir      string
 }
 
 // queueDownloadRequest adds a request to the single download lane. It queues

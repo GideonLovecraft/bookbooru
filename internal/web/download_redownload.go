@@ -167,6 +167,20 @@ func (s *Server) startFFNRedownload(cx *library.Gallery, id int64, format, title
 	})
 }
 
+func (s *Server) startWattpadRedownload(cx *library.Gallery, id, format, title string) (bool, error) {
+	if strings.TrimSpace(id) == "" {
+		return false, errors.New("invalid Wattpad story")
+	}
+	format = wattpadNormalizeFormat(format)
+	if !wattpadValidFormat(format) {
+		return false, errors.New("unsupported Wattpad format")
+	}
+	return s.queueDownloadRequest(downloadRequest{
+		Source: "wattpad", Slug: id, Title: title, Format: format,
+		Force: true, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
+	})
+}
+
 func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -234,6 +248,22 @@ func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 			format = "epub"
 		}
 		queued, err := s.startFFNRedownload(cx, id, format, bm.Title, extraStringValue(extra, "ffn_url"))
+		if err != nil {
+			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued})
+		return
+	}
+	if id := extraStringValue(extra, "wattpad_id"); id != "" {
+		format := extraStringValue(extra, "wattpad_format")
+		if format == "" {
+			format = img.FileType
+		}
+		if !wattpadValidFormat(wattpadNormalizeFormat(format)) {
+			format = "epub"
+		}
+		queued, err := s.startWattpadRedownload(cx, id, format, bm.Title)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return

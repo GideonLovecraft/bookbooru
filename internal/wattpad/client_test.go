@@ -1,8 +1,13 @@
 package wattpad
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
+	"time"
 )
 
 func TestConvertStory(t *testing.T) {
@@ -43,6 +48,50 @@ func TestStoryIDFromRaw(t *testing.T) {
 	} {
 		if got := storyIDFromRaw(raw); got != want {
 			t.Errorf("storyIDFromRaw(%q)=%q want %q", raw, got, want)
+		}
+	}
+}
+
+func TestWattpadListingPage(t *testing.T) {
+	page, prev := wattpadListingPage("https://www.wattpad.com/api/v3/stories?query=harry+potter&limit=20&offset=40")
+	if page != 3 {
+		t.Fatalf("page=%d", page)
+	}
+	u, err := url.Parse(prev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Query().Get("offset") != "20" || u.Query().Get("query") != "harry potter" {
+		t.Fatalf("prev=%q", prev)
+	}
+	if page, prev := wattpadListingPage("https://www.wattpad.com/api/v3/stories?query=x&limit=20&offset=0"); page != 1 || prev != "" {
+		t.Fatalf("first page=%d prev=%q", page, prev)
+	}
+}
+
+func TestWattpadRequestPacing(t *testing.T) {
+	var calls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer srv.Close()
+	c := NewClient()
+	c.Delay = 30 * time.Millisecond
+	c.MaxPerHour = 0
+	start := time.Now()
+	for i := 0; i < 2; i++ {
+		if _, err := c.get(context.Background(), srv.URL); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 2 || time.Since(start) < c.Delay {
+		t.Fatalf("calls=%d elapsed=%v", calls, time.Since(start))
+	}
+	for i := 0; i < 100; i++ {
+		gap := wattpadRequestGap(2 * time.Second)
+		if gap < 2*time.Second || gap >= 6*time.Second {
+			t.Fatalf("gap=%v", gap)
 		}
 	}
 }

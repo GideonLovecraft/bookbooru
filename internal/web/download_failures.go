@@ -20,24 +20,25 @@ import (
 // downloadFailure is a failed request that can be retried without needing the
 // original search page to still be open. Entries are kept across restarts.
 type downloadFailure struct {
-	Key         string                 `json:"key"`
-	Source      string                 `json:"source,omitempty"`
-	Title       string                 `json:"title,omitempty"`
-	Format      string                 `json:"format,omitempty"`
-	URL         string                 `json:"url,omitempty"`
-	Slug        string                 `json:"slug,omitempty"`
-	Lang        string                 `json:"lang,omitempty"`
-	AO3ID       int64                  `json:"ao3_id,omitempty"`
-	AO3Chapters string                 `json:"ao3_chapters,omitempty"`
-	FFNID       int64                  `json:"ffn_id,omitempty"`
-	FFNChapters string                 `json:"ffn_chapters,omitempty"`
-	BranchID    int64                  `json:"branch_id,omitempty"`
-	Volume      string                 `json:"volume,omitempty"`
-	Chapters    []ranobelib.ChapterKey `json:"chapters,omitempty"`
-	Force       bool                   `json:"force,omitempty"`
-	Error       string                 `json:"error"`
-	FailedAt    time.Time              `json:"failed_at"`
-	Attempts    int                    `json:"attempts"`
+	Key             string                 `json:"key"`
+	Source          string                 `json:"source,omitempty"`
+	Title           string                 `json:"title,omitempty"`
+	Format          string                 `json:"format,omitempty"`
+	URL             string                 `json:"url,omitempty"`
+	Slug            string                 `json:"slug,omitempty"`
+	Lang            string                 `json:"lang,omitempty"`
+	AO3ID           int64                  `json:"ao3_id,omitempty"`
+	AO3Chapters     string                 `json:"ao3_chapters,omitempty"`
+	FFNID           int64                  `json:"ffn_id,omitempty"`
+	FFNChapters     string                 `json:"ffn_chapters,omitempty"`
+	WattpadChapters string                 `json:"wattpad_chapters,omitempty"`
+	BranchID        int64                  `json:"branch_id,omitempty"`
+	Volume          string                 `json:"volume,omitempty"`
+	Chapters        []ranobelib.ChapterKey `json:"chapters,omitempty"`
+	Force           bool                   `json:"force,omitempty"`
+	Error           string                 `json:"error"`
+	FailedAt        time.Time              `json:"failed_at"`
+	Attempts        int                    `json:"attempts"`
 }
 
 func (s *Server) downloadFailuresPath() string {
@@ -131,7 +132,11 @@ func downloadFailureKey(req downloadRequest) string {
 		return fmt.Sprintf("ffn:%d:%s", req.FFNID, format)
 	}
 	if req.Source == "wattpad" {
-		return fmt.Sprintf("wattpad:%s:epub", req.Slug)
+		format := strings.ToLower(strings.TrimSpace(req.Format))
+		if format == "" {
+			format = "epub"
+		}
+		return fmt.Sprintf("wattpad:%s:%s", req.Slug, format)
 	}
 	if req.Source == "ficbook" {
 		return fmt.Sprintf("ficbook:%s:epub", req.Slug)
@@ -172,7 +177,8 @@ func downloadFailureFor(req downloadRequest, errMsg string) downloadFailure {
 		Format: req.Format, URL: url, Slug: req.Slug, Lang: req.Lang,
 		AO3ID: req.AO3ID, AO3Chapters: req.AO3Chapters, BranchID: req.BranchID,
 		FFNID: req.FFNID, FFNChapters: req.FFNChapters,
-		Volume: req.Volume, Chapters: req.Chapters, Force: req.Force,
+		WattpadChapters: req.WattpadChapters,
+		Volume:          req.Volume, Chapters: req.Chapters, Force: req.Force,
 		Error: errMsg, FailedAt: time.Now().UTC(), Attempts: 1,
 	}
 }
@@ -254,7 +260,7 @@ func (s *Server) downloadRequestFromFailure(f downloadFailure, cx *library.Galle
 	return downloadRequest{
 		Source: f.Source, Slug: f.Slug, Lang: f.Lang, Title: f.Title,
 		Format: f.Format, AO3ID: f.AO3ID, AO3URL: f.URL, AO3Chapters: f.AO3Chapters,
-		FFNID: f.FFNID, FFNURL: f.URL, FFNChapters: f.FFNChapters,
+		FFNID: f.FFNID, FFNURL: f.URL, FFNChapters: f.FFNChapters, WattpadChapters: f.WattpadChapters,
 		BranchID: f.BranchID, Volume: f.Volume, Chapters: f.Chapters, Force: f.Force,
 		Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	}

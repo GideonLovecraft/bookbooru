@@ -35,6 +35,8 @@ type Part struct {
 type Listing struct {
 	URL     string  `json:"url"`
 	Total   int     `json:"total"`
+	Page    int     `json:"page,omitempty"`
+	PrevURL string  `json:"prev_url,omitempty"`
 	NextURL string  `json:"next_url,omitempty"`
 	Works   []Story `json:"works"`
 }
