@@ -25,7 +25,7 @@
 <div class="download-page ffn-page" id="ffn-page" data-csrf="{{.CSRFToken}}">
   <section class="ffn-card">
     <h2>FFN browser session</h2>
-    <p id="ffn-auth-status" class="ffn-hint">{{if .FFNConnected}}Connected{{if .FFNUser}} as {{.FFNUser}}{{end}}.{{else}}Not connected. FFN opens a small browser window to pass Cloudflare. Keep that window open: FFN pages are fetched through it.{{end}}</p>
+    <p id="ffn-auth-status" class="ffn-hint">{{if .FFNConnected}}Connected{{if .FFNUser}} as {{.FFNUser}}{{end}}.{{else}}Not connected. FFN opens a small browser window to pass Cloudflare; after that it becomes a background session and the window minimizes itself.{{end}}</p>
     <div class="dl-row">
       <button type="button" id="ffn-connect" class="btn-primary">Connect FFN browser</button>
       <button type="button" id="ffn-clear" class="btn-secondary">Clear session</button>

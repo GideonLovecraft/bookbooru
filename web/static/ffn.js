@@ -7,6 +7,7 @@
   var state = { page: null, selected: {} };
   var authMessage = document.getElementById("ffn-auth-msg");
   var authStatus = document.getElementById("ffn-auth-status");
+  var authTimer = null;
 
   function setFlash(text, kind) {
     flash.textContent = text || "";
@@ -34,22 +35,26 @@
   function pollFFNAuth() {
     fetch("/downloads/ffn/auth/window/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (st) {
       if (st.error) { showAuth(st.error, "error"); return; }
-      if (st.connected && !st.running) {
+      if (st.connected) {
         showAuth("FFN browser session saved.", "ok");
         if (authStatus) authStatus.textContent = "Connected" + (st.session_user ? " as " + st.session_user : "") + ".";
+        authTimer = setTimeout(pollFFNAuth, 2500);
         return;
       }
       if (st.running) {
-        showAuth("Waiting for FanFiction.net to load in the small browser window…", "");
-        setTimeout(pollFFNAuth, 1000);
+        showAuth("Waiting for FanFiction.net to load in its browser window…", "");
+        authTimer = setTimeout(pollFFNAuth, 1000);
+      } else if (st.connected === false && st.running === false && authStatus) {
+        authStatus.textContent = "Not connected. Connect FFN browser to start a session.";
       }
-    }).catch(function () { setTimeout(pollFFNAuth, 1500); });
+    }).catch(function () { authTimer = setTimeout(pollFFNAuth, 1500); });
   }
 
   var connect = document.getElementById("ffn-connect");
   if (connect) connect.addEventListener("click", async function () {
     connect.disabled = true;
     showAuth("Opening FFN browser window…", "");
+    if (authTimer) { clearTimeout(authTimer); authTimer = null; }
     try {
       await post("/downloads/ffn/auth/window/start", new URLSearchParams());
       pollFFNAuth();

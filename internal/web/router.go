@@ -208,6 +208,17 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		[]string{"fanfiction.net", "www.fanfiction.net", "m.fanfiction.net"})
 	s.ffnAuth.KeepOpen = true
 	s.ffn.Browser = s.ffnAuth
+	s.ffnAuth.Minimize = true
+	s.ffnAuth.Verify = func(ctx context.Context) error {
+		body, err := s.ffn.FetchHTML(ctx, ffn.BaseURL+"/")
+		if err != nil {
+			return err
+		}
+		if !bytes.Contains(body, []byte("FanFiction")) {
+			return errors.New("FFN did not load a real page")
+		}
+		return nil
+	}
 	s.wattpad = wattpad.NewClient()
 	s.ficbook = ficbook.NewClient()
 	s.ficbookAuth = ao3.NewSiteAuth(s.ficbook,

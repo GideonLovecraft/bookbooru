@@ -28,7 +28,10 @@ type ffnPageData struct {
 func (s *Server) downloadsFFNPage(w http.ResponseWriter, r *http.Request) {
 	connected, user := false, ""
 	if s.ffnAuth != nil {
-		connected, user = s.ffnAuth.Status()
+		connected = s.ffnAuth.BrowserVerified()
+		if connected {
+			_, user = s.ffnAuth.Status()
+		}
 	}
 	s.renderTemplate(w, "ffn.html", ffnPageData{
 		baseData:     s.base(r, "downloads", "Download FFN - "+s.booruName()),
@@ -53,7 +56,14 @@ func (s *Server) downloadsFFNAuthStatus(w http.ResponseWriter, r *http.Request) 
 	running, user, errMsg, connected, sessionUser := false, "", "", false, ""
 	if s.ffnAuth != nil {
 		running, user, errMsg = s.ffnAuth.BrowserWindowStatus()
-		connected, sessionUser = s.ffnAuth.Status()
+		connected = s.ffnAuth.BrowserVerified()
+		_, sessionUser = s.ffnAuth.Status()
+		if running && !connected && s.ffnAuth.BrowserBackgroundClosed() {
+			running = false
+			if errMsg == "" {
+				errMsg = "FFN background browser closed — click Connect FFN browser to reopen it"
+			}
+		}
 	}
 	writeDownloadJSON(w, http.StatusOK, map[string]any{
 		"ok": true, "running": running, "user": user, "error": errMsg,

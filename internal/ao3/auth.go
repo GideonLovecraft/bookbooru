@@ -51,6 +51,11 @@ type Auth struct {
 	label     string
 	hosts     []string
 	KeepOpen  bool
+	// Verify, when set, must succeed before a kept-open browser session is
+	// marked verified. It also gates the session save for that source.
+	Verify func(context.Context) error
+	// Minimize turns a verified kept-open window into a background session.
+	Minimize bool
 
 	mu      sync.Mutex
 	session Session
@@ -60,14 +65,15 @@ type Auth struct {
 }
 
 type browserWindow struct {
-	mu      sync.Mutex
-	running bool
-	user    string
-	err     string
-	stop    chan struct{}
-	cmd     *exec.Cmd
-	logFile *os.File
-	port    int
+	mu       sync.Mutex
+	running  bool
+	user     string
+	err      string
+	stop     chan struct{}
+	cmd      *exec.Cmd
+	logFile  *os.File
+	port     int
+	verified bool
 }
 
 func NewAuth(client *Client, dataPath string) *Auth {
@@ -138,6 +144,7 @@ func (a *Auth) Clear() error {
 		w.running = false
 		w.user = ""
 		w.err = ""
+		w.verified = false
 		w.mu.Unlock()
 		killBrowser(w.cmd)
 	}
@@ -202,6 +209,44 @@ func (a *Auth) BrowserWindowStatus() (running bool, user, errMsg string) {
 	return w.running, w.user, w.err
 }
 
+// BrowserVerified reports a usable kept-open background browser session. It is
+// deliberately not derived from the saved cookie file.
+func (a *Auth) BrowserVerified() bool {
+	a.windowMu.Lock()
+	w := a.window
+	a.windowMu.Unlock()
+	if w == nil || w.port == 0 {
+		return false
+	}
+	w.mu.Lock()
+	ok, port := w.running && w.verified, w.port
+	w.mu.Unlock()
+	if !ok {
+		return false
+	}
+	_, err := browserTargets(port)
+	return err == nil
+}
+
+// BrowserBackgroundClosed distinguishes a dead background session from a
+// window that is still opening or waiting for the user to pass a challenge.
+func (a *Auth) BrowserBackgroundClosed() bool {
+	a.windowMu.Lock()
+	w := a.window
+	a.windowMu.Unlock()
+	if w == nil || w.port == 0 {
+		return false
+	}
+	w.mu.Lock()
+	verified, port := w.verified, w.port
+	w.mu.Unlock()
+	if !verified {
+		return false
+	}
+	_, err := browserTargets(port)
+	return err != nil
+}
+
 // StartWindowLogin opens a small Chrome/Edge window with a persistent AO3
 // profile. The user passes Cloudflare and optionally signs in; the app captures
 // the browser's cookies and closes the window.
@@ -210,11 +255,22 @@ func (a *Auth) StartWindowLogin(login bool) error {
 	if a.window != nil {
 		w := a.window
 		w.mu.Lock()
-		running, port := w.running, w.port
+		running, verified, port := w.running, w.verified, w.port
 		w.mu.Unlock()
 		if running {
-			a.windowMu.Unlock()
-			return fmt.Errorf("%s browser window is already open", a.name())
+			if !verified {
+				// A window is already opening/awaiting Cloudflare. Do not
+				// launch a second Chrome process on the same profile.
+				a.windowMu.Unlock()
+				return nil
+			}
+			if _, err := browserTargets(port); err == nil {
+				a.windowMu.Unlock()
+				return nil
+			}
+			w.mu.Lock()
+			w.running, w.verified = false, false
+			w.mu.Unlock()
 		}
 		// A guest session (FFN) is left open so the importer can fetch pages
 		// through Chrome's document context. Clicking Connect again must
@@ -255,6 +311,9 @@ func (a *Auth) StartWindowLogin(login bool) error {
 		"--no-default-browser-check",
 		"--disable-breakpad",
 		"--disable-crash-reporter",
+		"--disable-background-timer-throttling",
+		"--disable-renderer-backgrounding",
+		"--disable-backgrounding-occluded-windows",
 		"--window-size=560,800",
 		"--app=" + map[bool]string{true: firstAuthURL(a.loginURL, loginURL), false: firstAuthURL(a.homeURL, homeURL)}[login],
 	}
@@ -348,6 +407,12 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 			if login && !snap.LoggedIn {
 				continue
 			}
+			if a.Verify != nil {
+				if err := a.Verify(ctx); err != nil {
+					logx.Warnf("%s browser verification: %v", a.name(), err)
+					continue
+				}
+			}
 			if err := a.saveSession(cookie, ua, snap.User); err != nil {
 				logx.Warnf("%s browser session save: %v", a.name(), err)
 				continue
@@ -357,7 +422,22 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 				user = a.name() + " browser session"
 			}
 			logx.Infof("%s browser session captured for %s", a.name(), user)
-			finish("", user, a.KeepOpen)
+			if a.KeepOpen {
+				w.mu.Lock()
+				w.running = true
+				w.verified = true
+				w.user = user
+				w.err = ""
+				w.mu.Unlock()
+				if a.Minimize {
+					if err := minimizeBrowserWindow(port); err != nil {
+						logx.Warnf("%s browser minimize: %v", a.name(), err)
+					}
+				}
+				logx.Infof("%s browser background session verified", a.name())
+				return
+			}
+			finish("", user, false)
 			return
 		}
 	}
@@ -372,6 +452,7 @@ type browserSnapshot struct {
 }
 
 type browserTarget struct {
+	ID                string `json:"id"`
 	Type              string `json:"type"`
 	URL               string `json:"url"`
 	WebSocketDebugger string `json:"webSocketDebuggerUrl"`
