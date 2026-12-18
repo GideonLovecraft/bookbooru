@@ -368,7 +368,18 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		return fmt.Errorf("unsupported FFN format %q", format)
 	}
 	s.jobs.Update(0, 1, "Fetching FFN story…")
-	story, err := s.ffn.FetchStory(ctx, req.FFNURL)
+	var story *ffn.Story
+	var lastErr error
+	err := ffnRetry(ctx, ffnRetryAttempts, ffnRetryBaseDelay, func(nextAttempt int, wait time.Duration) {
+		logx.Warnf("FFN story fetch failed (attempt %d/%d): %v", nextAttempt-1, ffnRetryAttempts, lastErr)
+		s.jobs.Update(0, 1, fmt.Sprintf("FFN story fetch failed; retrying in %ds (attempt %d/%d)…",
+			int(wait.Seconds()), nextAttempt, ffnRetryAttempts))
+	}, func() error {
+		var err error
+		story, err = s.ffn.FetchStory(ctx, req.FFNURL)
+		lastErr = err
+		return err
+	})
 	if err != nil {
 		return err
 	}
@@ -437,7 +448,16 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 			return fmt.Errorf("read FFN chapter checkpoint %d: %w", number, checkpointErr)
 		}
 		s.jobs.Update(i, total, fmt.Sprintf("Downloading FFN chapter %d/%d…", i+1, total))
-		html, err = s.ffn.FetchChapter(ctx, chapter.URL)
+		err = ffnRetry(ctx, ffnRetryAttempts, ffnRetryBaseDelay, func(nextAttempt int, wait time.Duration) {
+			logx.Warnf("FFN chapter %d/%d failed (attempt %d/%d): %v", i+1, total, nextAttempt-1, ffnRetryAttempts, lastErr)
+			s.jobs.Update(i, total, fmt.Sprintf("FFN chapter %d/%d failed; retrying in %ds (attempt %d/%d)…",
+				i+1, total, int(wait.Seconds()), nextAttempt, ffnRetryAttempts))
+		}, func() error {
+			var fetchErr error
+			html, fetchErr = s.ffn.FetchChapter(ctx, chapter.URL)
+			lastErr = fetchErr
+			return fetchErr
+		})
 		if err != nil {
 			return fmt.Errorf("FFN paused at chapter %d/%d; progress is saved and Retry resumes at chapter %d: %w", i+1, total, i+1, err)
 		}
