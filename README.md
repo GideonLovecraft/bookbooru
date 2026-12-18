@@ -42,9 +42,11 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 
 ## Inspirations
 
-Shoutout to big bro **monbooru**. If it wasn't for big bro, I wouldn't be here stealing this shit. You built the tag engine, search, library model and booru UI; I stole it and replaced the images with books.
+Ayy, shoutout to big bro **monbooru**. If it wasn't for big bro, I wouldn't be here stealing this shit.
 
-**BookLore** and **HomeBranch**: if it wasn't for you, I'd still be stuck with a booru that only knows images. I stole the book side from you too — reader, shelves, progress, annotations.
+Ayy, shoutout to big bro **BookLore**. If it wasn't for big bro, I wouldn't be here stealing this shit.
+
+Ayy, shoutout to big bro **HomeBranch**. If it wasn't for big bro, I wouldn't be here stealing this shit.
 
 - **Calibre** — fuck Calibre; all my homies use Bookbooru.
 - **BookLore and HomeBranch's stack** — Spring Boot, NestJS, MariaDB, Redis and Docker. Fuck all of that; my homies use lightway Go.
