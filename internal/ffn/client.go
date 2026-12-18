@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math/rand"
 	"net/http"
 	"net/url"
 	"strings"
@@ -26,15 +27,22 @@ type Client struct {
 	Browser interface {
 		BrowserHTML(context.Context, string) ([]byte, error)
 	}
-	mu     sync.Mutex
-	cookie string
+	Delay      time.Duration
+	MaxPerHour int
+	fetchMu    sync.Mutex
+	lastFetch  time.Time
+	fetches    []time.Time
+	mu         sync.Mutex
+	cookie     string
 }
 
 func NewClient() *Client {
 	return &Client{
-		BaseURL:   BaseURL,
-		HTTP:      &http.Client{Timeout: 60 * time.Second},
-		UserAgent: defaultUA,
+		BaseURL:    BaseURL,
+		HTTP:       &http.Client{Timeout: 60 * time.Second},
+		UserAgent:  defaultUA,
+		Delay:      2 * time.Second,
+		MaxPerHour: 240,
 	}
 }
 
@@ -170,10 +178,55 @@ func (c *Client) FetchHTML(ctx context.Context, rawURL string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	c.fetchMu.Lock()
+	defer c.fetchMu.Unlock()
+	if err := c.waitTurn(ctx); err != nil {
+		return nil, err
+	}
 	if c.Browser != nil {
 		return c.Browser.BrowserHTML(ctx, u)
 	}
 	return c.request(ctx, u)
+}
+
+func (c *Client) waitTurn(ctx context.Context) error {
+	now := time.Now()
+	var wait time.Duration
+	if c.Delay > 0 && !c.lastFetch.IsZero() {
+		if d := ffnRequestGap(c.Delay) - now.Sub(c.lastFetch); d > wait {
+			wait = d
+		}
+	}
+	cutoff := now.Add(-time.Hour)
+	for len(c.fetches) > 0 && !c.fetches[0].After(cutoff) {
+		c.fetches = c.fetches[1:]
+	}
+	if c.MaxPerHour > 0 && len(c.fetches) >= c.MaxPerHour {
+		if d := c.fetches[0].Add(time.Hour).Sub(now); d > wait {
+			wait = d
+		}
+	}
+	if wait > 0 {
+		t := time.NewTimer(wait)
+		defer t.Stop()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-t.C:
+		}
+	}
+	c.lastFetch = time.Now()
+	c.fetches = append(c.fetches, c.lastFetch)
+	return nil
+}
+
+// ffnRequestGap returns a randomized gap in [base, 3*base) so request timing
+// is not a fixed robotic interval.
+func ffnRequestGap(base time.Duration) time.Duration {
+	if base <= 0 {
+		return 0
+	}
+	return base + time.Duration(rand.Int63n(int64(2*base)))
 }
 
 func (c *Client) GetImage(ctx context.Context, rawURL string) ([]byte, string, error) {

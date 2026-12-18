@@ -430,8 +430,15 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 				w.err = ""
 				w.mu.Unlock()
 				if a.Minimize {
-					if err := minimizeBrowserWindow(port); err != nil {
-						logx.Warnf("%s browser minimize: %v", a.name(), err)
+					pid := 0
+					if cmd.Process != nil {
+						pid = cmd.Process.Pid
+					}
+					if err := hideBrowserWindow(port, pid); err != nil {
+						logx.Warnf("%s browser hide: %v", a.name(), err)
+						if err := minimizeBrowserWindow(port); err != nil {
+							logx.Warnf("%s browser minimize fallback: %v", a.name(), err)
+						}
 					}
 				}
 				logx.Infof("%s browser background session verified", a.name())

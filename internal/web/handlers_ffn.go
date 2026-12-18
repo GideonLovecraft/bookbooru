@@ -446,13 +446,6 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		}
 		ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
 		s.jobs.Update(i+1, total, fmt.Sprintf("Downloaded FFN chapter %d/%d…", i+1, total))
-		if i < total-1 {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(450 * time.Millisecond):
-			}
-		}
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
