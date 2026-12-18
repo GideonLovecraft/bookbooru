@@ -205,7 +205,7 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 		if !dup && s.ranobeCurrent != nil && ffnQueueMatches(*s.ranobeCurrent, req.FFNID, format) {
 			dup = true
 		}
-		if dup || ffnShouldSkip(s.findFFNExisting(req.FFNID, format), req.FFNChapters) {
+		if dup || ffnShouldSkip(s.findFFNExisting(req.FFNID, format, false), req.FFNChapters) {
 			skipped++
 			continue
 		}
@@ -235,30 +235,57 @@ func ffnQueueMatches(req downloadRequest, id int64, format string) bool {
 	return reqFormat == format
 }
 
-func ffnShouldSkip(existingChapters int, newChapters string) bool {
-	newCount := ao3ChapterCount(newChapters)
-	return existingChapters > 0 && (newCount <= 0 || existingChapters >= newCount)
+type ffnExisting struct {
+	Path       string
+	Chapters   string
+	Format     string
+	WorkUID    string
+	EditionUID string
 }
 
-// findFFNExisting returns the highest chapter count of a non-missing FFN copy
-// already in the active library. It is the FFN equivalent of findAO3Existing.
-func (s *Server) findFFNExisting(id int64, format string) int {
+func ffnShouldSkip(existing []ffnExisting, newChapters string) bool {
+	if len(existing) == 0 {
+		return false
+	}
+	newCount := ao3ChapterCount(newChapters)
+	if newCount <= 0 {
+		return true
+	}
+	for _, e := range existing {
+		if n := ao3ChapterCount(e.Chapters); n > 0 && n >= newCount {
+			return true
+		}
+	}
+	return false
+}
+
+// findFFNExisting returns FFN copies already in the active library, matching
+// the AO3 existing-work lookup.
+func (s *Server) findFFNExisting(id int64, format string, includeMissing bool) []ffnExisting {
 	cx := s.active()
 	if cx == nil {
-		return 0
+		return nil
 	}
-	rows, err := cx.DB.Read.Query(`SELECT bm.chapters, bm.extra
+	where := `bm.extra LIKE '%ffn_id%'`
+	if !includeMissing {
+		where += ` AND f.is_missing = 0`
+	}
+	rows, err := cx.DB.Read.Query(`SELECT f.canonical_path, bm.chapters, bm.extra,
+		COALESCE(w.uid, ''), COALESCE(e.uid, '')
 		FROM book_metadata bm
 		JOIN files f ON f.id = bm.file_id
-		WHERE bm.extra LIKE '%ffn_id%' AND f.is_missing = 0`)
+		LEFT JOIN work_files wf ON wf.file_id = f.id
+		LEFT JOIN works w ON w.id = wf.work_id
+		LEFT JOIN editions e ON e.id = wf.edition_id
+		WHERE ` + where + ` ORDER BY f.is_missing, f.id`)
 	if err != nil {
-		return 0
+		return nil
 	}
 	defer func() { _ = rows.Close() }()
-	best := 0
+	var out []ffnExisting
 	for rows.Next() {
-		var chapters, extraRaw string
-		if rows.Scan(&chapters, &extraRaw) != nil {
+		var path, chapters, extraRaw, workUID, editionUID string
+		if rows.Scan(&path, &chapters, &extraRaw, &workUID, &editionUID) != nil {
 			continue
 		}
 		var extra map[string]any
@@ -276,11 +303,12 @@ func (s *Server) findFFNExisting(id int64, format string) int {
 		if !strings.EqualFold(existingFormat, format) {
 			continue
 		}
-		if n := ao3ChapterCount(chapters); n > best {
-			best = n
-		}
+		out = append(out, ffnExisting{
+			Path: path, Chapters: chapters, Format: existingFormat,
+			WorkUID: workUID, EditionUID: editionUID,
+		})
 	}
-	return best
+	return out
 }
 
 func ffnWorkTags(w *ffn.Story) []book.Tag {
@@ -351,6 +379,40 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		return fmt.Errorf("FFN story %d has no chapters", story.ID)
 	}
 	total := len(story.Chapters)
+	existing := s.findFFNExisting(story.ID, format, req.Force)
+	if !req.Force && ffnShouldSkip(existing, strconv.Itoa(total)) {
+		summary := fmt.Sprintf("FFN story %d is already up to date (%d chapters).", story.ID, total)
+		s.recordRanobeResult("completed", summary, "", req, total, total)
+		s.jobs.Complete(summary)
+		return nil
+	}
+	author := story.Author
+	if author == "" {
+		author = "Unknown"
+	}
+	workUID, editionUID := randomUID(), randomUID()
+	updating := len(existing) > 0
+	var path, sidecarPath string
+	if updating {
+		path = existing[0].Path
+		sidecarPath = book.SidecarPath(path)
+		if old, ok := book.ReadSidecar(path); ok {
+			if old.WorkUID != "" {
+				workUID = old.WorkUID
+			}
+			if old.EditionUID != "" {
+				editionUID = old.EditionUID
+			}
+		}
+		if existing[0].WorkUID != "" {
+			workUID = existing[0].WorkUID
+		}
+		if existing[0].EditionUID != "" {
+			editionUID = existing[0].EditionUID
+		}
+	} else {
+		path, sidecarPath = uniqueDownloadTarget(req.GalleryDir, ffnDownloadName(story.ID, author, story.Title)+"."+format)
+	}
 	checkpointDir := ffnCheckpointDir(s.dataPath(), story.ID)
 	ebook := ranobelib.Ebook{
 		Title: story.Title, Author: story.Author, Language: ao3LanguageCode(story.Language),
@@ -406,12 +468,8 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 	} else {
 		output = buildFFNHTML(ebook)
 	}
-	author := story.Author
-	if author == "" {
-		author = "Unknown"
-	}
 	meta := book.Metadata{
-		WorkUID: randomUID(), EditionUID: randomUID(), IsOriginal: true,
+		WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
 		Title: story.Title, Author: author, Language: ao3LanguageCode(story.Language),
 		Summary: story.Summary, Rating: strings.ToLower(strings.TrimSpace(story.Rating)),
 		Status: story.Status, Words: story.Words, Chapters: strconv.Itoa(len(story.Chapters)),
@@ -430,7 +488,6 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		return err
 	}
 	sidecar = append(sidecar, '\n')
-	path, sidecarPath := uniqueDownloadTarget(req.GalleryDir, ffnDownloadName(story.ID, author, story.Title)+"."+format)
 	if err := writeFileAtomic(sidecarPath, sidecar); err != nil {
 		return fmt.Errorf("write FFN sidecar: %w", err)
 	}
@@ -441,7 +498,11 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 	if err := os.RemoveAll(checkpointDir); err != nil {
 		logx.Warnf("FFN checkpoint cleanup %d: %v", story.ID, err)
 	}
-	summary := fmt.Sprintf("Saved FFN story %s into %s; the library watcher will ingest it.", firstNonEmpty(story.Title, strconv.FormatInt(story.ID, 10)), req.Gallery)
+	verb := "Saved"
+	if updating {
+		verb = "Updated"
+	}
+	summary := fmt.Sprintf("%s FFN story %s into %s; the library watcher will ingest it.", verb, firstNonEmpty(story.Title, strconv.FormatInt(story.ID, 10)), req.Gallery)
 	s.recordRanobeResult("completed", summary, "", req, total, total)
 	s.jobs.Complete(summary)
 	logx.Infof("FFN downloaded story %d: %s", story.ID, filepath.Base(path))

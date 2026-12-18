@@ -1,0 +1,43 @@
+{{define "ffn_history.html"}}
+{{template "layout_head" .}}
+{{template "partials/downloads_sidebar.html" dict "Source" "" "QueueOnly" false "History" "ffn"}}
+{{template "layout_mid" .}}
+<style>
+.ffn-history { max-width: 1120px; margin: 0 auto; padding: 1rem 0 3rem; }
+.ffn-history-list { display: flex; flex-direction: column; gap: .55rem; margin-top: .8rem; }
+.ffn-history-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border: 1px solid var(--border, #333); border-radius: 9px; background: var(--panel, #1d1d1f); }
+.ffn-history-main { min-width: 0; }
+.ffn-history-title { font-weight: 600; overflow-wrap: anywhere; }
+.ffn-history-title a { color: inherit; }
+.ffn-history-meta, .ffn-history-file { font-size: .82rem; opacity: .78; overflow-wrap: anywhere; }
+.ffn-history-file { margin-top: .2rem; font-family: var(--font-mono, monospace); }
+.ffn-history-msg { min-height: 1.2rem; margin: .5rem 0; font-size: .88rem; }
+</style>
+<div class="download-page ffn-history" data-csrf="{{.CSRFToken}}">
+  <div class="library-hero">
+    <div>
+      <h1>FFN download history</h1>
+      <p>FFN files in the <strong>{{.ActiveGallery}}</strong> library.</p>
+    </div>
+  </div>
+  <div id="ffn-history-msg" class="ffn-history-msg" role="status"></div>
+  {{if .Rows}}
+  <div class="ffn-history-list">
+    {{range .Rows}}
+    <div class="ffn-history-row">
+      <div class="ffn-history-main">
+        <div class="ffn-history-title"><a href="/books/{{.FileID}}">{{.Title}}</a></div>
+        <div class="ffn-history-meta">{{if .Author}}{{.Author}} · {{end}}{{.Format}} · {{.Chapters}} chapters{{if .Downloaded}} · {{.Downloaded}}{{end}}</div>
+        <div class="ffn-history-file">{{.FileName}}</div>
+      </div>
+      <button type="button" class="btn-secondary" data-ffn-history-redownload="{{.FileID}}" data-ffn-history-format="{{.Format}}" title="Fetch a fresh copy from FFN and replace this file">Redownload</button>
+    </div>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="ffn-hint">No FFN downloads in this library.</p>
+  {{end}}
+</div>
+<script src="/static/ffn_history.js"></script>
+{{template "layout_end" .}}
+{{end}}

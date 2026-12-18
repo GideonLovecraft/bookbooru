@@ -9,6 +9,7 @@ import (
 
 	"bookbooru/internal/ao3"
 	"bookbooru/internal/book"
+	"bookbooru/internal/ffn"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/library"
 )
@@ -145,6 +146,27 @@ func (s *Server) startRanobeRedownload(cx *library.Gallery, id int64, slug, lang
 	})
 }
 
+func (s *Server) startFFNRedownload(cx *library.Gallery, id int64, format, title, sourceURL string) (bool, error) {
+	if id <= 0 {
+		return false, errors.New("invalid FFN story")
+	}
+	format = strings.ToLower(strings.TrimSpace(format))
+	if !ffnValidFormat(format) {
+		if format == "" {
+			format = "epub"
+		} else {
+			return false, errors.New("unsupported FFN format")
+		}
+	}
+	if strings.TrimSpace(sourceURL) == "" {
+		sourceURL = strings.TrimRight(ffn.BaseURL, "/") + "/s/" + strconv.FormatInt(id, 10) + "/1/"
+	}
+	return s.queueDownloadRequest(downloadRequest{
+		Source: "ffn", FFNID: id, FFNURL: sourceURL, Title: title, Format: format,
+		Force: true, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
+	})
+}
+
 func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -196,6 +218,22 @@ func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 		queued, err := s.startRanobeRedownload(cx, id,
 			extraStringValue(extra, "ranobelib_slug"), bm.Language, bm.Title,
 			extraStringValue(extra, "ranobelib_volume"), extraInt64Value(extra, "ranobelib_branch_id"))
+		if err != nil {
+			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued})
+		return
+	}
+	if id := extraInt64Value(extra, "ffn_id"); id > 0 {
+		format := extraStringValue(extra, "ffn_format")
+		if format == "" {
+			format = img.FileType
+		}
+		if !ffnValidFormat(format) {
+			format = "epub"
+		}
+		queued, err := s.startFFNRedownload(cx, id, format, bm.Title, extraStringValue(extra, "ffn_url"))
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return

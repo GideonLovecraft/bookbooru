@@ -492,6 +492,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /downloads/ranobelib", s.downloadsRanobePage)
 	rt.read("GET /downloads/ao3", s.downloadsAO3Page)
 	rt.read("GET /downloads/ffn", s.downloadsFFNPage)
+	rt.read("GET /downloads/ffn/history", s.downloadsFFNHistoryPage)
 	rt.read("GET /downloads/wattpad", s.downloadsWattpadPage)
 	rt.read("GET /downloads/ficbook", s.downloadsFicbookPage)
 	rt.read("GET /downloads/queue", s.downloadsQueuePage)
