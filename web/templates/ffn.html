@@ -17,6 +17,10 @@
 .ffn-work-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
 .ffn-tag { font-size: .75rem; border: 1px solid var(--border, #444); border-radius: 999px; padding: .08rem .4rem; opacity: .9; }
 .ffn-results { display: flex; flex-direction: column; gap: .5rem; margin-top: .7rem; max-height: 64vh; overflow: auto; }
+.ffn-pages { display: flex; flex-wrap: wrap; gap: .35rem; margin: .55rem 0 .2rem; }
+.ffn-page-btn { min-height: 30px; padding: 5px 9px; font-size: 12px; border: 1px solid var(--border, #444); border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
+.ffn-page-btn:hover { border-color: var(--accent, #6aa7ff); }
+.ffn-page-btn.active { background: var(--accent, #6aa7ff); border-color: var(--accent, #6aa7ff); color: var(--on-accent, #0b0e14); }
 .ffn-flash { min-height: 1.2rem; font-size: .86rem; margin: .4rem 0; }
 .ffn-flash.error { color: #ff8c8c; }
 .ffn-flash.ok { color: #8ee08e; }
@@ -39,14 +43,18 @@
       <button type="button" id="ffn-load" class="btn-primary">Load</button>
     </div>
     <div id="ffn-flash" class="ffn-flash" role="status"></div>
+    <div id="ffn-summary" class="ffn-hint"></div>
     <p class="ffn-hint">Search, category and author pages load story cards. FFN has no EPUB export, so selected stories are fetched chapter by chapter and assembled as EPUB. Tags come from the story’s fandom, genre, character and pairing fields.</p>
     <div class="dl-row" id="ffn-controls" hidden style="margin:.55rem 0">
       <button type="button" id="ffn-prev" class="btn-secondary">Previous</button>
       <button type="button" id="ffn-next" class="btn-secondary">Next</button>
       <label><input type="checkbox" id="ffn-all"> Select all on page</label>
       <button type="button" id="ffn-queue" class="btn-primary">Queue selected</button>
+      <button type="button" id="ffn-load-all" class="btn-secondary" title="Load every result page into this page without queueing downloads">Load all pages</button>
+      <button type="button" id="ffn-queue-all" class="btn-secondary" title="Follow every result page and queue all stories">Download all pages</button>
       <span id="ffn-count" class="ffn-hint"></span>
     </div>
+    <div id="ffn-pages" class="ffn-pages" hidden></div>
     <div id="ffn-results" class="ffn-results"></div>
   </section>
 </div>
