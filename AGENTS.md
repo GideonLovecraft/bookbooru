@@ -34,6 +34,17 @@ The booru layer is the base of the project, not leftover monbooru code.
   clients such as LoliSnatcher, Boorusama and Grabber.
 - Tags and global tags are core features, not optional integrations.
 
+## Release tooling memo
+
+- Before downloading a build tool, check `D:\bookbooru\.tools` (drive D:,
+  not just `Program Files`/C:). Prior releases already installed Inno Setup:
+  use `D:\bookbooru\.tools\innosetup\ISCC.exe` directly with
+  `packaging\windows\bookbooru.iss`. Do not download or reinstall it.
+- Release binaries come from `VERSION.md`; build the Windows GUI intermediate
+  as `dist/v<version>/bookbooru-windows.exe` so the installer's `[Files]`
+  source exists, run the existing ISCC, then remove the intermediate.
+  `packaging/build-deb.py` builds the Linux package from the Linux binary.
+
 This brief wins over earlier fork and cleanup plans.
 
 Full project definition, bases, example references and the working history are
