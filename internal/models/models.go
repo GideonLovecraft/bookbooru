@@ -55,6 +55,8 @@ const (
 	TagSourceRanobeLIB = "ranobelib"
 	// TagSourceFFN attributes tags from a FanFiction.net download's sidecar.
 	TagSourceFFN = "ffn"
+	// TagSourceWattpad attributes tags from a Wattpad download's sidecar.
+	TagSourceWattpad = "wattpad"
 	// TagSourceMetadata attributes the author/series/year/type/status/rating
 	// tags derived from the book's own metadata. They are replaced whenever the
 	// metadata changes, and aliases resolve to the canonical tag on add.

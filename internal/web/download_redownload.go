@@ -101,6 +101,9 @@ func downloadSourceLabelMap(extra map[string]any) string {
 	if _, ok := extra["ffn_id"]; ok {
 		return "FFN"
 	}
+	if _, ok := extra["wattpad_id"]; ok {
+		return "Wattpad"
+	}
 	return ""
 }
 

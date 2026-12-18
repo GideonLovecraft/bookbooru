@@ -1,0 +1,45 @@
+{{define "wattpad.html"}}
+{{template "layout_head" .}}
+{{template "partials/downloads_sidebar.html" dict "Source" "wattpad" "QueueOnly" false "History" ""}}
+{{template "layout_mid" .}}
+<style>
+[hidden] { display: none !important; }
+.wattpad-page { max-width: 1120px; margin: 0 auto; padding: 1rem 0 3rem; }
+.wattpad-page .dl-row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.wattpad-page input[type=text] { flex: 1; min-width: 280px; padding: .55rem .65rem; background: var(--input-bg, #111); color: inherit; border: 1px solid var(--border, #444); border-radius: 6px; }
+.wattpad-card { background: var(--panel, #1d1d1f); border: 1px solid var(--border, #333); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
+.wattpad-work { display: flex; gap: .65rem; align-items: flex-start; border: 1px solid var(--border, #333); border-radius: 8px; padding: .6rem .7rem; }
+.wattpad-work > input { margin-top: .25rem; }
+.wattpad-work-main { min-width: 0; flex: 1; }
+.wattpad-work h3 { margin: 0 0 .15rem; font-size: 1rem; }
+.wattpad-work h3 a { color: inherit; }
+.wattpad-work-meta { font-size: .8rem; opacity: .8; overflow-wrap: anywhere; }
+.wattpad-work-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
+.wattpad-tag { font-size: .75rem; border: 1px solid var(--border, #444); border-radius: 999px; padding: .08rem .4rem; opacity: .9; }
+.wattpad-results { display: flex; flex-direction: column; gap: .5rem; margin-top: .7rem; max-height: 64vh; overflow: auto; }
+.wattpad-flash { min-height: 1.2rem; font-size: .86rem; margin: .4rem 0; }
+.wattpad-flash.error { color: #ff8c8c; }
+.wattpad-flash.ok { color: #8ee08e; }
+.wattpad-hint { opacity: .75; font-size: .86rem; }
+</style>
+<div class="download-page wattpad-page" id="wattpad-page" data-csrf="{{.CSRFToken}}">
+  <section class="wattpad-card">
+    <h2>Wattpad</h2>
+    <div class="dl-row">
+      <input type="text" id="wattpad-url" placeholder="Wattpad search query, search URL or story URL" autocomplete="off">
+      <button type="button" id="wattpad-load" class="btn-primary">Load</button>
+    </div>
+    <div id="wattpad-flash" class="wattpad-flash" role="status"></div>
+    <p class="wattpad-hint">Search uses the public story API. Categories become genre tags, story tags become general tags. Wattpad has no EPUB export, so selected stories are assembled chapter by chapter.</p>
+    <div class="dl-row" id="wattpad-controls" hidden style="margin:.55rem 0">
+      <button type="button" id="wattpad-next" class="btn-secondary">Next</button>
+      <label><input type="checkbox" id="wattpad-all"> Select all on page</label>
+      <button type="button" id="wattpad-queue" class="btn-primary">Queue selected</button>
+      <span id="wattpad-count" class="wattpad-hint"></span>
+    </div>
+    <div id="wattpad-results" class="wattpad-results"></div>
+  </section>
+</div>
+<script src="/static/wattpad.js"></script>
+{{template "layout_end" .}}
+{{end}}

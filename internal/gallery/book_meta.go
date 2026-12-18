@@ -194,6 +194,9 @@ func bookTagSource(extra map[string]any) string {
 	if _, ok := extra["ffn_id"]; ok {
 		return models.TagSourceFFN
 	}
+	if _, ok := extra["wattpad_id"]; ok {
+		return models.TagSourceWattpad
+	}
 	return models.TagSourceBook
 }
 
@@ -201,7 +204,7 @@ func bookTagSource(extra map[string]any) string {
 // source is where the sidecar tags came from; the file's format tag stays under
 // the generic book source, not a download source tag.
 func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag, source, fileType string) error {
-	for _, drop := range []string{models.TagSourceBook, models.TagSourceAO3, models.TagSourceRanobeLIB, models.TagSourceFFN} {
+	for _, drop := range []string{models.TagSourceBook, models.TagSourceAO3, models.TagSourceRanobeLIB, models.TagSourceFFN, models.TagSourceWattpad} {
 		if _, _, err := h.TagSvc.DropSourceFromWorkTags(fileID, drop, nil); err != nil {
 			return fmt.Errorf("drop old book tags: %w", err)
 		}

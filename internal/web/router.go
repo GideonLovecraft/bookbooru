@@ -50,6 +50,7 @@ import (
 	"bookbooru/internal/shared/webui"
 	"bookbooru/internal/tagger"
 	"bookbooru/internal/tags"
+	"bookbooru/internal/wattpad"
 	webFS "bookbooru/web"
 )
 
@@ -126,6 +127,7 @@ type Server struct {
 	ffn                    *ffn.Client
 	ao3Auth                *ao3.Auth
 	ffnAuth                *ao3.Auth
+	wattpad                *wattpad.Client
 	ranobeQueueMu          sync.Mutex
 	ranobeQueue            []downloadRequest
 	ranobeCurrent          *downloadRequest
@@ -201,6 +203,7 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		filepath.Join(cfg.Paths.DataPath, "ffn", "session.json"),
 		ffn.BaseURL+"/", ffn.BaseURL+"/", "FFN",
 		[]string{"fanfiction.net", "www.fanfiction.net", "m.fanfiction.net"})
+	s.wattpad = wattpad.NewClient()
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
 	jobManager.OnEnd(func() {
 		s.applyGlobalChanges(true)
@@ -468,6 +471,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /downloads/ranobelib", s.downloadsRanobePage)
 	rt.read("GET /downloads/ao3", s.downloadsAO3Page)
 	rt.read("GET /downloads/ffn", s.downloadsFFNPage)
+	rt.read("GET /downloads/wattpad", s.downloadsWattpadPage)
 	rt.read("GET /downloads/queue", s.downloadsQueuePage)
 	rt.write("POST /downloads/novel", s.downloadsNovel)
 	rt.write("POST /downloads/start", s.downloadsStart)
@@ -489,6 +493,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/ao3/queue", s.downloadsAO3Queue)
 	rt.write("POST /downloads/ffn/search", s.downloadsFFNSearch)
 	rt.write("POST /downloads/ffn/queue", s.downloadsFFNQueue)
+	rt.write("POST /downloads/wattpad/search", s.downloadsWattpadSearch)
+	rt.write("POST /downloads/wattpad/queue", s.downloadsWattpadQueue)
 	rt.write("POST /downloads/ffn/auth/window/start", s.downloadsFFNAuthStart)
 	rt.read("GET /downloads/ffn/auth/window/status", s.downloadsFFNAuthStatus)
 	rt.write("POST /downloads/ffn/auth/clear", s.downloadsFFNAuthClear)
