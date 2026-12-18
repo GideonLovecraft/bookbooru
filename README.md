@@ -151,9 +151,12 @@ This is the same binary used for both Windows builds. For the portable build, pu
 ```powershell
 Copy-Item packaging\windows\bookbooru.ico dist\
 iscc packaging\windows\bookbooru.iss
+.\packaging\windows\require-admin.ps1 -Installer dist\bookbooru-v1.2.0-windows-installer.exe -Rcedit <path-to-rcedit-x64.exe>
 ```
 
-The installer writes `dist\bookbooru-v1.2.0-windows-installer.exe`.
+The installer writes `dist\bookbooru-v1.2.0-windows-installer.exe`. Inno Setup
+requests elevation itself, but the final manifest pass through `rcedit` makes
+Windows request UAC immediately when the installer is double-clicked.
 
 ### Linux
 
