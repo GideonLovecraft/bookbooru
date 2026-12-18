@@ -2,7 +2,7 @@
 
 Status: **current product definition and working history**.
 This document records the identity, decisions, bases and lessons of the
-project. It supersedes cleanup assumptions in the early `DESIGN.md` plan.
+project. It supersedes early cleanup plans.
 
 ## What Bookbooru is
 
@@ -236,8 +236,8 @@ Dates are from the repository history.
 - The cleanup touched tags/global tags and the Booru API.
 - The operator stopped it.
 - The working tree was rolled back to `7065e40`.
-- `AGENTS.md`, the `DESIGN.md` status correction and this brief record the
-  project definition and the non-negotiables.
+- `AGENTS.md` and this brief record the project definition and the
+  non-negotiables.
 
 ## Deliberately not part of the base
 

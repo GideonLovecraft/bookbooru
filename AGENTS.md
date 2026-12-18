@@ -34,9 +34,7 @@ The booru layer is the base of the project, not leftover monbooru code.
   clients such as LoliSnatcher, Boorusama and Grabber.
 - Tags and global tags are core features, not optional integrations.
 
-`DESIGN.md` is an early fork plan kept for history. Its Keep/Drop table is not
-the current product authority. When it conflicts with this brief, this brief
-wins.
+This brief wins over earlier fork and cleanup plans.
 
 Full project definition, bases, example references and the working history are
 in [`docs/project-brief.md`](docs/project-brief.md).
