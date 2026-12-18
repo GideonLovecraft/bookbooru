@@ -97,6 +97,7 @@ func newSiteAuth(client sessionClient, storePath, home, login, label string, hos
 			client.SetSession(s.Cookie, s.UserAgent)
 		}
 	}
+	cleanupOrphanedBrowsers(filepath.Dir(a.StorePath))
 	return a
 }
 
@@ -283,6 +284,7 @@ func (a *Auth) StartWindowLogin(login bool) error {
 			}
 		}
 	}
+	cleanupOrphanedBrowsers(filepath.Dir(a.StorePath))
 	exe, err := findBrowser()
 	if err != nil {
 		a.windowMu.Unlock()
