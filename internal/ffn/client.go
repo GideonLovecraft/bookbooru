@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const defaultUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+const defaultUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36"
 
 // Client is the first-party FFN HTTP client. Cookies come from the small
 // Chrome/Edge session window; normal search and download then use those
@@ -20,8 +20,14 @@ type Client struct {
 	BaseURL   string
 	HTTP      *http.Client
 	UserAgent string
-	mu        sync.Mutex
-	cookie    string
+	// Browser, when set, fetches pages through the authenticated Chrome
+	// window instead of Go's HTTP stack. FFN Cloudflare requires this after
+	// the browser session has been captured.
+	Browser interface {
+		BrowserHTML(context.Context, string) ([]byte, error)
+	}
+	mu     sync.Mutex
+	cookie string
 }
 
 func NewClient() *Client {
@@ -80,9 +86,20 @@ func (c *Client) request(ctx context.Context, raw string) ([]byte, error) {
 	if ua == "" {
 		ua = defaultUA
 	}
+	// Keep the UA/header profile matched to the Chrome ClientHello used by
+	// browserLikeClient().
+	ua = defaultUA
 	req.Header.Set("User-Agent", ua)
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")
 	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	req.Header.Set("sec-ch-ua", `"Chromium";v="133", "Not:A-Brand";v="24"`)
+	req.Header.Set("sec-ch-ua-mobile", "?0")
+	req.Header.Set("sec-ch-ua-platform", `"Windows"`)
+	req.Header.Set("Sec-Fetch-Dest", "document")
+	req.Header.Set("Sec-Fetch-Mode", "navigate")
+	req.Header.Set("Sec-Fetch-Site", "none")
+	req.Header.Set("Sec-Fetch-User", "?1")
+	req.Header.Set("Upgrade-Insecure-Requests", "1")
 	if cookie != "" {
 		req.Header.Set("Cookie", cookie)
 	}
@@ -106,7 +123,7 @@ func (c *Client) request(ctx context.Context, raw string) ([]byte, error) {
 
 func isChallenge(body []byte) bool {
 	low := strings.ToLower(string(body))
-	for _, marker := range []string{"just a moment", "cf-chl", "challenge-platform", "attention required", "cf-browser-verification", "challenge-error-text"} {
+	for _, marker := range []string{"just a moment", "cf-chl", "attention required", "cf-browser-verification", "challenge-error-text"} {
 		if strings.Contains(low, marker) {
 			return true
 		}
@@ -119,7 +136,7 @@ func (c *Client) FetchListing(ctx context.Context, rawURL string) (*Listing, err
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.request(ctx, u)
+	body, err := c.FetchHTML(ctx, u)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +148,7 @@ func (c *Client) FetchStory(ctx context.Context, rawURL string) (*Story, error) 
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.request(ctx, u)
+	body, err := c.FetchHTML(ctx, u)
 	if err != nil {
 		return nil, err
 	}
@@ -139,11 +156,24 @@ func (c *Client) FetchStory(ctx context.Context, rawURL string) (*Story, error) 
 }
 
 func (c *Client) FetchChapter(ctx context.Context, rawURL string) (string, error) {
-	body, err := c.request(ctx, rawURL)
+	body, err := c.FetchHTML(ctx, rawURL)
 	if err != nil {
 		return "", err
 	}
 	return ParseChapter(body)
+}
+
+// FetchHTML uses the live Chrome window when available. A cookie header is
+// not enough for FFN: Cloudflare also fingerprints the Go HTTP stack.
+func (c *Client) FetchHTML(ctx context.Context, rawURL string) ([]byte, error) {
+	u, err := c.normalize(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	if c.Browser != nil {
+		return c.Browser.BrowserHTML(ctx, u)
+	}
+	return c.request(ctx, u)
 }
 
 func (c *Client) GetImage(ctx context.Context, rawURL string) ([]byte, string, error) {

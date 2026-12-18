@@ -50,6 +50,7 @@ type Auth struct {
 	loginURL  string
 	label     string
 	hosts     []string
+	KeepOpen  bool
 
 	mu      sync.Mutex
 	session Session
@@ -66,6 +67,7 @@ type browserWindow struct {
 	stop    chan struct{}
 	cmd     *exec.Cmd
 	logFile *os.File
+	port    int
 }
 
 func NewAuth(client *Client, dataPath string) *Auth {
@@ -248,7 +250,7 @@ func (a *Auth) StartWindowLogin(login bool) error {
 		logx.Warnf("%s browser window: start %q: %v", a.name(), exe, err)
 		return fmt.Errorf("start %s browser window: %w", a.name(), err)
 	}
-	w := &browserWindow{running: true, stop: make(chan struct{}), cmd: cmd, logFile: browserLog}
+	w := &browserWindow{running: true, stop: make(chan struct{}), cmd: cmd, logFile: browserLog, port: port}
 	logx.Infof("%s browser window: opened %s pid=%d port=%d profile=%s", a.name(), exe, cmd.Process.Pid, port, profile)
 	a.window = w
 	a.windowMu.Unlock()
@@ -266,13 +268,15 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 			_ = w.logFile.Close()
 		}
 	}()
-	finish := func(errMsg, user string) {
+	finish := func(errMsg, user string, keepOpen bool) {
 		w.mu.Lock()
 		w.running = false
 		w.err = errMsg
 		w.user = user
 		w.mu.Unlock()
-		killBrowser(cmd)
+		if !keepOpen {
+			killBrowser(cmd)
+		}
 	}
 	capture := func(guest bool) bool {
 		snap, cookie, ua, err := readBrowserSession(port, guest, a.hosts)
@@ -288,7 +292,7 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 			user = a.name() + " browser session"
 		}
 		logx.Infof("%s browser session captured for %s", a.name(), user)
-		finish("", user)
+		finish("", user, false)
 		return true
 	}
 	ticker := time.NewTicker(time.Second)
@@ -297,11 +301,11 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 		select {
 		case <-ctx.Done():
 			if !capture(!login) {
-				finish(a.name()+" browser connection timed out", "")
+				finish(a.name()+" browser connection timed out", "", false)
 			}
 			return
 		case <-w.stop:
-			finish(a.name()+" browser connection cancelled", "")
+			finish(a.name()+" browser connection cancelled", "", false)
 			return
 		case err := <-done:
 			if capture(!login) {
@@ -311,7 +315,7 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 			if err != nil {
 				msg += ": " + err.Error()
 			}
-			finish(msg, "")
+			finish(msg, "", false)
 			return
 		case <-ticker.C:
 			snap, cookie, ua, err := readBrowserSession(port, !login, a.hosts)
@@ -330,7 +334,7 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 				user = a.name() + " browser session"
 			}
 			logx.Infof("%s browser session captured for %s", a.name(), user)
-			finish("", user)
+			finish("", user, a.KeepOpen)
 			return
 		}
 	}

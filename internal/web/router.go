@@ -206,6 +206,8 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		filepath.Join(cfg.Paths.DataPath, "ffn", "session.json"),
 		ffn.BaseURL+"/", ffn.BaseURL+"/", "FFN",
 		[]string{"fanfiction.net", "www.fanfiction.net", "m.fanfiction.net"})
+	s.ffnAuth.KeepOpen = true
+	s.ffn.Browser = s.ffnAuth
 	s.wattpad = wattpad.NewClient()
 	s.ficbook = ficbook.NewClient()
 	s.ficbookAuth = ao3.NewSiteAuth(s.ficbook,
