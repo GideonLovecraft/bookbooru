@@ -27,13 +27,35 @@ func ffnRetry(ctx context.Context, attempts int, base time.Duration, onRetry fun
 		if onRetry != nil {
 			onRetry(i+2, wait)
 		}
-		t := time.NewTimer(wait)
-		select {
-		case <-ctx.Done():
-			t.Stop()
-			return ctx.Err()
-		case <-t.C:
+		deadline := time.Now().Add(wait)
+		for {
+			remaining := time.Until(deadline)
+			if remaining <= 0 {
+				break
+			}
+			step := time.Second
+			if remaining < step {
+				step = remaining
+			}
+			t := time.NewTimer(step)
+			select {
+			case <-ctx.Done():
+				t.Stop()
+				return ctx.Err()
+			case <-t.C:
+			}
+			remaining = time.Until(deadline)
+			if remaining > 0 && onRetry != nil {
+				onRetry(i+2, remaining)
+			}
 		}
 	}
 	return err
+}
+
+func ffnRetrySeconds(d time.Duration) int {
+	if d <= 0 {
+		return 0
+	}
+	return int((d + time.Second - 1) / time.Second)
 }

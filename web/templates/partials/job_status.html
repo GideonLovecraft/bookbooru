@@ -2,7 +2,7 @@
 {{$job := .Job}}
 <div id="job-status"
      hx-get="/internal/job/status"
-     hx-trigger="every 2s"
+     hx-trigger="every 1s"
      hx-swap="outerHTML"
      hx-vals='{"pair":"{{.PairKey}}"}'
      {{if and $job $job.Running}}class="job-running st-running"{{end}}

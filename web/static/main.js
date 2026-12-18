@@ -2974,6 +2974,7 @@ document.addEventListener('change', function (e) {
 var _jobAutoClearTimer = null;
 var _jobAutoClearFinishedAt = '';
 var _lastReloadedFinishedAt = '';
+var _lastDownloadNoticeAt = '';
 function refreshGalleryGrid() {
   if (!document.getElementById('gallery-grid') || !window.htmx) return;
   var viewing = document.querySelector('#viewer-dialog[open]');
@@ -3057,6 +3058,15 @@ document.body.addEventListener('htmx:afterSettle', function(e) {
   var jobType = el.dataset.jobType || '';
   var processed = parseInt(el.dataset.processed || '0', 10);
   var changes = parseInt(el.dataset.changes || '0', 10);
+  if (isDone && jobType === 'download' && finishedAt && finishedAt !== _lastDownloadNoticeAt) {
+    _lastDownloadNoticeAt = finishedAt;
+    if (!firstSettle) {
+      var downloadDone = el.querySelector('.job-done');
+      if (downloadDone) {
+        window.alert('Title loaded\n\n' + (downloadDone.title || downloadDone.textContent));
+      }
+    }
+  }
   var refreshDuringRun = jobType === 'delete' || jobType === 're-extract';
   if (!isRunning) {
     _lastJobProcessed = -1;
@@ -3665,6 +3675,7 @@ function mirrorJobSummary(flashId) {
 
 function dismissJobStatus() {
   _lastReloadedFinishedAt = '';
+  _lastDownloadNoticeAt = '';
   _lastJobProcessed = -1;
   _lastChanges = -1;
   _jobAutoClearFinishedAt = '';
