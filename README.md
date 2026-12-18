@@ -2,7 +2,7 @@
 
 ![Bookbooru](web/static/logo.png)
 
-A local, tag-first **booru for books** — EPUB, FB2, PDF and HTML.
+**A local, tag-first booru for books.** EPUB, FB2, PDF and HTML.
 
 Bookbooru is a fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0)
 that keeps the booru spine and replaces images with books. The tag engine is the
@@ -12,6 +12,32 @@ ordinary folders; each library is one SQLite database. Everything runs from a
 single Go binary with an embedded web UI and in-browser readers.
 
 **Version 1.2.0** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/GideonLovecraft/bookbooru/releases) · [Project brief](docs/project-brief.md)
+
+## The goal
+
+I wanted my own library, not another product.
+
+- **A booru for books.** Tags, aliases, implications, global tags and search are how I find things. The book is the media, not a reason to throw the booru away.
+- **Mine.** One person, one library, no accounts, no telemetry, no client ecosystem. If another person wants a different shape, they can fork it or send a pull request.
+- **One binary.** No Docker, Postgres, Redis, Node runtime or separate frontend build. One Go binary, one SQLite file per library, and the books stay where I put them.
+- **Tag first.** Not a reader with tags bolted on. Not Calibre with a web UI. Bookbooru.
+
+It is personal-first. The point is a tool that fits the way I actually organize
+my books: drop files in, scan, download, read, tag, search, and own the whole
+thing locally. Pull requests and forks are welcome when they respect that.
+
+## Inspirations and thanks
+
+- **[monbooru](https://github.com/monbooru/monbooru)** — the base I forked. The tag engine, search language, SQLite library model, booru UI and API spine are its work. The license says I can take it; the meme says thank you.
+- **Yuno Miles** — "Thank you, Martin Luther King, for the ability to steal." Patron meme of code reuse. All credit for the stolen parts goes to monbooru and the other sources below; the bad ideas are mine.
+- **[BookLore](https://github.com/booklore-app/booklore)** and **[HomeBranch](https://github.com/Oghamark/homebranch)** — the book-side references: reader layout, themes, annotations, shelves, progress and library UX.
+- **Foliate / foliate-view, pdf.js and epub.js** — the reader engines that do the part I did not want to rewrite.
+- **AO3, RanobeLIB and zeroma25's downloader** — the acquisition side: AO3's tag hierarchy and browser behavior, RanobeLIB's source model, and a reference for the downloader budgets and EPUB shape.
+- **Calibre** — fuck Calibre; all my homies use Bookbooru.
+- **Apache and MySQL** — fuck Apache and MySQL; my homies use lightweight Go.
+
+The booru is the identity. The books are the current media. The stack is not
+Apache/PHP/MySQL; it is one Go binary and SQLite. Those are not going away.
 
 ## Features
 
@@ -32,9 +58,9 @@ single Go binary with an embedded web UI and in-browser readers.
 
 ### Acquisition
 
-- **AO3 search and download:** paste an AO3 search URL, browse result cards across pages, select works and queue them with a format choice. Browser-session capture handles AO3’s consent/Cloudflare flow; 429/Retry-After pacing and a queue/history UI are included.
+- **AO3 search and download:** paste an AO3 search URL, browse result cards across pages, select works and queue them with a format choice. Browser-session capture handles AO3's consent/Cloudflare flow; 429/Retry-After pacing and a queue/history UI are included.
 - **RanobeLIB downloader:** load a novel, choose a translation branch and chapters/volumes, and save each volume as EPUB + sidecar. Source tags are embedded in the EPUB and sidecar.
-- **AO3 tag hierarchy sync:** bounded link/relationship crawling from downloaded-work tags, cached and resumable, with aliases/implications, force refresh, diagnostics and a resumable progress state.
+- **AO3 tag hierarchy sync:** bounded link/relationship crawling from downloaded-work tags, cached and resumable, with aliases/implications, force refresh, diagnostics and resumable progress.
 - Download queue, per-item cancel, retry, history, redownload and failure recovery.
 
 ### Models
@@ -44,7 +70,7 @@ single Go binary with an embedded web UI and in-browser readers.
   - Kokoro-ru;
   - PaddleOCR English, Russian and layout models;
   - download, remove, status and local model loading.
-- Models are not bundled in the release archives; download them from Settings. They live under the app’s model folder.
+- Models are not bundled in the release archives; download them from Settings. They live under the app's model folder.
 
 ## Download
 
@@ -191,7 +217,7 @@ Do not mix them. Details: [docs/ports.md](docs/ports.md).
 
 - **TTS and OCR use WebGPU** where available. Use a current Chrome/Edge build for the best results. PP-DocLayout runs in WASM/CPU because its pooling kernel is not implemented in the WebGPU backend.
 - Models stay loaded for the reader session and are released when the reader page is left, the OCR language changes or the TTS engine changes. See [docs/model-lifecycle.md](docs/model-lifecycle.md).
-- The active integration API is `/api/v1/*`. The booru-compatible API source inherited from monbooru is retained; see [docs/project-brief.md](docs/project-brief.md) for the project’s non-negotiable surfaces.
+- The active integration API is `/api/v1/*`. The booru-compatible API source inherited from monbooru is retained; see [docs/project-brief.md](docs/project-brief.md) for the project's non-negotiable surfaces.
 
 ## Known gaps
 
