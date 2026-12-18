@@ -334,37 +334,38 @@ function init() {
     }
   }
 
-  async function ocrAll() {
+  function ocrAll() {
     if (busy) return;
     const pdf = window.__bbPdf;
     if (!pdf) return;
     const total = pdf.pages || 0;
     if (!total) return;
-    if (!confirm("OCR all " + total + " pages? This can take a while.")) return;
-    busy = true;
-    cancelRequested = false;
-    cancelBtn.hidden = false;
-    cancelBtn.disabled = false;
-    pageBtn.disabled = allBtn.disabled = true;
-    let stoppedAt = 0;
-    try {
-      for (let page = 1; page <= total; page++) {
-        if (cancelRequested) { stoppedAt = page; break; }
-        setStatus("OCR page " + page + " / " + total + "…");
-        const entry = await recognizePage(page);
-        await persist(page, entry);
-        if (visiblePages().includes(page)) refreshCurrent();
-      }
-      setStatus(stoppedAt ? "OCR stopped at page " + stoppedAt + "." : "OCR done for " + total + " pages.");
-    } catch (e) {
-      console.error(e);
-      setStatus("OCR stopped: " + e.message);
-    } finally {
-      busy = false;
-      cancelBtn.hidden = true;
+    showConfirm("OCR all " + total + " pages? This can take a while.", async function () {
+      busy = true;
+      cancelRequested = false;
+      cancelBtn.hidden = false;
       cancelBtn.disabled = false;
-      pageBtn.disabled = allBtn.disabled = false;
-    }
+      pageBtn.disabled = allBtn.disabled = true;
+      let stoppedAt = 0;
+      try {
+        for (let page = 1; page <= total; page++) {
+          if (cancelRequested) { stoppedAt = page; break; }
+          setStatus("OCR page " + page + " / " + total + "…");
+          const entry = await recognizePage(page);
+          await persist(page, entry);
+          if (visiblePages().includes(page)) refreshCurrent();
+        }
+        setStatus(stoppedAt ? "OCR stopped at page " + stoppedAt + "." : "OCR done for " + total + " pages.");
+      } catch (e) {
+        console.error(e);
+        setStatus("OCR stopped: " + e.message);
+      } finally {
+        busy = false;
+        cancelBtn.hidden = true;
+        cancelBtn.disabled = false;
+        pageBtn.disabled = allBtn.disabled = false;
+      }
+    });
   }
 
   window.__bbOCR = {

@@ -2,6 +2,18 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.4.0] - 2026-12-19
+
+### Added
+- **FFN and Wattpad downloader parity:** both load search/story pages with Previous/Next and page chips, Load all pages, Download all pages, cross-page selection and persisted page state. Downloads support EPUB and AO3-style single-file HTML, up-to-date/already-queued dedupe, chapter checkpoints with resume, sleep-retry with a live countdown, polite request pacing and history pages with Redownload.
+- **Download history and source labels:** FFN and Wattpad have dedicated Download history pages and book-page Redownload support. FFN’s Favorites/Reviews/Follows and Wattpad’s Votes/Reads/Comments are shown in the Details stats grid with source-correct labels instead of AO3 names in the title hero.
+- **Unified notifications:** bottom-right toast notifications for success, warning and error messages across the app, including loads, conversions, tag sync and each completed download. Native browser alerts/confirm dialogs were replaced with the centered in-app dialog.
+- **Tag category palette:** restored monbooru-style tag sidebar ordering and colors, with colors added to the remaining categories and format/source tags kept under `meta`.
+
+### Fixed
+- FFN HTML opens lazily by chapter and FFN HTML exports mirror AO3’s structure.
+- FFN browser sessions are hidden after verification, orphaned browser windows are closed after restarts, and completion toasts are not lost when the next queued download starts.
+
 ## [v1.3.0] - 2026-12-18
 
 ### Added

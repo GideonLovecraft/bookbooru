@@ -501,7 +501,7 @@ function confirmOpen() {
 // alt is an optional {label, run} third choice beside OK and Cancel.
 function showConfirm(message, onOk, danger, okLabel, alt, focusCancel, note) {
   var dlg = document.getElementById('confirm-dialog');
-  if (!dlg) { if (window.confirm(message)) onOk(); return; }
+  if (!dlg) return;
   document.getElementById('confirm-dialog-msg').textContent = message || '';
   var plain = note !== undefined;
   var line = document.getElementById('confirm-dialog-danger');

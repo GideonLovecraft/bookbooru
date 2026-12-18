@@ -29,7 +29,7 @@
             <input type="file" name="cover" accept="image/png,image/jpeg,image/webp,image/gif" onchange="this.form.submit()">
           </label>
         </form>
-        <form method="post" action="/books/{{.Image.ID}}/cover/delete" onsubmit="return confirm('Remove this cover and use the title placeholder?')">
+        <form method="post" action="/books/{{.Image.ID}}/cover/delete" hx-confirm="Remove this cover and use the title placeholder?">
           <button type="submit" class="cover-action">Remove cover</button>
         </form>
       </div>
@@ -45,14 +45,6 @@
       <h1 class="book-title">{{if .Book.Title}}{{.Book.Title}}{{else}}{{.Filename}}{{end}}</h1>
       {{if .Book.Author}}<p class="book-author">by <a href="{{authorURL .Book.Author}}">{{.Book.Author}}</a>{{if .AuthorTagID}} <a class="book-meta-tag" href="/tags/{{.AuthorTagID}}" title="Author tag — set aliases or merge other names/languages here">{{.AuthorTagForm}}</a>{{end}}</p>{{end}}
       {{if .Book.Series}}<p class="book-series"><a href="{{seriesURL .Book.Series}}">{{.Book.Series}}</a>{{if .Book.SeriesIndex}} #{{.Book.SeriesIndex}}{{end}}{{if .SeriesTagID}} <a class="book-meta-tag" href="/tags/{{.SeriesTagID}}" title="Series tag — set aliases or merge other names/languages here">{{.SeriesTagForm}}</a>{{end}}</p>{{end}}
-      <div class="book-stats">
-        {{if .Book.Words}}<span>{{wordCount .Book.Words}}</span>{{end}}
-        {{if .Book.Chapters}}<span>{{.Book.Chapters}} chapters</span>{{end}}
-        {{if .Book.Kudos}}<span>{{.Book.Kudos}} kudos</span>{{end}}
-        {{if .Book.Comments}}<span>{{.Book.Comments}} comments</span>{{end}}
-        {{if .Book.Bookmarks}}<span>{{.Book.Bookmarks}} bookmarks</span>{{end}}
-        {{if .Book.Hits}}<span>{{.Book.Hits}} hits</span>{{end}}
-      </div>
       {{if gt .ProgressPercent 0}}
       <div class="book-reading-progress">
         <div class="book-progress-track"><span style="width:{{.ProgressPercent}}%"></span></div>
@@ -103,7 +95,7 @@
           </button>
         </form>
         <form method="post" action="{{if .Work}}/works/{{.Work.ID}}/delete{{else}}/books/{{.Image.ID}}/delete{{end}}"
-              onsubmit="return confirm('Delete this book from the library and permanently delete its files? This cannot be undone.')">
+              hx-confirm="Delete this book from the library and permanently delete its files? This cannot be undone." data-confirm-danger>
           <button type="submit" class="btn-secondary book-delete-btn">{{if .Image.IsGhost}}Delete ghost{{else}}Delete book{{end}}</button>
         </form>
         <form hx-post="/books/{{.Image.ID}}/inbox" hx-target="#book-inbox" hx-swap="outerHTML">
@@ -134,7 +126,7 @@
           {{if .Progress}}<span class="work-edition-meta">{{.Progress}}% read</span>{{end}}
           {{if gt (len $.Work.Editions) 1}}
           <form method="post" action="/works/{{$.Work.ID}}/editions/{{.ID}}/remove" class="work-file-action"
-                onsubmit="return confirm('Remove this language edition from the book? Its files stay as a separate book.')">
+                hx-confirm="Remove this language edition from the book? Its files stay as a separate book.">
             <button type="submit" title="Remove this edition from the book; its files stay as a separate book">Remove edition</button>
           </form>
           {{end}}
@@ -164,12 +156,12 @@
             {{end}}
             {{if gt $.Work.FileCount 1}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/remove" class="work-file-action"
-                  onsubmit="return confirm('Remove this copy from the book? The file stays as its own book.')">
+                  hx-confirm="Remove this copy from the book? The file stays as its own book.">
               <button type="submit" title="Unlink this copy from the book; the file stays as its own book">Remove copy</button>
             </form>
             {{end}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/delete" class="work-file-action"
-                  onsubmit="return confirm('Permanently delete this file from disk? This cannot be undone.{{if eq $.Work.FileCount 1}} It is the last file, so the book will remain as a ghost without a file.{{end}}')">
+                  hx-confirm="Permanently delete this file from disk? This cannot be undone.{{if eq $.Work.FileCount 1}} It is the last file, so the book will remain as a ghost without a file.{{end}}" data-confirm-danger>
               <button type="submit" class="btn-link-danger" title="Permanently delete this file from disk">Delete file</button>
             </form>
           </div>
@@ -255,11 +247,26 @@
   <aside class="book-rail">
     <section class="book-section book-details book-rail-section">
       <h2>Details</h2>
-      {{if or .Book.Words .Book.Characters}}
+      {{if or .Book.Words .Book.Characters .Book.Chapters .Book.Kudos .Book.Comments .Book.Bookmarks .Book.Hits}}
       <div class="book-stats-grid">
         <div><span>Words</span><strong>{{commaInt .Book.Words}}</strong></div>
         <div><span>Symbols</span><strong>{{commaInt .Book.Characters}}</strong></div>
         <div><span>Pages</span><strong>{{commaInt (stdPages .Book.Characters .Book.Words)}}</strong></div>
+        {{if .Book.Chapters}}<div><span>Chapters</span><strong>{{.Book.Chapters}}</strong></div>{{end}}
+        {{if eq .RedownloadSource "FFN"}}
+        {{if .Book.Kudos}}<div><span>Favorites</span><strong>{{commaInt .Book.Kudos}}</strong></div>{{end}}
+        {{if .Book.Comments}}<div><span>Reviews</span><strong>{{commaInt .Book.Comments}}</strong></div>{{end}}
+        {{if .Book.Bookmarks}}<div><span>Follows</span><strong>{{commaInt .Book.Bookmarks}}</strong></div>{{end}}
+        {{else if eq .RedownloadSource "Wattpad"}}
+        {{if .Book.Kudos}}<div><span>Votes</span><strong>{{commaInt .Book.Kudos}}</strong></div>{{end}}
+        {{if .Book.Hits}}<div><span>Reads</span><strong>{{commaInt .Book.Hits}}</strong></div>{{end}}
+        {{if .Book.Comments}}<div><span>Comments</span><strong>{{commaInt .Book.Comments}}</strong></div>{{end}}
+        {{else}}
+        {{if .Book.Kudos}}<div><span>Kudos</span><strong>{{commaInt .Book.Kudos}}</strong></div>{{end}}
+        {{if .Book.Comments}}<div><span>Comments</span><strong>{{commaInt .Book.Comments}}</strong></div>{{end}}
+        {{if .Book.Bookmarks}}<div><span>Bookmarks</span><strong>{{commaInt .Book.Bookmarks}}</strong></div>{{end}}
+        {{if .Book.Hits}}<div><span>Hits</span><strong>{{commaInt .Book.Hits}}</strong></div>{{end}}
+        {{end}}
       </div>
       {{end}}
       <dl>

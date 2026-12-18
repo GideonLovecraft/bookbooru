@@ -3,10 +3,14 @@
   var msg = document.getElementById('book-redownload-msg');
   if (!button) return;
 
-  button.addEventListener('click', async function () {
-    if (!window.confirm('Download a fresh copy from the source and replace this file? New chapters and any changes will be fetched.')) return;
+  function notify(text, kind) {
+    if (window.showActionFlash) showActionFlash(escapeHTML(text || ''), kind === 'error' ? 'err' : 'ok');
+    else if (msg) msg.textContent = text || '';
+  }
+
+  async function start() {
     button.disabled = true;
-    if (msg) msg.textContent = 'Starting redownload…';
+    notify('Starting redownload…', 'ok');
     try {
       var response = await fetch('/books/' + encodeURIComponent(button.getAttribute('data-file-id')) + '/redownload', {
         method: 'POST',
@@ -22,7 +26,11 @@
       window.location.href = '/downloads/queue';
     } catch (error) {
       button.disabled = false;
-      if (msg) msg.textContent = error.message;
+      notify(error.message, 'error');
     }
+  }
+
+  button.addEventListener('click', function () {
+    showConfirm('Download a fresh copy from the source and replace this file? New chapters and any changes will be fetched.', start);
   });
 })();

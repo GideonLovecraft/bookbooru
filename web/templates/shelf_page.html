@@ -27,7 +27,7 @@
             hx-confirm="Copy every tag except rating and year on this shelf to every book on it? Existing tags are kept; nothing is removed.">
         <button type="submit" class="btn-secondary" title="Make every book on this shelf share the same tags, except rating and year">Consolidate tags</button>
       </form>
-      <form method="post" action="/collections/delete" onsubmit="return confirm('Delete this shelf? Books stay in your library.');">
+      <form method="post" action="/collections/delete" hx-confirm="Delete this shelf? Books stay in your library." data-confirm-danger>
         <input type="hidden" name="collection" value="{{.Name}}">
         <button type="submit" class="btn-secondary">Delete shelf</button>
       </form>

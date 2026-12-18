@@ -306,9 +306,13 @@
     }
   }
 
-  async function loadAllPages() {
+  function loadAllPages() {
     if (!state.page) { setFlash("Load an FFN page first.", "error"); return; }
-    if (!window.confirm("Load every FFN result page? This does not queue any downloads.")) return;
+    showConfirm("Load every FFN result page? This does not queue any downloads.", doLoadAllPages);
+  }
+
+  async function doLoadAllPages() {
+    if (!state.page) { setFlash("Load an FFN page first.", "error"); return; }
     var button = $("ffn-load-all");
     button.disabled = true;
     try {
@@ -326,9 +330,13 @@
     }
   }
 
-  async function queueAllPages() {
+  function queueAllPages() {
     if (!state.page) { setFlash("Load an FFN page first.", "error"); return; }
-    if (!window.confirm("Queue every story in this FFN search? This loads any missing result pages from the start and queues all stories.")) return;
+    showConfirm("Queue every story in this FFN search? This loads any missing result pages from the start and queues all stories.", doQueueAllPages);
+  }
+
+  async function doQueueAllPages() {
+    if (!state.page) { setFlash("Load an FFN page first.", "error"); return; }
     var button = $("ffn-queue-all");
     button.disabled = true;
     var queued = 0, skipped = 0, queuedPages = 0;

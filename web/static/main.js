@@ -2974,7 +2974,8 @@ document.addEventListener('change', function (e) {
 var _jobAutoClearTimer = null;
 var _jobAutoClearFinishedAt = '';
 var _lastReloadedFinishedAt = '';
-var _lastJobToastAt = '';
+var _jobNoticeBaseline = false;
+var _seenJobNotices = {};
 function refreshGalleryGrid() {
   if (!document.getElementById('gallery-grid') || !window.htmx) return;
   var viewing = document.querySelector('#viewer-dialog[open]');
@@ -3058,21 +3059,20 @@ document.body.addEventListener('htmx:afterSettle', function(e) {
   var jobType = el.dataset.jobType || '';
   var processed = parseInt(el.dataset.processed || '0', 10);
   var changes = parseInt(el.dataset.changes || '0', 10);
-  if (isDone && finishedAt && finishedAt !== _lastJobToastAt &&
-      (jobType === 'download' || jobType === 'convert' || jobType === 'ao3-tags')) {
-    _lastJobToastAt = finishedAt;
-    if (!firstSettle) {
-      var toastDone = el.querySelector('.job-done');
-      if (toastDone) {
-        var toastText = escapeHTML(toastDone.title || toastDone.textContent);
-        var toastHTML = jobType === 'download'
-          ? (toastDone.classList.contains('job-partial')
-            ? '<div class="flash flash-warn">Title loaded: ' + toastText + '</div>'
-            : 'Title loaded: ' + toastText)
-          : toastText;
-        showActionFlash(toastHTML, 'ok');
-      }
-    }
+  var noticeNodes = el.querySelectorAll('[data-job-notice-id]');
+  if (!_jobNoticeBaseline) {
+    noticeNodes.forEach(function (n) { _seenJobNotices[n.getAttribute('data-job-notice-id')] = true; });
+    _jobNoticeBaseline = true;
+  } else {
+    noticeNodes.forEach(function (n) {
+      var noticeID = n.getAttribute('data-job-notice-id');
+      if (_seenJobNotices[noticeID]) return;
+      _seenJobNotices[noticeID] = true;
+      var noticeText = escapeHTML(n.textContent || '');
+      if ((n.getAttribute('data-job-notice-kind') || '') === 'download') noticeText = 'Title loaded: ' + noticeText;
+      if (n.hasAttribute('data-job-notice-partial')) showActionFlash('<div class="flash flash-warn">' + noticeText + '</div>', 'ok');
+      else showActionFlash(noticeText, 'ok');
+    });
   }
   var refreshDuringRun = jobType === 'delete' || jobType === 're-extract';
   if (!isRunning) {
@@ -3682,7 +3682,6 @@ function mirrorJobSummary(flashId) {
 
 function dismissJobStatus() {
   _lastReloadedFinishedAt = '';
-  _lastJobToastAt = '';
   _lastJobProcessed = -1;
   _lastChanges = -1;
   _jobAutoClearFinishedAt = '';

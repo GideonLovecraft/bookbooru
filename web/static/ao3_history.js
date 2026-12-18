@@ -242,28 +242,30 @@
   });
   root.querySelectorAll('[data-force-work]').forEach(function (button) {
     button.addEventListener('click', function () {
-      if (!window.confirm('Force refresh every AO3 tag page for this work? This ignores the cache and re-fetches all work tags and their parent pages.')) return;
-      start('/downloads/ao3/history/retry', {
-        work_id: button.getAttribute('data-force-work'),
-        force: '1'
-      }, button);
+      showConfirm('Force refresh every AO3 tag page for this work? This ignores the cache and re-fetches all work tags and their parent pages.', function () {
+        start('/downloads/ao3/history/retry', {
+          work_id: button.getAttribute('data-force-work'),
+          force: '1'
+        }, button);
+      });
     });
   });
   root.querySelectorAll('[data-redownload-ao3]').forEach(function (button) {
-    button.addEventListener('click', async function () {
-      if (!window.confirm('Download this AO3 work again and replace its library file? New chapters and tags will be fetched.')) return;
-      setButtons(true);
-      setMsg('Starting AO3 redownload…', 'busy');
-      try {
-        await post('/downloads/ao3/history/redownload', {
-          work_id: button.getAttribute('data-work-id'),
-          format: button.getAttribute('data-format') || ''
-        });
-        window.location.href = '/downloads/queue';
-      } catch (error) {
-        setButtons(false);
-        setMsg(error.message, 'error');
-      }
+    button.addEventListener('click', function () {
+      showConfirm('Download this AO3 work again and replace its library file? New chapters and tags will be fetched.', async function () {
+        setButtons(true);
+        setMsg('Starting AO3 redownload…', 'busy');
+        try {
+          await post('/downloads/ao3/history/redownload', {
+            work_id: button.getAttribute('data-work-id'),
+            format: button.getAttribute('data-format') || ''
+          });
+          window.location.href = '/downloads/queue';
+        } catch (error) {
+          setButtons(false);
+          setMsg(error.message, 'error');
+        }
+      });
     });
   });
   root.querySelectorAll('[data-update-ao3]').forEach(function (button) {
@@ -291,8 +293,9 @@
   }
   if (forceAll) {
     forceAll.addEventListener('click', function () {
-      if (!window.confirm('Force refresh all AO3 tags? This ignores the cache and re-fetches every used tag and parent page, making many AO3 requests.')) return;
-      start('/downloads/ao3/tags/start', { force: '1' }, forceAll);
+      showConfirm('Force refresh all AO3 tags? This ignores the cache and re-fetches every used tag and parent page, making many AO3 requests.', function () {
+        start('/downloads/ao3/tags/start', { force: '1' }, forceAll);
+      });
     });
   }
   if (resume) {
@@ -313,32 +316,34 @@
     });
   }
   if (clearAll) {
-    clearAll.addEventListener('click', async function () {
-      if (!window.confirm('Delete all AO3 download history? The downloaded books and tags stay.')) return;
-      try {
-        setButtons(true);
-        await post('/downloads/history/clear', { source: 'ao3' });
-        window.location.reload();
-      } catch (error) {
-        setButtons(false);
-        setMsg(error.message, 'error');
-      }
+    clearAll.addEventListener('click', function () {
+      showConfirm('Delete all AO3 download history? The downloaded books and tags stay.', async function () {
+        try {
+          setButtons(true);
+          await post('/downloads/history/clear', { source: 'ao3' });
+          window.location.reload();
+        } catch (error) {
+          setButtons(false);
+          setMsg(error.message, 'error');
+        }
+      });
     });
   }
   root.querySelectorAll('[data-history-delete]').forEach(function (button) {
-    button.addEventListener('click', async function () {
-      if (!window.confirm('Delete this entry from AO3 download history? The book and tags stay.')) return;
-      try {
-        setButtons(true);
-        await post('/downloads/history/delete', {
-          source: button.getAttribute('data-source'),
-          key: button.getAttribute('data-key')
-        });
-        window.location.reload();
-      } catch (error) {
-        setButtons(false);
-        setMsg(error.message, 'error');
-      }
+    button.addEventListener('click', function () {
+      showConfirm('Delete this entry from AO3 download history? The book and tags stay.', async function () {
+        try {
+          setButtons(true);
+          await post('/downloads/history/delete', {
+            source: button.getAttribute('data-source'),
+            key: button.getAttribute('data-key')
+          });
+          window.location.reload();
+        } catch (error) {
+          setButtons(false);
+          setMsg(error.message, 'error');
+        }
+      });
     });
   });
 

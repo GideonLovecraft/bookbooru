@@ -225,10 +225,11 @@
           act.append(b);
         } else {
           const b = document.createElement("button"); b.type = "button"; b.className = "btn-secondary"; b.textContent = "Remove";
-          b.addEventListener("click", async () => {
-            if (!confirm("Remove " + m.name + " files?")) return;
-            await fetch("/settings/models/remove", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: m.id})});
-            load();
+          b.addEventListener("click", () => {
+            showConfirm("Remove " + m.name + " files?", async () => {
+              await fetch("/settings/models/remove", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: m.id})});
+              load();
+            }, true);
           });
           act.append(b);
         }

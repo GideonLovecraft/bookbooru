@@ -140,6 +140,9 @@ type Server struct {
 	downloadFailures       []downloadFailure
 	downloadFailuresLoaded bool
 	downloadHistoryMu      sync.Mutex
+	jobNoticeMu            sync.Mutex
+	jobNotices             []jobNotice
+	jobNoticeSeq           int64
 	ao3TagMu               sync.Mutex
 	ao3LogMu               sync.Mutex
 }
@@ -227,6 +230,7 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		[]string{"ficbook.net", "www.ficbook.net"})
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
 	jobManager.OnEnd(func() {
+		s.captureJobNotice(jobManager.Get())
 		s.applyGlobalChanges(true)
 		s.startNextQueuedDownload()
 	})

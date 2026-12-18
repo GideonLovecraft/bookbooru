@@ -438,8 +438,6 @@
   }
   async function ao3QueueAllPages() {
     if (!state.ao3.page) { setFlash($('ao3-flash'), 'Load an AO3 page first.', 'dl-error'); return; }
-    if (!window.confirm('Queue every result in this AO3 search (' + state.ao3.page.total +
-      ' works)? This loads any missing result pages from the start of the search and queues all works.')) return;
     var button = $('ao3-queue-all');
     button.disabled = true;
     var queued = 0, skipped = 0, queuedPages = 0;
@@ -466,11 +464,14 @@
     }
   }
   if ($('ao3-queue-all')) {
-    $('ao3-queue-all').addEventListener('click', ao3QueueAllPages);
+    $('ao3-queue-all').addEventListener('click', function () {
+      if (!state.ao3.page) { setFlash($('ao3-flash'), 'Load an AO3 page first.', 'dl-error'); return; }
+      showConfirm('Queue every result in this AO3 search (' + state.ao3.page.total +
+        ' works)? This loads any missing result pages from the start of the search and queues all works.', ao3QueueAllPages);
+    });
   }
   async function ao3LoadAllPages() {
     if (!state.ao3.page) { setFlash($('ao3-flash'), 'Load an AO3 page first.', 'dl-error'); return; }
-    if (!window.confirm('Load every AO3 search page? This makes one AO3 request per page and does not queue any downloads.')) return;
     var button = $('ao3-load-all');
     button.disabled = true;
     try {
@@ -486,7 +487,10 @@
     }
   }
   if ($('ao3-load-all')) {
-    $('ao3-load-all').addEventListener('click', ao3LoadAllPages);
+    $('ao3-load-all').addEventListener('click', function () {
+      if (!state.ao3.page) { setFlash($('ao3-flash'), 'Load an AO3 page first.', 'dl-error'); return; }
+      showConfirm('Load every AO3 search page? This makes one AO3 request per page and does not queue any downloads.', ao3LoadAllPages);
+    });
   }
   var ao3AuthMsg = $('ao3-auth-window-msg');
   function setAO3AuthBusy(busy) {
@@ -612,7 +616,7 @@
   var bookmark = $('dl-bookmarklet');
   if (bookmark) {
     var destination = JSON.stringify(location.origin + '/downloads/ranobelib#auth=');
-    bookmark.href = "javascript:(function(){try{var a=JSON.parse(localStorage.getItem('auth')||'null');var t=a&&a.token;if(!t||!t.access_token){alert('RanobeLIB login not found. Sign in on RanobeLIB first.');return;}var p={access_token:t.access_token,refresh_token:t.refresh_token||''};location.href=" + destination + "+encodeURIComponent(btoa(JSON.stringify(p)));}catch(e){alert('Could not read RanobeLIB login: '+e);}})()";
+    bookmark.href = "javascript:(function(){function n(s){var d=document.createElement('div');d.textContent=s;d.style.cssText='position:fixed;right:16px;bottom:16px;z-index:2147483647;padding:8px 14px;border:1px solid #cc0000;background:#202020;color:#fff;font:13px sans-serif';document.body.appendChild(d);setTimeout(function(){d.remove()},6000);}try{var a=JSON.parse(localStorage.getItem('auth')||'null');var t=a&&a.token;if(!t||!t.access_token){n('RanobeLIB login not found. Sign in on RanobeLIB first.');return;}var p={access_token:t.access_token,refresh_token:t.refresh_token||''};location.href=" + destination + "+encodeURIComponent(btoa(JSON.stringify(p)));}catch(e){n('Could not read RanobeLIB login: '+e);}})()";
   }
 
   // The RanobeLIB bookmarklet returns here with the browser's stored token
@@ -883,15 +887,16 @@
       button.disabled = false;
     }
   });
-  if ($('dl-clear-failures')) $('dl-clear-failures').addEventListener('click', async function () {
-    if (!window.confirm('Clear the saved failed-download list? The works stay untouched.')) return;
-    try {
-      await post('/downloads/failures/clear', {});
-      setFlash($('dl-failures-msg'), 'Failed list cleared.', 'dl-ok');
-      poll();
-    } catch (e) {
-      setFlash($('dl-failures-msg'), e.message, 'dl-error');
-    }
+  if ($('dl-clear-failures')) $('dl-clear-failures').addEventListener('click', function () {
+    showConfirm('Clear the saved failed-download list? The works stay untouched.', async function () {
+      try {
+        await post('/downloads/failures/clear', {});
+        setFlash($('dl-failures-msg'), 'Failed list cleared.', 'dl-ok');
+        poll();
+      } catch (e) {
+        setFlash($('dl-failures-msg'), e.message, 'dl-error');
+      }
+    });
   });
 
   function downloadTitle(item) {

@@ -29,44 +29,47 @@
   }
 
   buttons.forEach(function (button) {
-    button.addEventListener('click', async function () {
-      if (!window.confirm('Delete this entry from RanobeLIB download history? The book stays.')) return;
-      try {
-        await post('/downloads/history/delete', {
-          source: button.getAttribute('data-source'),
-          key: button.getAttribute('data-key')
-        });
-        window.location.reload();
-      } catch (error) {
-        setMsg(error.message, 'error');
-      }
+    button.addEventListener('click', function () {
+      showConfirm('Delete this entry from RanobeLIB download history? The book stays.', async function () {
+        try {
+          await post('/downloads/history/delete', {
+            source: button.getAttribute('data-source'),
+            key: button.getAttribute('data-key')
+          });
+          window.location.reload();
+        } catch (error) {
+          setMsg(error.message, 'error');
+        }
+      });
     });
   });
 
   redownloads.forEach(function (button) {
-    button.addEventListener('click', async function () {
-      if (!window.confirm('Download this RanobeLIB volume again and replace its library file? New chapters will be fetched.')) return;
-      button.disabled = true;
-      setMsg('Starting RanobeLIB redownload…', 'busy');
-      try {
-        await post('/downloads/ranobelib/history/redownload', { key: button.getAttribute('data-key') });
-        window.location.href = '/downloads/queue';
-      } catch (error) {
-        button.disabled = false;
-        setMsg(error.message, 'error');
-      }
+    button.addEventListener('click', function () {
+      showConfirm('Download this RanobeLIB volume again and replace its library file? New chapters will be fetched.', async function () {
+        button.disabled = true;
+        setMsg('Starting RanobeLIB redownload…', 'busy');
+        try {
+          await post('/downloads/ranobelib/history/redownload', { key: button.getAttribute('data-key') });
+          window.location.href = '/downloads/queue';
+        } catch (error) {
+          button.disabled = false;
+          setMsg(error.message, 'error');
+        }
+      });
     });
   });
 
   if (clearAll) {
-    clearAll.addEventListener('click', async function () {
-      if (!window.confirm('Delete all RanobeLIB download history? The books stay.')) return;
-      try {
-        await post('/downloads/history/clear', { source: 'ranobelib' });
-        window.location.reload();
-      } catch (error) {
-        setMsg(error.message, 'error');
-      }
+    clearAll.addEventListener('click', function () {
+      showConfirm('Delete all RanobeLIB download history? The books stay.', async function () {
+        try {
+          await post('/downloads/history/clear', { source: 'ranobelib' });
+          window.location.reload();
+        } catch (error) {
+          setMsg(error.message, 'error');
+        }
+      });
     });
   }
 })();
