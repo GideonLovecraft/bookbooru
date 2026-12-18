@@ -57,6 +57,8 @@ const (
 	TagSourceFFN = "ffn"
 	// TagSourceWattpad attributes tags from a Wattpad download's sidecar.
 	TagSourceWattpad = "wattpad"
+	// TagSourceFicbook attributes tags from a Ficbook download's sidecar.
+	TagSourceFicbook = "ficbook"
 	// TagSourceMetadata attributes the author/series/year/type/status/rating
 	// tags derived from the book's own metadata. They are replaced whenever the
 	// metadata changes, and aliases resolve to the canonical tag on add.

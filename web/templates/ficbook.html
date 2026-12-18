@@ -1,0 +1,71 @@
+{{define "ficbook.html"}}
+{{template "layout_head" .}}
+{{template "partials/downloads_sidebar.html" dict "Source" "ficbook" "QueueOnly" false "History" ""}}
+{{template "layout_mid" .}}
+<style>
+[hidden] { display: none !important; }
+.ficbook-page { max-width: 1120px; margin: 0 auto; padding: 1rem 0 3rem; }
+.ficbook-page .dl-row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.ficbook-page input[type=text] { flex: 1; min-width: 280px; padding: .55rem .65rem; background: var(--input-bg, #111); color: inherit; border: 1px solid var(--border, #444); border-radius: 6px; }
+.ficbook-card { background: var(--panel, #1d1d1f); border: 1px solid var(--border, #333); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
+.ficbook-work { display: flex; gap: .65rem; align-items: flex-start; border: 1px solid var(--border, #333); border-radius: 8px; padding: .6rem .7rem; }
+.ficbook-work > input { margin-top: .25rem; }
+.ficbook-work-main { min-width: 0; flex: 1; }
+.ficbook-work h3 { margin: 0 0 .15rem; font-size: 1rem; }
+.ficbook-work h3 a { color: inherit; }
+.ficbook-work-meta { font-size: .8rem; opacity: .8; overflow-wrap: anywhere; }
+.ficbook-results { display: flex; flex-direction: column; gap: .5rem; margin-top: .7rem; max-height: 60vh; overflow: auto; }
+.ficbook-flash { min-height: 1.2rem; font-size: .86rem; margin: .4rem 0; }
+.ficbook-flash.error { color: #ff8c8c; }
+.ficbook-flash.ok { color: #8ee08e; }
+.ficbook-hint { opacity: .75; font-size: .86rem; }
+.ficbook-legend { font-size: .88rem; line-height: 1.5; }
+.ficbook-legend dt { font-weight: 600; display: inline; }
+.ficbook-legend dd { display: inline; margin: 0 0 0 .35rem; }
+.ficbook-legend div { margin: .25rem 0; }
+</style>
+<div class="download-page ficbook-page" id="ficbook-page" data-csrf="{{.CSRFToken}}">
+  <section class="ficbook-card">
+    <h2>Ficbook browser session</h2>
+    <p id="ficbook-auth-status" class="ficbook-hint">{{if .FicbookConnected}}Connected{{if .FicbookUser}} as {{.FicbookUser}}{{end}}.{{else}}Not connected. Ficbook’s native EPUB/FB2/PDF/TXT downloads require a logged-in account; sign in in the small window.{{end}}</p>
+    <div class="dl-row">
+      <button type="button" id="ficbook-connect" class="btn-primary">Log in to Ficbook</button>
+      <button type="button" id="ficbook-clear" class="btn-secondary">Clear session</button>
+    </div>
+    <div id="ficbook-auth-msg" class="ficbook-flash" role="status"></div>
+  </section>
+  <section class="ficbook-card">
+    <h2>Ficbook</h2>
+    <div class="dl-row">
+      <input type="text" id="ficbook-url" placeholder="Paste a Ficbook /find… URL, search query or /readfic/… URL" autocomplete="off">
+      <button type="button" id="ficbook-load" class="btn-primary">Load</button>
+    </div>
+    <div id="ficbook-flash" class="ficbook-flash" role="status"></div>
+    <p class="ficbook-hint">Uses the Ficbook browser login for /find and native EPUB download. If the native EPUB is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below.</p>
+    <div class="dl-row" id="ficbook-controls" hidden style="margin:.55rem 0">
+      <button type="button" id="ficbook-next" class="btn-secondary">Next</button>
+      <label><input type="checkbox" id="ficbook-all"> Select all on page</label>
+      <button type="button" id="ficbook-queue" class="btn-primary">Queue selected</button>
+      <span id="ficbook-count" class="ficbook-hint"></span>
+    </div>
+    <div id="ficbook-results" class="ficbook-results"></div>
+  </section>
+  <section class="ficbook-card ficbook-legend" id="ficbook-legend">
+    <h2>Ficbook terms → Bookbooru</h2>
+    <p>Ficbook labels are Russian. Tag names are kept in Russian and mapped by category:</p>
+    <div><dt>Фэндом</dt><dd>→ <code>fandom</code> tag</dd></div>
+    <div><dt>Метки</dt><dd>→ <code>general</code> tag</dd></div>
+    <div><dt>Пэйринг</dt><dd>→ <code>relationship</code> tag; its named characters also become <code>character</code> tags</dd></div>
+    <div><dt>Персонажи</dt><dd>→ <code>character</code> tag</dd></div>
+    <div><dt>Направленность</dt><dd>→ <code>direction</code> tag (e.g. Слэш, Джен, Гет)</dd></div>
+    <div><dt>Рейтинг</dt><dd>→ rating metadata instead of an ordinary tag</dd></div>
+    <div><dt>Статус</dt><dd>→ status metadata (Закончен / В процессе)</dd></div>
+    <div><dt>Размер</dt><dd>→ pages, word count and chapter count metadata</dd></div>
+    <div><dt>Серия</dt><dd>→ series metadata</dd></div>
+    <div><dt>Описание</dt><dd>→ summary metadata</dd></div>
+    <div><dt>Название / Автор</dt><dd>→ title / author metadata</dd></div>
+  </section>
+</div>
+<script src="/static/ficbook.js"></script>
+{{template "layout_end" .}}
+{{end}}

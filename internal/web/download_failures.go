@@ -129,6 +129,9 @@ func downloadFailureKey(req downloadRequest) string {
 	if req.Source == "wattpad" {
 		return fmt.Sprintf("wattpad:%s:epub", req.Slug)
 	}
+	if req.Source == "ficbook" {
+		return fmt.Sprintf("ficbook:%s:epub", req.Slug)
+	}
 	return req.Source + ":" + req.Title
 }
 

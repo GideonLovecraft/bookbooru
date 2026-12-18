@@ -626,6 +626,8 @@ func (s *Server) launchDownloadLocked(req downloadRequest) error {
 			err = s.runFFNDownload(ctx, req)
 		} else if req.Source == "wattpad" {
 			err = s.runWattpadDownload(ctx, req)
+		} else if req.Source == "ficbook" {
+			err = s.runFicbookDownload(ctx, req)
 		} else {
 			err = s.runRanobeDownload(ctx, req)
 		}

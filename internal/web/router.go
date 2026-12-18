@@ -30,6 +30,7 @@ import (
 	"bookbooru/internal/config"
 	"bookbooru/internal/db"
 	"bookbooru/internal/ffn"
+	"bookbooru/internal/ficbook"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/globaltags"
 	"bookbooru/internal/jobs"
@@ -128,6 +129,8 @@ type Server struct {
 	ao3Auth                *ao3.Auth
 	ffnAuth                *ao3.Auth
 	wattpad                *wattpad.Client
+	ficbook                *ficbook.Client
+	ficbookAuth            *ao3.Auth
 	ranobeQueueMu          sync.Mutex
 	ranobeQueue            []downloadRequest
 	ranobeCurrent          *downloadRequest
@@ -204,6 +207,11 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		ffn.BaseURL+"/", ffn.BaseURL+"/", "FFN",
 		[]string{"fanfiction.net", "www.fanfiction.net", "m.fanfiction.net"})
 	s.wattpad = wattpad.NewClient()
+	s.ficbook = ficbook.NewClient()
+	s.ficbookAuth = ao3.NewSiteAuth(s.ficbook,
+		filepath.Join(cfg.Paths.DataPath, "ficbook", "session.json"),
+		ficbook.BaseURL+"/", ficbook.BaseURL+"/login", "Ficbook",
+		[]string{"ficbook.net", "www.ficbook.net"})
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
 	jobManager.OnEnd(func() {
 		s.applyGlobalChanges(true)
@@ -472,6 +480,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /downloads/ao3", s.downloadsAO3Page)
 	rt.read("GET /downloads/ffn", s.downloadsFFNPage)
 	rt.read("GET /downloads/wattpad", s.downloadsWattpadPage)
+	rt.read("GET /downloads/ficbook", s.downloadsFicbookPage)
 	rt.read("GET /downloads/queue", s.downloadsQueuePage)
 	rt.write("POST /downloads/novel", s.downloadsNovel)
 	rt.write("POST /downloads/start", s.downloadsStart)
@@ -495,6 +504,11 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/ffn/queue", s.downloadsFFNQueue)
 	rt.write("POST /downloads/wattpad/search", s.downloadsWattpadSearch)
 	rt.write("POST /downloads/wattpad/queue", s.downloadsWattpadQueue)
+	rt.write("POST /downloads/ficbook/search", s.downloadsFicbookSearch)
+	rt.write("POST /downloads/ficbook/queue", s.downloadsFicbookQueue)
+	rt.write("POST /downloads/ficbook/auth/window/start", s.downloadsFicbookAuthStart)
+	rt.read("GET /downloads/ficbook/auth/window/status", s.downloadsFicbookAuthStatus)
+	rt.write("POST /downloads/ficbook/auth/clear", s.downloadsFicbookAuthClear)
 	rt.write("POST /downloads/ffn/auth/window/start", s.downloadsFFNAuthStart)
 	rt.read("GET /downloads/ffn/auth/window/status", s.downloadsFFNAuthStatus)
 	rt.write("POST /downloads/ffn/auth/clear", s.downloadsFFNAuthClear)
