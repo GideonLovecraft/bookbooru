@@ -17,7 +17,7 @@ DROP TRIGGER IF EXISTS trg_edition_progress_after_update;
 
 CREATE TRIGGER IF NOT EXISTS trg_work_after_image_insert
 AFTER INSERT ON files
-WHEN NEW.is_ghost = 1 OR NEW.file_type IN ('epub', 'pdf', 'fb2', 'html')
+WHEN NEW.is_ghost = 1 OR NEW.file_type IN ('epub', 'pdf', 'fb2', 'html', 'mobi', 'azw3')
 BEGIN
     INSERT INTO works (uid, primary_file_id, original_language)
     VALUES (lower(hex(randomblob(16))), NEW.id, '');
@@ -151,7 +151,7 @@ SELECT lower(hex(randomblob(16))), i.id,
        COALESCE(i.ingested_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
        strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 FROM files i
-WHERE (i.is_ghost = 1 OR i.file_type IN ('epub', 'pdf', 'fb2', 'html'))
+WHERE (i.is_ghost = 1 OR i.file_type IN ('epub', 'pdf', 'fb2', 'html', 'mobi', 'azw3'))
   AND NOT EXISTS (SELECT 1 FROM work_files wf WHERE wf.file_id = i.id)
   AND NOT EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id);
 
@@ -170,7 +170,7 @@ FROM files i
 JOIN works w ON w.primary_file_id = i.id
 JOIN editions e ON e.work_id = w.id
 LEFT JOIN book_metadata bm ON bm.file_id = i.id
-WHERE (i.is_ghost = 1 OR i.file_type IN ('epub', 'pdf', 'fb2', 'html'))
+WHERE (i.is_ghost = 1 OR i.file_type IN ('epub', 'pdf', 'fb2', 'html', 'mobi', 'azw3'))
   AND NOT EXISTS (SELECT 1 FROM work_files wf WHERE wf.file_id = i.id);
 
 INSERT OR IGNORE INTO edition_progress (edition_id, last_file_id, percent, finished, updated_at)

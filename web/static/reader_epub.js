@@ -1,7 +1,7 @@
 /* EPUB reader built on the foliate-view engine (same engine BookLore uses).
    Glue only: server persistence and Bookbooru's existing toolbar IDs. */
 const cfg = window.BOOKBOORU_READER;
-if (!cfg || !["epub", "html", "fb2"].includes(cfg.type)) throw new Error("not a supported book reader");
+if (!cfg || !["epub", "html", "fb2", "mobi", "azw3"].includes(cfg.type)) throw new Error("not a supported book reader");
 
 // HTML books are handed to the same Foliate view as an in-memory book. When
 // the HTML has chapter containers, split it into lazy-loaded sections so the
@@ -870,8 +870,13 @@ try {
   if (cfg.type === "html") {
     await view.open(makeHTMLBook(await blob.text(), cfg));
   } else {
-    const name = cfg.type === "fb2" ? "book.fb2" : "book.epub";
-    const type = cfg.type === "fb2" ? "application/x-fictionbook+xml" : "application/epub+zip";
+    const typeByFormat = {
+      fb2: ["book.fb2", "application/x-fictionbook+xml"],
+      mobi: ["book.mobi", "application/x-mobipocket-ebook"],
+      azw3: ["book.azw3", "application/vnd.amazon.ebook"],
+      epub: ["book.epub", "application/epub+zip"]
+    };
+    const [name, type] = typeByFormat[cfg.type] || typeByFormat.epub;
     await view.open(new File([blob], name, { type }));
   }
   const cfi = (cfg.locator || "").startsWith("epubcfi(") ? cfg.locator : "";

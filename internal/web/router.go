@@ -541,6 +541,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.free("GET /read/{id}/book.pdf", s.bookFileHandler)
 	rt.free("GET /read/{id}/book.fb2", s.bookFileHandler)
 	rt.free("GET /read/{id}/book.html", s.bookFileHandler)
+	rt.free("GET /read/{id}/book.mobi", s.bookFileHandler)
+	rt.free("GET /read/{id}/book.azw3", s.bookFileHandler)
 	rt.read("POST /read/{id}/progress", s.bookProgressPost)
 	rt.read("GET /read/{id}/bookmarks", s.bookBookmarksGet)
 	rt.read("POST /read/{id}/bookmarks", s.bookBookmarksPost)

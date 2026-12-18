@@ -42,7 +42,7 @@ func (t *Tag) UnmarshalJSON(b []byte) error {
 
 // Metadata is the format-independent book record.
 type Metadata struct {
-	ID          int64          `json:"id,omitempty"`
+	ID int64 `json:"id,omitempty"`
 	// Work/Edition identity for the Work/Edition/File model. A sidecar with
 	// UIDs lets export/import and the loader regroup formats and translations.
 	WorkUID     string         `json:"work_uid,omitempty"`
@@ -84,8 +84,8 @@ type Result struct {
 	CoverMIME string
 }
 
-// Read parses an EPUB, FB2, HTML or PDF file. PDF has no recoverable metadata
-// without a renderer/parser, so its metadata comes from the filename or sidecar.
+// Read parses an EPUB, FB2, HTML or PDF file. PDF, MOBI and AZW3 have no
+// metadata parser here yet, so their metadata comes from the filename or sidecar.
 func Read(file, fileType string) (Result, error) {
 	switch strings.ToLower(strings.TrimPrefix(fileType, ".")) {
 	case "epub":
@@ -95,6 +95,8 @@ func Read(file, fileType string) (Result, error) {
 	case "html", "htm":
 		return readHTML(file)
 	case "pdf":
+		return Result{}, nil
+	case "mobi", "azw3":
 		return Result{}, nil
 	default:
 		return Result{}, fmt.Errorf("book: unsupported format %q", fileType)

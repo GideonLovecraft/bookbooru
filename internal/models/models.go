@@ -25,6 +25,8 @@ const (
 	FileTypePDF  = "pdf"
 	FileTypeFB2  = "fb2"
 	FileTypeHTML = "html"
+	FileTypeMOBI = "mobi"
+	FileTypeAZW3 = "azw3"
 	// FileTypeGhost is a catalog-only book: metadata, tags and reviews, no file.
 	FileTypeGhost = "ghost"
 
@@ -95,6 +97,8 @@ var FileTypes = []FileType{
 	{Name: FileTypePDF, Exts: []string{".pdf"}, MIME: "application/pdf", Kind: "book", Accept: []string{"application/pdf"}},
 	{Name: FileTypeFB2, Exts: []string{".fb2"}, MIME: "application/x-fictionbook+xml", Kind: "book", Accept: []string{".fb2", "application/x-fictionbook+xml"}},
 	{Name: FileTypeHTML, Exts: []string{".html", ".htm"}, MIME: "text/html", Kind: "book", Accept: []string{"text/html"}},
+	{Name: FileTypeMOBI, Exts: []string{".mobi", ".prc"}, MIME: "application/x-mobipocket-ebook", Kind: "book", Accept: []string{".mobi", "application/x-mobipocket-ebook"}},
+	{Name: FileTypeAZW3, Exts: []string{".azw3"}, MIME: "application/vnd.amazon.ebook", Kind: "book", Accept: []string{".azw3", "application/vnd.amazon.ebook"}},
 	// No extension: a ghost book is created in the UI, never ingested.
 	{Name: FileTypeGhost, Kind: "book"},
 }

@@ -2,7 +2,7 @@
 
 ![Bookbooru](web/static/logo.png)
 
-**A local, tag-first booru for books.** EPUB, FB2, PDF and HTML.
+**A local, tag-first booru for books.** EPUB, MOBI, AZW3, FB2, PDF and HTML.
 
 Bookbooru is a fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0)
 that keeps the booru spine and replaces images with books. Tags, aliases,
@@ -26,7 +26,7 @@ A booru for my books, for me.
 
 - Tag engine: categories, aliases, implications, global tags, tag search, tag provenance graph.
 - Work / Edition / File model with formats, copies, merge, related books and reading progress.
-- Readers for EPUB, FB2, PDF and HTML, with bookmarks, annotations, themes and typography.
+- Readers for EPUB, MOBI, AZW3, FB2, PDF and HTML, with bookmarks, annotations, themes and typography.
 - Read aloud with Kokoro (English/Russian, WebGPU) and PDF OCR with PaddleOCR.
 - **RanobeLIB downloader** — ported from `zeroma25/ranobelib-downloader`: browser login, translation branches, chapter/volume selection, queue, history, and EPUB + sidecar output.
 - **AO3 links, downloads, updates and tag sync** — recreated from AO3's public pages because there is no API: search, tag, author, series, bookmark and direct-work links; optional series expansion; browser session, 429 pacing, queue/history, update checks, redownload, download log, and bounded tag-hierarchy sync.

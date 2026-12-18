@@ -75,7 +75,7 @@ func (s *Server) bookAttachPost(w http.ResponseWriter, r *http.Request) {
 	name := gallery.SanitizeReceivedName(fh.Filename)
 	fileType := models.ExtFileType(name)
 	if fileType == "" {
-		s.renderAttachError(w, r, img, "Unsupported file type. Use EPUB, PDF, FB2 or HTML.")
+		s.renderAttachError(w, r, img, "Unsupported file type. Use EPUB, PDF, FB2, HTML, MOBI or AZW3.")
 		return
 	}
 	cx := s.active()

@@ -22,7 +22,7 @@ func (s *Server) bookGenerateTags(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/books/"+r.PathValue("id"), http.StatusSeeOther)
 }
 
-var bookFormatTags = []string{"epub", "pdf", "fb2", "html"}
+var bookFormatTags = []string{"epub", "pdf", "fb2", "html", "mobi", "azw3"}
 
 // syncWorkDerivedTags derives the work's format and language tags from its
 // files/editions. They are real booru tags on the work's primary file: the

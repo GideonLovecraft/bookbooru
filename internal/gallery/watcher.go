@@ -590,7 +590,7 @@ func indexedUnchanged(database *db.DB, path string, info os.FileInfo) bool {
 
 func siblingBook(sidecar string) string {
 	stem := strings.TrimSuffix(sidecar, filepath.Ext(sidecar))
-	for _, ext := range []string{".epub", ".pdf", ".fb2", ".html", ".htm"} {
+	for _, ext := range []string{".epub", ".pdf", ".fb2", ".html", ".htm", ".mobi", ".prc", ".azw3"} {
 		p := stem + ext
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p

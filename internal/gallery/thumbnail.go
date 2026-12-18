@@ -416,7 +416,7 @@ func writeThumbnails(srcPath, dstDir string, fileID int64, fileType string, page
 	dstPath := ThumbnailPath(dstDir, fileID)
 
 	switch fileType {
-	case "epub", "pdf", "fb2", "html", "ghost":
+	case "epub", "pdf", "fb2", "html", "mobi", "azw3", "ghost":
 		return book.WriteThumbnail(srcPath, fileType, dstPath)
 	}
 

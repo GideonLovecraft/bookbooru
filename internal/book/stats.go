@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// FileStats counts the readable body of a book. PDF has no parser here, so it
+// FileStats counts the readable body of a book. PDF/MOBI/AZW3 have no parser here, so it
 // reports zero and its real page count comes from the file itself.
 func FileStats(file, fileType string) (words, characters int) {
 	switch strings.ToLower(strings.TrimPrefix(fileType, ".")) {

@@ -5,6 +5,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 ## [v1.2.0] - 2026-12-18
 
 ### Added
+- **MOBI and AZW3 support:** `.mobi`/`.prc` and `.azw3` are now library book formats. They use the existing Foliate reader and keep progress, bookmarks, annotations, search, display settings and read-aloud through the same reader pipeline. Metadata comes from the filename or sidecar; embedded MOBI metadata/cover extraction is not part of this pass.
 - **AO3 link scope and series expansion:** AO3 search, tag, author, series, bookmark and direct-work URLs now load in the Download page. An **Include series** option follows series linked from the loaded works; series/subscription pages without blurb cards fall back to their work links. Rich search cards show chapters, comments, bookmarks, kudos, hits and the series name.
 - **AO3 work updates and metadata:** AO3 history rows now have **Check for updates**, which fetches the work from AO3 and queues only when the chapter count grows. Book pages show the stored comments and bookmarks alongside chapters, kudos and hits. AO3 sidecars already keep those stats; the UI now surfaces them.
 - **AO3 download log:** every completed, skipped, failed or cancelled AO3 download appends a JSONL entry under `<data_path>/ao3/download-log.jsonl`; the AO3 history page shows the latest 200, newest first.

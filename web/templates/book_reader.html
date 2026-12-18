@@ -25,10 +25,10 @@
         <button type="button" id="reader-font-inc" class="reader-icon-btn reader-font-btn" title="Larger text"
                 onclick="document.getElementById('font-inc').click()">A+</button>
       </div>
-      {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "pdf")}}
+      {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3") (eq .Image.FileType "pdf")}}
       <button id="annotations-btn" type="button" class="reader-icon-btn" title="Highlights"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button>
       {{end}}
-      {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2")}}
+      {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}
       <button id="tts-btn" type="button" class="reader-icon-btn reader-speak-btn" title="Read aloud">Speak</button>
       {{end}}
       {{if eq .Image.FileType "pdf"}}
@@ -73,7 +73,7 @@
     <div id="toc-list"></div>
   </aside>
 
-  {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2")}}
+  {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}
   <div class="reader-main reader-main-epub">
     <div id="viewer"></div>
   </div>
@@ -98,11 +98,11 @@
   </div>
 
   <footer class="reader-navbar">
-    {{if eq .Image.FileType "pdf"}}<button id="pdf-prev" type="button" class="reader-icon-btn" title="Previous page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2")}}<button id="epub-prev" type="button" class="reader-icon-btn" title="Previous page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{end}}
+    {{if eq .Image.FileType "pdf"}}<button id="pdf-prev" type="button" class="reader-icon-btn" title="Previous page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}<button id="epub-prev" type="button" class="reader-icon-btn" title="Previous page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{end}}
     <button id="reader-progress" type="button" class="reader-percent">{{.ProgressLabel}}</button>
     <input id="reader-slider" class="reader-slider" type="range" min="0" max="100" value="{{.ProgressPercent}}" aria-label="Reading progress">
-    {{if eq .Image.FileType "pdf"}}<span id="pdf-page" class="reader-page-label"></span>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2")}}<span id="epub-page-label" class="reader-page-label"></span>{{end}}
-    {{if eq .Image.FileType "pdf"}}<button id="pdf-next" type="button" class="reader-icon-btn" title="Next page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2")}}<button id="epub-next" type="button" class="reader-icon-btn" title="Next page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>{{end}}
+    {{if eq .Image.FileType "pdf"}}<span id="pdf-page" class="reader-page-label"></span>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}<span id="epub-page-label" class="reader-page-label"></span>{{end}}
+    {{if eq .Image.FileType "pdf"}}<button id="pdf-next" type="button" class="reader-icon-btn" title="Next page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}<button id="epub-next" type="button" class="reader-icon-btn" title="Next page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>{{end}}
   </footer>
 
   <dialog id="bookmarks-dialog" class="bookmarks-dialog">
@@ -185,7 +185,7 @@
         <button id="font-inc" type="button" title="Zoom in">A+</button>
       </div>
       {{end}}
-      {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "pdf")}}
+      {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3") (eq .Image.FileType "pdf")}}
       <div class="reader-tool-group">
         <button id="spread-btn" type="button">2 pages</button>
         {{if ne .Image.FileType "pdf"}}<button id="scroll-btn" type="button">Scroll</button>{{end}}
@@ -225,7 +225,7 @@
     <button type="button" id="selection-note" class="selection-note">Note</button>
   </div>
 
-  {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2")}}
+  {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}
   <aside id="tts-panel" class="tts-panel" hidden aria-label="Read aloud">
     <div class="tts-head">
       <strong>Read aloud</strong>
@@ -357,7 +357,7 @@
   <script src="{{static "/static/reader_pdf.js"}}"></script>
   <script type="module" src="{{static "/static/reader_ocr.js"}}"></script>
   <script type="module" src="{{static "/static/reader_pdf_tts.js"}}"></script>
-  {{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2")}}
+  {{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}
   <script type="module" src="{{static "/static/vendor/foliate/view.js"}}"></script>
   <script type="module" src="{{static "/static/reader_epub.js"}}"></script>
   <script type="module" src="{{static "/static/reader_tts.js"}}"></script>
