@@ -60,6 +60,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 
 Go 1.27.4 or newer, with `CGO_ENABLED=0`. The repo is one Go module; the web UI
 is embedded. Installer and Linux package scripts live in [packaging](packaging).
+Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
 go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.3.0" -o bookbooru.exe ./cmd/bookbooru

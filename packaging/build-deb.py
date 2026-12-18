@@ -4,9 +4,10 @@
 Usage:
     python3 packaging/build-deb.py [path-to-linux-binary]
 
-The default binary is dist/bookbooru-linux-amd64. The package is written to
-dist/bookbooru-v<version>-linux-amd64.deb. This script only needs Python 3's
-standard library, so it also works while cross-builds run on Windows.
+The default binary is dist/v<version>/bookbooru-linux-amd64. The package is
+written to dist/v<version>/bookbooru-v<version>-linux-amd64.deb. This script
+only needs Python 3's standard library, so it also works while cross-builds
+run on Windows.
 """
 
 from __future__ import annotations
@@ -81,7 +82,7 @@ def ar_member(name: str, data: bytes) -> bytes:
 
 
 def main() -> int:
-    binary = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "bookbooru-linux-amd64"
+    binary = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / f"v{VERSION}" / "bookbooru-linux-amd64"
     if not binary.is_file():
         print(f"Linux binary not found: {binary}", file=sys.stderr)
         return 1
@@ -132,7 +133,7 @@ def main() -> int:
         + ar_member("control.tar.xz", tar_bytes(control_files))
         + ar_member("data.tar.xz", tar_bytes(files))
     )
-    out_path = ROOT / "dist" / f"{APP}-v{VERSION}-linux-{ARCH}.deb"
+    out_path = ROOT / "dist" / f"v{VERSION}" / f"{APP}-v{VERSION}-linux-{ARCH}.deb"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(deb)
     print(out_path)
