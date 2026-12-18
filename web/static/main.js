@@ -3063,7 +3063,7 @@ document.body.addEventListener('htmx:afterSettle', function(e) {
     if (!firstSettle) {
       var downloadDone = el.querySelector('.job-done');
       if (downloadDone) {
-        window.alert('Title loaded\n\n' + (downloadDone.title || downloadDone.textContent));
+        showActionFlash('Title loaded: ' + escapeHTML(downloadDone.title || downloadDone.textContent), 'ok');
       }
     }
   }
