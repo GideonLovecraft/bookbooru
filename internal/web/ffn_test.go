@@ -90,12 +90,19 @@ func TestFFNChapterCheckpoint(t *testing.T) {
 }
 
 func TestBuildFFNHTML(t *testing.T) {
-	out := string(buildFFNHTML(ranobelib.Ebook{
+	out := string(buildFFNHTML(&ffn.Story{
+		Fandoms: []string{"Harry Potter"}, Genres: []string{"Drama"}, Rating: "T",
+		Characters: []string{"Harry P."}, Status: "complete", Language: "English", Words: 100,
+	}, ranobelib.Ebook{
 		Title: "Emperor", Author: "Marquis Black", Language: "en",
 		Chapters: []ranobelib.EbookChapter{{Title: "Chapter 1", HTML: "<p>Hello</p>"}},
 	}))
-	if !strings.Contains(out, "<title>Emperor</title>") || !strings.Contains(out, "<p>Hello</p>") ||
-		!strings.Contains(out, "<h2>Chapter 1</h2>") || !strings.Contains(out, "<div id=\"chapters\">") {
+	if !strings.Contains(out, "<title>Emperor - Marquis Black - Harry Potter</title>") || !strings.Contains(out, "<p>Hello</p>") ||
+		!strings.Contains(out, "<h2 class=\"heading\">Chapter 1</h2>") ||
+		!strings.Contains(out, "<div id=\"chapters\" class=\"userstuff\">") ||
+		!strings.Contains(out, "<div class=\"meta group\">") ||
+		!strings.Contains(out, "<div class=\"userstuff\">") ||
+		!strings.Contains(out, "<dt>Fandom:</dt>") {
 		t.Fatalf("html=%q", out)
 	}
 }

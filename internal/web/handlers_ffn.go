@@ -466,7 +466,7 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		}
 		output = epub.Bytes()
 	} else {
-		output = buildFFNHTML(ebook)
+		output = buildFFNHTML(story, ebook)
 	}
 	meta := book.Metadata{
 		WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
