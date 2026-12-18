@@ -15,6 +15,7 @@ import (
 
 	"bookbooru/internal/book"
 	"bookbooru/internal/ffn"
+	"bookbooru/internal/models"
 	"bookbooru/internal/ranobelib"
 	"bookbooru/internal/shared/logx"
 )
@@ -134,7 +135,8 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ids, urls, titles, chapters := r.Form["id"], r.Form["url"], r.Form["title"], r.Form["chapters"]
-	queued, skipped := 0, 0
+	var reqs []downloadRequest
+	skipped := 0
 	for i, rawID := range ids {
 		id, err := strconv.ParseInt(strings.TrimSpace(rawID), 10, 64)
 		if err != nil || id <= 0 {
@@ -160,18 +162,92 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 			Source: "ffn", FFNID: id, FFNURL: url, FFNChapters: chapterText,
 			Title: title, Format: "epub", Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 		}
-		_, err = s.queueDownloadRequest(req)
-		if err != nil {
-			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		queued++
+		reqs = append(reqs, req)
 	}
-	if queued == 0 {
+	if len(reqs) == 0 {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "select at least one FFN story"})
 		return
 	}
+	s.ranobeQueueMu.Lock()
+	if st := s.jobs.Get(); st != nil && st.Running && st.JobType != models.JobTypeDownload {
+		s.ranobeQueueMu.Unlock()
+		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "another job is already running"})
+		return
+	}
+	queued := 0
+	for _, req := range reqs {
+		dup := false
+		for _, q := range s.ranobeQueue {
+			if ffnQueueMatches(q, req.FFNID) {
+				dup = true
+				break
+			}
+		}
+		if !dup && s.ranobeCurrent != nil && ffnQueueMatches(*s.ranobeCurrent, req.FFNID) {
+			dup = true
+		}
+		if dup || ffnShouldSkip(s.findFFNExisting(req.FFNID), req.FFNChapters) {
+			skipped++
+			continue
+		}
+		s.queueSeq++
+		req.ID = s.queueSeq
+		s.ranobeQueue = append(s.ranobeQueue, req)
+		queued++
+	}
+	if queued > 0 && !s.jobs.IsRunning() {
+		first := s.ranobeQueue[0]
+		if err := s.launchDownloadLocked(first); err == nil {
+			s.ranobeQueue = s.ranobeQueue[1:]
+		}
+	}
+	s.ranobeQueueMu.Unlock()
 	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued, "skipped": skipped})
+}
+
+func ffnQueueMatches(req downloadRequest, id int64) bool {
+	return req.Source == "ffn" && req.FFNID == id
+}
+
+func ffnShouldSkip(existingChapters int, newChapters string) bool {
+	newCount := ao3ChapterCount(newChapters)
+	return existingChapters > 0 && (newCount <= 0 || existingChapters >= newCount)
+}
+
+// findFFNExisting returns the highest chapter count of a non-missing FFN copy
+// already in the active library. It is the FFN equivalent of findAO3Existing.
+func (s *Server) findFFNExisting(id int64) int {
+	cx := s.active()
+	if cx == nil {
+		return 0
+	}
+	rows, err := cx.DB.Read.Query(`SELECT bm.chapters, bm.extra
+		FROM book_metadata bm
+		JOIN files f ON f.id = bm.file_id
+		WHERE bm.extra LIKE '%ffn_id%' AND f.is_missing = 0`)
+	if err != nil {
+		return 0
+	}
+	defer func() { _ = rows.Close() }()
+	best := 0
+	for rows.Next() {
+		var chapters, extraRaw string
+		if rows.Scan(&chapters, &extraRaw) != nil {
+			continue
+		}
+		var extra map[string]any
+		if json.Unmarshal([]byte(extraRaw), &extra) != nil {
+			continue
+		}
+		rid, _ := extra["ffn_id"].(float64)
+		if int64(rid) != id {
+			continue
+		}
+		if n := ao3ChapterCount(chapters); n > best {
+			best = n
+		}
+	}
+	return best
 }
 
 func ffnWorkTags(w *ffn.Story) []book.Tag {
