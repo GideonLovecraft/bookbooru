@@ -230,27 +230,67 @@ func parseStats(root *html.Node, w *Work) {
 
 func parseSeriesValues(root *html.Node) []Series {
 	var out []Series
-	var texts []string
+	seen := map[string]bool{}
+	add := func(text, href string) {
+		text = strings.TrimSpace(text)
+		if text == "" {
+			return
+		}
+		s := Series{URL: absoluteSeriesURL(href)}
+		if m := seriesRE.FindStringSubmatch(text); len(m) == 3 {
+			s.Index = strings.TrimSpace(m[1])
+			s.Title = strings.TrimSpace(m[2])
+		} else {
+			s.Title = text
+		}
+		key := s.Title + "\x00" + s.Index
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, s)
+	}
 	for _, n := range findAll(root, func(n *html.Node) bool {
 		return isElement(n) && ((n.Data == "ul" && hasClass(n, "series")) || (n.Data == "span" && hasClass(n, "position")))
 	}) {
 		if n.Data == "ul" {
 			for _, li := range findAll(n, func(n *html.Node) bool { return isElement(n) && n.Data == "li" }) {
-				addUnique(&texts, textOf(li))
+				href := ""
+				if a := findFirst(li, func(a *html.Node) bool {
+					return isAnchor(a) && strings.Contains(attr(a, "href"), "/series/")
+				}); a != nil {
+					href = attr(a, "href")
+				}
+				add(textOf(li), href)
 			}
 		} else {
-			addUnique(&texts, textOf(n))
-		}
-	}
-	for _, text := range texts {
-		m := seriesRE.FindStringSubmatch(text)
-		if len(m) == 3 {
-			out = append(out, Series{Title: strings.TrimSpace(m[2]), Index: strings.TrimSpace(m[1])})
-		} else if text != "" {
-			out = append(out, Series{Title: text})
+			href := ""
+			if a := findFirst(n, func(a *html.Node) bool {
+				return isAnchor(a) && strings.Contains(attr(a, "href"), "/series/")
+			}); a != nil {
+				href = attr(a, "href")
+			}
+			add(textOf(n), href)
 		}
 	}
 	return out
+}
+
+func absoluteSeriesURL(href string) string {
+	href = strings.TrimSpace(href)
+	if href == "" || !strings.Contains(href, "/series/") {
+		return ""
+	}
+	if strings.HasPrefix(href, "//") {
+		return "https:" + href
+	}
+	if strings.HasPrefix(href, "/") {
+		return BaseURL + href
+	}
+	if strings.HasPrefix(href, "https://") || strings.HasPrefix(href, "http://") {
+		return href
+	}
+	return ""
 }
 
 func parseWorkCard(li *html.Node, pageURL *url.URL) (Work, bool) {
@@ -355,6 +395,26 @@ func ParseSearch(pageURL string, body []byte) (*SearchPage, error) {
 			out.Works = append(out.Works, w)
 		}
 	}
+	if len(out.Works) == 0 {
+		// Series, subscription and some bookmark/list pages are just link
+		// lists with no blurb. Keep those links usable; the work page fills
+		// in the metadata before download.
+		seen := map[int64]bool{}
+		for _, a := range findAll(doc, isAnchor) {
+			id := workFromURL(resolveLink(base, attr(a, "href")))
+			if id == 0 || seen[id] {
+				continue
+			}
+			title := strings.TrimSpace(textOf(a))
+			if title == "" || isAO3LinkNoise(title) {
+				continue
+			}
+			seen[id] = true
+			out.Works = append(out.Works, Work{
+				ID: id, URL: BaseURL + "/works/" + strconv.FormatInt(id, 10), Title: title,
+			})
+		}
+	}
 	pageText := textOf(doc)
 	if m := foundRE.FindStringSubmatch(pageText); len(m) == 2 {
 		out.Total = parseIntStat(m[1])
@@ -382,6 +442,16 @@ func ParseSearch(pageURL string, body []byte) (*SearchPage, error) {
 		}
 	}
 	return out, nil
+}
+
+func isAO3LinkNoise(text string) bool {
+	lower := strings.ToLower(strings.TrimSpace(text))
+	switch lower {
+	case "comments", "kudos", "bookmarks", "hits", "entire work", "previous chapter", "next chapter":
+		return true
+	}
+	_, err := strconv.Atoi(strings.ReplaceAll(lower, ",", ""))
+	return err == nil
 }
 
 func workFromURL(raw string) int64 {

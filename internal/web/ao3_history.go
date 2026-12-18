@@ -27,6 +27,7 @@ type ao3DownloadedWork struct {
 	Format       string
 	URL          string
 	DownloadedAt time.Time
+	Chapters     string
 	Tags         []string
 	WorkUID      string
 }
@@ -128,7 +129,7 @@ func ao3WorkFromSidecar(path string, m book.Metadata, info fs.FileInfo) (ao3Down
 	tags := ao3SidecarTagNames(m)
 	return ao3DownloadedWork{
 		ID: id, Title: m.Title, Author: m.Author, Format: format, URL: url,
-		DownloadedAt: sidecarDownloadedAt(m, info.ModTime()), Tags: tags, WorkUID: m.WorkUID,
+		DownloadedAt: sidecarDownloadedAt(m, info.ModTime()), Chapters: m.Chapters, Tags: tags, WorkUID: m.WorkUID,
 	}, true
 }
 
@@ -325,6 +326,7 @@ type ao3HistoryRow struct {
 	SourceURL            string
 	BookURL              string
 	DownloadedAt         time.Time
+	Chapters             string
 	Total                int
 	Synced               int
 	SyncedPct            int
@@ -348,11 +350,12 @@ type ao3HistoryRow struct {
 
 type ao3HistoryPageData struct {
 	baseData
-	Rows       []ao3HistoryRow
-	Page       int
-	TotalPages int
-	Total      int
-	Base       string
+	Rows        []ao3HistoryRow
+	DownloadLog []ao3DownloadLogEntry
+	Page        int
+	TotalPages  int
+	Total       int
+	Base        string
 }
 
 func (s *Server) ao3HistoryRows(cx *library.Gallery) []ao3HistoryRow {
@@ -373,7 +376,7 @@ func (s *Server) ao3HistoryRows(cx *library.Gallery) []ao3HistoryRow {
 		}
 		row := ao3HistoryRow{
 			WorkID: work.ID, Title: work.Title, Author: work.Author, Format: work.Format,
-			URL: work.URL, SourceURL: work.URL, DownloadedAt: work.DownloadedAt, Total: len(work.Tags),
+			URL: work.URL, SourceURL: work.URL, DownloadedAt: work.DownloadedAt, Chapters: work.Chapters, Total: len(work.Tags),
 			BookURL: s.localWorkURL(cx, work.WorkUID),
 		}
 		if row.Title == "" {
@@ -463,7 +466,7 @@ func (s *Server) downloadsAO3HistoryPage(w http.ResponseWriter, r *http.Request)
 	rows, current, totalPages, total := s.ao3HistoryPage(s.active(), page)
 	s.renderTemplate(w, "ao3_history.html", ao3HistoryPageData{
 		baseData: s.base(r, "downloads", "AO3 downloads and tags - "+s.booruName()),
-		Rows:     rows, Page: current, TotalPages: totalPages, Total: total,
+		Rows:     rows, DownloadLog: s.loadAO3DownloadLog(200), Page: current, TotalPages: totalPages, Total: total,
 		Base: "/downloads/ao3/history?page=",
 	})
 }
@@ -555,4 +558,59 @@ func (s *Server) downloadsAO3HistoryRedownload(w http.ResponseWriter, r *http.Re
 		return
 	}
 	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued})
+}
+
+// downloadsAO3HistoryUpdate checks the AO3 source for a work the library
+// already has and queues a fresh download only when AO3 reports more
+// chapters. The regular Redownload button remains the forced path.
+func (s *Server) downloadsAO3HistoryUpdate(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad form data"})
+		return
+	}
+	id, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("work_id")), 10, 64)
+	if err != nil || id <= 0 {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid AO3 work"})
+		return
+	}
+	cx := s.active()
+	if cx == nil {
+		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "no active library"})
+		return
+	}
+	works, err := ao3DownloadedWorks(cx.GalleryPath)
+	if err != nil {
+		writeDownloadJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	var work *ao3DownloadedWork
+	for i := range works {
+		if works[i].ID == id {
+			work = &works[i]
+			break
+		}
+	}
+	if work == nil {
+		writeDownloadJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "this AO3 work is not in the library history"})
+		return
+	}
+	wp, err := s.ao3.FetchWork(r.Context(), work.URL)
+	if err != nil {
+		s.writeAO3Error(w, err)
+		return
+	}
+	oldCount := ao3ChapterCount(work.Chapters)
+	newCount := ao3ChapterCount(wp.Chapters)
+	if oldCount > 0 && newCount <= oldCount {
+		message := fmt.Sprintf("AO3 work %d is already up to date (%s chapters).", id, firstNonEmpty(wp.Chapters, work.Chapters, "same"))
+		writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true, "up_to_date": true, "message": message})
+		return
+	}
+	queued, err := s.startAO3Redownload(cx, id, work.Format, firstNonEmpty(wp.Title, work.Title), wp.URL)
+	if err != nil {
+		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	message := fmt.Sprintf("AO3 has %s chapters (was %s); queued an update.", firstNonEmpty(wp.Chapters, "more"), firstNonEmpty(work.Chapters, "unknown"))
+	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued, "message": message})
 }

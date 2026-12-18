@@ -35,6 +35,7 @@ type Work struct {
 type Series struct {
 	Title string `json:"title"`
 	Index string `json:"index,omitempty"`
+	URL   string `json:"url,omitempty"`
 }
 
 type SearchPage struct {

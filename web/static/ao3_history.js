@@ -32,7 +32,7 @@
   }
 
   function setButtons(disabled) {
-    root.querySelectorAll('[data-retry-work], [data-force-work], [data-history-delete], [data-redownload-ao3], #ao3-history-sync-all, #ao3-history-force-all, #ao3-history-clear').forEach(function (button) {
+    root.querySelectorAll('[data-retry-work], [data-force-work], [data-history-delete], [data-redownload-ao3], [data-update-ao3], #ao3-history-sync-all, #ao3-history-force-all, #ao3-history-clear').forEach(function (button) {
       button.disabled = disabled;
     });
   }
@@ -263,6 +263,24 @@
       } catch (error) {
         setButtons(false);
         setMsg(error.message, 'error');
+      }
+    });
+  });
+  root.querySelectorAll('[data-update-ao3]').forEach(function (button) {
+    button.addEventListener('click', async function () {
+      setButtons(true);
+      setMsg('Checking AO3 for new chapters…', 'busy');
+      try {
+        var r = await post('/downloads/ao3/history/update', { work_id: button.getAttribute('data-work-id') });
+        if (r.queued) {
+          window.location.href = '/downloads/queue';
+          return;
+        }
+        setMsg(r.message || 'Already up to date.', 'ok');
+      } catch (error) {
+        setMsg(error.message, 'error');
+      } finally {
+        setButtons(false);
       }
     });
   });

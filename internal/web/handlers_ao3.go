@@ -60,23 +60,8 @@ func (s *Server) downloadsAO3Search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rawURL := strings.TrimSpace(r.FormValue("url"))
-	if id := ao3.WorkIDFromURL(rawURL); id > 0 {
-		base := s.ao3.BaseURL
-		if base == "" {
-			base = ao3.BaseURL
-		}
-		workURL := strings.TrimRight(base, "/") + "/works/" + strconv.FormatInt(id, 10)
-		wp, err := s.ao3.FetchWork(r.Context(), workURL)
-		if err != nil {
-			s.writeAO3Error(w, err)
-			return
-		}
-		writeDownloadJSON(w, http.StatusOK, map[string]any{
-			"ok": true, "page": &ao3.SearchPage{URL: workURL, Total: 1, Page: 1, Works: []ao3.Work{wp.Work}},
-		})
-		return
-	}
-	page, err := s.ao3.FetchSearch(r.Context(), rawURL)
+	includeSeries := strings.TrimSpace(r.FormValue("include_series")) == "1"
+	page, err := s.ao3.FetchListing(r.Context(), rawURL, includeSeries)
 	if err != nil {
 		s.writeAO3Error(w, err)
 		return

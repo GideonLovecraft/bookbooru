@@ -105,7 +105,7 @@ func TestParseSearch(t *testing.T) {
 	if len(w.Warnings) != 1 || len(w.Relationships) != 1 || len(w.Characters) != 1 || len(w.Tags) != 1 {
 		t.Fatalf("tags=%v %v %v %v", w.Warnings, w.Relationships, w.Characters, w.Tags)
 	}
-	if !w.Complete || w.Words != 5019 || w.Chapters != "1/1" || w.Kudos != 2238 || w.Hits != 37945 {
+	if !w.Complete || w.Words != 5019 || w.Chapters != "1/1" || w.Comments != 8 || w.Kudos != 2238 || w.Bookmarks != 113 || w.Hits != 37945 {
 		t.Fatalf("stats=%+v", w)
 	}
 	if w.Summary != "Things get explosive when Harry breaks the bad news." {
@@ -113,6 +113,9 @@ func TestParseSearch(t *testing.T) {
 	}
 	if len(w.Series) != 1 || w.Series[0].Title != "Finding Home" || w.Series[0].Index != "3" {
 		t.Fatalf("series=%+v", w.Series)
+	}
+	if w.Series[0].URL != "https://archiveofourown.org/series/20586" {
+		t.Fatalf("series URL=%q", w.Series[0].URL)
 	}
 	if w.Updated != "09 Jun 2012" || w.Language != "English" {
 		t.Fatalf("date=%q language=%q", w.Updated, w.Language)
@@ -142,6 +145,9 @@ func TestParseWorkPage(t *testing.T) {
 	}
 	if len(w.Series) != 1 || w.Series[0].Title != "Finding Home" || w.Series[0].Index != "3" {
 		t.Fatalf("series=%+v", w.Series)
+	}
+	if w.Series[0].URL != "https://archiveofourown.org/series/20586" {
+		t.Fatalf("series URL=%q", w.Series[0].URL)
 	}
 	for _, format := range []string{"epub", "html", "pdf"} {
 		if !strings.HasSuffix(page.Links[format], "/downloads/429134/Work."+format+"?updated_at=1") {
@@ -199,5 +205,19 @@ func TestWorkIDFromURL(t *testing.T) {
 	}
 	if WorkIDFromURL("https://archiveofourown.org/works/search?work_search%5Bquery%5D=x") != 0 {
 		t.Fatal("search URL must not be treated as a work")
+	}
+}
+
+func TestParseSearchWithoutBlurbs(t *testing.T) {
+	page, err := ParseSearch("https://archiveofourown.org/users/someone/bookmarks", []byte(`
+		<ol class="index group">
+			<li><a href="/works/123">A bookmarked work</a></li>
+			<li><a href="/works/123/comments">Comments</a></li>
+		</ol>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Works) != 1 || page.Works[0].ID != 123 || page.Works[0].Title != "A bookmarked work" {
+		t.Fatalf("works=%+v", page.Works)
 	}
 }

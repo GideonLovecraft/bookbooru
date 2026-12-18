@@ -60,6 +60,17 @@
 .ao3h-dot.skipped { background: #8a8f99; }
 .ao3h-dot.failed { background: #ff6b6b; }
 .ao3h-empty { padding: 1.2rem 0; opacity: .75; }
+.ao3h-download-log { margin-top: 1.4rem; }
+.ao3h-download-log summary { cursor: pointer; font-weight: 600; padding: .4rem 0; }
+.ao3h-log-list { display: flex; flex-direction: column; gap: .35rem; margin-top: .4rem; }
+.ao3h-log-row { background: var(--panel, #1d1d1f); border: 1px solid var(--border, #333); border-radius: 8px; padding: .55rem .75rem; font-size: .84rem; }
+.ao3h-log-status { display: inline-block; min-width: 5.5rem; font-weight: 600; text-transform: uppercase; font-size: .72rem; letter-spacing: .03em; }
+.ao3h-log-status.completed { color: #8ee08e; }
+.ao3h-log-status.failed { color: #ff8c8c; }
+.ao3h-log-status.cancelled { color: #e6c35c; }
+.ao3h-log-time { opacity: .65; font-size: .76rem; margin-right: .5rem; }
+.ao3h-log-main a { color: inherit; }
+.ao3h-log-detail { opacity: .8; margin-top: .2rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 </style>
 <div class="ao3-history" data-csrf="{{.CSRFToken}}" data-page="{{.Page}}">
   <div class="ao3h-head">
@@ -74,6 +85,7 @@
       <button type="button" id="ao3-history-resume" class="btn-primary" hidden>Resume tag sync</button>
       <button type="button" id="ao3-history-cancel" class="btn-secondary" hidden>Cancel tag sync</button>
       <button type="button" id="ao3-history-clear" class="btn-secondary">Delete all history</button>
+      <a class="btn-secondary" href="#ao3-download-log">Download log</a>
     </div>
   </div>
   <div id="ao3-history-msg" class="ao3h-msg" role="status"></div>
@@ -96,13 +108,14 @@
         <div class="ao3h-main">
           <h2>{{if .BookURL}}<a href="{{.BookURL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
           <div class="ao3h-meta">
-            {{if .Author}}by {{.Author}} · {{end}}AO3 {{.WorkID}}{{if .Format}} · {{.Format}}{{end}} · {{.Total}} book {{plural .Total "tag" "tags"}}{{if not .DownloadedAt.IsZero}} · downloaded {{.DownloadedAt.Format "2006-01-02"}}{{end}}
+            {{if .Author}}by {{.Author}} · {{end}}AO3 {{.WorkID}}{{if .Format}} · {{.Format}}{{end}}{{if .Chapters}} · {{.Chapters}} chapters{{end}} · {{.Total}} book {{plural .Total "tag" "tags"}}{{if not .DownloadedAt.IsZero}} · downloaded {{.DownloadedAt.Format "2006-01-02"}}{{end}}
           </div>
         </div>
         <div class="ao3h-buttons">
           {{if .Total}}<button type="button" class="btn-secondary" data-retry-work="{{.WorkID}}" title="Fetch missing AO3 tag pages and apply cached ones">Sync tags</button>{{end}}
-          <button type="button" class="btn-secondary" data-force-work="{{.WorkID}}" title="Re-fetch every tag page for this work, ignoring the cache">Force tags</button>
-          <button type="button" class="btn-secondary" data-redownload-ao3 data-work-id="{{.WorkID}}" data-format="{{.Format}}" title="Fetch a fresh copy from AO3 and replace this file">Redownload</button>
+<button type="button" class="btn-secondary" data-force-work="{{.WorkID}}" title="Re-fetch every tag page for this work, ignoring the cache">Force tags</button>
+<button type="button" class="btn-secondary" data-update-ao3 data-work-id="{{.WorkID}}" title="Check AO3 for new chapters and queue an update only if there are more">Check for updates</button>
+<button type="button" class="btn-secondary" data-redownload-ao3 data-work-id="{{.WorkID}}" data-format="{{.Format}}" title="Fetch a fresh copy from AO3 and replace this file">Redownload</button>
           {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">Source: AO3</a>{{end}}
           <button type="button" class="btn-secondary" data-history-delete data-source="ao3" data-key="{{.WorkID}}">Delete from history</button>
         </div>
@@ -143,6 +156,26 @@
   {{else}}
   <div class="ao3h-empty">No AO3 downloads in history.</div>
   {{end}}
+  <section class="ao3h-download-log" id="ao3-download-log">
+    <details{{if .DownloadLog}} open{{end}}>
+      <summary>Download log — newest first ({{len .DownloadLog}})</summary>
+      {{if .DownloadLog}}
+      <div class="ao3h-log-list">
+        {{range .DownloadLog}}
+        <div class="ao3h-log-row">
+          <span class="ao3h-log-status {{.Status}}">{{.Status}}</span>
+          <span class="ao3h-log-time">{{.Time.Format "2006-01-02 15:04:05"}}</span>
+          <span class="ao3h-log-main">{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{if .Title}}{{.Title}}{{else}}AO3 {{.WorkID}}{{end}}</a>{{else}}{{if .Title}}{{.Title}}{{else}}AO3 {{.WorkID}}{{end}}{{end}}{{if .Format}} · {{.Format}}{{end}}{{if .Chapters}} · {{.Chapters}} chapters{{end}}</span>
+          {{if .Summary}}<div class="ao3h-log-detail">{{.Summary}}</div>{{end}}
+          {{if .Error}}<div class="ao3h-error">{{.Error}}</div>{{end}}
+        </div>
+        {{end}}
+      </div>
+      {{else}}
+      <p class="ao3h-note">No AO3 downloads logged yet. Completed, skipped, failed and cancelled downloads appear here once they finish.</p>
+      {{end}}
+    </details>
+  </section>
   <div id="ao3-flash" data-action-flash role="status"></div>
 </div>
 <script src="/static/ao3_history.js"></script>

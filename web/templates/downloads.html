@@ -171,10 +171,11 @@
       </section>
 
       <section class="dl-card" id="ao3-card">
-        <h2>AO3 search</h2>
+        <h2>AO3 links</h2>
         <div class="dl-row">
-          <input type="url" id="ao3-url" placeholder="AO3 search URL or direct work link (…/works/12345)" autocomplete="off">
-          <button type="button" id="ao3-load" class="btn-primary">Search</button>
+          <input type="url" id="ao3-url" placeholder="AO3 search, tag, author, series, bookmarks or work URL" autocomplete="off">
+          <button type="button" id="ao3-load" class="btn-primary">Load</button>
+          <label title="Also load every work in series linked from the loaded works"><input type="checkbox" id="ao3-include-series"> Include series</label>
         </div>
         <div class="dl-row" style="margin-top:.55rem">
           <label for="ao3-format">Download format</label>
@@ -191,7 +192,7 @@
         <div id="ao3-flash" class="dl-hint"></div>
         <div id="ao3-summary" class="dl-hint"></div>
         <div id="ao3-wait" class="dl-hint" role="status"></div>
-        <p class="dl-hint">AO3 returns 20 works per search page. Loaded pages stay as buttons above the results; <strong>Load all pages</strong> scans them without queueing, and <strong>Download all pages</strong> queues every page. After an interruption, run <strong>Download all pages</strong> again: works already in the library are skipped, and missing ones are queued again.</p>
+        <p class="dl-hint">Works with search, tag, author, series, bookmark and direct work links. AO3 returns 20 works per listing page; <strong>Include series</strong> follows series linked from the loaded works. Loaded pages stay as buttons above the results; <strong>Load all pages</strong> scans them without queueing, and <strong>Download all pages</strong> queues every page. After an interruption, run <strong>Download all pages</strong> again: works already in the library are skipped, and missing ones are queued again.</p>
         <div class="dl-row" id="ao3-controls" hidden style="margin:.55rem 0">
           <button type="button" id="ao3-prev" class="btn-secondary">Previous</button>
           <button type="button" id="ao3-next" class="btn-secondary">Next</button>

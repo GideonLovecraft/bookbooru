@@ -431,6 +431,7 @@ func (s *Server) recordRanobeResult(status, summary, errMsg string, req download
 	case "completed":
 		s.clearDownloadFailure(req)
 	}
+	s.appendAO3DownloadLog(req, status, summary, errMsg)
 }
 
 func (s *Server) ranobeQueueItems() []downloadQueueItem {

@@ -133,6 +133,7 @@ type Server struct {
 	downloadFailuresLoaded bool
 	downloadHistoryMu      sync.Mutex
 	ao3TagMu               sync.Mutex
+	ao3LogMu               sync.Mutex
 }
 
 // Desktop.LogDir is not derived from the config: the command opens the
@@ -489,6 +490,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /downloads/ao3/history/progress", s.downloadsAO3HistoryProgress)
 	rt.read("GET /downloads/ranobelib/history", s.downloadsRanobeHistoryPage)
 	rt.write("POST /downloads/ao3/history/redownload", s.downloadsAO3HistoryRedownload)
+	rt.write("POST /downloads/ao3/history/update", s.downloadsAO3HistoryUpdate)
 	rt.write("POST /downloads/ranobelib/history/redownload", s.downloadsRanobeHistoryRedownload)
 	rt.write("POST /downloads/history/delete", s.downloadsHistoryDelete)
 	rt.write("POST /downloads/history/clear", s.downloadsHistoryClear)
