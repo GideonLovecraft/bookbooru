@@ -61,13 +61,30 @@ func (s *Server) browseDirs(w http.ResponseWriter, r *http.Request) {
 }
 
 // A kind, never a path, so no operator string reaches the launcher.
-var openFolderKinds = []string{"config", "data", "gallery", "logs", "models"}
+var openFolderKinds = []string{"config", "data", "library", "logs", "models"}
+
+var openFolderLabels = map[string]string{
+	"config":  "Config",
+	"data":    "Data",
+	"library": "Library",
+	"logs":    "Logs",
+	"models":  "Models",
+}
+
+type desktopFolderView struct {
+	Kind  string
+	Label string
+	Path  string
+}
 
 func (s *Server) openFolder(w http.ResponseWriter, r *http.Request) {
 	if !parseFormOK(w, r) {
 		return
 	}
 	kind := r.FormValue("kind")
+	if kind == "gallery" {
+		kind = "library"
+	}
 	if !slices.Contains(openFolderKinds, kind) {
 		externalErr(w, r, "Unknown folder.", http.StatusBadRequest)
 		return
@@ -117,7 +134,7 @@ func (s *Server) desktopFolder(kind string) (string, bool) {
 		return s.logDir, true
 	case "models":
 		return modelPath, true
-	case "gallery":
+	case "library", "gallery":
 		if cx := s.active(); cx != nil {
 			return cx.GalleryPath, false
 		}
@@ -125,11 +142,11 @@ func (s *Server) desktopFolder(kind string) (string, bool) {
 	return "", false
 }
 
-func (s *Server) availableFolders() []string {
-	out := make([]string, 0, len(openFolderKinds))
+func (s *Server) availableFolders() []desktopFolderView {
+	out := make([]desktopFolderView, 0, len(openFolderKinds))
 	for _, kind := range openFolderKinds {
 		if dir, _ := s.desktopFolder(kind); dir != "" {
-			out = append(out, kind)
+			out = append(out, desktopFolderView{Kind: kind, Label: openFolderLabels[kind], Path: dir})
 		}
 	}
 	return out
@@ -142,8 +159,8 @@ func (s *Server) desktopHook() desktop.Hook {
 	return desktop.Hook{
 		App:        s.desktopApp,
 		Name:       s.booruName(),
-		Comment:    "Lightweight and fast private booru",
-		Categories: "Graphics;2DGraphics;RasterGraphics;Viewer;",
+		Comment:    "Local tag-first booru for books",
+		Categories: "Office;Utility;",
 		Icon:       icon,
 	}
 }

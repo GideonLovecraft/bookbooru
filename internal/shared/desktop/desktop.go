@@ -105,10 +105,10 @@ func Sandboxed() bool {
 	return os.Getenv("FLATPAK_ID") != "" || IsFile("/.flatpak-info")
 }
 
-func PicturesDir() string {
+func DocumentsDir() string {
 	if runtime.GOOS == "windows" {
 		if home := os.Getenv("USERPROFILE"); home != "" {
-			return filepath.Join(home, "Pictures")
+			return filepath.Join(home, "Documents")
 		}
 		return ""
 	}
@@ -116,10 +116,10 @@ func PicturesDir() string {
 	if err != nil {
 		return ""
 	}
-	if dir := xdgUserDir("XDG_PICTURES_DIR", home); dir != "" {
+	if dir := xdgUserDir("XDG_DOCUMENTS_DIR", home); dir != "" {
 		return dir
 	}
-	return filepath.Join(home, "Pictures")
+	return filepath.Join(home, "Documents")
 }
 
 func xdgUserDir(key, home string) string {
@@ -145,7 +145,7 @@ func xdgUserDir(key, home string) string {
 			continue
 		}
 		// xdg-user-dirs writes $HOME itself for a disabled folder; that
-		// must not become the gallery.
+		// must not become the library.
 		if val = filepath.Clean(val); val != home {
 			return val
 		}

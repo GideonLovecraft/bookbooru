@@ -3,13 +3,17 @@
     <div id="flash-desktop"></div>
     <form id="desktop-switches" hx-post="/settings/desktop" hx-target="#flash-desktop" hx-swap="innerHTML">
       <div class="settings-cols">
-        <div class="field">
+        <div class="field desktop-folders-field">
           <label>Folders</label>
           <div class="desktop-folders">
-            {{range $kind := .Folders}}
-            <button type="button" class="btn-sm" hx-post="{{$.FolderURL}}" hx-params="kind"
-                    hx-vals='{"kind":"{{$kind}}"}'
-                    hx-target="#flash-desktop" hx-swap="innerHTML">{{$kind}}</button>
+            {{range .Folders}}
+            <div class="desktop-folder-row">
+              <span class="desktop-folder-label">{{.Label}}</span>
+              <code class="desktop-folder-path">{{.Path}}</code>
+              <button type="button" class="btn-sm" hx-post="{{$.FolderURL}}" hx-params="kind"
+                      hx-vals='{"kind":"{{.Kind}}"}'
+                      hx-target="#flash-desktop" hx-swap="innerHTML">Open</button>
+            </div>
             {{end}}
           </div>
         </div>

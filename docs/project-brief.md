@@ -262,9 +262,10 @@ Use these rules before proposing or applying cleanup:
 
 ## Current code state
 
-- The code state was rolled back to `7065e40`.
+- The audit cleanup was rolled back to `7065e40`.
+- The current release is **v1.2.0**.
 - The cleanup changes from the audit are not applied.
 - Tags, global tags, tag UI and the Booru-compatible API source are restored.
 - The Booru-compatible API still has its pre-existing mount/wiring gap.
 - The tag provenance graph is wired at `GET /tags/{id}/rules` and shows book-side metadata, embedded/local book tags, AO3 download tags, RanobeLIB download tags and AO3 tag pages.
-- Documentation commits follow `7065e40`; they do not change runtime behavior.
+- Release commits after `7065e40` add the tag provenance fix, distinct AO3/RanobeLIB tag sources, the Windows installer, Linux `.deb` packaging, and project documentation.

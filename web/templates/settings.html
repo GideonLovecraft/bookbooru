@@ -510,7 +510,7 @@
     var mergeRadio = form.querySelector('input[name="mode"][value="merge"]');
     var replaceLabel = replaceRadio.parentElement;
     replaceRadio.disabled = !canReplace;
-    replaceLabel.title = canReplace ? '' : 'Replace is not allowed on the active or default gallery; switch to another first.';
+    replaceLabel.title = canReplace ? '' : 'Replace is not allowed on the active or default library; switch to another first.';
     mergeRadio.checked = true;
     syncImportModeFields();
     loadImportFiles(form);
@@ -747,7 +747,7 @@
   </section>
 
   <section id="maintenance" class="settings-section">
-    {{template "webui/settings_section_header" dict "Title" "Maintenance" "Hint" "Cleanup and rebuild tasks for the current gallery."}}
+    {{template "webui/settings_section_header" dict "Title" "Maintenance" "Hint" "Cleanup and rebuild tasks for the current library."}}
     <div id="flash-maintenance"></div>
     <div class="settings-cols">
       <div class="settings-col">
@@ -899,7 +899,7 @@
   {{$sched := $cfg.Schedule}}
   {{$schedSt := .ScheduleStatus}}
   <section id="schedule" class="settings-section">
-    {{template "webui/settings_section_header" dict "Title" "Schedule" "Hint" "Runs the selected actions once per day, one gallery after another."}}
+    {{template "webui/settings_section_header" dict "Title" "Schedule" "Hint" "Runs the selected actions once per day, one library after another."}}
     <div id="flash-schedule"></div>
     {{template "partials/schedule_status.html" (dict "Status" $schedSt)}}
     {{if $schedSt.LookupInfo}}
@@ -939,8 +939,8 @@
                 {{range $scope.Columns}}<th scope="col" class="{{.Accent}}{{if not .On}} scope-off{{end}}" data-scope-col="{{.Action}}" title="{{.Title}}">{{.Label}}<input type="hidden" name="scope_action" value="{{.Action}}"></th>{{end}}
               </tr></thead>
               <tbody>
-                <tr class="schedule-scope-every"><th scope="row">All galleries</th>
-                  {{range $scope.Columns}}<td data-scope-col="{{.Action}}"{{if not .On}} class="scope-off"{{end}}><input type="checkbox" name="every_{{.Action}}" value="on" data-scope-every="{{.Action}}" aria-label="{{.Title}}: all galleries"{{if .Every}} checked{{end}}></td>{{end}}
+                <tr class="schedule-scope-every"><th scope="row">All libraries</th>
+                  {{range $scope.Columns}}<td data-scope-col="{{.Action}}"{{if not .On}} class="scope-off"{{end}}><input type="checkbox" name="every_{{.Action}}" value="on" data-scope-every="{{.Action}}" aria-label="{{.Title}}: all libraries"{{if .Every}} checked{{end}}></td>{{end}}
                 </tr>
                 {{range $g := $scope.Galleries}}
                 <tr><th scope="row">{{$g}}</th>

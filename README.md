@@ -52,7 +52,7 @@ Current release assets are on the [GitHub Releases page](https://github.com/Gide
 
 | Platform | Asset |
 |---|---|
-| Windows — installed build | `bookbooru-v1.2.0-windows-installed.exe` |
+| Windows — installer | `bookbooru-v1.2.0-windows-installer.exe` |
 | Windows — portable build | `bookbooru-v1.2.0-windows-portable.zip` |
 | Linux — Debian/Ubuntu (amd64) | `bookbooru-v1.2.0-linux-amd64.deb` |
 
@@ -60,9 +60,9 @@ SHA-256 checksums are published as `SHA256SUMS.txt` with the release.
 
 ## Install
 
-### Windows — installed build
+### Windows — installer
 
-The installed build is a standalone per-user build. There is no separate setup wizard: download the `.exe`, run it, and the first-run wizard opens in your browser.
+The Windows installer requests administrator rights and installs for all users under `C:\Program Files\Bookbooru`. It creates Start Menu and optional desktop shortcuts, installs an uninstaller, and opens the first-run wizard after installation.
 
 It uses:
 
@@ -83,6 +83,7 @@ The portable folder contains an empty `bookbooru.toml` marker. That marker is wh
 ```text
 bookbooru.exe
 bookbooru.toml      # empty marker; the app fills it
+bookbooru.ico       # tray/window icon
 data/
 data/models/
 gallery/
@@ -120,13 +121,15 @@ The Debian package is built for `amd64`. See [packaging](packaging) for the pack
 
 The first run opens a browser wizard. Choose the library folder and settings there.
 The app serves its UI on the configured `bind_address`; the default is
-`127.0.0.1:8460`. A single instance can manage multiple libraries from the config.
+`127.0.0.1:8460`. New desktop setups default to a `Documents\bookbooru` library
+(or the XDG Documents folder on Linux); you can choose another folder. A single
+instance can manage multiple libraries from the config.
 
 ## Data locations
 
 | Profile | Config | Data | Models |
 |---|---|---|---|
-| Windows installed | `%APPDATA%\bookbooru\bookbooru.toml` | `%LOCALAPPDATA%\bookbooru` | `%LOCALAPPDATA%\bookbooru\models` |
+| Windows installer | `%APPDATA%\bookbooru\bookbooru.toml` | `%LOCALAPPDATA%\bookbooru` | `%LOCALAPPDATA%\bookbooru\models` |
 | Windows portable | `<folder>\bookbooru.toml` | `<folder>\data` | `<folder>\data\models` |
 | Linux .deb | `~/.config/bookbooru/bookbooru.toml` | `~/.local/share/bookbooru` | `~/.local/share/bookbooru/models` |
 
@@ -140,10 +143,17 @@ Go **1.27.4** or newer is required. Use `CGO_ENABLED=0`.
 
 ```powershell
 $env:CGO_ENABLED = "0"
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.2.0" -o bookbooru.exe ./cmd/bookbooru
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.2.0" -o dist\bookbooru-windows.exe ./cmd/bookbooru
 ```
 
-This is the same binary used for both Windows builds. For the portable build, put an empty `bookbooru.toml` next to it before zipping.
+This is the same binary used for both Windows builds. For the portable build, put an empty `bookbooru.toml` next to it before zipping. To build the installer, install Inno Setup 6.4.3 or newer and run:
+
+```powershell
+Copy-Item packaging\windows\bookbooru.ico dist\
+iscc packaging\windows\bookbooru.iss
+```
+
+The installer writes `dist\bookbooru-v1.2.0-windows-installer.exe`.
 
 ### Linux
 

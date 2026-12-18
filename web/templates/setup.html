@@ -9,9 +9,11 @@
 </head>
 <body>
 <div id="setup-page">
-  <div class="setup-placeholder" aria-hidden="true"><span>bookbooru</span></div>
-  <div>
-  <div class="setup-head"><h1>{{wordmark .BooruName}}</h1><span class="setup-tag">setup</span></div>
+  <div class="setup-brand">
+    <img class="setup-logo" src="{{.BooruLogo}}" alt="">
+    <div class="setup-head"><h1>{{wordmark .BooruName}}</h1><span class="setup-tag">setup</span></div>
+  </div>
+  <div class="setup-panel">
   {{if .Err}}<div class="flash flash-err">{{.Err}}</div>{{end}}
 
   <form method="post" action="/setup">
@@ -21,10 +23,10 @@
     <div class="field">
       <div class="path-row">
         <input type="text" name="gallery_path" id="setup-gallery-path" value="{{.GalleryPath}}" required>
-        <button type="button" class="btn-sm dir-picker-open" data-into="setup-gallery-path"
+        <button type="button" class="setup-button dir-picker-open" data-into="setup-gallery-path"
                 hx-get="/internal/browse?into=setup-gallery-path" hx-vals='js:{path: document.getElementById("setup-gallery-path").value}' hx-target="#dir-picker-body">Browse</button>
       </div>
-      <p class="field-hint">Other folders can be added later as further galleries in Settings.</p>
+      <p class="field-hint">Other folders can be added later as further libraries in Settings.</p>
     </div>
 
     <h2>Who can open {{.BooruName}}?</h2>
@@ -48,7 +50,7 @@
     </div>
     {{end}}
     <div class="setup-actions">
-      <button type="submit">Open {{.BooruName}}</button>
+      <button type="submit" class="setup-button setup-primary">Open {{.BooruName}}</button>
     </div>
   </form>
   </div>

@@ -2,18 +2,18 @@
 <form hx-post="/settings/tagger/{{.Name}}/config"
       hx-target="#flash-tagger-config-{{.Name}}" hx-swap="innerHTML">
   <div class="dialog-tabs">
-    <button type="button" class="dialog-tab active" data-panel="tc-galleries-{{.Name}}">galleries</button>
+    <button type="button" class="dialog-tab active" data-panel="tc-galleries-{{.Name}}">libraries</button>
     <button type="button" class="dialog-tab" data-panel="tc-thresholds-{{.Name}}">thresholds</button>
     <button type="button" class="dialog-tab" data-panel="tc-mappings-{{.Name}}">mappings</button>
     <button type="button" class="dialog-tab" data-panel="tc-export-{{.Name}}">export</button>
   </div>
   <div class="dialog-panel" id="tc-galleries-{{.Name}}">
-    <p class="field-hint">Galleries this tagger runs on.</p>
+    <p class="field-hint">Libraries this tagger runs on.</p>
     <div class="tagger-gal-cols">
       <div class="field tagger-gal-allrow">
         <label><input type="checkbox" name="all" value="on"
                       {{if .AllChecked}}checked{{end}}
-                      onchange="taggerGalAllToggle(this)"> All galleries
+                      onchange="taggerGalAllToggle(this)"> All libraries
           <span class="field-hint">(including ones added later)</span></label>
       </div>
       <div>
@@ -152,6 +152,6 @@
   <button type="button" class="btn-sm"
           hx-post="/settings/tagger/{{.Name}}/reset" hx-target="#flash-tagger" hx-swap="innerHTML"
           hx-confirm="Reset tagger {{.Name}} to stock?"
-          data-confirm-danger="Thresholds, gallery scope and custom mapping rules will be discarded."
+          data-confirm-danger="Thresholds, library scope and custom mapping rules will be discarded."
           data-confirm-ok="Reset">Reset</button>
 {{end}}</span>{{end}}

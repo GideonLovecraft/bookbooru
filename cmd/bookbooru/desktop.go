@@ -55,7 +55,7 @@ func portableGallery(l desktop.Layout, cfg *config.Config) {
 
 // Created, not only named: a missing gallery folder boots into degraded mode.
 func seedGalleryDir(l desktop.Layout) string {
-	base := cmp.Or(desktop.PicturesDir(), l.DataDir)
+	base := cmp.Or(desktop.DocumentsDir(), l.DataDir)
 	dir := filepath.Join(base, appName)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		dir = filepath.Join(l.DataDir, "gallery")

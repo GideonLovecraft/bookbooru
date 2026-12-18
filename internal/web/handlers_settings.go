@@ -57,7 +57,7 @@ type settingsData struct {
 	Themes             webui.ThemeCluster
 	ThemesDir          string
 	DesktopProfile     bool
-	DesktopFolders     []string
+	DesktopFolders     []desktopFolderView
 	Desktop            desktop.Integration
 	DesktopPower       webui.DesktopPower
 	PluginsRepoURL     string

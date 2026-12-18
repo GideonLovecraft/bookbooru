@@ -19,6 +19,7 @@ type setupData struct {
 	// The rest of what partials/head.html reads.
 	Title        string
 	BooruFavicon string
+	BooruLogo    string
 	Theme        bool
 	ColorScheme  string
 	Err          string
@@ -107,6 +108,7 @@ func (s *Server) renderSetup(w http.ResponseWriter, r *http.Request, d setupData
 	d.CSRFToken = s.sessions.CSRFToken(session.FromContext(r.Context()))
 	theme := s.themes.Active()
 	d.BooruFavicon = s.themes.FaviconURL(theme)
+	d.BooruLogo = s.themes.LogoURL(theme)
 	d.Theme = theme.Path != ""
 	d.ColorScheme = s.themes.Scheme(theme)
 	d.Port = port

@@ -151,7 +151,7 @@ func main() {
 	if err != nil {
 		if freshConfig && inContainer() {
 			logx.Warnf("bookbooru wrote %s with default settings.", *configPath)
-			logx.Warnf("edit gallery_path (your images), paths.data_path (db + thumbnails) and paths.model_path (optional auto-taggers), then run it again. docs: %s", internalweb.DocURL)
+			logx.Warnf("edit gallery_path (your library), paths.data_path (db + covers) and paths.model_path (optional taggers), then run it again. docs: %s", internalweb.DocURL)
 		}
 		fatalf("creating web server: %v", err)
 	}
