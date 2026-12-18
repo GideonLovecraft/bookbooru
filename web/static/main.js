@@ -2974,7 +2974,7 @@ document.addEventListener('change', function (e) {
 var _jobAutoClearTimer = null;
 var _jobAutoClearFinishedAt = '';
 var _lastReloadedFinishedAt = '';
-var _lastDownloadNoticeAt = '';
+var _lastJobToastAt = '';
 function refreshGalleryGrid() {
   if (!document.getElementById('gallery-grid') || !window.htmx) return;
   var viewing = document.querySelector('#viewer-dialog[open]');
@@ -3058,12 +3058,19 @@ document.body.addEventListener('htmx:afterSettle', function(e) {
   var jobType = el.dataset.jobType || '';
   var processed = parseInt(el.dataset.processed || '0', 10);
   var changes = parseInt(el.dataset.changes || '0', 10);
-  if (isDone && jobType === 'download' && finishedAt && finishedAt !== _lastDownloadNoticeAt) {
-    _lastDownloadNoticeAt = finishedAt;
+  if (isDone && finishedAt && finishedAt !== _lastJobToastAt &&
+      (jobType === 'download' || jobType === 'convert' || jobType === 'ao3-tags')) {
+    _lastJobToastAt = finishedAt;
     if (!firstSettle) {
-      var downloadDone = el.querySelector('.job-done');
-      if (downloadDone) {
-        showActionFlash('Title loaded: ' + escapeHTML(downloadDone.title || downloadDone.textContent), 'ok');
+      var toastDone = el.querySelector('.job-done');
+      if (toastDone) {
+        var toastText = escapeHTML(toastDone.title || toastDone.textContent);
+        var toastHTML = jobType === 'download'
+          ? (toastDone.classList.contains('job-partial')
+            ? '<div class="flash flash-warn">Title loaded: ' + toastText + '</div>'
+            : 'Title loaded: ' + toastText)
+          : toastText;
+        showActionFlash(toastHTML, 'ok');
       }
     }
   }
@@ -3675,7 +3682,7 @@ function mirrorJobSummary(flashId) {
 
 function dismissJobStatus() {
   _lastReloadedFinishedAt = '';
-  _lastDownloadNoticeAt = '';
+  _lastJobToastAt = '';
   _lastJobProcessed = -1;
   _lastChanges = -1;
   _jobAutoClearFinishedAt = '';

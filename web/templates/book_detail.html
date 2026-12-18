@@ -11,7 +11,11 @@
   <div class="book-topbar">
     <a href="/" class="back-link">‹ Library</a>
   </div>
-  {{if .Notice}}<div class="flash flash-ok">{{.Notice}}</div>{{end}}
+  {{if .Notice}}<script>
+    document.addEventListener("DOMContentLoaded", function () {
+      showActionFlash({{.Notice}}, "ok");
+    });
+  </script>{{end}}
 
   <div class="book-body-grid">
   <div class="book-main-col">
