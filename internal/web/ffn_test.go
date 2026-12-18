@@ -68,3 +68,20 @@ func TestFFNQueueMatches(t *testing.T) {
 		t.Fatal("different story/source should not match")
 	}
 }
+
+func TestFFNChapterCheckpoint(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := readFFNChapterCheckpoint(dir, 3); !isFFNCheckpointMissing(err) {
+		t.Fatalf("missing chapter err=%v", err)
+	}
+	if err := writeFFNChapterCheckpoint(dir, 3, "<p>chapter three</p>"); err != nil {
+		t.Fatal(err)
+	}
+	html, err := readFFNChapterCheckpoint(dir, 3)
+	if err != nil || html != "<p>chapter three</p>" {
+		t.Fatalf("html=%q err=%v", html, err)
+	}
+	if _, err := readFFNChapterCheckpoint(dir, 4); !isFFNCheckpointMissing(err) {
+		t.Fatalf("chapter 4 should be missing: %v", err)
+	}
+}

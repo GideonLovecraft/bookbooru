@@ -311,22 +311,46 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		return fmt.Errorf("FFN story %d has no chapters", story.ID)
 	}
 	total := len(story.Chapters)
+	checkpointDir := ffnCheckpointDir(s.dataPath(), story.ID)
 	ebook := ranobelib.Ebook{
 		Title: story.Title, Author: story.Author, Language: ao3LanguageCode(story.Language),
 		Description: story.Summary, SourceURL: story.URL, SourceID: strconv.FormatInt(story.ID, 10),
 		CoverURL: story.CoverURL,
 	}
 	for i, chapter := range story.Chapters {
-		s.jobs.Update(i, total, fmt.Sprintf("Downloading FFN chapter %d/%d…", i+1, total))
-		html, err := s.ffn.FetchChapter(ctx, chapter.URL)
-		if err != nil {
-			return fmt.Errorf("FFN chapter %d: %w", chapter.Number, err)
+		number := chapter.Number
+		if number <= 0 {
+			number = i + 1
 		}
 		title := chapter.Title
 		if title == "" {
-			title = fmt.Sprintf("Chapter %d", chapter.Number)
+			title = fmt.Sprintf("Chapter %d", number)
+		}
+		html, checkpointErr := readFFNChapterCheckpoint(checkpointDir, number)
+		if checkpointErr == nil && html != "" {
+			ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
+			continue
+		}
+		if !isFFNCheckpointMissing(checkpointErr) {
+			return fmt.Errorf("read FFN chapter checkpoint %d: %w", number, checkpointErr)
+		}
+		s.jobs.Update(i, total, fmt.Sprintf("Downloading FFN chapter %d/%d…", i+1, total))
+		html, err = s.ffn.FetchChapter(ctx, chapter.URL)
+		if err != nil {
+			return fmt.Errorf("FFN paused at chapter %d/%d; progress is saved and Retry resumes at chapter %d: %w", i+1, total, i+1, err)
+		}
+		if err := writeFFNChapterCheckpoint(checkpointDir, number, html); err != nil {
+			return fmt.Errorf("save FFN chapter %d checkpoint: %w", number, err)
 		}
 		ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
+		s.jobs.Update(i+1, total, fmt.Sprintf("Downloaded FFN chapter %d/%d…", i+1, total))
+		if i < total-1 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(450 * time.Millisecond):
+			}
+		}
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -367,8 +391,11 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		_ = os.Remove(sidecarPath)
 		return fmt.Errorf("write FFN EPUB: %w", err)
 	}
+	if err := os.RemoveAll(checkpointDir); err != nil {
+		logx.Warnf("FFN checkpoint cleanup %d: %v", story.ID, err)
+	}
 	summary := fmt.Sprintf("Saved FFN story %s into %s; the library watcher will ingest it.", firstNonEmpty(story.Title, strconv.FormatInt(story.ID, 10)), req.Gallery)
-	s.recordRanobeResult("completed", summary, "", req, 1, 1)
+	s.recordRanobeResult("completed", summary, "", req, total, total)
 	s.jobs.Complete(summary)
 	logx.Infof("FFN downloaded story %d: %s", story.ID, filepath.Base(path))
 	return nil
