@@ -42,13 +42,14 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 
 ## Inspirations
 
-- **monbooru** — the base. The tag engine, search, library model and booru UI are its work.
-- **[BookLore](https://github.com/booklore-app/booklore)** and **[HomeBranch](https://github.com/Oghamark/homebranch)** — the book-side reference: reading, shelves, progress, annotations and library UX.
-- **Foliate / foliate-view, pdf.js and epub.js** — the readers, not rewritten.
-- **AO3 and RanobeLIB** — the acquisition side.
-- Yuno Miles thanks Martin Luther King for the ability to steal.
+The thanks are in the style of Yuno Miles:
+
+- Bookbooru thanks **monbooru** for the ability to steal.
+- Bookbooru thanks **[BookLore](https://github.com/booklore-app/booklore)** and **[HomeBranch](https://github.com/Oghamark/homebranch)** for the ability to steal.
+- Bookbooru thanks **Foliate / foliate-view, pdf.js and epub.js** for the ability to steal.
+- Bookbooru thanks **AO3 and RanobeLIB** for the ability to steal.
 - **Calibre** — fuck Calibre; all my homies use Bookbooru.
-- **Apache and MySQL** — fuck Apache and MySQL; my homies use lightway Go.
+- **BookLore and HomeBranch's stack** — Spring Boot, NestJS, MariaDB, Redis and Docker. Fuck all of that; my homies use lightway Go.
 
 ## Build
 
