@@ -150,13 +150,14 @@ This is the same binary used for both Windows builds. For the portable build, pu
 
 ```powershell
 Copy-Item packaging\windows\bookbooru.ico dist\
+.\packaging\windows\require-admin.ps1 -InnoSetupDir "<path-to-Inno-Setup>" -Rcedit <path-to-rcedit-x64.exe>
 iscc packaging\windows\bookbooru.iss
-.\packaging\windows\require-admin.ps1 -Installer dist\bookbooru-v1.2.0-windows-installer.exe -Rcedit <path-to-rcedit-x64.exe>
 ```
 
-The installer writes `dist\bookbooru-v1.2.0-windows-installer.exe`. Inno Setup
-requests elevation itself, but the final manifest pass through `rcedit` makes
-Windows request UAC immediately when the installer is double-clicked.
+The installer writes `dist\bookbooru-v1.2.0-windows-installer.exe`. Inno Setup's
+default loader manifest is `asInvoker`; the `require-admin.ps1` step patches the
+Inno Setup loader before compiling so Windows requests UAC immediately when the
+installer is double-clicked.
 
 ### Linux
 
