@@ -10,7 +10,7 @@ implications, global tags and search are the base. Books are ordinary files in
 ordinary folders; each library is one SQLite database. One Go binary, one
 embedded web UI, no Docker/Postgres/Redis/Node stack.
 
-**Version 1.2.0** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/GideonLovecraft/bookbooru/releases)
+[Changelog](CHANGELOG.md) · [Releases](https://github.com/GideonLovecraft/bookbooru/releases)
 
 ## What I wanted
 
