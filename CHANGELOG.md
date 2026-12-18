@@ -2,13 +2,17 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
-## [v1.2.0] - 2026-12-18
+## [v1.3.0] - 2026-12-18
 
 ### Added
-- **MOBI and AZW3 support:** `.mobi`/`.prc` and `.azw3` are now library book formats. They use the existing Foliate reader and keep progress, bookmarks, annotations, search, display settings and read-aloud through the same reader pipeline. Metadata comes from the filename or sidecar; embedded MOBI metadata/cover extraction is not part of this pass.
+- **MOBI and AZW3 support:** `.mobi`/`.prc` and `.azw3` are now library book formats. They use the existing Foliate reader and keep progress, bookmarks, annotations, search, display settings and read-aloud through the same reader pipeline. PalmDOC/EXTH metadata (title, authors, publisher, ISBN, summary, subjects, date, language) and the EXTH cover image are parsed in Go; filename/sidecar still fill gaps.
 - **AO3 link scope and series expansion:** AO3 search, tag, author, series, bookmark and direct-work URLs now load in the Download page. An **Include series** option follows series linked from the loaded works; series/subscription pages without blurb cards fall back to their work links. Rich search cards show chapters, comments, bookmarks, kudos, hits and the series name.
 - **AO3 work updates and metadata:** AO3 history rows now have **Check for updates**, which fetches the work from AO3 and queues only when the chapter count grows. Book pages show the stored comments and bookmarks alongside chapters, kudos and hits. AO3 sidecars already keep those stats; the UI now surfaces them.
 - **AO3 download log:** every completed, skipped, failed or cancelled AO3 download appends a JSONL entry under `<data_path>/ao3/download-log.jsonl`; the AO3 history page shows the latest 200, newest first.
+
+## [v1.2.0] - 2026-12-18
+
+### Added
 - **In-app RanobeLIB downloader:** a Download page loads a RanobeLIB book URL, shows the novel, tags, translation branches and chapter/volume tree, and saves each selected volume as EPUB + sidecar into the active library. EPUBs embed title/author/language/summary/series/source/tags/cover/chapter images; sidecars carry generic `work_uid`/`edition_uid`, `extra.ranobelib_id`/volume/branch and source URL. OAuth login uses the system browser (bookmarklet captures the existing browser token; token paste fallback). API/image budgets match the reference client (100 API + 400 image requests per 60s, sequential chapters, 5-attempt exponential backoff, Retry-After backpressure). EPUB parsing now reads series, publisher, contributor and year, so a library rebuilt from files keeps them.
 - Download page reloads preserve the loaded novel, branch and selected chapters; downloads can be queued while one is running, and the page shows status, chapter count, rate-limit wait/error, Cancel current and Clear queue. The card shows Completed/Failed/Cancelled and a Last download result that survives the job lane and page reloads; EPUB chapter headings/TOC include chapter numbers.
 - **AO3 search and queue:** paste an AO3 search URL to scrape its result cards (all tag groups, rating, warnings, categories, summary, stats, series, total count and page links); select works across pages and queue them with a format choice (Auto/HTML/EPUB/PDF/MOBI/AZW3). Only selected work pages are fetched. Uses AO3's official download links (HTML currently; Auto prefers EPUB when restored), writes the generic sidecar with `extra.ao3_id`/`ao3_format`, stats and AO3 tag categories, and honors 429/Retry-After with a process-wide pause. Search/selection persists across reloads; status/queue/last result are shared with RanobeLIB.

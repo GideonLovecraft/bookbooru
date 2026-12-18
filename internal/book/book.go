@@ -84,8 +84,8 @@ type Result struct {
 	CoverMIME string
 }
 
-// Read parses an EPUB, FB2, HTML or PDF file. PDF, MOBI and AZW3 have no
-// metadata parser here yet, so their metadata comes from the filename or sidecar.
+// Read parses an EPUB, FB2, HTML or PDF file. PDF has no metadata parser here;
+// MOBI/AZW3 use their PalmDB/EXTH metadata and cover records.
 func Read(file, fileType string) (Result, error) {
 	switch strings.ToLower(strings.TrimPrefix(fileType, ".")) {
 	case "epub":
@@ -97,7 +97,7 @@ func Read(file, fileType string) (Result, error) {
 	case "pdf":
 		return Result{}, nil
 	case "mobi", "azw3":
-		return Result{}, nil
+		return readMobiFile(file)
 	default:
 		return Result{}, fmt.Errorf("book: unsupported format %q", fileType)
 	}
