@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -22,7 +24,22 @@ func minimizeBrowserWindow(port int) error {
 	if target == nil {
 		return errors.New("browser has no page to minimize")
 	}
-	conn, _, err := websocket.DefaultDialer.Dial(target.WebSocketDebugger, nil)
+	hc := &http.Client{Timeout: 3 * time.Second}
+	resp, err := hc.Get("http://127.0.0.1:" + fmt.Sprint(port) + "/json/version")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var version struct {
+		WebSocketDebuggerURL string `json:"webSocketDebuggerUrl"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&version); err != nil {
+		return err
+	}
+	if version.WebSocketDebuggerURL == "" {
+		return errors.New("browser version has no websocket URL")
+	}
+	conn, _, err := websocket.DefaultDialer.Dial(version.WebSocketDebuggerURL, nil)
 	if err != nil {
 		return err
 	}
