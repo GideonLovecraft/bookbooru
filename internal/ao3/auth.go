@@ -129,6 +129,18 @@ func (a *Auth) Clear() error {
 	if a.Client != nil {
 		a.Client.SetSession("", "")
 	}
+	a.windowMu.Lock()
+	w := a.window
+	a.window = nil
+	a.windowMu.Unlock()
+	if w != nil {
+		w.mu.Lock()
+		w.running = false
+		w.user = ""
+		w.err = ""
+		w.mu.Unlock()
+		killBrowser(w.cmd)
+	}
 	err := os.Remove(a.StorePath)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -196,13 +208,24 @@ func (a *Auth) BrowserWindowStatus() (running bool, user, errMsg string) {
 func (a *Auth) StartWindowLogin(login bool) error {
 	a.windowMu.Lock()
 	if a.window != nil {
-		a.window.mu.Lock()
-		if a.window.running {
-			a.window.mu.Unlock()
+		w := a.window
+		w.mu.Lock()
+		running, port := w.running, w.port
+		w.mu.Unlock()
+		if running {
 			a.windowMu.Unlock()
 			return fmt.Errorf("%s browser window is already open", a.name())
 		}
-		a.window.mu.Unlock()
+		// A guest session (FFN) is left open so the importer can fetch pages
+		// through Chrome's document context. Clicking Connect again must
+		// reuse that window: launching a second process with the same profile
+		// just hands off to the first and leaves a dead debugging port.
+		if port != 0 {
+			if _, err := browserTargets(port); err == nil {
+				a.windowMu.Unlock()
+				return nil
+			}
+		}
 	}
 	exe, err := findBrowser()
 	if err != nil {

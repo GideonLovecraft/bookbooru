@@ -115,7 +115,7 @@ func (a *Auth) BrowserHTML(ctx context.Context, rawURL string) ([]byte, error) {
 	// Pick a page target. The FFN app window normally has exactly one.
 	targets, err := browserTargets(w.port)
 	if err != nil {
-		return nil, fmt.Errorf("find %s browser page: %w", a.name(), err)
+		return nil, fmt.Errorf("%s browser window is closed or not responding; click Connect %s browser and keep the window open", a.name(), a.name())
 	}
 	target := pageTarget(targets)
 	if target == nil {
