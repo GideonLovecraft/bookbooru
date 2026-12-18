@@ -69,7 +69,21 @@ function makeHTMLBook(text, bookCfg) {
     });
   }
 
-  const chapters = doc.getElementById("chapters");
+  let chapters = doc.getElementById("chapters");
+  if (!chapters) {
+    // FFN's single-file HTML uses top-level <section> elements without a
+    // #chapters wrapper. Treat those as chapters so an existing file opens
+    // lazily instead of paginating the whole novel up front.
+    const bodySections = Array.from(doc.body.children).filter(el =>
+      el.tagName === "SECTION" &&
+      el.querySelector(":scope > h1, :scope > h2, :scope > h3"));
+    if (bodySections.length > 1) {
+      chapters = doc.createElement("div");
+      chapters.id = "chapters";
+      bodySections[0].before(chapters);
+      bodySections.forEach(section => chapters.appendChild(section));
+    }
+  }
   if (chapters && chapters.parentElement === doc.body) {
     const before = [], after = [];
     let seen = false;

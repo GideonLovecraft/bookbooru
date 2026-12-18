@@ -95,7 +95,7 @@ func TestBuildFFNHTML(t *testing.T) {
 		Chapters: []ranobelib.EbookChapter{{Title: "Chapter 1", HTML: "<p>Hello</p>"}},
 	}))
 	if !strings.Contains(out, "<title>Emperor</title>") || !strings.Contains(out, "<p>Hello</p>") ||
-		!strings.Contains(out, "<h2>Chapter 1</h2>") {
+		!strings.Contains(out, "<h2>Chapter 1</h2>") || !strings.Contains(out, "<div id=\"chapters\">") {
 		t.Fatalf("html=%q", out)
 	}
 }

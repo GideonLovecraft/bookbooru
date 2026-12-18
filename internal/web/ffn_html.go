@@ -29,12 +29,18 @@ func buildFFNHTML(ebook ranobelib.Ebook) []byte {
 		b.WriteString(html.EscapeString(ebook.Description))
 		b.WriteString("</p>")
 	}
+	if len(ebook.Chapters) > 0 {
+		b.WriteString("<div id=\"chapters\">")
+	}
 	for _, chapter := range ebook.Chapters {
 		b.WriteString("\n<section><h2>")
 		b.WriteString(html.EscapeString(chapter.Title))
 		b.WriteString("</h2>")
 		b.WriteString(chapter.HTML)
 		b.WriteString("</section>")
+	}
+	if len(ebook.Chapters) > 0 {
+		b.WriteString("</div>")
 	}
 	b.WriteString("\n</body></html>\n")
 	return []byte(b.String())
