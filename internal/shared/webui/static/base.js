@@ -201,7 +201,7 @@ document.addEventListener('DOMContentLoaded', function() {
 function showActionFlash(html, kind) {
   var slot = document.querySelector('[data-action-flash]');
   if (!slot || !html) return;
-  var cls = kind === 'err' ? 'flash-err' : 'flash-ok';
+  var cls = kind === 'err' ? 'flash-err' : kind === 'warn' ? 'flash-warn' : 'flash-ok';
   if (/class\s*=\s*"[^"]*flash\b/.test(html)) {
     slot.innerHTML = html;
   } else {
@@ -214,6 +214,35 @@ function showActionFlash(html, kind) {
     if (slot.dataset.token === token) slot.innerHTML = '';
   }, 5000);
 }
+
+// Every legacy inline flash is still written by server HTML and by pages that
+// predate the action toast. Show the same message in the bottom toast, and hide
+// the inline copy without removing it: a few scripts still query .flash-ok to
+// decide whether an action succeeded.
+function toastFlashElement(el) {
+  if (!el || !el.classList || !el.classList.contains('flash')) return;
+  if (el.closest('[data-action-flash]') || el.classList.contains('flash-inline-hidden')) return;
+  if (el.querySelector('input, textarea, select, button, audio, video, iframe, object, embed')) return;
+  var kind = el.classList.contains('flash-err') ? 'err'
+    : el.classList.contains('flash-warn') ? 'warn' : 'ok';
+  showActionFlash(el.innerHTML, kind);
+  el.classList.add('flash-inline-hidden');
+}
+
+function toastFlashesIn(root) {
+  if (!root || !root.querySelectorAll) return;
+  if (root.classList && root.classList.contains('flash')) toastFlashElement(root);
+  root.querySelectorAll('.flash').forEach(toastFlashElement);
+}
+
+toastFlashesIn(document);
+new MutationObserver(function(mutations) {
+  mutations.forEach(function(mutation) {
+    mutation.addedNodes.forEach(function(node) {
+      if (node.nodeType === 1) toastFlashesIn(node);
+    });
+  });
+}).observe(document.body, {childList: true, subtree: true});
 
 function stashActionFlash(html, kind) {
   if (html) writeStash('action_flash', {h: html, k: kind || 'ok'});

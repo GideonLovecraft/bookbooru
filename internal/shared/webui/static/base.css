@@ -262,6 +262,7 @@ details summary:hover { color: var(--fg); }
 [data-action-flash] .flash-ok::before { color: var(--success); }
 [data-action-flash] .flash-warn::before { color: var(--warning); }
 [data-action-flash] .flash-err::before { color: var(--error); }
+.flash.flash-inline-hidden { display: none !important; }
 @media (max-width: 600px) {
   [data-action-flash] { left: 12px; right: 12px; max-width: none; }
 }
