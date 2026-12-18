@@ -42,11 +42,15 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 
 ## Inspirations
 
-Ayy, shoutout to big bro **monbooru**. If it wasn't for big bro, I wouldn't be here stealing this shit.
-
-Ayy, shoutout to big bro **BookLore**. If it wasn't for big bro, I wouldn't be here stealing this shit.
-
-Ayy, shoutout to big bro **HomeBranch**. If it wasn't for big bro, I wouldn't be here stealing this shit.
+Ayy, monbooru, shoutout to big bro
+If it wasn't for big bro, I wouldn't be rapping, though
+If it wasn't for him, I wouldn't even be here rapping this shit
+Tagging this shit, stealing this shit, for my library and shit
+Can't forget about BookLore
+And HomeBranch
+I feel like we made it out the pa-a-ark
+But it don't matter because I'm Bookbooru
+Big bro had a dream that I started rapping, so that's what I did, ayy
 
 - **Calibre** — fuck Calibre; all my homies use Bookbooru.
 - **BookLore and HomeBranch's stack** — Spring Boot, NestJS, MariaDB, Redis and Docker. Fuck all of that; my homies use lightway Go.
