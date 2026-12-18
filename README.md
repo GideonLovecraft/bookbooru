@@ -42,8 +42,6 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 
 ## Inspirations
 
-The thanks are in the style of Yuno Miles:
-
 - Bookbooru thanks **monbooru** for the ability to steal.
 - Bookbooru thanks **[BookLore](https://github.com/booklore-app/booklore)** and **[HomeBranch](https://github.com/Oghamark/homebranch)** for the ability to steal.
 - Bookbooru thanks **Foliate / foliate-view, pdf.js and epub.js** for the ability to steal.
