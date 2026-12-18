@@ -42,10 +42,10 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 
 ## Inspirations
 
-- Bookbooru thanks **monbooru** for the ability to steal.
-- Bookbooru thanks **[BookLore](https://github.com/booklore-app/booklore)** and **[HomeBranch](https://github.com/Oghamark/homebranch)** for the ability to steal.
-- Bookbooru thanks **Foliate / foliate-view, pdf.js and epub.js** for the ability to steal.
-- Bookbooru thanks **AO3 and RanobeLIB** for the ability to steal.
+Shoutout to big bro **monbooru**. If it wasn't for big bro, I wouldn't be here stealing this shit. You built the tag engine, search, library model and booru UI; I stole it and replaced the images with books.
+
+**BookLore** and **HomeBranch**: if it wasn't for you, I'd still be stuck with a booru that only knows images. I stole the book side from you too — reader, shelves, progress, annotations.
+
 - **Calibre** — fuck Calibre; all my homies use Bookbooru.
 - **BookLore and HomeBranch's stack** — Spring Boot, NestJS, MariaDB, Redis and Docker. Fuck all of that; my homies use lightway Go.
 
