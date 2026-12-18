@@ -46,7 +46,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 - **[BookLore](https://github.com/booklore-app/booklore)** and **[HomeBranch](https://github.com/Oghamark/homebranch)** — the book-side reference: reading, shelves, progress, annotations and library UX.
 - **Foliate / foliate-view, pdf.js and epub.js** — the readers, not rewritten.
 - **AO3 and RanobeLIB** — the acquisition side.
-- **Yuno Miles meme** — Yuno Miles thanks Martin Luther King for the ability to steal.
+- Yuno Miles thanks Martin Luther King for the ability to steal.
 - **Calibre** — fuck Calibre; all my homies use Bookbooru.
 - **Apache and MySQL** — fuck Apache and MySQL; my homies use lightway Go.
 
