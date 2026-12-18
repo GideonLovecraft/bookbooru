@@ -28,7 +28,8 @@ A booru for my books, for me.
 - Work / Edition / File model with formats, copies, merge, related books and reading progress.
 - Readers for EPUB, FB2, PDF and HTML, with bookmarks, annotations, themes and typography.
 - Read aloud with Kokoro (English/Russian, WebGPU) and PDF OCR with PaddleOCR.
-- AO3 search/download and RanobeLIB download, with queue, history, retry and AO3 tag sync.
+- **RanobeLIB downloader** — ported from `zeroma25/ranobelib-downloader`: browser login, translation branches, chapter/volume selection, queue, history, and EPUB + sidecar output.
+- **AO3 search, download and tag sync** — recreated from AO3's public pages because there is no API: search cards, browser session, 429 pacing, queue/history, redownload, and bounded tag-hierarchy sync.
 - Download, install and read on Windows or Linux. See [releases](https://github.com/GideonLovecraft/bookbooru/releases).
 
 ## Download
