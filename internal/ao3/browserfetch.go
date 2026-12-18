@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -124,6 +125,7 @@ func (a *Auth) BrowserHTML(ctx context.Context, rawURL string) ([]byte, error) {
 		return nil, fmt.Errorf("navigate %s browser: %w", a.name(), err)
 	}
 	deadline := time.Now().Add(90 * time.Second)
+	want, _ := url.Parse(rawURL)
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -131,15 +133,19 @@ func (a *Auth) BrowserHTML(ctx context.Context, rawURL string) ([]byte, error) {
 		targets, err := browserTargets(w.port)
 		if err == nil {
 			if target = pageTarget(targets); target != nil {
-				if snap, _, err := cdpSnapshot(target.WebSocketDebugger); err == nil && snap != nil && snap.Ready {
-					html, err := cdpOuterHTML(target.WebSocketDebugger)
-					if err != nil {
-						return nil, err
+				have, parseErr := url.Parse(target.URL)
+				rightPage := parseErr == nil && want != nil && have.Hostname() == want.Hostname() && have.Path == want.Path
+				if rightPage {
+					if snap, _, err := cdpSnapshot(target.WebSocketDebugger); err == nil && snap != nil && snap.Ready {
+						html, err := cdpOuterHTML(target.WebSocketDebugger)
+						if err != nil {
+							return nil, err
+						}
+						if strings.TrimSpace(html) == "" {
+							return nil, errors.New(a.name() + " browser returned an empty page")
+						}
+						return []byte(html), nil
 					}
-					if strings.TrimSpace(html) == "" {
-						return nil, errors.New(a.name() + " browser returned an empty page")
-					}
-					return []byte(html), nil
 				}
 			}
 		}
