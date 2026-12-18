@@ -34,12 +34,22 @@ type Session struct {
 	SavedAt   time.Time `json:"saved_at"`
 }
 
+type sessionClient interface {
+	SetSession(cookie, userAgent string)
+}
+
+var ao3BrowserHosts = []string{"archiveofourown.org", "www.archiveofourown.org", "secure.ao3.org", "ao3.org"}
+
 // Auth connects a real Chrome/Edge profile to AO3 and saves the browser's
 // cookies. AO3's 429 page is a bot check; a browser that has already passed
 // Cloudflare/login has the clearance and session cookies the Go client needs.
 type Auth struct {
-	Client    *Client
+	Client    sessionClient
 	StorePath string
+	homeURL   string
+	loginURL  string
+	label     string
+	hosts     []string
 
 	mu      sync.Mutex
 	session Session
@@ -59,7 +69,20 @@ type browserWindow struct {
 }
 
 func NewAuth(client *Client, dataPath string) *Auth {
-	a := &Auth{Client: client, StorePath: filepath.Join(dataPath, "ao3", "session.json")}
+	return newSiteAuth(client, filepath.Join(dataPath, "ao3", "session.json"), homeURL, loginURL, "AO3", ao3BrowserHosts)
+}
+
+// NewSiteAuth reuses the Chrome/Edge cookie capture for another fanfic source.
+// storePath is the session file; hosts also gate which cookies are saved.
+func NewSiteAuth(client sessionClient, storePath, home, login, label string, hosts []string) *Auth {
+	return newSiteAuth(client, storePath, home, login, label, hosts)
+}
+
+func newSiteAuth(client sessionClient, storePath, home, login, label string, hosts []string) *Auth {
+	a := &Auth{
+		Client: client, StorePath: storePath, homeURL: home, loginURL: login,
+		label: label, hosts: hosts,
+	}
 	if s, ok := readSession(a.StorePath); ok {
 		a.session = s
 		if client != nil {
@@ -67,6 +90,13 @@ func NewAuth(client *Client, dataPath string) *Auth {
 		}
 	}
 	return a
+}
+
+func (a *Auth) name() string {
+	if strings.TrimSpace(a.label) == "" {
+		return "AO3"
+	}
+	return a.label
 }
 
 func readSession(path string) (Session, bool) {
@@ -106,7 +136,7 @@ func (a *Auth) Clear() error {
 
 func (a *Auth) saveSession(cookie, ua, user string) error {
 	if strings.TrimSpace(cookie) == "" {
-		return errors.New("browser session has no AO3 cookies")
+		return fmt.Errorf("browser session has no %s cookies", a.name())
 	}
 	s := Session{Cookie: cookie, UserAgent: ua, User: user, SavedAt: time.Now().UTC()}
 	if err := os.MkdirAll(filepath.Dir(a.StorePath), 0o700); err != nil {
@@ -168,7 +198,7 @@ func (a *Auth) StartWindowLogin(login bool) error {
 		if a.window.running {
 			a.window.mu.Unlock()
 			a.windowMu.Unlock()
-			return errors.New("AO3 browser window is already open")
+			return fmt.Errorf("%s browser window is already open", a.name())
 		}
 		a.window.mu.Unlock()
 	}
@@ -201,7 +231,7 @@ func (a *Auth) StartWindowLogin(login bool) error {
 		"--disable-breakpad",
 		"--disable-crash-reporter",
 		"--window-size=560,800",
-		"--app=" + map[bool]string{true: loginURL, false: homeURL}[login],
+		"--app=" + map[bool]string{true: firstAuthURL(a.loginURL, loginURL), false: firstAuthURL(a.homeURL, homeURL)}[login],
 	}
 	cmd := exec.Command(exe, args...)
 	var browserLog *os.File
@@ -215,11 +245,11 @@ func (a *Auth) StartWindowLogin(login bool) error {
 			_ = browserLog.Close()
 		}
 		a.windowMu.Unlock()
-		logx.Warnf("AO3 browser window: start %q: %v", exe, err)
-		return fmt.Errorf("start AO3 browser window: %w", err)
+		logx.Warnf("%s browser window: start %q: %v", a.name(), exe, err)
+		return fmt.Errorf("start %s browser window: %w", a.name(), err)
 	}
 	w := &browserWindow{running: true, stop: make(chan struct{}), cmd: cmd, logFile: browserLog}
-	logx.Infof("AO3 browser window: opened %s pid=%d port=%d profile=%s", exe, cmd.Process.Pid, port, profile)
+	logx.Infof("%s browser window: opened %s pid=%d port=%d profile=%s", a.name(), exe, cmd.Process.Pid, port, profile)
 	a.window = w
 	a.windowMu.Unlock()
 	go a.runWindowLogin(w, cmd, port, login)
@@ -245,19 +275,19 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 		killBrowser(cmd)
 	}
 	capture := func(guest bool) bool {
-		snap, cookie, ua, err := readBrowserSession(port, guest)
+		snap, cookie, ua, err := readBrowserSession(port, guest, a.hosts)
 		if err != nil || snap == nil || cookie == "" {
 			return false
 		}
 		if err := a.saveSession(cookie, ua, snap.User); err != nil {
-			logx.Warnf("AO3 browser session save: %v", err)
+			logx.Warnf("%s browser session save: %v", a.name(), err)
 			return false
 		}
 		user := snap.User
 		if user == "" {
-			user = "AO3 browser session"
+			user = a.name() + " browser session"
 		}
-		logx.Infof("AO3 browser session captured for %s", user)
+		logx.Infof("%s browser session captured for %s", a.name(), user)
 		finish("", user)
 		return true
 	}
@@ -267,24 +297,24 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 		select {
 		case <-ctx.Done():
 			if !capture(!login) {
-				finish("AO3 browser connection timed out", "")
+				finish(a.name()+" browser connection timed out", "")
 			}
 			return
 		case <-w.stop:
-			finish("AO3 browser connection cancelled", "")
+			finish(a.name()+" browser connection cancelled", "")
 			return
 		case err := <-done:
 			if capture(!login) {
 				return
 			}
-			msg := "AO3 browser window closed"
+			msg := a.name() + " browser window closed"
 			if err != nil {
 				msg += ": " + err.Error()
 			}
 			finish(msg, "")
 			return
 		case <-ticker.C:
-			snap, cookie, ua, err := readBrowserSession(port, !login)
+			snap, cookie, ua, err := readBrowserSession(port, !login, a.hosts)
 			if err != nil || snap == nil || !snap.Ready || cookie == "" {
 				continue
 			}
@@ -292,14 +322,14 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 				continue
 			}
 			if err := a.saveSession(cookie, ua, snap.User); err != nil {
-				logx.Warnf("AO3 browser session save: %v", err)
+				logx.Warnf("%s browser session save: %v", a.name(), err)
 				continue
 			}
 			user := snap.User
 			if user == "" {
-				user = "AO3 browser session"
+				user = a.name() + " browser session"
 			}
-			logx.Infof("AO3 browser session captured for %s", user)
+			logx.Infof("%s browser session captured for %s", a.name(), user)
 			finish("", user)
 			return
 		}
@@ -323,7 +353,7 @@ type browserTarget struct {
 // readBrowserSession finds the AO3 page in the small browser window. When the
 // page has passed Cloudflare (and either is logged in or the window is closing),
 // it returns the cookie header the browser would send.
-func readBrowserSession(port int, guest bool) (*browserSnapshot, string, string, error) {
+func readBrowserSession(port int, guest bool, hosts []string) (*browserSnapshot, string, string, error) {
 	hc := &http.Client{Timeout: 2 * time.Second}
 	resp, err := hc.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/json/list")
 	if err != nil {
@@ -343,7 +373,7 @@ func readBrowserSession(port int, guest bool) (*browserSnapshot, string, string,
 			continue
 		}
 		host := strings.ToLower(u.Hostname())
-		if host != "archiveofourown.org" && host != "www.archiveofourown.org" && host != "secure.ao3.org" {
+		if !hostInList(host, hosts) {
 			continue
 		}
 		snap, cookies, err := cdpSnapshot(target.WebSocketDebugger)
@@ -353,7 +383,7 @@ func readBrowserSession(port int, guest bool) (*browserSnapshot, string, string,
 		if !snap.Ready || (!snap.LoggedIn && !guest) {
 			return snap, "", "", nil
 		}
-		header := browserCookieHeader(cookies)
+		header := browserCookieHeaderFor(cookies, hosts)
 		if header == "" {
 			return snap, "", "", nil
 		}
@@ -378,7 +408,7 @@ var title=document.title||'';
 var text=b.innerText||'';
 var lower=title.toLowerCase();
 var challenge=lower.indexOf('shields are up')>=0 || lower.indexOf('just a moment')>=0 || lower.indexOf('attention required')>=0 || lower.indexOf('access denied')>=0 || text.toLowerCase().indexOf('bot servers are currently overloaded')>=0 || text.toLowerCase().indexOf('cf-browser-verification')>=0 || text.toLowerCase().indexOf('challenge-error-text')>=0;
-var ready=location.hostname.indexOf('archiveofourown.org')>=0 && document.readyState==='complete' && !challenge;
+var ready=document.readyState==='complete' && !challenge;
 var logged=b.classList.contains('logged-in');
 var user='';
 var u=document.querySelector('#header .user a, #header a[href^="/users/"][href*="/pseuds/"], .user a[href^="/users/"]');
@@ -453,6 +483,10 @@ type cdpCookie struct {
 }
 
 func browserCookieHeader(cookies []cdpCookie) string {
+	return browserCookieHeaderFor(cookies, ao3BrowserHosts)
+}
+
+func browserCookieHeaderFor(cookies []cdpCookie, hosts []string) string {
 	values := make(map[string]string)
 	order := make([]string, 0, len(cookies))
 	for _, c := range cookies {
@@ -460,8 +494,7 @@ func browserCookieHeader(cookies []cdpCookie) string {
 			continue
 		}
 		domain := strings.TrimPrefix(strings.ToLower(c.Domain), ".")
-		if domain != "archiveofourown.org" && domain != "ao3.org" && domain != "secure.ao3.org" &&
-			!strings.HasSuffix(domain, ".archiveofourown.org") {
+		if !hostInList(domain, hosts) {
 			continue
 		}
 		if _, ok := values[c.Name]; !ok {
@@ -475,6 +508,24 @@ func browserCookieHeader(cookies []cdpCookie) string {
 		parts = append(parts, name+"="+value)
 	}
 	return strings.Join(parts, "; ")
+}
+
+func hostInList(host string, hosts []string) bool {
+	host = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(host)), ".")
+	for _, allowed := range hosts {
+		allowed = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(allowed)), ".")
+		if allowed != "" && (host == allowed || strings.HasSuffix(host, "."+allowed)) {
+			return true
+		}
+	}
+	return false
+}
+
+func firstAuthURL(value, fallback string) string {
+	if strings.TrimSpace(value) != "" {
+		return value
+	}
+	return fallback
 }
 
 func freeLoopbackPort() (int, error) {

@@ -53,6 +53,8 @@ const (
 	TagSourceAO3 = "ao3"
 	// TagSourceRanobeLIB attributes tags from a RanobeLIB download's sidecar.
 	TagSourceRanobeLIB = "ranobelib"
+	// TagSourceFFN attributes tags from a FanFiction.net download's sidecar.
+	TagSourceFFN = "ffn"
 	// TagSourceMetadata attributes the author/series/year/type/status/rating
 	// tags derived from the book's own metadata. They are replaced whenever the
 	// metadata changes, and aliases resolve to the canonical tag on add.

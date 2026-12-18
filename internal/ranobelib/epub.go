@@ -19,6 +19,12 @@ type EbookChapter struct {
 	HTML  string
 }
 
+// ImageFetcher fetches a cover or chapter image for an EPUB build. RanobeLIB's
+// client and the other download adapters both implement it.
+type ImageFetcher interface {
+	GetImage(context.Context, string) ([]byte, string, error)
+}
+
 type Ebook struct {
 	Title       string
 	Author      string
@@ -48,7 +54,7 @@ type epubImage struct {
 
 // BuildEPUB writes an EPUB3 that carries its own metadata and tags, and
 // embeds the cover and every chapter image it can fetch.
-func BuildEPUB(ctx context.Context, c *Client, book Ebook, w io.Writer) error {
+func BuildEPUB(ctx context.Context, c ImageFetcher, book Ebook, w io.Writer) error {
 	if strings.TrimSpace(book.Language) == "" {
 		book.Language = "ru"
 	}

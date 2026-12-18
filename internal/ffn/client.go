@@ -1,0 +1,188 @@
+package ffn
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+const defaultUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+
+// Client is the first-party FFN HTTP client. Cookies come from the small
+// Chrome/Edge session window; normal search and download then use those
+// Cloudflare-cleared cookies.
+type Client struct {
+	BaseURL   string
+	HTTP      *http.Client
+	UserAgent string
+	mu        sync.Mutex
+	cookie    string
+}
+
+func NewClient() *Client {
+	return &Client{
+		BaseURL:   BaseURL,
+		HTTP:      &http.Client{Timeout: 60 * time.Second},
+		UserAgent: defaultUA,
+	}
+}
+
+func (c *Client) SetSession(cookie, userAgent string) {
+	c.mu.Lock()
+	c.cookie = strings.TrimSpace(cookie)
+	if strings.TrimSpace(userAgent) != "" {
+		c.UserAgent = strings.TrimSpace(userAgent)
+	}
+	c.mu.Unlock()
+}
+
+func (c *Client) normalize(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", fmt.Errorf("FFN URL is empty")
+	}
+	if strings.HasPrefix(raw, "/") {
+		raw = strings.TrimRight(c.BaseURL, "/") + raw
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", err
+	}
+	host := strings.ToLower(u.Hostname())
+	if host != "fanfiction.net" && host != "www.fanfiction.net" && host != "m.fanfiction.net" {
+		return "", fmt.Errorf("only fanfiction.net links are supported")
+	}
+	u.Host = "www.fanfiction.net"
+	u.Scheme = "https"
+	return u.String(), nil
+}
+
+func (c *Client) request(ctx context.Context, raw string) ([]byte, error) {
+	u, err := c.normalize(raw)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	cookie, ua := c.cookie, c.UserAgent
+	c.mu.Unlock()
+	if ua == "" {
+		ua = defaultUA
+	}
+	req.Header.Set("User-Agent", ua)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	if cookie != "" {
+		req.Header.Set("Cookie", cookie)
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	if err != nil {
+		return nil, err
+	}
+	if isChallenge(body) || (resp.StatusCode == http.StatusForbidden && len(body) == 0) {
+		return nil, &FetchError{Status: resp.StatusCode, Challenge: true}
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, &FetchError{Status: resp.StatusCode}
+	}
+	return body, nil
+}
+
+func isChallenge(body []byte) bool {
+	low := strings.ToLower(string(body))
+	for _, marker := range []string{"just a moment", "cf-chl", "challenge-platform", "attention required", "cf-browser-verification", "challenge-error-text"} {
+		if strings.Contains(low, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Client) FetchListing(ctx context.Context, rawURL string) (*Listing, error) {
+	u, err := c.normalize(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	body, err := c.request(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListing(u, body)
+}
+
+func (c *Client) FetchStory(ctx context.Context, rawURL string) (*Story, error) {
+	u, err := c.normalize(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	body, err := c.request(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStory(u, body)
+}
+
+func (c *Client) FetchChapter(ctx context.Context, rawURL string) (string, error) {
+	body, err := c.request(ctx, rawURL)
+	if err != nil {
+		return "", err
+	}
+	return ParseChapter(body)
+}
+
+func (c *Client) GetImage(ctx context.Context, rawURL string) ([]byte, string, error) {
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
+		return nil, "", fmt.Errorf("empty FFN image URL")
+	}
+	if strings.HasPrefix(rawURL, "//") {
+		rawURL = "https:" + rawURL
+	}
+	if strings.HasPrefix(rawURL, "/") {
+		rawURL = strings.TrimRight(c.BaseURL, "/") + rawURL
+	}
+	if !strings.HasPrefix(rawURL, "https://") && !strings.HasPrefix(rawURL, "http://") {
+		return nil, "", fmt.Errorf("unsupported FFN image URL")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	c.mu.Lock()
+	ua := c.UserAgent
+	c.mu.Unlock()
+	if ua == "" {
+		ua = defaultUA
+	}
+	req.Header.Set("User-Agent", ua)
+	req.Header.Set("Referer", strings.TrimRight(c.BaseURL, "/")+"/")
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, "", &FetchError{Status: resp.StatusCode}
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	if err != nil {
+		return nil, "", err
+	}
+	return body, http.DetectContentType(body), nil
+}

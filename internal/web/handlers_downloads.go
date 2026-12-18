@@ -448,6 +448,9 @@ func downloadSlug(req downloadRequest) string {
 	if req.Source == "ao3" {
 		return strconv.FormatInt(req.AO3ID, 10)
 	}
+	if req.Source == "ffn" {
+		return strconv.FormatInt(req.FFNID, 10)
+	}
 	return req.Slug
 }
 
@@ -455,6 +458,9 @@ func downloadQueueItemFor(req downloadRequest) downloadQueueItem {
 	chapters := len(req.Chapters)
 	if req.Source == "ao3" {
 		chapters = ao3ChapterCount(req.AO3Chapters)
+	}
+	if req.Source == "ffn" {
+		chapters = ao3ChapterCount(req.FFNChapters)
 	}
 	return downloadQueueItem{
 		ID: req.ID, Source: req.Source, Format: req.Format, Slug: downloadSlug(req),
@@ -548,6 +554,9 @@ type downloadRequest struct {
 	AO3ID       int64
 	AO3URL      string
 	AO3Chapters string
+	FFNID       int64
+	FFNURL      string
+	FFNChapters string
 	BranchID    int64
 	Volume      string
 	Chapters    []ranobelib.ChapterKey
@@ -613,6 +622,8 @@ func (s *Server) launchDownloadLocked(req downloadRequest) error {
 		var err error
 		if req.Source == "ao3" {
 			err = s.runAO3Download(ctx, req)
+		} else if req.Source == "ffn" {
+			err = s.runFFNDownload(ctx, req)
 		} else {
 			err = s.runRanobeDownload(ctx, req)
 		}

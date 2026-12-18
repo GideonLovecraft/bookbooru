@@ -19,6 +19,7 @@ func TestBookTagSource(t *testing.T) {
 		{"local", nil, models.TagSourceBook},
 		{"ao3", map[string]any{"ao3_id": 42}, models.TagSourceAO3},
 		{"ranobelib", map[string]any{"ranobelib_id": 7}, models.TagSourceRanobeLIB},
+		{"ffn", map[string]any{"ffn_id": 9}, models.TagSourceFFN},
 	}
 	for _, tc := range cases {
 		if got := bookTagSource(tc.extra); got != tc.want {

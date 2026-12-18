@@ -29,6 +29,8 @@ type downloadFailure struct {
 	Lang        string                 `json:"lang,omitempty"`
 	AO3ID       int64                  `json:"ao3_id,omitempty"`
 	AO3Chapters string                 `json:"ao3_chapters,omitempty"`
+	FFNID       int64                  `json:"ffn_id,omitempty"`
+	FFNChapters string                 `json:"ffn_chapters,omitempty"`
 	BranchID    int64                  `json:"branch_id,omitempty"`
 	Volume      string                 `json:"volume,omitempty"`
 	Chapters    []ranobelib.ChapterKey `json:"chapters,omitempty"`
@@ -121,6 +123,9 @@ func downloadFailureKey(req downloadRequest) string {
 		}
 		return fmt.Sprintf("ranobelib:%s:%d:%x", req.Slug, req.BranchID, h.Sum64())
 	}
+	if req.Source == "ffn" {
+		return fmt.Sprintf("ffn:%d:epub", req.FFNID)
+	}
 	return req.Source + ":" + req.Title
 }
 
@@ -146,10 +151,17 @@ func downloadFailureFor(req downloadRequest, errMsg string) downloadFailure {
 	if url == "" && req.Source == "ranobelib" && req.Slug != "" {
 		url = ranobelib.NovelURL(req.Slug)
 	}
+	if url == "" && req.Source == "ffn" {
+		url = req.FFNURL
+	}
+	if title == "" && req.Source == "ffn" && req.FFNID > 0 {
+		title = fmt.Sprintf("FFN story %d", req.FFNID)
+	}
 	return downloadFailure{
 		Key: downloadFailureKey(req), Source: req.Source, Title: title,
 		Format: req.Format, URL: url, Slug: req.Slug, Lang: req.Lang,
 		AO3ID: req.AO3ID, AO3Chapters: req.AO3Chapters, BranchID: req.BranchID,
+		FFNID: req.FFNID, FFNChapters: req.FFNChapters,
 		Volume: req.Volume, Chapters: req.Chapters, Force: req.Force,
 		Error: errMsg, FailedAt: time.Now().UTC(), Attempts: 1,
 	}
@@ -232,6 +244,7 @@ func (s *Server) downloadRequestFromFailure(f downloadFailure, cx *library.Galle
 	return downloadRequest{
 		Source: f.Source, Slug: f.Slug, Lang: f.Lang, Title: f.Title,
 		Format: f.Format, AO3ID: f.AO3ID, AO3URL: f.URL, AO3Chapters: f.AO3Chapters,
+		FFNID: f.FFNID, FFNURL: f.URL, FFNChapters: f.FFNChapters,
 		BranchID: f.BranchID, Volume: f.Volume, Chapters: f.Chapters, Force: f.Force,
 		Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	}

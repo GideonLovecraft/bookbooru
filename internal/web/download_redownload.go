@@ -98,6 +98,9 @@ func downloadSourceLabelMap(extra map[string]any) string {
 	if _, ok := extra["ranobelib_id"]; ok {
 		return "RanobeLIB"
 	}
+	if _, ok := extra["ffn_id"]; ok {
+		return "FFN"
+	}
 	return ""
 }
 

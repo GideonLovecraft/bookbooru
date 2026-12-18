@@ -29,6 +29,7 @@ import (
 	"bookbooru/internal/api"
 	"bookbooru/internal/config"
 	"bookbooru/internal/db"
+	"bookbooru/internal/ffn"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/globaltags"
 	"bookbooru/internal/jobs"
@@ -122,7 +123,9 @@ type Server struct {
 	downloads              downloadList
 	ranobeAuth             *ranobelib.Auth
 	ao3                    *ao3.Client
+	ffn                    *ffn.Client
 	ao3Auth                *ao3.Auth
+	ffnAuth                *ao3.Auth
 	ranobeQueueMu          sync.Mutex
 	ranobeQueue            []downloadRequest
 	ranobeCurrent          *downloadRequest
@@ -193,6 +196,11 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 	}
 	s.ao3.SetCooldownPath(filepath.Join(cfg.Paths.DataPath, "ao3", "cooldown.json"))
 	s.ao3Auth = ao3.NewAuth(s.ao3, cfg.Paths.DataPath)
+	s.ffn = ffn.NewClient()
+	s.ffnAuth = ao3.NewSiteAuth(s.ffn,
+		filepath.Join(cfg.Paths.DataPath, "ffn", "session.json"),
+		ffn.BaseURL+"/", ffn.BaseURL+"/", "FFN",
+		[]string{"fanfiction.net", "www.fanfiction.net", "m.fanfiction.net"})
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
 	jobManager.OnEnd(func() {
 		s.applyGlobalChanges(true)
@@ -459,6 +467,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /downloads", s.downloadsIndex)
 	rt.read("GET /downloads/ranobelib", s.downloadsRanobePage)
 	rt.read("GET /downloads/ao3", s.downloadsAO3Page)
+	rt.read("GET /downloads/ffn", s.downloadsFFNPage)
 	rt.read("GET /downloads/queue", s.downloadsQueuePage)
 	rt.write("POST /downloads/novel", s.downloadsNovel)
 	rt.write("POST /downloads/start", s.downloadsStart)
@@ -478,6 +487,11 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/auth/window/cancel", s.downloadsAuthWindowCancel)
 	rt.write("POST /downloads/ao3/search", s.downloadsAO3Search)
 	rt.write("POST /downloads/ao3/queue", s.downloadsAO3Queue)
+	rt.write("POST /downloads/ffn/search", s.downloadsFFNSearch)
+	rt.write("POST /downloads/ffn/queue", s.downloadsFFNQueue)
+	rt.write("POST /downloads/ffn/auth/window/start", s.downloadsFFNAuthStart)
+	rt.read("GET /downloads/ffn/auth/window/status", s.downloadsFFNAuthStatus)
+	rt.write("POST /downloads/ffn/auth/clear", s.downloadsFFNAuthClear)
 	rt.write("POST /downloads/ao3/auth/window/start", s.downloadsAO3AuthStart)
 	rt.read("GET /downloads/ao3/auth/window/status", s.downloadsAO3AuthStatus)
 	rt.write("POST /downloads/ao3/auth/clear", s.downloadsAO3AuthClear)
