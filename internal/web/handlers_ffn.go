@@ -26,6 +26,17 @@ type ffnPageData struct {
 	FFNUser      string
 }
 
+var ffnFormats = []string{"epub", "html"}
+
+func ffnValidFormat(format string) bool {
+	for _, f := range ffnFormats {
+		if f == format {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) downloadsFFNPage(w http.ResponseWriter, r *http.Request) {
 	connected, user := false, ""
 	if s.ffnAuth != nil {
@@ -135,6 +146,14 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ids, urls, titles, chapters := r.Form["id"], r.Form["url"], r.Form["title"], r.Form["chapters"]
+	format := strings.ToLower(strings.TrimSpace(r.FormValue("format")))
+	if format == "" {
+		format = "epub"
+	}
+	if !ffnValidFormat(format) {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "unsupported FFN format"})
+		return
+	}
 	var reqs []downloadRequest
 	skipped := 0
 	for i, rawID := range ids {
@@ -160,7 +179,7 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 		}
 		req := downloadRequest{
 			Source: "ffn", FFNID: id, FFNURL: url, FFNChapters: chapterText,
-			Title: title, Format: "epub", Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
+			Title: title, Format: format, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 		}
 		reqs = append(reqs, req)
 	}
@@ -178,15 +197,15 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 	for _, req := range reqs {
 		dup := false
 		for _, q := range s.ranobeQueue {
-			if ffnQueueMatches(q, req.FFNID) {
+			if ffnQueueMatches(q, req.FFNID, format) {
 				dup = true
 				break
 			}
 		}
-		if !dup && s.ranobeCurrent != nil && ffnQueueMatches(*s.ranobeCurrent, req.FFNID) {
+		if !dup && s.ranobeCurrent != nil && ffnQueueMatches(*s.ranobeCurrent, req.FFNID, format) {
 			dup = true
 		}
-		if dup || ffnShouldSkip(s.findFFNExisting(req.FFNID), req.FFNChapters) {
+		if dup || ffnShouldSkip(s.findFFNExisting(req.FFNID, format), req.FFNChapters) {
 			skipped++
 			continue
 		}
@@ -205,8 +224,15 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued, "skipped": skipped})
 }
 
-func ffnQueueMatches(req downloadRequest, id int64) bool {
-	return req.Source == "ffn" && req.FFNID == id
+func ffnQueueMatches(req downloadRequest, id int64, format string) bool {
+	if req.Source != "ffn" || req.FFNID != id {
+		return false
+	}
+	reqFormat := strings.ToLower(strings.TrimSpace(req.Format))
+	if reqFormat == "" {
+		reqFormat = "epub"
+	}
+	return reqFormat == format
 }
 
 func ffnShouldSkip(existingChapters int, newChapters string) bool {
@@ -216,7 +242,7 @@ func ffnShouldSkip(existingChapters int, newChapters string) bool {
 
 // findFFNExisting returns the highest chapter count of a non-missing FFN copy
 // already in the active library. It is the FFN equivalent of findAO3Existing.
-func (s *Server) findFFNExisting(id int64) int {
+func (s *Server) findFFNExisting(id int64, format string) int {
 	cx := s.active()
 	if cx == nil {
 		return 0
@@ -241,6 +267,13 @@ func (s *Server) findFFNExisting(id int64) int {
 		}
 		rid, _ := extra["ffn_id"].(float64)
 		if int64(rid) != id {
+			continue
+		}
+		existingFormat, _ := extra["ffn_format"].(string)
+		if existingFormat == "" {
+			existingFormat = "epub"
+		}
+		if !strings.EqualFold(existingFormat, format) {
 			continue
 		}
 		if n := ao3ChapterCount(chapters); n > best {
@@ -299,6 +332,13 @@ func ffnDownloadName(id int64, author, title string) string {
 // list in its sidecar. FFN has no official export link, so chapters are fetched
 // and assembled here.
 func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error {
+	format := strings.ToLower(strings.TrimSpace(req.Format))
+	if format == "" {
+		format = "epub"
+	}
+	if !ffnValidFormat(format) {
+		return fmt.Errorf("unsupported FFN format %q", format)
+	}
 	s.jobs.Update(0, 1, "Fetching FFN story…")
 	story, err := s.ffn.FetchStory(ctx, req.FFNURL)
 	if err != nil {
@@ -355,10 +395,16 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	var epub bytes.Buffer
-	s.jobs.Update(total, total, "Building FFN EPUB…")
-	if err := ranobelib.BuildEPUB(ctx, s.ffn, ebook, &epub); err != nil {
-		return fmt.Errorf("build FFN EPUB: %w", err)
+	var output []byte
+	if format == "epub" {
+		var epub bytes.Buffer
+		s.jobs.Update(total, total, "Building FFN EPUB…")
+		if err := ranobelib.BuildEPUB(ctx, s.ffn, ebook, &epub); err != nil {
+			return fmt.Errorf("build FFN EPUB: %w", err)
+		}
+		output = epub.Bytes()
+	} else {
+		output = buildFFNHTML(ebook)
 	}
 	author := story.Author
 	if author == "" {
@@ -374,6 +420,7 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		Source: story.URL, Tags: ffnWorkTags(story),
 		Extra: map[string]any{
 			"ffn_id":        story.ID,
+			"ffn_format":    format,
 			"ffn_url":       story.URL,
 			"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
 		},
@@ -383,11 +430,11 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		return err
 	}
 	sidecar = append(sidecar, '\n')
-	path, sidecarPath := uniqueDownloadTarget(req.GalleryDir, ffnDownloadName(story.ID, author, story.Title)+".epub")
+	path, sidecarPath := uniqueDownloadTarget(req.GalleryDir, ffnDownloadName(story.ID, author, story.Title)+"."+format)
 	if err := writeFileAtomic(sidecarPath, sidecar); err != nil {
 		return fmt.Errorf("write FFN sidecar: %w", err)
 	}
-	if err := writeFileAtomic(path, epub.Bytes()); err != nil {
+	if err := writeFileAtomic(path, output); err != nil {
 		_ = os.Remove(sidecarPath)
 		return fmt.Errorf("write FFN EPUB: %w", err)
 	}

@@ -1,9 +1,11 @@
 package web
 
 import (
+	"strings"
 	"testing"
 
 	"bookbooru/internal/ffn"
+	"bookbooru/internal/ranobelib"
 )
 
 func TestFFNWorkTags(t *testing.T) {
@@ -61,10 +63,11 @@ func TestFFNShouldSkip(t *testing.T) {
 
 func TestFFNQueueMatches(t *testing.T) {
 	req := downloadRequest{Source: "ffn", FFNID: 5904185}
-	if !ffnQueueMatches(req, 5904185) {
+	if !ffnQueueMatches(req, 5904185, "epub") {
 		t.Fatal("same FFN story should match")
 	}
-	if ffnQueueMatches(req, 5904186) || ffnQueueMatches(downloadRequest{Source: "ao3", FFNID: 5904185}, 5904185) {
+	if ffnQueueMatches(req, 5904186, "epub") || ffnQueueMatches(downloadRequest{Source: "ao3", FFNID: 5904185}, 5904185, "epub") ||
+		ffnQueueMatches(req, 5904185, "html") {
 		t.Fatal("different story/source should not match")
 	}
 }
@@ -83,5 +86,16 @@ func TestFFNChapterCheckpoint(t *testing.T) {
 	}
 	if _, err := readFFNChapterCheckpoint(dir, 4); !isFFNCheckpointMissing(err) {
 		t.Fatalf("chapter 4 should be missing: %v", err)
+	}
+}
+
+func TestBuildFFNHTML(t *testing.T) {
+	out := string(buildFFNHTML(ranobelib.Ebook{
+		Title: "Emperor", Author: "Marquis Black", Language: "en",
+		Chapters: []ranobelib.EbookChapter{{Title: "Chapter 1", HTML: "<p>Hello</p>"}},
+	}))
+	if !strings.Contains(out, "<title>Emperor</title>") || !strings.Contains(out, "<p>Hello</p>") ||
+		!strings.Contains(out, "<h2>Chapter 1</h2>") {
+		t.Fatalf("html=%q", out)
 	}
 }

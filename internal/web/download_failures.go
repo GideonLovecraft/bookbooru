@@ -124,7 +124,11 @@ func downloadFailureKey(req downloadRequest) string {
 		return fmt.Sprintf("ranobelib:%s:%d:%x", req.Slug, req.BranchID, h.Sum64())
 	}
 	if req.Source == "ffn" {
-		return fmt.Sprintf("ffn:%d:epub", req.FFNID)
+		format := strings.ToLower(strings.TrimSpace(req.Format))
+		if format == "" {
+			format = "epub"
+		}
+		return fmt.Sprintf("ffn:%d:%s", req.FFNID, format)
 	}
 	if req.Source == "wattpad" {
 		return fmt.Sprintf("wattpad:%s:epub", req.Slug)
