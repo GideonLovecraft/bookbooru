@@ -304,7 +304,11 @@ func ensureTagCategory(database *db.DB, svc *tags.Service, name string) (int64, 
 	if err != sql.ErrNoRows {
 		return 0, err
 	}
-	if cat, createErr := svc.CreateCategory(name, "#888888"); createErr == nil {
+	color := tags.DefaultCategoryColor(name)
+	if color == "" {
+		color = "#888888"
+	}
+	if cat, createErr := svc.CreateCategory(name, color); createErr == nil {
 		return cat.ID, nil
 	}
 	if err := database.Read.QueryRow(`SELECT id FROM tag_categories WHERE name = 'general'`).Scan(&id); err == nil {

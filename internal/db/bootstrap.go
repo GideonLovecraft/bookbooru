@@ -149,11 +149,8 @@ func Bootstrap(db *DB) error {
 		    category_id = (SELECT id FROM tag_categories WHERE name = 'status')
 		WHERE substr(name,1,7) = 'status_'
 		  AND category_id != (SELECT id FROM tag_categories WHERE name = 'status')`)
-	// The old image meta tags (highres, greyscale, …) are not book tags.
-	b.exec("drop image meta tags", `DELETE FROM tags
-		WHERE category_id = (SELECT id FROM tag_categories WHERE name = 'meta')`)
 	b.exec("drop image-only tag categories", `DELETE FROM tag_categories
-		WHERE name IN ('person','artist','copyright','meta','medium','species')
+		WHERE name IN ('person','artist','copyright','medium','species')
 		  AND NOT EXISTS (SELECT 1 FROM tags WHERE category_id = tag_categories.id)`)
 	// An alias belongs to its canonical's category. Older alias forms could
 	// leave one in general; move it unless the target category already holds
@@ -363,6 +360,21 @@ func Bootstrap(db *DB) error {
 	b.backfillIfFreshColumn("tag_categories", "position",
 		`ALTER TABLE tag_categories ADD COLUMN position INTEGER NOT NULL DEFAULT 0`,
 		ResetCategoryPositions, "backfill tag_categories.position")
+	if marker < 23 {
+		b.exec("restore monbooru category order", ResetCategoryPositions)
+		b.exec("mark meta category builtin", `UPDATE tag_categories SET is_builtin = 1 WHERE name = 'meta'`)
+		b.exec("color missing book tag categories", `UPDATE tag_categories SET color = CASE name
+			WHEN 'meta' THEN '#ffaa00'
+			WHEN 'genre' THEN '#7d4fbf'
+			WHEN 'fandom' THEN '#aa00aa'
+			WHEN 'warning' THEN '#cc0000'
+			WHEN 'relationship' THEN '#ed5d1f'
+			WHEN 'ao3_category' THEN '#d97706'
+			WHEN 'media' THEN '#2a9d8f'
+			END
+			WHERE name IN ('meta','genre','fandom','warning','relationship','ao3_category','media')
+			  AND (color = '' OR color = '#888888')`)
+	}
 	b.ensureColumn("tags", "rejected", `ALTER TABLE tags ADD COLUMN rejected INTEGER NOT NULL DEFAULT 0`)
 	b.ensureColumn("tags", "rejected_drops", `ALTER TABLE tags ADD COLUMN rejected_drops INTEGER NOT NULL DEFAULT 0`)
 	b.ensureColumn("tags", "is_global", `ALTER TABLE tags ADD COLUMN is_global INTEGER NOT NULL DEFAULT 0`)

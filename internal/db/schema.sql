@@ -12,6 +12,7 @@ INSERT OR IGNORE INTO tag_categories (name, color, is_builtin) VALUES
     ('general',   '#3d90e3', 1),
     ('character', '#00aa00', 1),
     ('author',    '#b85c9e', 1),
+    ('meta',      '#ffaa00', 1),
     ('rating',    '#996666', 1),
     ('year',      '#4a8fa8', 1),
     ('series',    '#5c9e6a', 1),

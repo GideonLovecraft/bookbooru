@@ -77,7 +77,7 @@ const NormalizeWindowsFolderPathSQL = `UPDATE files SET folder_path = ltrim(repl
 
 // Bump bootstrapSchemaVersion for a new one-shot or an index the planner
 // needs stats for: ANALYZE runs once per bump.
-const bootstrapSchemaVersion = 22
+const bootstrapSchemaVersion = 23
 
 // A library below MinUpgradeUserVersion was last opened outside the
 // two-minor upgrade window; UpgradeVia is a release that still upgrades
@@ -228,8 +228,8 @@ func (db *DB) Close() error {
 }
 
 const DefaultCategoryOrder = `CASE name
-	WHEN 'rating' THEN 0 WHEN 'year' THEN 1 WHEN 'status' THEN 2 WHEN 'language' THEN 3
-	WHEN 'booktype' THEN 4 WHEN 'author' THEN 5 WHEN 'series' THEN 6 WHEN 'character' THEN 7
+	WHEN 'rating' THEN 0 WHEN 'year' THEN 1 WHEN 'meta' THEN 2
+	WHEN 'author' THEN 4 WHEN 'series' THEN 5 WHEN 'character' THEN 7
 	WHEN 'general' THEN 10 ELSE 9 END, name`
 
 const ResetCategoryPositions = `UPDATE tag_categories SET position = r.pos
