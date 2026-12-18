@@ -18,9 +18,9 @@ A booru for my books, for me.
 
 - Tags first. Not a reader with tags bolted on.
 - One person, one library, one machine. No accounts, no telemetry, no client ecosystem.
-- My books stay files. One SQLite file per library. One binary that runs on a home machine.
+- My books stay as untouched files in folders. One SQLite file per library. One binary that runs on a home machine.
 - A tool that fits the way I actually use a library: drop files in, scan, download, read, tag, search.
-- Pull requests and forks are welcome if they respect that; I am not building a committee product.
+- Pull requests and forks are welcome.
 
 ## What it does
 
@@ -45,7 +45,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 
 > Ayy, monbooru, shoutout to big bro<br>
 > If it wasn't for big bro, I wouldn't be tagging, though<br>
-> If it wasn't for him, I wouldn't even be here tagging this shit<br>
+> If it wasn't for him, I wouldn't even be here reading this shit<br>
 > Tagging this shit, stealing this shit, for my library and shit<br>
 > Can't forget about BookLore<br>
 > And HomeBranch<br>
