@@ -1,9 +1,9 @@
 package gallery
 
 import (
-	"encoding/json"
-
+	"bookbooru/internal/book"
 	"bookbooru/internal/models"
+	"bookbooru/internal/tags"
 )
 
 func downloadSourceTagName(source string) string {
@@ -15,52 +15,52 @@ func downloadSourceTagName(source string) string {
 	return ""
 }
 
-// BackfillDownloadSourceTags adds the source:<loader> tag to existing
-// downloaded books. New ingests get the same tag from ApplyBookTags.
-func BackfillDownloadSourceTags(h Handle) (int, error) {
-	rows, err := h.DB.Read.Query(`SELECT bm.file_id, bm.extra
+// BackfillMetaBookTags moves the old general format/source tags into meta and
+// re-applies loader source tags to existing books. Once migrated, the candidate
+// query returns no rows, so later boots do no work.
+func BackfillMetaBookTags(h Handle) (int, error) {
+	rows, err := h.DB.Read.Query(`SELECT DISTINCT f.id, f.canonical_path, f.file_type
 		FROM book_metadata bm
 		JOIN files f ON f.id = bm.file_id
-		WHERE f.is_missing = 0`)
+		JOIN work_tags it ON it.file_id = f.id
+		JOIN tags t ON t.id = it.tag_id
+		JOIN tag_categories c ON c.id = t.category_id
+		WHERE f.is_missing = 0 AND c.name = 'general'
+		  AND t.name IN ('epub','pdf','fb2','html','mobi','azw3','ao3','ffn','wattpad','ficbook','ranobelib')`)
 	if err != nil {
 		return 0, err
 	}
 	type item struct {
-		fileID int64
-		source string
+		fileID   int64
+		path     string
+		fileType string
 	}
 	var items []item
 	for rows.Next() {
-		var fileID int64
-		var raw string
-		if rows.Scan(&fileID, &raw) != nil {
+		var it item
+		if rows.Scan(&it.fileID, &it.path, &it.fileType) != nil {
 			continue
 		}
-		var extra map[string]any
-		if json.Unmarshal([]byte(raw), &extra) != nil {
-			continue
-		}
-		source := bookTagSource(extra)
-		if downloadSourceTagName(source) == "" {
-			continue
-		}
-		items = append(items, item{fileID: fileID, source: source})
+		items = append(items, it)
 	}
 	_ = rows.Close()
 	if len(items) == 0 {
 		return 0, nil
 	}
-	catID, err := ensureTagCategory(h.DB, h.TagSvc, "source")
-	if err != nil {
-		return 0, err
-	}
 	count := 0
 	for _, it := range items {
-		ids, err := h.TagSvc.GetOrCreateTagsFrom([]string{it.source}, catID, it.source)
+		res, err := book.ReadWithSidecar(it.path, it.fileType)
 		if err != nil {
-			return count, err
+			continue
 		}
-		if _, err := h.TagSvc.SyncSourceTags(it.fileID, ids, it.source, false); err != nil {
+		filtered := make([]book.Tag, 0, len(res.Meta.Tags))
+		for _, tag := range res.Meta.Tags {
+			if _, err := tags.ValidateTagName(tag.Name); err != nil {
+				continue
+			}
+			filtered = append(filtered, tag)
+		}
+		if err := ApplyBookTags(h, it.fileID, filtered, bookTagSource(res.Meta.Extra), it.fileType); err != nil {
 			return count, err
 		}
 		count++

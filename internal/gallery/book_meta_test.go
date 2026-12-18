@@ -66,6 +66,17 @@ func TestApplyBookTagsUsesDownloadSource(t *testing.T) {
 		}
 		return source
 	}
+	metaCategory := func(name string) string {
+		var category string
+		if err := database.Read.QueryRow(
+			`SELECT c.name FROM work_tags it JOIN tags t ON t.id = it.tag_id
+			 JOIN tag_categories c ON c.id = t.category_id
+			 WHERE it.file_id = ? AND t.name = ? LIMIT 1`, fileID, name,
+		).Scan(&category); err != nil {
+			t.Fatalf("category for %q: %v", name, err)
+		}
+		return category
+	}
 	if got := sourceFor("harry_potter"); got != models.TagSourceAO3 {
 		t.Fatalf("AO3 tag source = %q, want %q", got, models.TagSourceAO3)
 	}
@@ -74,6 +85,12 @@ func TestApplyBookTagsUsesDownloadSource(t *testing.T) {
 	}
 	if got := sourceFor("ao3"); got != models.TagSourceAO3 {
 		t.Fatalf("source tag source = %q, want %q", got, models.TagSourceAO3)
+	}
+	if got := metaCategory("epub"); got != "meta" {
+		t.Fatalf("format tag category = %q, want meta", got)
+	}
+	if got := metaCategory("ao3"); got != "meta" {
+		t.Fatalf("source tag category = %q, want meta", got)
 	}
 
 	if err := ApplyBookTags(h, fileID, []book.Tag{{Name: "Ranobe tag", Category: "general"}}, models.TagSourceRanobeLIB, "fb2"); err != nil {

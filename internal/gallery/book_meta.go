@@ -229,7 +229,7 @@ func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag, source, fileType
 		groups[tagSource][catID] = append(groups[tagSource][catID], name)
 	}
 	if sourceTag := downloadSourceTagName(source); sourceTag != "" {
-		catID, err := ensureTagCategory(h.DB, h.TagSvc, "source")
+		catID, err := ensureTagCategory(h.DB, h.TagSvc, "meta")
 		if err != nil {
 			return err
 		}
@@ -250,19 +250,21 @@ func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag, source, fileType
 		if IsMetadataTagCategory(category) {
 			continue
 		}
+		tagSource := source
+		if format != "" && strings.EqualFold(name, format) &&
+			(strings.EqualFold(category, "general") || strings.EqualFold(category, "meta")) {
+			category = "meta"
+			tagSource = models.TagSourceBook
+			hasFormat = true
+		}
 		catID, err := ensureTagCategory(h.DB, h.TagSvc, category)
 		if err != nil {
 			return err
 		}
-		tagSource := source
-		if format != "" && strings.EqualFold(name, format) && strings.EqualFold(category, "general") {
-			tagSource = models.TagSourceBook
-			hasFormat = true
-		}
 		add(tagSource, catID, name)
 	}
 	if format != "" && !hasFormat {
-		catID, err := ensureTagCategory(h.DB, h.TagSvc, "general")
+		catID, err := ensureTagCategory(h.DB, h.TagSvc, "meta")
 		if err != nil {
 			return err
 		}
