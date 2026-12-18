@@ -72,6 +72,9 @@ func TestApplyBookTagsUsesDownloadSource(t *testing.T) {
 	if got := sourceFor("epub"); got != models.TagSourceBook {
 		t.Fatalf("format tag source = %q, want %q", got, models.TagSourceBook)
 	}
+	if got := sourceFor("ao3"); got != models.TagSourceAO3 {
+		t.Fatalf("source tag source = %q, want %q", got, models.TagSourceAO3)
+	}
 
 	if err := ApplyBookTags(h, fileID, []book.Tag{{Name: "Ranobe tag", Category: "general"}}, models.TagSourceRanobeLIB, "fb2"); err != nil {
 		t.Fatal(err)
@@ -90,5 +93,18 @@ func TestApplyBookTagsUsesDownloadSource(t *testing.T) {
 	}
 	if got := sourceFor("fb2"); got != models.TagSourceBook {
 		t.Fatalf("new format tag source = %q, want %q", got, models.TagSourceBook)
+	}
+	if got := sourceFor("ranobelib"); got != models.TagSourceRanobeLIB {
+		t.Fatalf("RanobeLIB source tag source = %q, want %q", got, models.TagSourceRanobeLIB)
+	}
+	var oldSource int
+	if err := database.Read.QueryRow(
+		`SELECT COUNT(*) FROM work_tags it JOIN tags t ON t.id = it.tag_id
+		 WHERE it.file_id = ? AND t.name = 'ao3'`, fileID,
+	).Scan(&oldSource); err != nil {
+		t.Fatal(err)
+	}
+	if oldSource != 0 {
+		t.Fatalf("old AO3 source tag survived refresh: %d", oldSource)
 	}
 }

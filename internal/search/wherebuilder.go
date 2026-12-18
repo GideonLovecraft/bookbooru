@@ -1091,7 +1091,16 @@ func (b *whereBuilder) buildSourceFilter(e FilterExpr) string {
 		return "i.id IN (SELECT file_id FROM file_sources)"
 	}
 	b.args = append(b.args, e.Val)
-	return "i.id IN (SELECT file_id FROM file_sources WHERE site = ? COLLATE NOCASE)"
+	parts := []string{"i.id IN (SELECT file_id FROM file_sources WHERE site = ? COLLATE NOCASE)"}
+	if b.categoryExists("source") {
+		if ids, ok := b.resolveCategoryTagByName("source", tags.NormalizeTagName(e.Val)); ok && len(ids) > 0 {
+			parts = append(parts, inlineWorkTagsTagIDExists(ids))
+		}
+	}
+	if len(parts) == 1 {
+		return parts[0]
+	}
+	return "(" + strings.Join(parts, " OR ") + ")"
 }
 
 // sourceurl: without a * is a prefix; with one it is a glob over the

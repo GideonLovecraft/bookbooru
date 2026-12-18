@@ -95,6 +95,11 @@ func (s *Server) backfillMetadataTags() {
 		if err := gallery.BackfillMetadataImplications(cx.Handle); err != nil {
 			logx.Warnf("metadata implication backfill %q: %v", cx.Name, err)
 		}
+		if n, err := gallery.BackfillDownloadSourceTags(cx.Handle); err != nil {
+			logx.Warnf("download source tag backfill %q: %v", cx.Name, err)
+		} else if n > 0 {
+			logx.Infof("download source tag backfill %q: %d book(s)", cx.Name, n)
+		}
 		if len(ids) > 0 {
 			cx.InvalidateCaches()
 			logx.Infof("metadata tag backfill %q: %d work(s)", cx.Name, len(ids))

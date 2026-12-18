@@ -228,6 +228,13 @@ func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag, source, fileType
 		}
 		groups[tagSource][catID] = append(groups[tagSource][catID], name)
 	}
+	if sourceTag := downloadSourceTagName(source); sourceTag != "" {
+		catID, err := ensureTagCategory(h.DB, h.TagSvc, "source")
+		if err != nil {
+			return err
+		}
+		add(source, catID, sourceTag)
+	}
 	for _, t := range bookTags {
 		name := strings.TrimSpace(t.Name)
 		if name == "" {
