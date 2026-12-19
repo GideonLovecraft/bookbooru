@@ -220,6 +220,9 @@ Implemented in Phase 0–1 so far:
   headings and actions, and glossary framing/group headings. AO3 glossary
   definitions are now translated too; the live tag-count summary still needs
   translation.
+- Tags page main view: sidebar filter labels/hints, bulk action bar, table
+  headings, badge labels and row actions, empty state and first bulk-category
+  dialog labels. Tags dialogs and JS messages still need a follow-up pass.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

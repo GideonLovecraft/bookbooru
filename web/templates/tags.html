@@ -17,9 +17,9 @@
   <div class="sidebar-section"
        hx-boost="true" hx-target="#tags-page" hx-select="#tags-page" hx-swap="outerHTML"
        hx-select-oob="#sidebar-inner" hx-push-url="true">
-    <h3 class="tags-filter-heading">Filter</h3>
+    <h3 class="tags-filter-heading">{{t "Filter"}}</h3>
     <form action="/tags" method="get" class="tags-filter-row">
-      <input type="text" name="q" id="tags-q-input" value="{{$prefix}}" placeholder="Search tags…"
+      <input type="text" name="q" id="tags-q-input" value="{{$prefix}}" placeholder="{{t "Search tags…"}}"
              hx-get="/tags"
              hx-trigger="input changed delay:300ms"
              hx-include="closest form"
@@ -32,9 +32,9 @@
     </form>
 
     <div class="filter-group">
-      <span class="filter-label">Category</span>
+      <span class="filter-label">{{t "Category"}}</span>
       <a class="filter-btn{{if eq $catID ""}} active{{end}}"
-         href="{{tagsHref $.Filter "cat" ""}}">All</a>
+         href="{{tagsHref $.Filter "cat" ""}}">{{t "All"}}</a>
       {{range .Categories}}
       <a class="filter-btn{{if eq (printf "%d" .ID) $catID}} active{{end}}"
          href="{{tagsHref $.Filter "cat" .ID}}">{{.Name}}</a>
@@ -42,33 +42,33 @@
     </div>
 
     <div class="filter-group">
-      <span class="filter-label">Type</span>
+      <span class="filter-label">{{t "Type"}}</span>
       <a class="filter-btn{{if eq $type ""}} active{{end}}"
-         href="{{tagsHref $.Filter "type" ""}}">All</a>
+         href="{{tagsHref $.Filter "type" ""}}">{{t "All"}}</a>
       <a class="filter-btn{{if eq $type "tag"}} active{{end}}"
-         href="{{tagsHref $.Filter "type" "tag"}}">Tags</a>
+         href="{{tagsHref $.Filter "type" "tag"}}">{{t "Tags"}}</a>
       <a class="filter-btn{{if eq $type "alias"}} active{{end}}"
-         href="{{tagsHref $.Filter "type" "alias"}}">Aliases</a>
+         href="{{tagsHref $.Filter "type" "alias"}}">{{t "Aliases"}}</a>
       <a class="filter-btn{{if eq $type "rejected"}} active{{end}}"
          href="{{tagsHref $.Filter "type" "rejected"}}"
-         title="Names mapped to nothing: every add path drops them">Rejected{{if .RejectedTotal}} <span class="count-badge">{{.RejectedTotal}}</span>{{end}}</a>
+         title="{{t "Names mapped to nothing: every add path drops them"}}">Rejected{{if .RejectedTotal}} <span class="count-badge">{{.RejectedTotal}}</span>{{end}}</a>
     </div>
 
     <div class="filter-group">
-      <span class="filter-label" title="Sources that currently apply the tag to at least one image">Applied by</span>
+      <span class="filter-label" title="{{t "Sources that currently apply the tag to at least one image"}}">{{t "Applied by"}}</span>
       <a class="filter-btn{{if eq $usedBy ""}} active{{end}}"
-         href="{{tagsHref $.Filter "used_by" ""}}">All</a>
+         href="{{tagsHref $.Filter "used_by" ""}}">{{t "All"}}</a>
       {{range .UsedByLabels}}
       <a class="filter-btn{{if eq $usedBy .}} active{{end}}"
          href="{{tagsHref $.Filter "used_by" .}}"
-         title="Tags this source has applied to an image, whether or not it created them">{{.}}</a>
+         title="{{t "Tags this source has applied to an image, whether or not it created them"}}">{{.}}</a>
       {{end}}
     </div>
 
     <div class="filter-group">
-      <span class="filter-label" title="The source that first created the tag, whether or not it still uses it">Created by</span>
+      <span class="filter-label" title="{{t "The source that first created the tag, whether or not it still uses it"}}">{{t "Created by"}}</span>
       <a class="filter-btn{{if eq $origin ""}} active{{end}}"
-         href="{{tagsHref $.Filter "origin" ""}}">All</a>
+         href="{{tagsHref $.Filter "origin" ""}}">{{t "All"}}</a>
       {{range .OriginCounts}}
       <a class="filter-btn{{if eq $origin .Label}} active{{end}}"
          href="{{tagsHref $.Filter "origin" .Label}}">{{.Label}} <span class="count-badge">{{.Count}}</span></a>
@@ -76,9 +76,9 @@
     </div>
 
     <div class="filter-group">
-      <span class="filter-label">Created</span>
+      <span class="filter-label">{{t "Created"}}</span>
       <a class="filter-btn{{if eq $created ""}} active{{end}}"
-         href="{{tagsHref $.Filter "created_after" ""}}">All</a>
+         href="{{tagsHref $.Filter "created_after" ""}}">{{t "All"}}</a>
       <a class="filter-btn{{if eq $created "24h"}} active{{end}}"
          href="{{tagsHref $.Filter "created_after" "24h"}}">24h</a>
       <a class="filter-btn{{if eq $created "7d"}} active{{end}}"
@@ -89,56 +89,56 @@
 
     {{if or .OtherGalleries $scope}}
     <div class="filter-group">
-      <span class="filter-label" title="A global tag is the same tag in every library">Scope</span>
+      <span class="filter-label" title="{{t "A global tag is the same tag in every library"}}">{{t "Scope"}}</span>
       <a class="filter-btn{{if not $scope}} active{{end}}"
-         href="{{tagsHref $.Filter "scope" ""}}">All</a>
+         href="{{tagsHref $.Filter "scope" ""}}">{{t "All"}}</a>
       <a class="filter-btn{{if eq $scope "global"}} active{{end}}"
-         href="{{tagsHref $.Filter "scope" "global"}}">Global</a>
+         href="{{tagsHref $.Filter "scope" "global"}}">{{t "Global"}}</a>
       <a class="filter-btn{{if eq $scope "local"}} active{{end}}"
-         href="{{tagsHref $.Filter "scope" "local"}}">Local</a>
+         href="{{tagsHref $.Filter "scope" "local"}}">{{t "Local"}}</a>
     </div>
     {{end}}
 
     <div class="filter-group">
-      <span class="filter-label">Zero-usage</span>
+      <span class="filter-label">{{t "Zero-usage"}}</span>
       <a class="filter-btn{{if and .ShowZero (not .ZeroOnly)}} active{{end}}"
-         href="{{tagsHref $.Filter "show_zero" "1"}}">Show</a>
+         href="{{tagsHref $.Filter "show_zero" "1"}}">{{t "Show"}}</a>
       <a class="filter-btn{{if not .ShowZero}} active{{end}}"
-         href="{{tagsHref $.Filter "show_zero" "0"}}">Hide</a>
+         href="{{tagsHref $.Filter "show_zero" "0"}}">{{t "Hide"}}</a>
       <a class="filter-btn{{if .ZeroOnly}} active{{end}}"
-         href="{{tagsHref $.Filter "show_zero" "only"}}">Only</a>
+         href="{{tagsHref $.Filter "show_zero" "only"}}">{{t "Only"}}</a>
     </div>
 
     {{if or .StaleTotal .FullyStaleTotal $stale}}
     <div class="filter-group">
-      <span class="filter-label" title="A stale tag is one its source stopped listing for an image">Stale</span>
+      <span class="filter-label" title="{{t "A stale tag is one its source stopped listing for an image"}}">{{t "Stale"}}</span>
       <a class="filter-btn{{if eq $stale "has"}} active{{end}}"
          href="{{tagsHref $.Filter "stale" (toggle $stale "has")}}"
-         title="Tags a source stopped listing on at least one image">Has stale <span class="count-badge">{{.StaleTotal}}</span></a>
+         title="{{t "Tags a source stopped listing on at least one image"}}">Has stale <span class="count-badge">{{.StaleTotal}}</span></a>
       <a class="filter-btn{{if eq $stale "full"}} active{{end}}"
          href="{{tagsHref $.Filter "stale" (toggle $stale "full")}}"
-         title="Tags no source lists any more (safe to remove)">Fully stale <span class="count-badge">{{.FullyStaleTotal}}</span></a>
+         title="{{t "Tags no source lists any more (safe to remove)"}}">Fully stale <span class="count-badge">{{.FullyStaleTotal}}</span></a>
     </div>
     {{end}}
 
     {{if or .ConflictsTotal .DistinctTotal $conflicts}}
     <div class="filter-group">
-      <span class="filter-label">Conflicts</span>
+      <span class="filter-label">{{t "Conflicts"}}</span>
       <a class="filter-btn{{if eq $conflicts "1"}} active{{end}}"
          href="{{tagsHref $.Filter "conflicts" (toggle $conflicts "1")}}"
-         title="Tag names living in more than one category, unless marked distinct">Only conflicts <span class="count-badge">{{.ConflictsTotal}}</span></a>
+         title="{{t "Tag names living in more than one category, unless marked distinct"}}">Only conflicts <span class="count-badge">{{.ConflictsTotal}}</span></a>
       <a class="filter-btn{{if eq $conflicts "distinct"}} active{{end}}"
          href="{{tagsHref $.Filter "conflicts" (toggle $conflicts "distinct")}}"
-         title="Same-name tags marked as different things">Marked distinct <span class="count-badge">{{.DistinctTotal}}</span></a>
+         title="{{t "Same-name tags marked as different things"}}">Marked distinct <span class="count-badge">{{.DistinctTotal}}</span></a>
     </div>
     {{end}}
 
     {{if or .FoldedTotal .Folded}}
     <div class="filter-group">
-      <span class="filter-label">Old spellings</span>
+      <span class="filter-label">{{t "Old spellings"}}</span>
       <a class="filter-btn{{if .Folded}} active{{end}}"
          href="{{tagsHref $.Filter "folded" (toggle $folded "1")}}"
-         title="Tags an older version saved simplified (fate_grand_order for fate/grand order) while the correct spelling also exists">Only old spellings <span class="count-badge">{{.FoldedTotal}}</span></a>
+         title="{{t "Tags an older version saved simplified (fate_grand_order for fate/grand order) while the correct spelling also exists"}}">Only old spellings <span class="count-badge">{{.FoldedTotal}}</span></a>
     </div>
     {{end}}
   </div>
@@ -149,32 +149,32 @@
 <div id="tags-page">
   <h2 id="tags-page-header">
     <span>Tags <span class="count-badge">{{.Total}}</span></span>
-    <button type="button" id="btn-create-tag" class="btn-sm">Create tag…</button>
-    <button type="button" id="btn-create-alias" class="btn-sm">Create alias…</button>
-    <button type="button" id="btn-reject-tags" class="btn-sm">Reject tags…</button>
+    <button type="button" id="btn-create-tag" class="btn-sm">{{t "Create tag…"}}</button>
+    <button type="button" id="btn-create-alias" class="btn-sm">{{t "Create alias…"}}</button>
+    <button type="button" id="btn-reject-tags" class="btn-sm">{{t "Reject tags…"}}</button>
   </h2>
 
   <div id="tag-flash" data-action-flash role="status"></div>
   <div id="tag-ptr-review"></div>
 
   <div id="tag-batch-bar" data-total="{{.Total}}" hidden>
-    <button type="button" id="btn-batch-select-all" class="btn-sm">Select all</button>
+    <button type="button" id="btn-batch-select-all" class="btn-sm">{{t "Select all"}}</button>
     <button type="button" id="btn-batch-clear" class="btn-sm">Cancel</button>
     <span id="tag-batch-count"></span>
-    <a href="#" id="tag-select-all-matching" hidden>Select all {{.Total}} matching</a>
+    <a href="#" id="tag-select-all-matching" hidden>{{t "Select all %d matching" .Total}}</a>
     <span class="tag-batch-spacer"></span>
-    <button type="button" id="btn-batch-category" class="btn-sm">Change category…</button>
-    <button type="button" id="btn-batch-merge" class="btn-sm">Merge…</button>
-    {{if eq $conflicts "1"}}<button type="button" id="btn-batch-distinct" class="btn-sm" title="Keep the selected same-name tags apart: they stop counting as conflicts">Mark distinct</button>
-    {{else if eq $conflicts "distinct"}}<button type="button" id="btn-batch-undistinct" class="btn-sm" title="Count the selected tags as conflicts again">Unmark distinct</button>{{end}}
-    {{if .Folded}}<button type="button" id="btn-batch-merge-folded" class="btn-sm">Merge into corrected spelling</button>{{end}}
-    {{if .OtherGalleries}}<button type="button" id="btn-batch-global" class="btn-sm" title="Share the selected tags with {{joinAnd .OtherGalleries}}">Make global…</button>{{end}}
-    <button type="button" id="btn-batch-alias" class="btn-sm">Alias to…</button>
-    <button type="button" id="btn-batch-imply" class="btn-sm">Imply…</button>
-    <button type="button" id="btn-batch-clean" class="btn-sm">Clean names…</button>
-    {{if .MonloaderPTRPresent}}<button type="button" id="btn-batch-ptr" class="btn-sm peer-accent"{{if not .MonloaderPTR}} disabled title="{{if .MonloaderPTRSyncing}}the Public Tag Repository index is still syncing{{else}}{{monloaderOffReason .MonloaderConn}}{{end}}"{{end}}>Find aliases and implications</button>{{end}}
-    <button type="button" id="btn-batch-reject" class="btn-sm btn-danger" title="Remove from every image and drop the names on arrival">Reject</button>
-    <button type="button" id="btn-batch-delete" class="btn-sm btn-danger">Delete</button>
+    <button type="button" id="btn-batch-category" class="btn-sm">{{t "Change category…"}}</button>
+    <button type="button" id="btn-batch-merge" class="btn-sm">{{t "Merge…"}}</button>
+    {{if eq $conflicts "1"}}<button type="button" id="btn-batch-distinct" class="btn-sm" title="{{t "Keep the selected same-name tags apart: they stop counting as conflicts"}}">{{t "Mark distinct"}}</button>
+    {{else if eq $conflicts "distinct"}}<button type="button" id="btn-batch-undistinct" class="btn-sm" title="{{t "Count the selected tags as conflicts again"}}">{{t "Unmark distinct"}}</button>{{end}}
+    {{if .Folded}}<button type="button" id="btn-batch-merge-folded" class="btn-sm">{{t "Merge into corrected spelling"}}</button>{{end}}
+    {{if .OtherGalleries}}<button type="button" id="btn-batch-global" class="btn-sm" title="Share the selected tags with {{joinAnd .OtherGalleries}}">{{t "Make global…"}}</button>{{end}}
+    <button type="button" id="btn-batch-alias" class="btn-sm">{{t "Alias to…"}}</button>
+    <button type="button" id="btn-batch-imply" class="btn-sm">{{t "Imply…"}}</button>
+    <button type="button" id="btn-batch-clean" class="btn-sm">{{t "Clean names…"}}</button>
+    {{if .MonloaderPTRPresent}}<button type="button" id="btn-batch-ptr" class="btn-sm peer-accent"{{if not .MonloaderPTR}} disabled title="{{if .MonloaderPTRSyncing}}the Public Tag Repository index is still syncing{{else}}{{monloaderOffReason .MonloaderConn}}{{end}}"{{end}}>{{t "Find aliases and implications"}}</button>{{end}}
+    <button type="button" id="btn-batch-reject" class="btn-sm btn-danger" title="{{t "Remove from every image and drop the names on arrival"}}">{{t "Reject"}}</button>
+    <button type="button" id="btn-batch-delete" class="btn-sm btn-danger">{{t "Delete"}}</button>
   </div>
 
   <div class="table-scroll">
@@ -187,15 +187,15 @@
     {{$shownSort := $sort}}{{$shownOrder := $order}}{{if $conflicts}}{{$shownSort = "name"}}{{$shownOrder = "asc"}}{{end}}
     <thead hx-boost="true" hx-target="#tags-page" hx-select="#tags-page" hx-swap="outerHTML" hx-select-oob="#sidebar-inner" hx-push-url="true">
       <tr>
-        <th class="tag-select-col"><input type="checkbox" id="tag-select-page" aria-label="Select page"></th>
+        <th class="tag-select-col"><input type="checkbox" id="tag-select-page" aria-label="{{t "Select page"}}"></th>
         <th><a class="th-sort" href="{{tagsHref $.Filter "sort" "name" "order" $nameOrder}}">Name{{if eq $shownSort "name"}}<span class="sort-arrow">{{if eq $shownOrder "asc"}}▲{{else}}▼{{end}}</span>{{end}}</a></th>
-        <th>Implies</th>
-        <th>Category</th>
+        <th>{{t "Implies"}}</th>
+        <th>{{t "Category"}}</th>
         <th><a class="th-sort" href="{{tagsHref $.Filter "sort" "usage" "order" $usageOrder}}">Usage{{if eq $shownSort "usage"}}<span class="sort-arrow">{{if eq $shownOrder "asc"}}▲{{else}}▼{{end}}</span>{{end}}</a></th>
-        <th>Applied by</th>
+        <th>{{t "Applied by"}}</th>
         <th><a class="th-sort" href="{{tagsHref $.Filter "sort" "created" "order" $createdOrder}}">Created{{if eq $shownSort "created"}}<span class="sort-arrow">{{if eq $shownOrder "asc"}}▲{{else}}▼{{end}}</span>{{end}}</a></th>
         <th><a class="th-sort" href="{{tagsHref $.Filter "sort" "last_used" "order" $lastOrder}}">Last used{{if eq $shownSort "last_used"}}<span class="sort-arrow">{{if eq $shownOrder "asc"}}▲{{else}}▼{{end}}</span>{{end}}</a></th>
-        <th>Action</th>
+        <th>{{t "Action"}}</th>
       </tr>
     </thead>
     <tbody>
@@ -212,25 +212,25 @@
           <a href="/tags/{{.ID}}?back={{urlQ $.BackQS}}" style="color:{{catColor .CategoryColor}}">{{.Name}}</a>
           <span class="merge-arrow">→</span>
           <a href="/tags/{{.CanonicalTagID}}?back={{urlQ $.BackQS}}" style="color:{{catColor .CanonicalCategoryColor}}">{{.CanonicalName}}</a>
-          <span class="alias-badge">alias</span>
+          <span class="alias-badge">{{t "alias"}}</span>
           {{else if .Rejected}}
           <a href="/tags/{{.ID}}?back={{urlQ $.BackQS}}" style="color:{{catColor .CategoryColor}}">{{.Name}}</a>
           <span class="merge-arrow">→</span>
-          <span class="field-hint">nothing</span>
-          <span class="alias-badge rejected-badge">rejected</span>
+          <span class="field-hint">{{t "nothing"}}</span>
+          <span class="alias-badge rejected-badge">{{t "rejected"}}</span>
           {{else}}
           <a href="/tags/{{.ID}}?back={{urlQ $.BackQS}}" style="color:{{catColor .CategoryColor}}">{{.Name}}</a>
-          {{if .Global}}<span class="alias-badge" title="The same tag in every library">global</span>{{end}}
-          {{with index $.DistinctOf .ID}}<span class="alias-badge" title="Marked distinct from {{range $i, $p := .}}{{if $i}}, {{end}}{{$p.Category}}:{{$tag.Name}}{{end}}">distinct</span>{{end}}
+          {{if .Global}}<span class="alias-badge" title="{{t "The same tag in every library"}}">{{t "global"}}</span>{{end}}
+          {{with index $.DistinctOf .ID}}<span class="alias-badge" title="Marked distinct from {{range $i, $p := .}}{{if $i}}, {{end}}{{$p.Category}}:{{$tag.Name}}{{end}}">{{t "distinct"}}</span>{{end}}
           {{if .FoldedInto}}<span class="merge-arrow">→</span> <span class="field-hint">{{.FoldedInto}}</span>{{end}}
-          {{if eq .CategoryName "rating"}}<span class="field-hint">(built-in)</span>{{end}}
+          {{if eq .CategoryName "rating"}}<span class="field-hint">{{t "(built-in)"}}</span>{{end}}
           {{end}}
           </span>
         </td>
         <td class="tag-implied-cell"
             {{with index $imps .ID}}{{if le (len .) 5}}title="{{range $i, $im := .}}{{if $i}} {{end}}{{$im.ImpliedName}}{{end}}"{{end}}{{end}}>
           <div class="tag-overflow">
-            {{if not (or .IsAlias .Rejected)}}<a class="tag-implied-edit" href="/tags/{{.ID}}?back={{urlQ $.BackQS}}" title="Edit what this tag implies, here">[edit]</a>{{end}}
+            {{if not (or .IsAlias .Rejected)}}<a class="tag-implied-edit" href="/tags/{{.ID}}?back={{urlQ $.BackQS}}" title="{{t "Edit what this tag implies, here"}}">[edit]</a>{{end}}
             {{with index $imps .ID}}
             {{$n := len .}}
             <span class="tag-overflow-names">{{range $i, $im := .}}{{if lt $i 5}}{{if $i}} {{end}}<a href="/?q={{$im.ImpliedCategoryName}}:{{$im.ImpliedName}}" style="color:{{catColor $im.ImpliedCategoryColor}}">{{$im.ImpliedName}}</a>{{end}}{{end}}</span>
@@ -244,7 +244,7 @@
           <span style="color:{{catColor .CategoryColor}}">{{.CategoryName}}</span>
           {{else}}
           <select class="cat-select"
-                  aria-label="Category"
+                  aria-label="{{t "Category"}}"
                   name="category_id"
                   hx-patch="/tags/{{.ID}}/category"
                   hx-trigger="change"
@@ -279,16 +279,16 @@
           <div class="tag-actions">
             {{if .Rejected}}
             <button class="btn-sm btn-unreject-tag" hx-post="/tags/{{.ID}}/unreject" hx-swap="none"
-                    title="Make the name a tag again: arrivals are kept from now on">Un-reject</button>
-            <button class="btn-sm tag-action-spacer" tabindex="-1" aria-hidden="true">Rename</button>
+                    title="Make the name a tag again: arrivals are kept from now on">{{t "Un-reject"}}</button>
+            <button class="btn-sm tag-action-spacer" tabindex="-1" aria-hidden="true">{{t "Rename"}}</button>
             {{else}}
-  <a class="btn-sm btn-tag-search" href="/?q={{.CategoryName}}:{{.Name}}" title="Search the library for this tag">Search</a>
+  <a class="btn-sm btn-tag-search" href="/?q={{.CategoryName}}:{{.Name}}" title="{{t "Search the library for this tag"}}">{{t "Search"}}</a>
             {{if ne .CategoryName "rating"}}
             <button class="btn-sm btn-rename-trigger"
-                    title="Rename this tag"
-                    data-id="{{.ID}}" data-name="{{.Name}}" data-is-alias="{{if .IsAlias}}1{{end}}">Rename</button>
+                    title="{{t "Rename this tag"}}"
+                    data-id="{{.ID}}" data-name="{{.Name}}" data-is-alias="{{if .IsAlias}}1{{end}}">{{t "Rename"}}</button>
             {{else}}
-            <button class="btn-sm tag-action-spacer" tabindex="-1" aria-hidden="true">Rename</button>
+            <button class="btn-sm tag-action-spacer" tabindex="-1" aria-hidden="true">{{t "Rename"}}</button>
             {{end}}
             {{end}}
             <button class="btn-sm btn-danger btn-delete-tag"
@@ -298,7 +298,7 @@
         </td>
       </tr>
       {{else}}
-      <tr><td colspan="9" class="no-results">No tags found.</td></tr>
+      <tr><td colspan="9" class="no-results">{{t "No tags found."}}</td></tr>
       {{end}}
     </tbody>
   </table>
