@@ -259,5 +259,17 @@ standard; Ficbook is the active work item.
   stable chapter ID inside a volume/branch directory. The offline fake-API test
   cached chapter 1, failed on chapter 2, and a fresh client retry requested only
   chapter 2 before cleaning the cache after EPUB success.
+
+## Remaining follow-up candidates after the 2026-12-19 cache audit
+
+- **FFN and Wattpad rate-limit visibility:** they keep checkpoints and show
+  retry text in the job message, but do not publish shared `WaitUntil` values
+  for a countdown like AO3/RanobeLIB/Ficbook. This is lower priority UI
+  consistency, not a cache-loss bug.
+- **AO3:** uses a direct native file download rather than chapter-by-chapter
+  assembly, so a chapter cache is not applicable to that path. If a fallback
+  chapter path is added later, it must follow the same checkpoint contract.
+- No loader may regress the P0 cache/resume contract: a retry must make zero
+  source requests for pages already stored in its checkpoint.
 - This standard will be applied to every future loader before its first
   release; deviations need an explicit reason and a test.
