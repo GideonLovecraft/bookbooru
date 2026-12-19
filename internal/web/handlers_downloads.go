@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"bookbooru/internal/book"
+	"bookbooru/internal/i18n"
 	"bookbooru/internal/models"
 	"bookbooru/internal/ranobelib"
 	"bookbooru/internal/shared/logx"
@@ -53,7 +54,7 @@ func (s *Server) downloadsRanobePage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.renderTemplate(w, "downloads.html", downloadsPageData{
-		baseData: s.base(r, "downloads", "Download - "+s.booruName()),
+		baseData: s.base(r, "downloads", i18n.T("Download - %s", s.booruName())),
 		Source:   "ranobelib",
 		LoggedIn: logged,
 		User:     user,
@@ -73,7 +74,7 @@ func (s *Server) downloadsAO3Page(w http.ResponseWriter, r *http.Request) {
 		currentTags, currentWorks = ao3CurrentBookTags(cx.GalleryPath)
 	}
 	s.renderTemplate(w, "downloads.html", downloadsPageData{
-		baseData:            s.base(r, "downloads", "Download AO3 - "+s.booruName()),
+		baseData:            s.base(r, "downloads", i18n.T("Download AO3 - %s", s.booruName())),
 		Source:              "ao3",
 		AO3Connected:        connected,
 		AO3User:             user,
@@ -84,7 +85,7 @@ func (s *Server) downloadsAO3Page(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) downloadsQueuePage(w http.ResponseWriter, r *http.Request) {
 	s.renderTemplate(w, "downloads.html", downloadsPageData{
-		baseData:  s.base(r, "downloads", "Download queue - "+s.booruName()),
+		baseData:  s.base(r, "downloads", i18n.T("Download queue - %s", s.booruName())),
 		QueueOnly: true,
 	})
 }

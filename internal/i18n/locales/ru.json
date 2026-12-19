@@ -1611,5 +1611,8 @@
     "other": "%d имени тега"
   },
   "downloads.noAO3Requests": "(без запросов к AO3)",
-  "downloads.noTagNames": "без имён тегов"
+  "downloads.noTagNames": "без имён тегов",
+  "Download - %s": "Загрузка — %s",
+  "Download AO3 - %s": "Загрузка AO3 — %s",
+  "Download queue - %s": "Очередь загрузок — %s"
 }
