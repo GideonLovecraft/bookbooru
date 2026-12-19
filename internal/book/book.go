@@ -220,11 +220,15 @@ func mergeTags(base, over []Tag) []Tag {
 
 // Book types are a fixed vocabulary; genres stay tags.
 const (
-	TypeShortStory  = "short_story"
-	TypeLightNovel  = "light_novel"
-	TypeFanfiction  = "fanfiction"
-	TypeCompilation = "compilation"
-	TypeNovel       = "novel"
+	TypeShortStory   = "short_story"
+	TypeLightNovel   = "light_novel"
+	TypeFanfiction   = "fanfiction"
+	TypeArticle      = "article"
+	TypeTextbook     = "textbook"
+	TypeNonfiction   = "non_fiction"
+	TypeAcademicWork = "academic_work"
+	TypeCompilation  = "compilation"
+	TypeNovel        = "novel"
 )
 
 // NormalizeType folds free-text sidecar values into the fixed vocabulary.
@@ -304,6 +308,14 @@ func NormalizeType(s string) string {
 		return TypeLightNovel
 	case "fanfiction", "fan fiction", "fanfic", "fan fic":
 		return TypeFanfiction
+	case "article":
+		return TypeArticle
+	case "textbook", "text book":
+		return TypeTextbook
+	case "non fiction", "nonfiction":
+		return TypeNonfiction
+	case "academic work", "academic paper", "scholarly work":
+		return TypeAcademicWork
 	case "compilation", "compilation of short stories", "short story collection", "anthology", "collection":
 		return TypeCompilation
 	case "novel", "full length", "book":

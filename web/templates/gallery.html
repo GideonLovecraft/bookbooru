@@ -23,9 +23,14 @@
       <select id="booktype" aria-label="{{t "gallery.bookType"}}">
         <option value="">{{t "gallery.allTypes"}}</option>
         <option value="novel">{{t "book.type.novel"}}</option>
+        <option value="fanfiction">{{t "book.type.fanfiction"}}</option>
         <option value="light_novel">{{t "book.type.light_novel"}}</option>
         <option value="short_story">{{t "book.type.short_story"}}</option>
         <option value="compilation">{{t "book.type.compilation"}}</option>
+        <option value="article">{{t "book.type.article"}}</option>
+        <option value="textbook">{{t "book.type.textbook"}}</option>
+        <option value="non_fiction">{{t "book.type.non_fiction"}}</option>
+        <option value="academic_work">{{t "book.type.academic_work"}}</option>
       </select>
       {{if .RandomSeed}}<input type="hidden" name="seed" value="{{.RandomSeed}}">{{end}}
       <button type="submit">{{t "gallery.search"}}</button>

@@ -1655,5 +1655,9 @@
   "Info (normal)": "Информация (обычно)",
   "Warning (errors only)": "Предупреждения (только ошибки)",
   "Debug logging adds detailed events; switch back to Info after troubleshooting.": "Отладочное логирование добавляет подробные события; после проверки верните уровень «Информация».",
-  "book.type.fanfiction": "Фанфик"
+  "book.type.fanfiction": "Фанфик",
+  "book.type.article": "Статья",
+  "book.type.textbook": "Учебник",
+  "book.type.non_fiction": "Нон-фикшн",
+  "book.type.academic_work": "Научная работа"
 }

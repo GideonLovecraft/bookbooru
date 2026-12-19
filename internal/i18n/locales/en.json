@@ -770,5 +770,9 @@
   "dialog.escClose": "esc  cancel",
   "setup.theme": "Theme",
   "setup.apply": "Apply",
-  "book.type.fanfiction": "Fanfiction"
+  "book.type.fanfiction": "Fanfiction",
+  "book.type.article": "Article",
+  "book.type.textbook": "Textbook",
+  "book.type.non_fiction": "Non-fiction",
+  "book.type.academic_work": "Academic work"
 }

@@ -7,6 +7,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 ### Added
 - The Logs page now has a live log-level selector (Debug, Info, Warning), so debug logging can be enabled or turned off without editing the config.
 - Added the `fanfiction` book type. AO3, FanFiction.net, Wattpad and Ficbook downloads default to it; RanobeLIB downloads remain `light_novel`. Existing downloaded books with an empty type get the same default once, and their metadata tags are refreshed.
+- Added four more metadata book types: `article`, `textbook`, `non_fiction` and `academic_work`. They are available in the book editor and gallery type filter.
 
 ### Changed
 - Retuned the Ficbook dark accent family to wood tones like Ficbook light: accent, link, warning, wordmark and navigation accents. The charcoal surfaces, text, borders and category colors are unchanged.

@@ -16,6 +16,16 @@ func TestLocalizedBookLabels(t *testing.T) {
 	if got := localizedBookType("fanfiction"); got != "Фанфик" {
 		t.Errorf("fanfiction = %q", got)
 	}
+	for slug, want := range map[string]string{
+		"article":       "Статья",
+		"textbook":      "Учебник",
+		"non_fiction":   "Нон-фикшн",
+		"academic_work": "Научная работа",
+	} {
+		if got := localizedBookType(slug); got != want {
+			t.Errorf("book type %q = %q, want %q", slug, got, want)
+		}
+	}
 	if got := localizedBookStatus("in_progress"); got != "В процессе" {
 		t.Errorf("in-progress status = %q", got)
 	}
