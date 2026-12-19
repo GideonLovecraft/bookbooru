@@ -102,6 +102,9 @@ body {
   background: var(--bg-surface);
   color: var(--fg-dim);
 }
+@media (max-width: 1599px) {
+  #nav a { padding-left: 8px; padding-right: 8px; font-size: 15px; }
+}
 
 /* ---------- sidebar ---------- */
 #sidebar {
