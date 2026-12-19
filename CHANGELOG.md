@@ -16,6 +16,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Unified English/Russian interface typography on the bundled PT Sans family across all themes. Tags table rows use larger text, the Action column has room for translated buttons, Rename no longer forces a fixed 6em width, and the Implies Edit control is a centered readable button.
 - Preload PT Sans regular and bold before stylesheets and block the fallback paint for UI/tag text, removing the brief bold flash on page refresh.
 - Default UI scale is now 125% across pages; the Settings content and navigation are scaled to 150% while the shared top bar stays at 125%.
+- Tags header actions are larger, padded, square-cornered and aligned with the Tags title/count, with the ellipsis removed from the labels. The delete-tag confirmation title, warning, primary/alternate labels and `esc` hint are localized.
 
 ## [v1.5.0] - 2026-12-19
 

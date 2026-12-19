@@ -1,6 +1,6 @@
 {{define "setup.html"}}
 <!DOCTYPE html>
-<html lang="{{.Lang}}" data-app="bookbooru">
+<html lang="{{.Lang}}" data-app="bookbooru" style="--dialog-esc-hint: '{{t "dialog.escClose"}}';">
 <head>
 {{template "partials/head.html" .}}
   <script src="{{static "/static/shared/htmx.min.js"}}"></script>

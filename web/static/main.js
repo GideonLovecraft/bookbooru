@@ -4027,16 +4027,16 @@ function deleteTagFlow(btn, tagID, onSuccess) {
   var name = btn.dataset.name;
   var isRating = btn.dataset.category === 'rating';
   var msg = isRating
-    ? 'Remove the rating "' + name + '" from every image?'
-    : 'Delete tag "' + name + '" and remove it from every image?';
+    ? bbT('Remove the rating "%s" from every image?', name)
+    : bbT('Delete tag "%s" and remove it from every image?', name);
   var danger = isRating
-    ? 'The rating itself stays and can be added again later.'
-    : 'This cannot be undone.';
+    ? bbT('The rating itself stays and can be added again later.')
+    : bbT('This cannot be undone.');
   var alt = null;
   // An alias follows its target, so only the target can be rejected.
   if (!isRating && !btn.dataset.rejected && !btn.dataset.alias) {
-    danger += ' Delete and reject also drops the name on arrival, whatever brings it, until you un-reject it.';
-    alt = {label: 'Delete and reject', run: function() { rejectTagFlow(btn, tagID, onSuccess); }};
+    danger += ' ' + bbT('Delete and reject also drops the name on arrival, whatever brings it, until you un-reject it.');
+    alt = {label: bbT('Delete and reject'), run: function() { rejectTagFlow(btn, tagID, onSuccess); }};
   }
   showConfirm(msg, function() {
     btn.disabled = true;
@@ -4062,7 +4062,7 @@ function deleteTagFlow(btn, tagID, onSuccess) {
         setFlashText(el, 'err', t || 'Delete failed.');
       }
     });
-  }, danger, isRating ? 'Clear' : 'Delete', alt);
+  }, danger, bbT(isRating ? 'Clear' : 'Delete'), alt);
 }
 
 function rejectTagFlow(btn, tagID, onSuccess) {

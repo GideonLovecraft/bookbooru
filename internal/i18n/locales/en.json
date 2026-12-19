@@ -766,5 +766,6 @@
     "other": "%d tag names"
   },
   "downloads.noAO3Requests": "(no AO3 requests)",
-  "downloads.noTagNames": "no tag names"
+  "downloads.noTagNames": "no tag names",
+  "dialog.escClose": "esc  cancel"
 }

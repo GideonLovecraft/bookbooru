@@ -1627,5 +1627,13 @@
   "by": "от",
   "Download FFN - %s": "Загрузка FFN — %s",
   "Download Wattpad - %s": "Загрузка Wattpad — %s",
-  "Download Ficbook - %s": "Загрузка Ficbook — %s"
+  "Download Ficbook - %s": "Загрузка Ficbook — %s",
+  "Delete tag \"%s\" and remove it from every image?": "Удалить тег «%s» и убрать его со всех книг?",
+  "Remove the rating \"%s\" from every image?": "Убрать рейтинг «%s» со всех книг?",
+  "The rating itself stays and can be added again later.": "Сам рейтинг сохраняется; его можно добавить снова позже.",
+  "Delete and reject also drops the name on arrival, whatever brings it, until you un-reject it.": "Удаление вместе с отклонением также отбрасывает имя при появлении, откуда бы оно ни пришло, пока вы не отмените отклонение.",
+  "Delete and reject": "Удалить и отклонить",
+  "dialog.escClose": "esc  отмена",
+  "Create tag": "Создать тег",
+  "Create alias": "Создать алиас"
 }

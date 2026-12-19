@@ -1,6 +1,6 @@
 {{define "layout_head"}}
 <!DOCTYPE html>
-<html lang="{{.Lang}}" data-app="bookbooru">
+<html lang="{{.Lang}}" data-app="bookbooru" style="--dialog-esc-hint: '{{t "dialog.escClose"}}';">
 <head>
 {{template "partials/head.html" .}}
   <script id="bb-i18n" type="application/json">{{.JSMessages}}</script>

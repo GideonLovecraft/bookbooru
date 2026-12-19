@@ -542,7 +542,7 @@ a.btn-sm:hover { text-decoration: none; }
 .dialog-actions > button { flex: 0 0 auto; }
 @media (pointer: fine) {
   dialog .dialog-actions { align-items: center; }
-  dialog .dialog-actions::before { content: "esc  close"; white-space: pre; margin-right: auto; font-size: 11px; color: var(--fg-dim); }
+  dialog .dialog-actions::before { content: var(--dialog-esc-hint, "esc  cancel"); white-space: pre; margin-right: auto; font-size: 11px; color: var(--fg-dim); }
 }
 .field-hint { font-size: 11px; color: var(--fg-dim); margin: 4px 0 8px; }
 .field-hint code { overflow-wrap: anywhere; }
