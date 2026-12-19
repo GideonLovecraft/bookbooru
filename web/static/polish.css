@@ -141,3 +141,30 @@ select:focus-visible, textarea:focus-visible { outline: none; border-color: var(
   .download-history-row { flex-wrap: wrap; }
   #confirm-dialog .dialog-actions::before { display: none; }
 }
+
+/* Book detail stats and spacing */
+.book-stats-grid {
+  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+  gap: 6px;
+  margin: 2px 0 14px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.book-stats-grid > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 60px;
+  padding: 7px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 2.5%, transparent);
+}
+.book-stats-grid span { font-size: 9.5px; line-height: 1.2; letter-spacing: .07em; }
+.book-stats-grid strong { margin-top: 3px; font-size: 13px; line-height: 1.25; letter-spacing: -.01em; }
+.book-hero .book-reading-progress { margin: 14px 0 0; max-width: 440px; gap: 12px; }
+.book-hero .book-progress-track { height: 6px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.book-hero .book-progress-track span { background: linear-gradient(90deg, var(--accent), var(--link)); }
+.book-hero .book-progress-label { color: var(--fg-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.book-hero .book-actions { margin-top: 18px; gap: 8px 10px; }
