@@ -1,9 +1,9 @@
 {{define "ranobe_history.html"}}
-{{template "download_shell" (dict "Root" . "Kind" "ranobe_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "ranobelib" "Title" "RanobeLIB download history" "Lead" "Books and volumes downloaded from RanobeLIB. Titles open the downloaded book; the source stays on its own button." "Gallery" false "Kicker" "← RanobeLIB download" "KickerHref" "/downloads/ranobelib" "ShowCount" true "Count" .Total "Class" "ranobe-history" "ID" "")}}
+{{template "download_shell" (dict "Root" . "Kind" "ranobe_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "ranobelib" "Title" (t "RanobeLIB download history") "Lead" (t "Books and volumes downloaded from RanobeLIB. Titles open the downloaded book; the source stays on its own button.") "Gallery" false "Kicker" (t "← RanobeLIB download") "KickerHref" "/downloads/ranobelib" "ShowCount" true "Count" .Total "Class" "ranobe-history" "ID" "")}}
 {{end}}
 
 {{define "ranobe_history_header_actions"}}
-  <button type="button" id="ranobe-history-clear" class="btn-secondary">Delete all history</button>
+  <button type="button" id="ranobe-history-clear" class="btn-secondary">{{t "Delete all history"}}</button>
 {{end}}
 
 {{define "downloads_ranobe_history_body"}}
@@ -21,9 +21,9 @@
           </div>
         </div>
         <div class="download-history-buttons rh-buttons">
-          <button type="button" class="btn-secondary" data-redownload-ranobe data-key="{{.Key}}" title="Fetch the volume again from RanobeLIB and replace this file">Redownload</button>
-          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">Source: RanobeLIB</a>{{end}}
-          <button type="button" class="btn-secondary" data-history-delete data-source="ranobelib" data-key="{{.Key}}">Delete from history</button>
+          <button type="button" class="btn-secondary" data-redownload-ranobe data-key="{{.Key}}" title="{{t "Fetch the volume again from RanobeLIB and replace this file"}}">{{t "Redownload"}}</button>
+          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">{{t "Source: RanobeLIB"}}</a>{{end}}
+          <button type="button" class="btn-secondary" data-history-delete data-source="ranobelib" data-key="{{.Key}}">{{t "Delete from history"}}</button>
         </div>
       </div>
     </section>
@@ -31,7 +31,7 @@
   </div>
   {{template "partials/pagination.html" (dict "Base" .Base "Page" .Page "Total" .TotalPages)}}
   {{else}}
-  <div class="download-history-sub rh-empty">No RanobeLIB downloads in history.</div>
+  <div class="download-history-sub rh-empty">{{t "No RanobeLIB downloads in history."}}</div>
   {{end}}
 <script src="/static/ranobe_history.js"></script>
 {{end}}

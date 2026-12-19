@@ -1,5 +1,5 @@
 {{define "wattpad_history.html"}}
-{{template "download_shell" (dict "Root" . "Kind" "wattpad_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "wattpad" "Title" "Wattpad download history" "Lead" "Wattpad files in the" "Tail" "library. Redownload fetches a fresh copy and replaces the current file." "Gallery" true "Kicker" "← Wattpad download" "KickerHref" "/downloads/wattpad" "ShowCount" true "Count" (len .Rows) "Class" "wattpad-history" "ID" "")}}
+{{template "download_shell" (dict "Root" . "Kind" "wattpad_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "wattpad" "Title" (t "Wattpad download history") "Lead" (t "Wattpad files in the") "Tail" (t "library. Redownload fetches a fresh copy and replaces the current file.") "Gallery" true "Kicker" (t "← Wattpad download") "KickerHref" "/downloads/wattpad" "ShowCount" true "Count" (len .Rows) "Class" "wattpad-history" "ID" "")}}
 {{end}}
 
 {{define "downloads_wattpad_history_body"}}
@@ -15,15 +15,15 @@
           <div class="download-history-file wattpad-history-file">{{.FileName}}</div>
         </div>
         <div class="download-history-buttons">
-          <button type="button" class="btn-secondary" data-wattpad-history-redownload="{{.FileID}}" title="Fetch a fresh copy from Wattpad and replace this file">Redownload</button>
-          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">Source: Wattpad</a>{{end}}
+          <button type="button" class="btn-secondary" data-wattpad-history-redownload="{{.FileID}}" title="{{t "Fetch a fresh copy from Wattpad and replace this file"}}">{{t "Redownload"}}</button>
+          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">{{t "Source: Wattpad"}}</a>{{end}}
         </div>
       </div>
     </article>
     {{end}}
   </div>
   {{else}}
-  <p class="download-history-sub">No Wattpad downloads in this library.</p>
+  <p class="download-history-sub">{{t "No Wattpad downloads in this library."}}</p>
   {{end}}
 <script src="/static/wattpad_history.js"></script>
 {{end}}

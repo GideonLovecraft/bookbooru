@@ -207,6 +207,9 @@ Implemented in Phase 0–1 so far:
   FFN and Wattpad downloader bodies: session status/connection buttons,
   format controls, help text, pagination/queue controls. Downloader JS
   messages and remaining source pages still pending.
+- FFN, Wattpad and RanobeLIB download-history pages: local titles/leads,
+  kickers, metadata labels, redownload/source/delete controls and empty
+  messages.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

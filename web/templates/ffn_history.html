@@ -1,5 +1,5 @@
 {{define "ffn_history.html"}}
-{{template "download_shell" (dict "Root" . "Kind" "ffn_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "ffn" "Title" "FFN download history" "Lead" "FFN files in the" "Tail" "library. Redownload fetches a fresh copy and replaces the current file." "Gallery" true "Kicker" "← FFN download" "KickerHref" "/downloads/ffn" "ShowCount" true "Count" (len .Rows) "Class" "ffn-history" "ID" "")}}
+{{template "download_shell" (dict "Root" . "Kind" "ffn_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "ffn" "Title" (t "FFN download history") "Lead" (t "FFN files in the") "Tail" (t "library. Redownload fetches a fresh copy and replaces the current file.") "Gallery" true "Kicker" (t "← FFN download") "KickerHref" "/downloads/ffn" "ShowCount" true "Count" (len .Rows) "Class" "ffn-history" "ID" "")}}
 {{end}}
 
 {{define "downloads_ffn_history_body"}}
@@ -15,15 +15,15 @@
           <div class="download-history-file ffn-history-file">{{.FileName}}</div>
         </div>
         <div class="download-history-buttons">
-          <button type="button" class="btn-secondary" data-ffn-history-redownload="{{.FileID}}" data-ffn-history-format="{{.Format}}" title="Fetch a fresh copy from FFN and replace this file">Redownload</button>
-          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">Source: FFN</a>{{end}}
+          <button type="button" class="btn-secondary" data-ffn-history-redownload="{{.FileID}}" data-ffn-history-format="{{.Format}}" title="{{t "Fetch a fresh copy from FFN and replace this file"}}">{{t "Redownload"}}</button>
+          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">{{t "Source: FFN"}}</a>{{end}}
         </div>
       </div>
     </article>
     {{end}}
   </div>
   {{else}}
-  <p class="download-history-sub">No FFN downloads in this library.</p>
+  <p class="download-history-sub">{{t "No FFN downloads in this library."}}</p>
   {{end}}
 <script src="/static/ffn_history.js"></script>
 {{end}}
