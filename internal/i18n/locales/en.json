@@ -647,5 +647,7 @@
   "collections.manageHint": "Adding or removing books here only changes this shelf. Your files are not touched.",
   "collections.closeBooksAria": "Close shelf books",
   "collections.searchLibrary": "Search your library…",
-  "collections.done": "Done"
+  "collections.done": "Done",
+  "collections.onThisShelf": "on this shelf",
+  "No matching books.": "No matching books."
 }

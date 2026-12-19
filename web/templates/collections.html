@@ -140,8 +140,8 @@ document.getElementById('collection-rename-form').addEventListener('submit', fun
     okStatus: 202,
     dialogId: 'collection-rename-dialog',
     flashId: 'collection-rename-error',
-    failMsg: 'Rename failed.',
-    catchMsg: 'Rename request failed.',
+    failMsg: bbT('Rename failed.'),
+    catchMsg: bbT('Rename request failed.'),
     onOK: armGalleryReload
   });
 });
@@ -235,7 +235,7 @@ function openCollectionOrder(btn) {
   _orderMode = 'order';
   clearSlots('collection-order-error');
   var body = document.getElementById('collection-order-body');
-  body.innerHTML = 'Loading…';
+  body.innerHTML = bbT('Loading…');
   loadCollectionOrder('/collections/order?name=' + encodeURIComponent(btn.dataset.name), function() {
     setFlashText(body, 'err', 'Could not load the collection.');
   });
@@ -295,7 +295,7 @@ function startTileRename(span) {
     postForm('/images/' + tile.dataset.id + '/place', {name: name, inline: '1'}, {
       onDone: finish,
       onErr: function() {
-        setFlashText(document.getElementById('collection-order-error'), 'err', 'Rename failed.');
+        setFlashText(document.getElementById('collection-order-error'), 'err', bbT('Rename failed.'));
         finish();
       },
       onOK: function(r) {
@@ -360,8 +360,8 @@ document.getElementById('collection-order-form').addEventListener('submit', func
   postForm('/collections/order', params, {
     dialogId: 'collection-order-dialog',
     flashId: 'collection-order-error',
-    failMsg: 'Reorder failed.',
-    catchMsg: 'Reorder request failed.',
+    failMsg: bbT('Reorder failed.'),
+    catchMsg: bbT('Reorder request failed.'),
     onOK: function(res) {
       res.text().then(function(t) {
         stashActionFlash(t, 'ok');
@@ -373,28 +373,28 @@ document.getElementById('collection-order-form').addEventListener('submit', func
 
 function confirmDissolveCollection(btn) {
   var name = btn.dataset.name;
-  showConfirm('Delete shelf "' + name + '"?', function() {
+  showConfirm(bbT('Delete shelf "%s"?', name), function() {
     postForm('/collections/dissolve', {collection: name}, {
       okStatus: 202,
       flashId: 'collection-flash',
-      failMsg: 'Delete failed.',
-      catchMsg: 'Delete request failed.',
+      failMsg: bbT('Delete failed.'),
+      catchMsg: bbT('Delete request failed.'),
       onOK: armGalleryReload
     });
-  }, 'Books are removed from the shelf. No book or file is deleted.', 'Delete shelf');
+  }, bbT('Books are removed from the shelf. No book or file is deleted.'), bbT('collections.deleteShelf'));
 }
 
 function confirmGenerateCBZ(btn) {
   var name = btn.dataset.name;
-  showConfirm('Generate a .cbz from "' + name + '"?', function() {
+  showConfirm(bbT('Generate a .cbz from "%s"?', name), function() {
     postForm('/collections/generate-cbz', {collection: name}, {
       okStatus: 202,
       flashId: 'collection-flash',
-      failMsg: 'Generation failed.',
-      catchMsg: 'Generation request failed.',
+      failMsg: bbT('Generation failed.'),
+      catchMsg: bbT('Generation request failed.'),
       onOK: armGalleryReload
     });
-  }, null, 'Generate cbz', null, false, 'Its images become the pages of a new manga. The collection stays as it is.');
+  }, null, bbT('Generate cbz'), null, false, bbT('Its images become the pages of a new manga. The collection stays as it is.'));
 }
 
 // Delegated: htmx swaps #collections-page on filters and the live search.

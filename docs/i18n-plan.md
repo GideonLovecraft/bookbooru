@@ -185,7 +185,8 @@ Implemented in Phase 0–1 so far:
   categories.
 - Shelves page: main grid, search/sort, shelf cards, empty state, rename and
   order dialogs; shelf detail header, book counts, manage-dialog framing and
-  empty-shelf state. Inline shelves JS and manager list rows still pending.
+  empty-shelf state. Shelf manager rows and inline JS rename/reorder/delete/
+  generate failures and confirmations are localized.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

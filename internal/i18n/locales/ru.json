@@ -839,5 +839,21 @@
   "collections.manageHint": "Добавление или удаление книг здесь меняет только эту полку. Ваши файлы не изменяются.",
   "collections.closeBooksAria": "Закрыть книги полки",
   "collections.searchLibrary": "Поиск по библиотеке…",
-  "collections.done": "Готово"
+  "collections.done": "Готово",
+  "collections.onThisShelf": "на этой полке",
+  "No matching books.": "Подходящих книг нет.",
+  "Rename failed.": "Не удалось переименовать.",
+  "Rename request failed.": "Не удалось отправить запрос на переименование.",
+  "Loading…": "Загрузка…",
+  "Reorder failed.": "Не удалось изменить порядок.",
+  "Reorder request failed.": "Не удалось отправить запрос на изменение порядка.",
+  "Delete failed.": "Не удалось удалить.",
+  "Delete request failed.": "Не удалось отправить запрос на удаление.",
+  "Delete shelf \"%s\"?": "Удалить полку «%s»?",
+  "Books are removed from the shelf. No book or file is deleted.": "Книги убираются с полки. Ни одна книга и ни один файл не удаляются.",
+  "Generate a .cbz from \"%s\"?": "Создать .cbz из «%s»?",
+  "Generation failed.": "Не удалось создать.",
+  "Generation request failed.": "Не удалось отправить запрос на создание.",
+  "Generate cbz": "Создать cbz",
+  "Its images become the pages of a new manga. The collection stays as it is.": "Её изображения станут страницами новой манги. Коллекция останется как есть."
 }

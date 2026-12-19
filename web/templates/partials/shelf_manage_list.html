@@ -1,28 +1,28 @@
 {{define "partials/shelf_manage_list.html"}}
 <div id="shelf-manage-list" class="shelf-manage-list">
   {{if .Err}}<div class="flash flash-err">{{.Err}}</div>{{end}}
-  <div class="shelf-manage-summary">{{.Count}} book{{if ne .Count 1}}s{{end}} on this shelf</div>
+  <div class="shelf-manage-summary">{{tp "footer.books" .Count}} {{t "collections.onThisShelf"}}</div>
   {{range .Books}}
   <div class="shelf-manage-row">
     <img src="/thumbnails/{{$.Gallery}}/{{.ID}}.jpg" alt="" loading="lazy">
     <div class="shelf-manage-info">
-      <strong>{{if .Title}}{{.Title}}{{else}}Book {{.ID}}{{end}}</strong>
+      <strong>{{if .Title}}{{.Title}}{{else}}{{t "gallery.bookFallback" .ID}}{{end}}</strong>
       {{if .Author}}<span>{{.Author}}</span>{{end}}
     </div>
     {{if .OnShelf}}
     <form hx-post="{{$.ShelfPath}}/books/{{.ID}}/remove" hx-target="#shelf-manage-list" hx-swap="outerHTML">
       <input type="hidden" name="q" value="{{$.Query}}">
-      <button type="submit" class="btn-sm shelf-manage-remove">Remove</button>
+      <button type="submit" class="btn-sm shelf-manage-remove">{{t "detail.delete"}}</button>
     </form>
     {{else}}
     <form hx-post="{{$.ShelfPath}}/books/{{.ID}}/add" hx-target="#shelf-manage-list" hx-swap="outerHTML">
       <input type="hidden" name="q" value="{{$.Query}}">
-      <button type="submit" class="btn-sm shelf-manage-add">+ Add</button>
+      <button type="submit" class="btn-sm shelf-manage-add">+ {{t "gallery.add"}}</button>
     </form>
     {{end}}
   </div>
   {{else}}
-  <div class="shelf-manage-empty">No matching books.</div>
+  <div class="shelf-manage-empty">{{t "No matching books."}}</div>
   {{end}}
 </div>
 {{end}}
