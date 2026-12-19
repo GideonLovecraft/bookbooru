@@ -855,5 +855,27 @@
   "Generation failed.": "Не удалось создать.",
   "Generation request failed.": "Не удалось отправить запрос на создание.",
   "Generate cbz": "Создать cbz",
-  "Its images become the pages of a new manga. The collection stays as it is.": "Её изображения станут страницами новой манги. Коллекция останется как есть."
+  "Its images become the pages of a new manga. The collection stays as it is.": "Её изображения станут страницами новой манги. Коллекция останется как есть.",
+  "history.title": "История чтения",
+  "history.subtitle": "Последние 20 книг, открытых в читалке.",
+  "history.opened": "Открыто",
+  "history.inProgress": "В процессе",
+  "history.finished": "Завершено",
+  "history.pagesRead": "Прочитано страниц",
+  "history.wordsRead": "Прочитано слов",
+  "history.fallback": "Книга %d",
+  "history.noBooks": "Книг пока не открывали",
+  "history.noBooksHint": "Откройте книгу в библиотеке — она появится здесь.",
+  "logs.description": "Живой поток лога Bookbooru. Текущий уровень логирования:",
+  "logs.debugHint": ". Чтобы видеть отладочные строки, установите log.level = \"debug\" в конфигурации.",
+  "logs.follow": "Следить за выводом",
+  "logs.noFile": "Файл лога не настроен.",
+  "logs.readError": "не удалось прочитать лог",
+  "logs.unavailable": "чтение лога недоступно",
+  "logs.bytes": {
+    "one": "%d byte",
+    "few": "%d байта",
+    "many": "%d байт",
+    "other": "%d байта"
+  }
 }

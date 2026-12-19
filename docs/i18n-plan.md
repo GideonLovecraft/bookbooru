@@ -187,6 +187,9 @@ Implemented in Phase 0–1 so far:
   order dialogs; shelf detail header, book counts, manage-dialog framing and
   empty-shelf state. Shelf manager rows and inline JS rename/reorder/delete/
   generate failures and confirmations are localized.
+- History page (stats, rows, empty state) and Logs page (description, follow
+  toggle, missing-file note, log-reader status and pluralized byte count) are
+  localized.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

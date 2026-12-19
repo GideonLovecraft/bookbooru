@@ -11,13 +11,13 @@
 </style>
 <section class="logs-page">
   <div class="logs-head">
-    <h1>Logs</h1>
-    <p>Live tail of the bookbooru log. Current log level: <strong>{{.LogLevel}}</strong>. Set <code>log.level = "debug"</code> in the config for debug lines.</p>
+    <h1>{{t "nav.logs"}}</h1>
+    <p>{{t "logs.description"}} <strong>{{.LogLevel}}</strong>{{t "logs.debugHint"}}</p>
   </div>
   <div class="logs-tools">
-    <label><input type="checkbox" id="log-follow" checked> Follow output</label>
+    <label><input type="checkbox" id="log-follow" checked> {{t "logs.follow"}}</label>
     <span id="log-status"></span>
-    {{if .LogPath}}<span class="logs-path">{{.LogPath}}</span>{{else}}<span class="logs-path">No log file configured.</span>{{end}}
+    {{if .LogPath}}<span class="logs-path">{{.LogPath}}</span>{{else}}<span class="logs-path">{{t "logs.noFile"}}</span>{{end}}
   </div>
   <pre id="log-output" class="log-output" aria-live="polite"></pre>
 </section>

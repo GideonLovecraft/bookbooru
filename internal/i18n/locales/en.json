@@ -649,5 +649,25 @@
   "collections.searchLibrary": "Search your library…",
   "collections.done": "Done",
   "collections.onThisShelf": "on this shelf",
-  "No matching books.": "No matching books."
+  "No matching books.": "No matching books.",
+  "history.title": "Reading history",
+  "history.subtitle": "Last 20 books you opened in the reader.",
+  "history.opened": "Opened",
+  "history.inProgress": "In progress",
+  "history.finished": "Finished",
+  "history.pagesRead": "Pages read",
+  "history.wordsRead": "Words read",
+  "history.fallback": "Book %d",
+  "history.noBooks": "No books opened yet",
+  "history.noBooksHint": "Open a book from the library and it will appear here.",
+  "logs.description": "Live tail of the bookbooru log. Current log level:",
+  "logs.debugHint": ". Set log.level = \"debug\" in the config for debug lines.",
+  "logs.follow": "Follow output",
+  "logs.noFile": "No log file configured.",
+  "logs.readError": "could not read the log",
+  "logs.unavailable": "log reader unavailable",
+  "logs.bytes": {
+    "one": "%d byte",
+    "other": "%d bytes"
+  }
 }

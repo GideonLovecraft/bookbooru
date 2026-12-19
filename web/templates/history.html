@@ -2,16 +2,16 @@
 {{template "layout_head_bare" .}}
 <main id="history-page">
   <div class="history-head">
-    <h1>Reading history</h1>
-    <p>Last 20 books you opened in the reader.</p>
+    <h1>{{t "history.title"}}</h1>
+    <p>{{t "history.subtitle"}}</p>
   </div>
 
   <div class="history-stats">
-    <div class="history-stat"><span>Opened</span><strong>{{.Opened}}</strong></div>
-    <div class="history-stat"><span>In progress</span><strong>{{.InProgress}}</strong></div>
-    <div class="history-stat"><span>Finished</span><strong>{{.Finished}}</strong></div>
-    <div class="history-stat"><span>Pages read</span><strong>{{commaInt .PagesRead}}</strong></div>
-    <div class="history-stat"><span>Words read</span><strong>{{commaInt .WordsRead}}</strong></div>
+    <div class="history-stat"><span>{{t "history.opened"}}</span><strong>{{.Opened}}</strong></div>
+    <div class="history-stat"><span>{{t "history.inProgress"}}</span><strong>{{.InProgress}}</strong></div>
+    <div class="history-stat"><span>{{t "history.finished"}}</span><strong>{{.Finished}}</strong></div>
+    <div class="history-stat"><span>{{t "history.pagesRead"}}</span><strong>{{commaInt .PagesRead}}</strong></div>
+    <div class="history-stat"><span>{{t "history.wordsRead"}}</span><strong>{{commaInt .WordsRead}}</strong></div>
   </div>
 
   {{if .Rows}}
@@ -20,7 +20,7 @@
     <a class="history-row" href="/read/{{.ID}}">
       <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="" loading="lazy">
       <div class="history-info">
-        <strong>{{if .Title}}{{.Title}}{{else}}Book {{.ID}}{{end}}</strong>
+        <strong>{{if .Title}}{{.Title}}{{else}}{{t "history.fallback" .ID}}{{end}}</strong>
         {{if .Author}}<span>{{.Author}}</span>{{end}}
       </div>
       <div class="history-progress">
@@ -33,8 +33,8 @@
   </div>
   {{else}}
   <div class="history-empty">
-    <h2>No books opened yet</h2>
-    <p>Open a book from the library and it will appear here.</p>
+    <h2>{{t "history.noBooks"}}</h2>
+    <p>{{t "history.noBooksHint"}}</p>
   </div>
   {{end}}
 </main>
