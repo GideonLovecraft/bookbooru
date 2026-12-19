@@ -2,14 +2,13 @@ package book
 
 import (
 	"bytes"
-	"crypto/sha1"
 	"image"
 	"image/color"
 	"image/draw"
 	_ "image/gif"
-	"io"
 	"image/jpeg"
 	_ "image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -99,14 +98,7 @@ func fitCover(canvas *image.RGBA, src image.Image) {
 	xdraw.CatmullRom.Scale(canvas, image.Rect(x, y, x+w, y+h), src, b, xdraw.Over, nil)
 }
 
-var accentPalette = []color.RGBA{
-	{109, 40, 217, 255}, {14, 116, 144, 255}, {4, 120, 87, 255},
-	{180, 83, 9, 255}, {185, 28, 28, 255}, {190, 24, 93, 255}, {79, 70, 229, 255},
-}
-
 func drawPlaceholder(canvas *image.RGBA, meta Metadata) {
-	sum := sha1.Sum([]byte(meta.Title + "\x00" + meta.Author))
-	accent := accentPalette[int(sum[0])%len(accentPalette)]
 	// Soft vertical gradient instead of a flat card.
 	top, bottom := color.RGBA{25, 29, 39, 255}, color.RGBA{14, 17, 24, 255}
 	for y := 0; y < thumbH; y++ {
@@ -115,14 +107,8 @@ func drawPlaceholder(canvas *image.RGBA, meta Metadata) {
 		row := color.RGBA{mix(top.R, bottom.R), mix(top.G, bottom.G), mix(top.B, bottom.B), 255}
 		draw.Draw(canvas, image.Rect(0, y, thumbW, y+1), image.NewUniform(row), image.Point{}, draw.Src)
 	}
-	draw.Draw(canvas, image.Rect(0, 0, 6, thumbH), image.NewUniform(accent), image.Point{}, draw.Src)
-
-	typeFace := newFace(11)
 	titleFace := newFace(23)
 	metaFace := newFace(12)
-	if meta.Type != "" {
-		drawLeft(canvas, typeFace, strings.ToUpper(meta.Type), 30, 46, accent)
-	}
 	lines := wrapFace(titleFace, meta.Title, thumbW-60)
 	if len(lines) > 7 {
 		lines = lines[:7]
@@ -134,9 +120,6 @@ func drawPlaceholder(canvas *image.RGBA, meta Metadata) {
 	}
 	if meta.Author != "" {
 		drawLeft(canvas, metaFace, truncate(meta.Author, 32), 30, thumbH-58, color.RGBA{160, 170, 190, 255})
-	}
-	if len(meta.Published) >= 4 {
-		drawLeft(canvas, metaFace, meta.Published[:4], 30, thumbH-36, color.RGBA{120, 130, 150, 255})
 	}
 }
 

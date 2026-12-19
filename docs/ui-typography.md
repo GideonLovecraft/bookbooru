@@ -27,6 +27,9 @@ stay compact, and authors follow their own title at the same 8px gap.
 
 The grid caption is title + author only. Book type, series and word count
 remain in the book's metadata/details instead of appearing as extra rows.
+Cards are borderless and shadowless like HomeBranch: the rounded cover,
+title and author are the whole card. Grid covers use a 4:5
+`object-fit: cover` crop like HomeBranch rather than showing uncropped.
 
 Cover-size presets are checked against the global 125% page zoom: S/M/L use
 128/176/256 CSS px, giving a 160/220/320px baseline after zoom before the

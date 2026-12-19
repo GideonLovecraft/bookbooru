@@ -9,7 +9,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Added the `fanfiction` book type. AO3, FanFiction.net, Wattpad and Ficbook downloads default to it; RanobeLIB downloads remain `light_novel`. Existing downloaded books with an empty type get the same default once, and their metadata tags are refreshed.
 
 ### Changed
-- Library cards use a shared padded card layout across themes with Material 3's 16/24 title and 14/20 author sizes. Grid captions show only title and author: book type, series and word count stay in metadata rather than taking card space. Titles no longer reserve a second line, the cover-to-title gap is tighter, and the year is a bottom-right cover badge. Grid covers use a 4:5 crop instead of 2:3. S/M/L cover presets are compensated for the 125% page zoom (128/176/256 CSS px → 160/220/320px before the flexible grid fills spare width).
+- Library cards follow HomeBranch's clean structure: borderless, shadowless covers with title and author directly below. Captions show only title and author, and type/series/word count stay in metadata. Titles no longer reserve a second line; their inherited page-title margin is removed so the cover-to-title gap is truly 2px, and the year is a bottom-right cover badge. Grid covers use a HomeBranch-style 4:5 crop that overrides the natural-fit setting. Generated placeholder covers no longer have the colored side stripe or type/year text. S/M/L cover presets are compensated for the 125% page zoom (128/176/256 CSS px → 160/220/320px before the flexible grid fills spare width).
 
 ### Fixed
 - Replaced the remaining monbooru cat-girl mascot images with the current Bookbooru character across the empty, search, error and job states, for the dark and light art sets.
