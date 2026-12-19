@@ -227,6 +227,7 @@ const columnGap = document.getElementById("column-gap");
 const columnGapValue = document.getElementById("column-gap-value");
 const justifyCheck = document.getElementById("justify");
 const hyphenateCheck = document.getElementById("hyphenate");
+const dividerCheck = document.getElementById("show-divider");
 
 let view = null;
 let currentCfi = "";
@@ -234,6 +235,7 @@ let currentIndex = 0;
 let totalLocations = 0;
 let fallbackBaseLocations = 0;
 let currentLocation = 1;
+let columnGutterRange = null;
 let lastFraction = 0;
 let turningSection = false;
 
@@ -300,6 +302,7 @@ let settings = {
   gap: 5,
   justify: false,
   hyphenate: false,
+  divider: true,
   twoPages: false,
   scrolled: false
 };
@@ -318,18 +321,18 @@ let scrolled = !!settings.scrolled;
 let fontPercent = Number(settings.fontPercent) || 100;
 
 const THEMES = [
-  { name: "night", label: "Night", bg: "#0f1218", fg: "#e6e9f0", link: "#9db1ff" },
-  { name: "default", label: "Default", bg: "#ffffff", fg: "#000000", link: "#0066cc" },
-  { name: "gray", label: "Gray", bg: "#e0e0e0", fg: "#222222", link: "#4488cc" },
-  { name: "sepia", label: "Sepia", bg: "#f1e8d0", fg: "#5b4636", link: "#008b8b" },
-  { name: "meadow", label: "Meadow", bg: "#d7dbbd", fg: "#232c16", link: "#177b4d" },
-  { name: "rosewood", label: "Rosewood", bg: "#f0d1d5", fg: "#4e1609", link: "#de3838" },
-  { name: "azure", label: "Azure", bg: "#cedef5", fg: "#262d48", link: "#2d53e5" },
-  { name: "dawn", label: "Dawn", bg: "#fdf6e3", fg: "#586e75", link: "#268bd2" },
-  { name: "aurora", label: "Aurora", bg: "#2e3440", fg: "#d8dee9", link: "#88c0d0" },
-  { name: "amoled", label: "AMOLED", bg: "#000000", fg: "#ffffff", link: "#77bbee" },
-  { name: "parchment", label: "Parchment", bg: "#f1e2c2", fg: "#3d2b1c", link: "#7a431c" },
-  { name: "gothic", label: "Gothic", bg: "#e7d3ae", fg: "#2d1b10", link: "#6b1f1f" },
+  { name: "night", label: "Night", bg: "#0f1218", fg: "#e6e9f0", link: "#9db1ff", divider: "#303746" },
+  { name: "default", label: "Default", bg: "#ffffff", fg: "#000000", link: "#0066cc", divider: "#dedfe3" },
+  { name: "gray", label: "Gray", bg: "#e0e0e0", fg: "#222222", link: "#4488cc", divider: "#c2c6cc" },
+  { name: "sepia", label: "Sepia", bg: "#f1e8d0", fg: "#5b4636", link: "#008b8b", divider: "#d6c4a1" },
+  { name: "meadow", label: "Meadow", bg: "#d7dbbd", fg: "#232c16", link: "#177b4d", divider: "#b7c09f" },
+  { name: "rosewood", label: "Rosewood", bg: "#f0d1d5", fg: "#4e1609", link: "#de3838", divider: "#d8abb4" },
+  { name: "azure", label: "Azure", bg: "#cedef5", fg: "#262d48", link: "#2d53e5", divider: "#aabddc" },
+  { name: "dawn", label: "Dawn", bg: "#fdf6e3", fg: "#586e75", link: "#268bd2", divider: "#dacdad" },
+  { name: "aurora", label: "Aurora", bg: "#2e3440", fg: "#d8dee9", link: "#88c0d0", divider: "#4a5568" },
+  { name: "amoled", label: "AMOLED", bg: "#000000", fg: "#ffffff", link: "#77bbee", divider: "#2a2c31" },
+  { name: "parchment", label: "Parchment", bg: "#f1e2c2", fg: "#3d2b1c", link: "#7a431c", divider: "#d4bd95" },
+  { name: "gothic", label: "Gothic", bg: "#e7d3ae", fg: "#2d1b10", link: "#6b1f1f", divider: "#cdb086" },
 ];
 let selectedTheme = settings.theme || "night";
 function theme() { return THEMES.find((t) => t.name === selectedTheme) || THEMES[0]; }
@@ -346,6 +349,7 @@ function saveSettings() {
   if (columnGap) settings.gap = Number(columnGap.value) || 0;
   if (justifyCheck) settings.justify = justifyCheck.checked;
   if (hyphenateCheck) settings.hyphenate = hyphenateCheck.checked;
+  if (dividerCheck) settings.divider = dividerCheck.checked;
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
 }
 
@@ -359,6 +363,7 @@ function syncSettingsUI() {
   if (columnGapValue) columnGapValue.textContent = settings.gap + "%";
   if (justifyCheck) justifyCheck.checked = !!settings.justify;
   if (hyphenateCheck) hyphenateCheck.checked = !!settings.hyphenate;
+  if (dividerCheck) dividerCheck.checked = settings.divider !== false;
   if (fontFamily) fontFamily.value = settings.fontFamily;
   if (spreadBtn) {
     spreadBtn.disabled = scrolled;
@@ -441,14 +446,26 @@ function applyStyles() {
     el.style.setProperty("--reader-chrome-fg", t.fg);
     el.style.setProperty("--reader-chrome-border", t.fg + "33");
   }
+  if (columnGutter) columnGutter.style.background = t.divider;
   syncSettingsUI();
   syncColumnGutter();
   refreshPageCount();
 }
 
-function syncColumnGutter() {
+function syncColumnGutter(range) {
   if (!columnGutter || !viewer) return;
-  columnGutter.hidden = !(twoPages && !scrolled && viewer.clientWidth > Number(settings.maxWidth || 720));
+  if (range) columnGutterRange = range;
+  const show = settings.divider !== false && twoPages && !scrolled
+    && viewer.clientWidth > Number(settings.maxWidth || 720);
+  columnGutter.hidden = !show;
+  if (!show || !columnGutterRange) return;
+  const rangeRect = columnGutterRange.getBoundingClientRect();
+  const frame = columnGutterRange.startContainer?.ownerDocument?.defaultView?.frameElement;
+  if (!frame || !(rangeRect.height > 0)) return;
+  const frameRect = frame.getBoundingClientRect();
+  const mainRect = columnGutter.parentElement.getBoundingClientRect();
+  columnGutter.style.top = Math.max(0, frameRect.top + rangeRect.top - mainRect.top) + "px";
+  columnGutter.style.bottom = Math.max(0, mainRect.bottom - frameRect.top - rangeRect.bottom) + "px";
 }
 
 function refreshPageCount() {
@@ -890,6 +907,7 @@ view.addEventListener("relocate", (e) => {
   currentCfi = d.cfi || currentCfi;
   currentIndex = d.section ? d.section.current : currentIndex;
   updateChrome(d);
+  syncColumnGutter(d.range);
   saveProgress();
 });
 view.addEventListener("draw-annotation", (e) => drawHighlight(e.detail));
@@ -964,6 +982,7 @@ if (maxWidth) maxWidth.addEventListener("change", () => { saveSettings(); applyS
 if (columnGap) columnGap.addEventListener("input", () => { saveSettings(); applyStyles(); });
 if (justifyCheck) justifyCheck.addEventListener("change", () => { saveSettings(); applyStyles(); });
 if (hyphenateCheck) hyphenateCheck.addEventListener("change", () => { saveSettings(); applyStyles(); });
+if (dividerCheck) dividerCheck.addEventListener("change", () => { saveSettings(); syncColumnGutter(); });
 if (spreadBtn) spreadBtn.addEventListener("click", () => {
   twoPages = !twoPages;
   settings.twoPages = twoPages;

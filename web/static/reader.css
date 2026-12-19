@@ -113,8 +113,8 @@ body.book-reader {
   left: 50%;
   width: 1px;
   transform: translateX(-50%);
-  background: var(--reader-chrome-border, currentColor);
-  opacity: .7;
+  background: currentColor;
+  opacity: .8;
   pointer-events: none;
 }
 
