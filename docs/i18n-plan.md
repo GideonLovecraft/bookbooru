@@ -222,7 +222,9 @@ Implemented in Phase 0–1 so far:
   translation.
 - Tags page main view: sidebar filter labels/hints, bulk action bar, table
   headings, badge labels and row actions, empty state and first bulk-category
-  dialog labels. Tags dialogs and JS messages still need a follow-up pass.
+  dialog labels. Bulk alias/merge/imply/clean, create tag/alias, reject/delete
+  and PTR lookup dialogs are localized too. Tags inline JS messages still
+  need a follow-up pass.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
