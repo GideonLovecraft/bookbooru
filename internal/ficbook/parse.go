@@ -176,7 +176,9 @@ func ParseListing(pageURL string, body []byte) (*Listing, error) {
 		if title == "" {
 			title = "Ficbook work " + id
 		}
-		page.Works = append(page.Works, Story{ID: id, URL: strings.TrimRight(BaseURL, "/") + "/readfic/" + id, Title: title})
+		w := Story{ID: id, URL: strings.TrimRight(BaseURL, "/") + "/readfic/" + id, Title: title}
+		parseListingCard(&w, listingCard(a), pageURL)
+		page.Works = append(page.Works, w)
 	}
 	page.Total = len(page.Works)
 	current := 1
@@ -200,6 +202,69 @@ func ParseListing(pageURL string, body []byte) (*Listing, error) {
 		break
 	}
 	return page, nil
+}
+
+func listingCard(a *nethtml.Node) *nethtml.Node {
+	for n := a.Parent; n != nil; n = n.Parent {
+		if isElem(n) && (n.Data == "article" || hasClass(n, "fanfic-inline")) {
+			return n
+		}
+	}
+	return a
+}
+
+func listingInfo(root *nethtml.Node, label string) *nethtml.Node {
+	label = strings.ToLower(label)
+	for _, dt := range findAll(root, func(n *nethtml.Node) bool { return isElem(n) && n.Data == "dt" }) {
+		if strings.Contains(strings.ToLower(textOf(dt)), label) {
+			return nextElement(dt)
+		}
+	}
+	return nil
+}
+
+func parseListingCard(w *Story, card *nethtml.Node, pageURL string) {
+	if a := findFirst(card, func(n *nethtml.Node) bool {
+		return isAnchor(n) && strings.Contains(attr(n, "href"), "/authors/")
+	}); a != nil {
+		w.Author = textOf(a)
+		w.AuthorURL = resolve(pageURL, attr(a, "href"))
+	}
+	if dd := listingInfo(card, "фэндом"); dd != nil {
+		for _, a := range findAll(dd, func(n *nethtml.Node) bool {
+			return isAnchor(n) && strings.Contains(attr(n, "href"), "/fanfiction/")
+		}) {
+			addUnique(&w.Fandoms, textOf(a))
+		}
+	}
+	if dd := listingInfo(card, "размер"); dd != nil {
+		parseSize(w, textOf(dd))
+	}
+	if dd := listingInfo(card, "дата обновления"); dd != nil {
+		w.Updated = textOf(dd)
+	}
+	if rating := findFirst(card, func(n *nethtml.Node) bool { return classContains(n, "ds-label-rating") }); rating != nil {
+		w.Rating = textOf(rating)
+	}
+	if status := findFirst(card, func(n *nethtml.Node) bool { return classContains(n, "ds-label-status") }); status != nil {
+		if classContains(status, "finished") {
+			w.Status = "complete"
+		} else {
+			w.Status = "in_progress"
+		}
+	}
+	if summary := findFirst(card, func(n *nethtml.Node) bool { return classContains(n, "fanfic-description-text") }); summary != nil {
+		w.Summary = textOf(summary)
+	}
+	if likes := findFirst(card, func(n *nethtml.Node) bool { return classContains(n, "js-like-count") }); likes != nil {
+		w.Likes, _ = strconv.Atoi(strings.TrimSpace(textOf(likes)))
+	}
+	for _, a := range findAll(card, func(n *nethtml.Node) bool {
+		return isAnchor(n) && hasClass(n, "tag") && strings.Contains(attr(n, "href"), "/tags/")
+	}) {
+		addUnique(&w.Tags, textOf(a))
+	}
+	w.Language = "Russian"
 }
 
 func queryValue(raw, key string) string {

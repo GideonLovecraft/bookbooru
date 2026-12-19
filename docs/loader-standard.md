@@ -193,7 +193,7 @@ Acceptance cases:
 | Visible rate-limit wait | WaitInfo in limiters | WaitInfo/pacing | pacing helpers | pacing test/helpers | **yes** — WaitInfo exposed in shared status |
 | Existing-work skip/update | `findRanobeExisting` | `findAO3Existing*` | `findFFNExisting` | `findWattpadExisting` | **yes** — lookup, skip, forced in-place update |
 | Per-source history page | yes | yes | yes | yes | **yes** |
-| Search + paging | yes (API) | yes | yes | yes | yes (fixed this session) |
+| Search + paging + card metadata | yes (API) | yes | yes | yes | yes |
 | Tags into library | yes | yes | yes | yes | yes (verified) |
 | EPUB/sidecar metadata | yes | yes | yes | yes | yes (verified) |
 
@@ -226,6 +226,7 @@ standard; Ficbook is the active work item.
   `/downloads/ficbook/history`; the main Ficbook page still uses the shared
   downloads body.
 - Ficbook search, pagination, cross-page selection, chapter fallback, EPUB,
-  sidecar and tag ingestion are already verified and must not regress.
+  sidecar, tag ingestion and search-card metadata are verified and must not
+  regress.
 - This standard will be applied to every future loader before its first
   release; deviations need an explicit reason and a test.

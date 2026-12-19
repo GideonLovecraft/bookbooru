@@ -81,6 +81,41 @@ func TestParseListing(t *testing.T) {
 	}
 }
 
+func TestParseListingCardMetadata(t *testing.T) {
+	body := `<article class="fanfic-inline js-fanfic-inline">
+  <h3 class="fanfic-inline-title"><a class="visit-link" href="/readfic/11109067?source=premium">Blind date or the Fragile test of life</a></h3>
+  <div class="fanfic-badges">
+    <div class="ds-label direction-het direction">Гет</div>
+    <div class="ds-label ds-label-rating-NC-21">NC-21</div>
+    <div class="ds-label ds-label-status-in-progress">В процессе</div>
+    <span class="js-like-count">116</span>
+  </div>
+  <dl class="fanfic-inline-info"><dt>Автор:</dt><dd><a class="word-break" href="/authors/5896973">Риэла</a></dd></dl>
+  <dl class="fanfic-inline-info"><dt>Фэндом:</dt><dd><a href="/fanfiction/a">Ориджиналы</a><a href="/fanfiction/b">Ещё фэндом</a></dd></dl>
+  <dl class="fanfic-inline-info"><dt>Размер:</dt><dd>планируется Макси, написано 128 страниц, 43 707 слов, 27 частей</dd></dl>
+  <dl class="fanfic-inline-info"><dt>Дата обновления:</dt><dd>04.08.2024</dd></dl>
+  <div class="fanfic-description"><div class="fanfic-description-text">Описание работы.</div></div>
+  <div class="tags"><span class="font-bold mr-5">Метки:</span><a class="tag" href="/tags/1682">Hurt/Comfort</a><a class="tag tag-spoiler" href="/tags/439">Спойлер</a></div>
+</article>`
+	page, err := ParseListing("https://ficbook.net/search_fanfics?query=test", []byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Works) != 1 {
+		t.Fatalf("works=%+v", page.Works)
+	}
+	w := page.Works[0]
+	if w.ID != "11109067" || w.Title != "Blind date or the Fragile test of life" || w.Author != "Риэла" || w.AuthorURL != "https://ficbook.net/authors/5896973" {
+		t.Fatalf("identity=%+v", w)
+	}
+	if w.Rating != "NC-21" || w.Status != "in_progress" || w.Words != 43707 || w.Pages != 128 || w.ChapterCount != 27 || w.Likes != 116 {
+		t.Fatalf("metadata=%+v", w)
+	}
+	if len(w.Fandoms) != 2 || len(w.Tags) != 2 || w.Summary != "Описание работы." || w.Updated != "04.08.2024" {
+		t.Fatalf("listing metadata=%+v", w)
+	}
+}
+
 func TestDownloadLinks(t *testing.T) {
 	links := downloadLinks([]byte(`&quot;link&quot;:&quot;\/fanfic_download\/abc\/Flamingo.epub&quot;`))
 	if links["epub"] != "https://ficbook.net/fanfic_download/abc/Flamingo.epub" {

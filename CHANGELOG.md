@@ -12,6 +12,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Ficbook chapters are now cached under `data/ficbook/downloads/<work-id>/` by stable chapter part ID. Retry and app restart reuse cached chapters without re-requesting them; the cache is removed only after the EPUB and sidecar are written.
 - Ficbook queueing now skips up-to-date downloaded works and active/queued duplicates. Forced redownload replaces the existing Ficbook file while preserving Work/Edition UIDs.
 - Added the Ficbook download-history page with downloaded-file list, source links and explicit redownload.
+- Ficbook search cards now populate author, rating, status, word/page/chapter counts, fandoms, tags, summary, updated date and likes when the card provides them.
 
 ## [v1.5.1] - 2026-12-19
 
