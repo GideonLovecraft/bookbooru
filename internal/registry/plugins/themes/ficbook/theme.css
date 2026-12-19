@@ -7,7 +7,7 @@
   --bg-surface: #faf5ea;
   --bg-input:   #fffaf0;
   --bg-hover:   #efe2cc;
-  --bg-elevated: #ffffff;
+  --bg-elevated: #fffcf6;
   --bg-control: #efe3d0;
   --bg-control-hover: #e5d4bd;
   --border:     #d1bea3;
@@ -95,7 +95,7 @@
 :root[data-app="bookbooru"] .btn-secondary,
 :root[data-app="bookbooru"] .btn-sm,
 :root[data-app="bookbooru"] .btn-fav,
-:root[data-app="bookbooru"] .btn-inbox { border-radius: 4px; font-size: 14px; font-weight: 600; letter-spacing: 0; }
+:root[data-app="bookbooru"] .btn-inbox { border-radius: 3px; font-size: 14px; font-weight: 500; letter-spacing: 0; }
 :root[data-app="bookbooru"] .btn-primary,
 :root[data-app="bookbooru"] button.btn-primary { background: var(--accent); border-color: color-mix(in srgb, var(--accent) 72%, var(--fg)); box-shadow: none; padding: 9px 14px; }
 :root[data-app="bookbooru"] .btn-secondary,
@@ -108,7 +108,7 @@
 :root[data-app="bookbooru"] input[type="url"],
 :root[data-app="bookbooru"] input[type="file"],
 :root[data-app="bookbooru"] select,
-:root[data-app="bookbooru"] textarea { border-radius: 4px; font-size: 14px; padding: 7px 9px; }
+:root[data-app="bookbooru"] textarea { border-radius: 3px; font-size: 14px; padding: 7px 9px; }
 :root[data-app="bookbooru"] .library-hero h1 { font-family: Georgia, "Times New Roman", serif; font-size: 30px; font-weight: 700; letter-spacing: 0; }
 :root[data-app="bookbooru"] .library-hero p { font-size: 14px; }
 :root[data-app="bookbooru"] h1,
@@ -122,7 +122,7 @@
 /* Ficbook light: dark-brown frame around cream paper content. */
 :root[data-app="bookbooru"] #topbar,
 :root[data-app="bookbooru"] #sidebar {
-  --bg: #3a2a22;
+  --bg: #413023;
   --bg-surface: #413023;
   --bg-input: #2b1d18;
   --bg-hover: #5a4431;
@@ -162,10 +162,10 @@
   --cat-ffaa00: #ffd166; --cat-996666: #d6a5a5; --cat-7d4fbf: #bd9cff; --cat-b85c9e: #f08fc7;
   --cat-4a8fa8: #7ac9e3; --cat-ed5d1f: #ff9a62; --cat-5c9e6a: #7dd09b; --cat-6a9ec9: #85c2ee;
   --cat-9e7b5c: #d3a57a; --cat-8a8a3d: #d7d36a; --cat-2a9d8f: #69d4c5; --cat-d97706: #ffb15c;
-  background: #3a2a22;
+  background: #413023;
   color: var(--fg);
   border-color: #5a4431;
   backdrop-filter: none;
 }
-:root[data-app="bookbooru"] #sidebar { background: #33241d; }
+:root[data-app="bookbooru"] #sidebar { background: #413023; }
 :root[data-app="bookbooru"] #topbar #logo img { background: #faf5ea; }
