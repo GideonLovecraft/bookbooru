@@ -192,7 +192,7 @@ Acceptance cases:
 | Durable page cache / resume | not found | native file download (no chapter cache needed for normal EPUB) | **yes** (`chapterCheckpoint*`) | **yes** (same helpers) | **yes** — chapter checkpoints by part ID |
 | Visible rate-limit wait | WaitInfo in limiters | WaitInfo/pacing | pacing helpers | pacing test/helpers | **yes** — WaitInfo exposed in shared status |
 | Existing-work skip/update | `findRanobeExisting` | `findAO3Existing*` | `findFFNExisting` | `findWattpadExisting` | **yes** — lookup, skip, forced in-place update |
-| Per-source history page | yes | yes | yes | yes | **missing** |
+| Per-source history page | yes | yes | yes | yes | **yes** |
 | Search + paging | yes (API) | yes | yes | yes | yes (fixed this session) |
 | Tags into library | yes | yes | yes | yes | yes (verified) |
 | EPUB/sidecar metadata | yes | yes | yes | yes | yes (verified) |
@@ -209,7 +209,7 @@ standard; Ficbook is the active work item.
 2. **P0 — visible cooldown — implemented.** `WaitInfo` is exposed in
    `/downloads/status` so the shared UI can show a countdown while retrying.
 3. **P1 — dedupe/update and duplicate queue protection — implemented.**
-4. **P1/P2 — history, search-card metadata, any remaining source parity.**
+4. **P1/P2 — history (implemented), search-card metadata, any remaining source parity.**
 
 ## Recheck notes (code audit)
 
@@ -222,8 +222,9 @@ standard; Ficbook is the active work item.
   `WaitUntil`/`WaitKind`/`WaitReason`. Ficbook's `WaitInfo` is now wired into
   that status for 429 cooldowns.
 - Ficbook now has `findFicbookExisting`, `ficbookShouldSkip`,
-  `ficbookQueueMatches` and `startFicbookRedownload`; the template still sets
-  `History false`.
+  `ficbookQueueMatches`, `startFicbookRedownload`, and a history page at
+  `/downloads/ficbook/history`; the main Ficbook page still uses the shared
+  downloads body.
 - Ficbook search, pagination, cross-page selection, chapter fallback, EPUB,
   sidecar and tag ingestion are already verified and must not regress.
 - This standard will be applied to every future loader before its first

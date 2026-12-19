@@ -1,0 +1,29 @@
+{{define "ficbook_history.html"}}
+{{template "download_shell" (dict "Root" . "Kind" "ficbook_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "ficbook" "Title" (t "Ficbook download history") "Lead" (t "Ficbook files in the") "Tail" (t "library. Redownload fetches a fresh copy and replaces the current file.") "Gallery" true "Kicker" (t "← Ficbook download") "KickerHref" "/downloads/ficbook" "ShowCount" true "Count" (len .Rows) "Class" "ficbook-history" "ID" "")}}
+{{end}}
+
+{{define "downloads_ficbook_history_body"}}
+  <div id="ficbook-history-msg" class="download-history-msg ficbook-history-msg" role="status"></div>
+  {{if .Rows}}
+  <div class="download-history-list ficbook-history-list">
+    {{range .Rows}}
+    <article class="download-history-card">
+      <div class="download-history-row ficbook-history-row">
+        <div class="download-history-main ficbook-history-main">
+          <h2 class="download-history-title ficbook-history-title"><a href="/books/{{.FileID}}">{{.Title}}</a></h2>
+          <div class="download-history-meta ficbook-history-meta">{{if .Author}}{{t "by"}} {{.Author}} · {{end}}{{.Format}} · {{.Chapters}} {{t "chapters"}}{{if .Downloaded}} · {{.Downloaded}}{{end}}</div>
+          <div class="download-history-file ficbook-history-file">{{.FileName}}</div>
+        </div>
+        <div class="download-history-buttons">
+          <button type="button" class="btn-secondary" data-ficbook-history-redownload="{{.FileID}}" title="{{t "Fetch a fresh copy from Ficbook and replace this file"}}">{{t "Redownload"}}</button>
+          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">{{t "Source: Ficbook"}}</a>{{end}}
+        </div>
+      </div>
+    </article>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="download-history-sub">{{t "No Ficbook downloads in this library."}}</p>
+  {{end}}
+<script src="/static/ficbook_history.js"></script>
+{{end}}
