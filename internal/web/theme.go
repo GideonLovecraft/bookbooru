@@ -34,12 +34,15 @@ var builtinThemes = []webui.Theme{
 	{Name: "meadow", Builtin: true, Path: registry.ThemesDir + "/meadow/theme.css"},
 	{Name: "ocean", Builtin: true, Path: registry.ThemesDir + "/ocean/theme.css"},
 	{Name: "amoled", Builtin: true, Path: registry.ThemesDir + "/amoled/theme.css"},
+	{Name: "ao3", Builtin: true, Path: registry.ThemesDir + "/ao3/theme.css"},
+	{Name: "ficbook", Builtin: true, Path: registry.ThemesDir + "/ficbook/theme.css"},
 }
 
 var builtinArt = map[string]string{
 	"dark": "/static/", "light": "/static/light/",
 	"sepia": "/static/light/", "meadow": "/static/light/",
 	"ocean": "/static/light/", "amoled": "/static/",
+	"ao3": "/static/light/", "ficbook": "/static/light/",
 }
 
 var ownScheme = func() string {

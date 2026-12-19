@@ -1,0 +1,85 @@
+/* AO3: Archive of Our Own-inspired warm paper, deep red accent and link blue. */
+
+:root {
+  color-scheme: light;
+
+  --bg:         #f6f1ea;
+  --bg-surface: #fffdf9;
+  --bg-input:   #ffffff;
+  --bg-hover:   #eee4da;
+  --bg-elevated: #ffffff;
+  --bg-control: #efe5db;
+  --bg-control-hover: #e3d4c7;
+  --border:     #cebcae;
+  --border-strong: #9b8371;
+
+  --fg:         #2b211c;
+  --fg-dim:     #65564d;
+
+  --accent:     #8f1a1a;
+  --link:       #1c5d99;
+  --danger:     #a12626;
+  --on-danger:  #ffffff;
+  --on-accent:  #ffffff;
+
+  --success:    #256847;
+  --warning:    #7a5200;
+  --error:      #a12626;
+
+  --monloader:  #2f6290;
+  --peer:       var(--monloader);
+  --tagger:     #1d6a63;
+  --plugin:     #6a4a91;
+
+  --fav:        #982c5b;
+  --remove:     #7e4144;
+  --alternate:  #4c4c9f;
+
+  --scrim:      #2a1814;
+  --backdrop:   color-mix(in srgb, var(--fg) 48%, transparent);
+  --shadow-block: color-mix(in srgb, var(--fg) 30%, transparent);
+  --media-bg:   #eae0d7;
+
+  --font-ui: Verdana, Geneva, "DejaVu Sans", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --wordmark-font: 700 18px Georgia, "Times New Roman", serif;
+  --wordmark-tracking: -.02em;
+  --wordmark-case: none;
+  --wordmark-accent: var(--accent);
+
+  --nav-images:      #8f1a1a;
+  --nav-inbox:       #8a4a1c;
+  --nav-categories:  #755f00;
+  --nav-tags:        #256847;
+  --nav-collections: #7b2b58;
+  --nav-relations:   #2f6290;
+  --nav-settings:    #6a4a91;
+
+  --cat-3d90e3: #2b5ea4;
+  --cat-00aa00: #226c3a;
+  --cat-cc0000: #a43743;
+  --cat-aa00aa: #7d3588;
+  --cat-ffaa00: #72540d;
+  --cat-996666: #77505b;
+  --cat-7d4fbf: #6945c4;
+  --cat-b85c9e: #8b376e;
+  --cat-4a8fa8: #2b657b;
+  --cat-ed5d1f: #8f4720;
+  --cat-5c9e6a: #326c45;
+  --cat-6a9ec9: #386a9a;
+  --cat-9e7b5c: #71553c;
+  --cat-8a8a3d: #64641e;
+  --cat-2a9d8f: #146c63;
+  --cat-d97706: #855005;
+}
+
+:root[data-app="monloader"] {
+  --accent:     #3f51b5;
+  --link:       #303f9f;
+  --bookbooru:  #a3243b;
+  --heat-0:     #e4e2dc;
+  --heat-1:     #c5cae9;
+  --heat-2:     #7986cb;
+  --heat-3:     #3f51b5;
+  --heat-4:     #283593;
+}

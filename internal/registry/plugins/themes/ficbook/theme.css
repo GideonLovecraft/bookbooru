@@ -1,0 +1,85 @@
+/* Ficbook: dark charcoal interface with warm gold accents (inspired by Ficbook's dark theme). */
+
+:root {
+  color-scheme: dark;
+
+  --bg:         #1c1c1c;
+  --bg-surface: #2d2d2f;
+  --bg-input:   #1f1f21;
+  --bg-hover:   #3a332c;
+  --bg-elevated: #3e3e3f;
+  --bg-control: #3e3e3f;
+  --bg-control-hover: #4b453e;
+  --border:     #444446;
+  --border-strong: #68625e;
+
+  --fg:         #f0f0f0;
+  --fg-dim:     #b5b5b8;
+
+  --accent:     #d9a022;
+  --link:       #efbc55;
+  --danger:     #b64a4a;
+  --on-danger:  #ffffff;
+  --on-accent:  #1c1c1c;
+
+  --success:    #7bd3a6;
+  --warning:    #f0c76b;
+  --error:      #ff8f8f;
+
+  --monloader:  #8fb7f5;
+  --peer:       var(--monloader);
+  --tagger:     #7bd3c0;
+  --plugin:     #c2a8ff;
+
+  --fav:        #ff9ec7;
+  --remove:     #d69ca4;
+  --alternate:  #b6adff;
+
+  --scrim:      #000000;
+  --backdrop:   color-mix(in srgb, var(--fg) 58%, transparent);
+  --shadow-block: #000000;
+  --media-bg:   #171717;
+
+  --font-ui: "Segoe UI", Tahoma, Verdana, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --wordmark-font: 700 18px var(--font-ui);
+  --wordmark-tracking: -.02em;
+  --wordmark-case: none;
+  --wordmark-accent: var(--accent);
+
+  --nav-images:      #d9a022;
+  --nav-inbox:       #e9a970;
+  --nav-categories:  #e8ca6a;
+  --nav-tags:        #7ed4a8;
+  --nav-collections: #7dcfc9;
+  --nav-relations:   #8fb7f5;
+  --nav-settings:    #c2a8ff;
+
+  --cat-3d90e3: #74b6ff;
+  --cat-00aa00: #65d68a;
+  --cat-cc0000: #ff858d;
+  --cat-aa00aa: #e68ae8;
+  --cat-ffaa00: #ffd166;
+  --cat-996666: #d6a5a5;
+  --cat-7d4fbf: #bd9cff;
+  --cat-b85c9e: #f08fc7;
+  --cat-4a8fa8: #7ac9e3;
+  --cat-ed5d1f: #ff9a62;
+  --cat-5c9e6a: #7dd09b;
+  --cat-6a9ec9: #85c2ee;
+  --cat-9e7b5c: #d3a57a;
+  --cat-8a8a3d: #d7d36a;
+  --cat-2a9d8f: #69d4c5;
+  --cat-d97706: #ffb15c;
+}
+
+:root[data-app="monloader"] {
+  --accent:     #a6b8ff;
+  --link:       #c0ccff;
+  --bookbooru:  #ff8fbf;
+  --heat-0:     #11141a;
+  --heat-1:     #252e4c;
+  --heat-2:     #465a9b;
+  --heat-3:     #8ab4f8;
+  --heat-4:     #d4e0ff;
+}

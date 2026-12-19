@@ -2,6 +2,12 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [Unreleased]
+
+### Added
+- `ao3` built-in theme: warm paper surfaces, deep AO3-style red accent and link blue.
+- `ficbook` built-in theme: dark charcoal surfaces with warm gold accents, matching Ficbook's dark interface.
+
 ## [v1.5.0] - 2026-12-19
 
 ### Added
