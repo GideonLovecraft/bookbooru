@@ -2,56 +2,6 @@
 {{template "layout_head" .}}
 {{template "partials/downloads_sidebar.html" dict "Source" .Source "QueueOnly" .QueueOnly "History" ""}}
 {{template "layout_mid" .}}
-<style>
-[hidden] { display: none !important; }
-.download-page .btn-primary, .download-page .btn-secondary { min-height: 38px; padding: 10px 16px; font-size: 13px; }
-.download-page .dl-row .btn-secondary { background: #1b2130; border-color: var(--border-strong, #3a4357); }
-.download-page { max-width: 1180px; margin: 0 auto; padding: 1rem 0 3rem; }
-.dl-card { background: var(--panel, #1d1d1f); border: 1px solid var(--border, #333); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
-.dl-card h2 { margin: .1rem 0 .7rem; font-size: 1.05rem; }
-.dl-row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
-.dl-row input[type=text], .dl-row input[type=url] { flex: 1; min-width: 260px; padding: .55rem .65rem; background: var(--input-bg, #111); color: inherit; border: 1px solid var(--border, #444); border-radius: 6px; }
-.dl-novel { display: flex; gap: 1rem; align-items: flex-start; }
-.dl-cover { width: 110px; max-height: 170px; object-fit: cover; border-radius: 6px; background: #222; }
-.dl-meta { flex: 1; min-width: 0; }
-.dl-tags { display: flex; gap: .35rem; flex-wrap: wrap; margin: .4rem 0; }
-.dl-tag { font-size: .78rem; padding: .1rem .45rem; border: 1px solid var(--border, #444); border-radius: 999px; opacity: .9; }
-.dl-chapters { margin: .7rem 0; max-height: 42vh; overflow: auto; border: 1px solid var(--border, #333); border-radius: 6px; padding: .4rem .6rem; }
-.dl-volume { margin: .25rem 0; }
-.dl-volume summary { cursor: pointer; font-weight: 600; padding: .25rem 0; }
-.dl-chapter { display: flex; gap: .5rem; align-items: baseline; padding: .12rem 0; font-size: .9rem; }
-.dl-chapter input { flex: 0 0 auto; }
-.dl-progress { height: 10px; background: #333; border-radius: 999px; overflow: hidden; margin: .5rem 0; }
-.dl-progress > div { height: 100%; width: 0; background: #6aa7ff; transition: width .2s; }
-.dl-hint { opacity: .75; font-size: .86rem; }
-.dl-error { color: #ff8c8c; white-space: pre-wrap; }
-.dl-ok { color: #8ee08e; }
-.dl-job-work { display: flex; flex-direction: column; gap: .15rem; margin: .1rem 0 .65rem; }
-.dl-work-title { font-weight: 600; overflow-wrap: anywhere; }
-.dl-work-meta { font-size: .8rem; opacity: .78; }
-.dl-queue-list { display: flex; flex-direction: column; }
-.dl-queue-row { display: flex; gap: .8rem; align-items: flex-start; justify-content: space-between; padding: .55rem 0; border-top: 1px solid var(--border, #333); }
-.dl-queue-row:first-child { border-top: 0; padding-top: .2rem; }
-.dl-queue-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .12rem; }
-.dl-queue-row .btn-secondary { flex: 0 0 auto; min-height: 32px; padding: 6px 10px; font-size: 12px; }
-.ao3-results { display: flex; flex-direction: column; gap: .55rem; margin-top: .7rem; max-height: 62vh; overflow: auto; }
-.ao3-work { display: flex; gap: .6rem; align-items: flex-start; border: 1px solid var(--border, #333); border-radius: 8px; padding: .6rem .7rem; }
-.ao3-work > input { margin-top: .25rem; flex: 0 0 auto; }
-.ao3-work-main { flex: 1; min-width: 0; }
-.ao3-work h3 { margin: 0 0 .15rem; font-size: .98rem; }
-.ao3-work h3 a { color: inherit; }
-.ao3-work-tags { display: flex; gap: .25rem; flex-wrap: wrap; margin: .35rem 0; }
-.ao3-work-tag { font-size: .72rem; padding: .05rem .4rem; border: 1px solid var(--border, #444); border-radius: 999px; opacity: .85; }
-.ao3-work-meta { font-size: .8rem; opacity: .8; }
-.ao3-work-summary { font-size: .82rem; opacity: .75; white-space: pre-wrap; max-height: 4.5em; overflow: hidden; }
-.ao3-tag-preview { max-height: 22rem; overflow: auto; padding: .2rem 0; }
-.ao3-current-tags { margin-top: .75rem; }
-.ao3-current-tags summary { cursor: pointer; font-size: .88rem; }
-.ao3-pages { display: flex; flex-wrap: wrap; gap: .35rem; margin: .55rem 0 .2rem; }
-.ao3-page-btn { min-height: 30px; padding: 5px 9px; font-size: 12px; border: 1px solid var(--border, #444); border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
-.ao3-page-btn:hover { border-color: var(--accent, #6aa7ff); }
-.ao3-page-btn.active { background: var(--accent, #6aa7ff); border-color: var(--accent, #6aa7ff); color: var(--on-accent, #0b0e14); }
-</style>
 <div class="download-page" id="download-page" data-csrf="{{.CSRFToken}}" data-source="{{.Source}}" data-logged-in="{{.LoggedIn}}" data-user="{{.User}}">
   <div class="library-hero">
     <div>
@@ -203,31 +153,31 @@
       {{end}}
 
       {{if .QueueOnly}}
-      <p id="dl-empty" class="dl-hint">No active or queued downloads.</p>
-      <section class="dl-card" id="dl-job" hidden>
+      <p id="dl-empty" class="dl-empty dl-hint">No active or queued downloads.</p>
+      <section class="dl-card dl-job-card" id="dl-job" hidden>
         <h2 id="dl-job-title">Downloading</h2>
         <div id="dl-job-work" class="dl-job-work"></div>
-        <div class="dl-row">
+        <div class="dl-row dl-job-status">
           <span id="dl-job-msg" class="dl-hint"></span>
           <span id="dl-job-count" class="dl-hint"></span>
         </div>
-        <div id="dl-job-wait" class="dl-hint"></div>
+        <div id="dl-job-wait" class="dl-hint" role="status"></div>
         <div class="dl-progress"><div id="dl-job-bar"></div></div>
-        <div class="dl-row">
+        <div class="dl-row dl-job-actions">
           <button type="button" id="dl-cancel" class="btn-secondary">Cancel current</button>
           <span id="dl-job-summary" class="dl-ok"></span>
         </div>
         <div id="dl-job-error" class="dl-error"></div>
       </section>
 
-      <section class="dl-card" id="dl-last" hidden>
+      <section class="dl-card dl-last-card" id="dl-last" hidden>
         <h2>Last download</h2>
         <div id="dl-last-meta" class="dl-hint"></div>
         <div id="dl-last-status" class="dl-hint"></div>
         <div id="dl-last-detail" class="dl-hint"></div>
       </section>
 
-      <section class="dl-card" id="dl-failures" hidden>
+      <section class="dl-card dl-failures-card" id="dl-failures" hidden>
         <h2>Failed downloads <span id="dl-failures-count" class="dl-hint"></span></h2>
         <p class="dl-hint">Saved across restarts. Retry requeues the failed work or volume; the saved entry disappears once a retry succeeds.</p>
         <div id="dl-failures-list" class="dl-queue-list"></div>
@@ -238,7 +188,7 @@
         </div>
       </section>
 
-      <section class="dl-card" id="dl-queue" hidden>
+      <section class="dl-card dl-queue-card" id="dl-queue" hidden>
         <h2>Queued downloads <span id="dl-queue-count" class="dl-hint"></span></h2>
         <div id="dl-queue-list" class="dl-queue-list"></div>
         <div id="dl-queue-msg" class="dl-hint"></div>

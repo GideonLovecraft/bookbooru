@@ -2,32 +2,8 @@
 {{template "layout_head" .}}
 {{template "partials/downloads_sidebar.html" dict "Source" "ffn" "QueueOnly" false "History" ""}}
 {{template "layout_mid" .}}
-<style>
-[hidden] { display: none !important; }
-.ffn-page { max-width: 1120px; margin: 0 auto; padding: 1rem 0 3rem; }
-.ffn-page .dl-row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
-.ffn-page input[type=url] { flex: 1; min-width: 280px; padding: .55rem .65rem; background: var(--input-bg, #111); color: inherit; border: 1px solid var(--border, #444); border-radius: 6px; }
-.ffn-card { background: var(--panel, #1d1d1f); border: 1px solid var(--border, #333); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
-.ffn-work { display: flex; gap: .65rem; align-items: flex-start; border: 1px solid var(--border, #333); border-radius: 8px; padding: .6rem .7rem; }
-.ffn-work > input { margin-top: .25rem; }
-.ffn-work-main { min-width: 0; flex: 1; }
-.ffn-work h3 { margin: 0 0 .15rem; font-size: 1rem; }
-.ffn-work h3 a { color: inherit; }
-.ffn-work-meta { font-size: .8rem; opacity: .8; overflow-wrap: anywhere; }
-.ffn-work-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
-.ffn-tag { font-size: .75rem; border: 1px solid var(--border, #444); border-radius: 999px; padding: .08rem .4rem; opacity: .9; }
-.ffn-results { display: flex; flex-direction: column; gap: .5rem; margin-top: .7rem; max-height: 64vh; overflow: auto; }
-.ffn-pages { display: flex; flex-wrap: wrap; gap: .35rem; margin: .55rem 0 .2rem; }
-.ffn-page-btn { min-height: 30px; padding: 5px 9px; font-size: 12px; border: 1px solid var(--border, #444); border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
-.ffn-page-btn:hover { border-color: var(--accent, #6aa7ff); }
-.ffn-page-btn.active { background: var(--accent, #6aa7ff); border-color: var(--accent, #6aa7ff); color: var(--on-accent, #0b0e14); }
-.ffn-flash { min-height: 1.2rem; font-size: .86rem; margin: .4rem 0; }
-.ffn-flash.error { color: #ff8c8c; }
-.ffn-flash.ok { color: #8ee08e; }
-.ffn-hint { opacity: .75; font-size: .86rem; }
-</style>
 <div class="download-page ffn-page" id="ffn-page" data-csrf="{{.CSRFToken}}">
-  <section class="ffn-card">
+  <section class="dl-card">
     <h2>FFN browser session</h2>
     <p id="ffn-auth-status" class="ffn-hint">{{if .FFNConnected}}Connected{{if .FFNUser}} as {{.FFNUser}}{{end}}.{{else}}Not connected. FFN opens a small browser window to pass Cloudflare; after that it becomes a background session and the window minimizes itself.{{end}}</p>
     <div class="dl-row">
@@ -36,7 +12,7 @@
     </div>
     <div id="ffn-auth-msg" class="ffn-flash" role="status"></div>
   </section>
-  <section class="ffn-card">
+  <section class="dl-card">
     <h2>FanFiction.net</h2>
     <div class="dl-row">
       <input type="url" id="ffn-url" placeholder="FFN search, category, author or story URL" autocomplete="off">

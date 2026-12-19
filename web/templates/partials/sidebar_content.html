@@ -15,7 +15,7 @@
     </div>
     <div id="tag-groups">
       {{range $groups}}
-      <div class="tag-group" data-cat="{{.Name}}">
+      <div class="tag-group" data-cat="{{.Name}}" style="--cat-color:{{catColor .Color}}">
         <div class="tag-group-header">
           <span class="cat-dot" style="background:{{catColor .Color}}"></span>
           <span class="cat-name">{{.Name}}</span>

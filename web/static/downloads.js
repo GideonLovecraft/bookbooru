@@ -908,11 +908,20 @@
     return title;
   }
 
+  function downloadSourceLabel(source) {
+    if (source === 'ao3') return 'AO3';
+    if (source === 'ranobelib') return 'RanobeLIB';
+    if (source === 'ffn') return 'FFN';
+    if (source === 'wattpad') return 'Wattpad';
+    if (source === 'ficbook') return 'Ficbook';
+    return source ? String(source) : '';
+  }
+
   function downloadMeta(item) {
     if (!item) return '';
     var bits = [];
-    if (item.source === 'ao3') bits.push('AO3');
-    else if (item.source === 'ranobelib') bits.push('RanobeLIB');
+    var source = downloadSourceLabel(item.source);
+    if (source) bits.push(source);
     if (item.format) bits.push(String(item.format).toUpperCase());
     if (item.chapters > 0) bits.push(item.chapters + ' chapters');
     if (item.force) bits.push('redownload');
@@ -1003,8 +1012,8 @@
       var meta = document.createElement('span');
       meta.className = 'dl-work-meta';
       var bits = [];
-      if (f.source === 'ao3') bits.push('AO3');
-      else if (f.source === 'ranobelib') bits.push('RanobeLIB');
+      var source = downloadSourceLabel(f.source);
+      if (source) bits.push(source);
       if (f.format) bits.push(String(f.format).toUpperCase());
       if (f.attempts) bits.push(f.attempts + ' attempt' + (f.attempts === 1 ? '' : 's'));
       if (f.failed_at) {

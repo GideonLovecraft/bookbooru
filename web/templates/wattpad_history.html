@@ -2,33 +2,22 @@
 {{template "layout_head" .}}
 {{template "partials/downloads_sidebar.html" dict "Source" "" "QueueOnly" false "History" "wattpad"}}
 {{template "layout_mid" .}}
-<style>
-.wattpad-history { max-width: 1120px; margin: 0 auto; padding: 1rem 0 3rem; }
-.wattpad-history-list { display: flex; flex-direction: column; gap: .55rem; margin-top: .8rem; }
-.wattpad-history-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border: 1px solid var(--border, #333); border-radius: 9px; background: var(--panel, #1d1d1f); }
-.wattpad-history-main { min-width: 0; }
-.wattpad-history-title { font-weight: 600; overflow-wrap: anywhere; }
-.wattpad-history-title a { color: inherit; }
-.wattpad-history-meta, .wattpad-history-file { font-size: .82rem; opacity: .78; overflow-wrap: anywhere; }
-.wattpad-history-file { margin-top: .2rem; font-family: var(--font-mono, monospace); }
-.wattpad-history-msg { min-height: 1.2rem; margin: .5rem 0; font-size: .88rem; }
-</style>
-<div class="download-page wattpad-history" data-csrf="{{.CSRFToken}}">
+<div class="download-page download-history wattpad-history" data-csrf="{{.CSRFToken}}">
   <div class="library-hero">
     <div>
       <h1>Wattpad download history</h1>
       <p>Wattpad files in the <strong>{{.ActiveGallery}}</strong> library.</p>
     </div>
   </div>
-  <div id="wattpad-history-msg" class="wattpad-history-msg" role="status"></div>
+  <div id="wattpad-history-msg" class="download-history-msg wattpad-history-msg" role="status"></div>
   {{if .Rows}}
-  <div class="wattpad-history-list">
+  <div class="download-history-list wattpad-history-list">
     {{range .Rows}}
-    <div class="wattpad-history-row">
-      <div class="wattpad-history-main">
-        <div class="wattpad-history-title"><a href="/books/{{.FileID}}">{{.Title}}</a></div>
-        <div class="wattpad-history-meta">{{if .Author}}{{.Author}} · {{end}}{{.Format}} · {{.Chapters}} parts{{if .Downloaded}} · {{.Downloaded}}{{end}}</div>
-        <div class="wattpad-history-file">{{.FileName}}</div>
+    <div class="download-history-row wattpad-history-row">
+      <div class="download-history-main wattpad-history-main">
+        <div class="download-history-title wattpad-history-title"><a href="/books/{{.FileID}}">{{.Title}}</a></div>
+        <div class="download-history-meta wattpad-history-meta">{{if .Author}}{{.Author}} · {{end}}{{.Format}} · {{.Chapters}} parts{{if .Downloaded}} · {{.Downloaded}}{{end}}</div>
+        <div class="download-history-file wattpad-history-file">{{.FileName}}</div>
       </div>
       <button type="button" class="btn-secondary" data-wattpad-history-redownload="{{.FileID}}" title="Fetch a fresh copy from Wattpad and replace this file">Redownload</button>
     </div>
