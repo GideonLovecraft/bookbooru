@@ -234,7 +234,9 @@ Implemented in Phase 0–1 so far:
 - Tag detail page static sections/actions are localized: aliases/implied
   relationship headings, no-relations empty states, notes/recent-books
   sections, relation-row/group action titles, badges and loading/empty text.
-  Dynamic confirm strings and inline JS remain pending.
+  Small tag dialogs are localized: rename/new-name/keep-alias, make-global
+  explanation and actions, implications add/remove wording and PTR lookup
+  labels. Technical failure/check toasts stay in their source language.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

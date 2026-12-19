@@ -1,7 +1,7 @@
 {{define "partials/tag_ptr_lookup_dialog.html"}}
 <dialog id="ptr-lookup-dialog" class="ptr-contrib-dialog" onclose="htmx.trigger(document.body,'ptr-contrib-closed')">
   <header class="ptr-contrib-dialog-head">
-    <strong>look up in the Public Tag Repository</strong>
+    <strong>{{t "look up in the Public Tag Repository"}}</strong>
     <span class="mono-small">tag {{.TagName}}</span>
   </header>
   <form id="ptr-lookup-form" hx-get="/tags/{{.TagID}}/ptr-lookup-preview"
@@ -9,10 +9,10 @@
         onsubmit="disarmSuggest('ptr-lookup-as')">
     <div class="field">
       <div class="ptr-lookup-head">
-        <label for="ptr-lookup-as">spelling to look up (category:name, general when bare)</label>
+        <label for="ptr-lookup-as">{{t "spelling to look up (category:name, general when bare)"}}</label>
         <label class="ptr-lookup-anywhere">
           <input type="checkbox" id="ptr-lookup-anywhere" onchange="document.getElementById('ptr-lookup-as').focus()">
-          match anywhere in the name <span class="field-hint">(slower)</span>
+          match anywhere in the name <span class="field-hint">{{t "(slower)"}}</span>
         </label>
       </div>
       <div class="ptr-lookup-input">
@@ -28,13 +28,13 @@
                  onkeydown="handleSuggestKey(event, 'ptr-lookup-suggest')">
           <div id="ptr-lookup-suggest" class="suggest-dropdown tag-suggest-dropdown"></div>
         </div>
-        <button type="submit" class="peer-accent">look up</button>
+        <button type="submit" class="peer-accent">{{t "look up"}}</button>
       </div>
     </div>
   </form>
   <div id="ptr-lookup-result" hx-get="/tags/{{.TagID}}/ptr-lookup-search" hx-trigger="load" hx-swap="innerHTML">
     <div class="dialog-actions">
-      <button type="button" onclick="document.getElementById('ptr-lookup-dialog').close()">cancel</button>
+      <button type="button" onclick="document.getElementById('ptr-lookup-dialog').close()">{{t "cancel"}}</button>
     </div>
   </div>
 </dialog>

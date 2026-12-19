@@ -1,11 +1,11 @@
 {{define "partials/tag_global_dialog.html"}}
 <dialog id="make-global-dialog">
   <p class="dlg-title"><span id="make-global-scope"></span>{{template "webui/dialog_x"}}</p>
-  <p style="font-size:12px">A global tag is the same tag in every library: its name, category, aliases, what it implies and its note. Books and counts stay per library. Editing it in one library edits it in all.</p>
+  <p style="font-size:12px">{{t "A global tag is the same tag in every library: its name, category, aliases, what it implies and its note. Books and counts stay per library. Editing it in one library edits it in all."}}</p>
   <div id="make-global-check" style="font-size:12px"></div>
   <div id="make-global-flash"></div>
   <div class="dialog-actions">
-    <button type="button" id="make-global-confirm" onclick="confirmMakeGlobal()">Make global</button>
+    <button type="button" id="make-global-confirm" onclick="confirmMakeGlobal()">{{t "Make global"}}</button>
     <button type="button" onclick="document.getElementById('make-global-dialog').close()">Cancel</button>
   </div>
 </dialog>
@@ -16,7 +16,7 @@ var makeGlobalDone = null;
 function openMakeGlobal(params, label, onOK) {
   makeGlobalParams = params;
   makeGlobalDone = onOK;
-  document.getElementById('make-global-scope').textContent = 'Make ' + label + ' global';
+  document.getElementById('make-global-scope').textContent = bbT('Make %s global', label);
   document.getElementById('make-global-dialog').showModal();
   checkMakeGlobal(false);
 }

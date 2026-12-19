@@ -1414,5 +1414,23 @@
     "many": "%d выбранных тегов",
     "other": "%d выбранных тега"
   },
-  "tags.allMatchingScope": "все теги по текущему поиску: %s"
+  "tags.allMatchingScope": "все теги по текущему поиску: %s",
+  "New name": "Новое имя",
+  "Keep the old name as an alias": "Сохранить старое имя как алиас",
+  "Without it, saved searches naming the old spelling match nothing.": "Без этого сохранённые поиски со старым написанием ничего не найдут.",
+  "A global tag is the same tag in every library: its name, category, aliases, what it implies and its note. Books and counts stay per library. Editing it in one library edits it in all.": "Глобальный тег — один и тот же тег во всех библиотеках: его имя, категория, алиасы, импликации и заметка. Книги и счётчики остаются в каждой библиотеке свои. Изменение в одной библиотеке меняет его во всех.",
+  "Make global": "Сделать глобальным",
+  "Make %s global": "Сделать %s глобальным",
+  "Checking every library…": "Проверка всех библиотек…",
+  "Adding %s also adds these.": "Добавление %s также добавляет следующие.",
+  "This tag implies nothing.": "Этот тег ничего не импликует.",
+  "Imply tags...": "Теги для импликации...",
+  "Remove the implication that %s implies %s?": "Удалить импликацию: %s импликует %s?",
+  "look up in the Public Tag Repository": "Найти в Public Tag Repository",
+  "tag %s": "тег %s",
+  "spelling to look up (category:name, general when bare)": "написание для поиска (категория:имя, general без категории)",
+  "match anywhere in the name": "искать в любом месте имени",
+  "(slower)": "(медленнее)",
+  "look up": "найти",
+  "cancel": "отмена"
 }
