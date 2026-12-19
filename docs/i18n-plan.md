@@ -180,8 +180,11 @@ Implemented in Phase 0–1 so far:
   Shared Desktop controls (folders, launch/tray options, restart/stop) and
   the Libraries table plus add/rename/delete/export/import dialogs are
   localized and visually verified in Russian.
-  Still pending in Settings: Plugins/auth/maintenance/schedule/stats sections,
-  some inline confirmation strings and model-status JS messages.
+  Plugins/Authentication headings, token table, password section and pairing
+  request framing are localized.
+  Still pending in Settings: plugin/companion row text, maintenance row
+  details, schedule/stats content, inline confirmation/JS strings and
+  model-status JS messages.
 - A client catalogue bridge (`bb-i18n` JSON + `bbT()` in `base.js`) with
   runtime-verified Russian plural forms.
 - Toast groundwork: plain-text server flash helpers (`writeInlineFlash`,

@@ -692,24 +692,24 @@
   </script>
 
   <section id="plugins" class="settings-section">
-    {{template "webui/settings_section_header" dict "Title" "Plugins"}}
+    {{template "webui/settings_section_header" dict "Title" (t "settings.nav.plugins")}}
     <div id="flash-plugins"></div>
     <div class="settings-sub">
       {{template "partials/plugin_pairing.html" .PluginPairing}}
     </div>
     <div class="settings-sub">
       <div class="settings-sub-head">
-        <h4>Installed</h4>
-        <p class="field-hint">Put a plugin folder in <code>{{.PluginsDir}}</code>.</p>
+        <h4>{{t "settings.plugins.installed"}}</h4>
+        <p class="field-hint">{{t "settings.plugins.installedHintBefore"}} <code>{{.PluginsDir}}</code>.</p>
       </div>
       {{template "partials/plugin_rows.html" (dict "Rows" $pluginRows)}}
     </div>
 
     {{$themes := .Themes}}
     <div class="settings-sub">
-      <h4>Themes</h4>
+      <h4>{{t "settings.plugins.themes"}}</h4>
       {{template "webui/theme_cluster" (dict "Names" $themes.Names "Active" $themes.Active "PostURL" "/settings/plugins/theme")}}
-      <p class="field-hint">To add a theme, put its folder in <code>{{.ThemesDir}}</code>.</p>
+      <p class="field-hint">{{t "settings.plugins.themesHintBefore"}} <code>{{.ThemesDir}}</code>.</p>
     </div>
     <div class="settings-sub">
       <h4>{{t "settings.language.title"}}</h4>
@@ -737,30 +737,30 @@
   </script>
 
   <section id="auth" class="settings-section">
-    {{template "webui/settings_section_header" dict "Title" "Authentication"}}
+    {{template "webui/settings_section_header" dict "Title" (t "settings.auth.title")}}
     <div id="flash-auth"></div>
     <div class="settings-cols">
       {{template "webui/auth_password_section" (dict "AuthEnabled" $cfg.Auth.EnablePassword "HasPassword" (ne $cfg.Auth.PasswordHash "") "Pinned" (or ($cfg.EnvPinned "auth.password_hash") ($cfg.EnvPinned "auth.enable_password")))}}
       <div class="settings-sub">
-        <h4>API Tokens</h4>
-        <p class="field-hint">For scripts and apps that talk to bookbooru. A token is shown once, when you create it.</p>
+        <h4>{{t "settings.auth.apiTokens"}}</h4>
+        <p class="field-hint">{{t "settings.auth.apiTokensHint"}}</p>
         {{template "webui/auth_tokens" (dict "Tokens" $cfg.Auth.Tokens "RevokeNotes" .TokenRevokeNotes)}}
         <form hx-post="/settings/auth/tokens" hx-target="#flash-auth" hx-swap="innerHTML" style="margin-top:8px"
               hx-on:token-created="this.reset()">
-          <input type="text" name="name" placeholder="token name" maxlength="64" required>
-          <button type="submit">Create token</button>
+          <input type="text" name="name" placeholder="{{t "settings.auth.tokenName"}}" maxlength="64" required>
+          <button type="submit">{{t "settings.auth.createToken"}}</button>
         </form>
       </div>
     </div>
     <div class="settings-sub" style="margin-top:16px">
-      <h4>Danbooru compatible endpoint</h4>
-      <p class="field-hint">For booru client apps such as LoliSnatcher or Boorusama: turn on the libraries to share, then add an address as a Danbooru site, one per library. Login and API key can stay empty.</p>
+      <h4>{{t "settings.auth.endpointTitle"}}</h4>
+      <p class="field-hint">{{t "settings.auth.endpointHint"}}</p>
       {{template "partials/booru_endpoints.html" (dict "View" .BooruEndpoints)}}
     </div>
   </section>
 
   <section id="maintenance" class="settings-section">
-    {{template "webui/settings_section_header" dict "Title" "Maintenance" "Hint" "Cleanup and rebuild tasks for the current library."}}
+    {{template "webui/settings_section_header" dict "Title" (t "settings.nav.maintenance") "Hint" (t "settings.maintenance.hint")}}
     <div id="flash-maintenance"></div>
     <div class="settings-cols">
       <div class="settings-col">
