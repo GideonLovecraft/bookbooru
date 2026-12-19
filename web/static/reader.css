@@ -101,7 +101,7 @@ body.book-reader {
   max-width: none;
   width: 100%;
   align-self: stretch;
-  height: calc(100vh - 99px);
+  height: calc(100vh - 50px);
   padding: 0;
 }
 

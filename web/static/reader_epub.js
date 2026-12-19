@@ -440,12 +440,14 @@ function applyStyles() {
   renderer.setAttribute("flow", settings.scrolled ? "scrolled" : "paginated");
   const header = document.querySelector(".reader-header");
   const footer = document.querySelector(".reader-navbar");
-  for (const el of [header, footer, viewer, view]) {
+  const main = document.querySelector(".reader-main-epub");
+  for (const el of [header, footer, viewer, view, main, document.body]) {
     if (!el) continue;
     el.style.background = t.bg;
     el.style.setProperty("--reader-chrome-fg", t.fg);
     el.style.setProperty("--reader-chrome-border", t.fg + "33");
   }
+  document.documentElement.style.background = t.bg;
   if (columnGutter) columnGutter.style.background = t.divider;
   syncSettingsUI();
   syncColumnGutter();
