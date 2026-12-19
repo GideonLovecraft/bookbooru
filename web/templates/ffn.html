@@ -4,41 +4,41 @@
 
 {{define "downloads_ffn_body"}}
   <section class="dl-card">
-    <h2>FFN browser session</h2>
-    <p id="ffn-auth-status" class="dl-hint dl-session-status{{if .FFNConnected}} dl-ok{{end}}">{{if .FFNConnected}}Connected{{if .FFNUser}} as {{.FFNUser}}{{end}}.{{else}}Not connected. FFN opens a small browser window to pass Cloudflare; after that it becomes a background session and the window minimizes itself.{{end}}</p>
+    <h2>{{t "FFN browser session"}}</h2>
+    <p id="ffn-auth-status" class="dl-hint dl-session-status{{if .FFNConnected}} dl-ok{{end}}">{{if .FFNConnected}}{{t "Connected"}}{{if .FFNUser}} {{t "as"}} {{.FFNUser}}{{end}}.{{else}}{{t "Not connected. FFN opens a small browser window to pass Cloudflare; after that it becomes a background session and the window minimizes itself."}}{{end}}</p>
     <div class="dl-row">
-      <button type="button" id="ffn-connect" class="btn-primary">Connect FFN browser</button>
-      <button type="button" id="ffn-clear" class="btn-secondary">Clear session</button>
+      <button type="button" id="ffn-connect" class="btn-primary">{{t "Connect FFN browser"}}</button>
+      <button type="button" id="ffn-clear" class="btn-secondary">{{t "Clear session"}}</button>
     </div>
     <div id="ffn-auth-msg" class="ffn-flash" role="status"></div>
   </section>
   <section class="dl-card">
     <h2>FanFiction.net</h2>
     <div class="dl-row">
-      <input type="url" id="ffn-url" placeholder="FFN search, category, author or story URL" autocomplete="off">
-      <button type="button" id="ffn-load" class="btn-primary">Load</button>
+      <input type="url" id="ffn-url" placeholder="{{t "FFN search, category, author or story URL"}}" autocomplete="off">
+      <button type="button" id="ffn-load" class="btn-primary">{{t "Load"}}</button>
     </div>
     <div class="dl-row dl-row-top">
-      <label for="ffn-format">Download format</label>
+      <label for="ffn-format">{{t "Download format"}}</label>
       <select id="ffn-format">
         <option value="epub">EPUB</option>
-        <option value="html">HTML (single file)</option>
+        <option value="html">{{t "HTML (single file)"}}</option>
       </select>
-      <span class="ffn-hint">Both formats are assembled from the selected story’s chapters.</span>
+      <span class="ffn-hint">{{t "Both formats are assembled from the selected story’s chapters."}}</span>
     </div>
     <div id="ffn-flash" class="ffn-flash" role="status"></div>
     <div id="ffn-summary" class="ffn-hint"></div>
     <details class="dl-more">
-      <summary>Search and format help</summary>
-      <p class="ffn-hint">Search, category and author pages load story cards. FFN has no official export, so selected stories are fetched chapter by chapter and assembled as EPUB or single-file HTML. Tags come from the story’s fandom, genre, character and pairing fields.</p>
+      <summary>{{t "Search and format help"}}</summary>
+      <p class="ffn-hint">{{t "Search, category and author pages load story cards. FFN has no official export, so selected stories are fetched chapter by chapter and assembled as EPUB or single-file HTML. Tags come from the story’s fandom, genre, character and pairing fields."}}</p>
     </details>
     <div class="dl-row dl-row-gap" id="ffn-controls" hidden>
-      <button type="button" id="ffn-prev" class="btn-secondary">Previous</button>
-      <button type="button" id="ffn-next" class="btn-secondary">Next</button>
-      <label><input type="checkbox" id="ffn-all"> Select all on page</label>
-      <button type="button" id="ffn-queue" class="btn-primary">Queue selected</button>
-      <button type="button" id="ffn-load-all" class="btn-secondary" title="Load every result page into this page without queueing downloads">Load all pages</button>
-      <button type="button" id="ffn-queue-all" class="btn-secondary" title="Follow every result page and queue all stories">Download all pages</button>
+      <button type="button" id="ffn-prev" class="btn-secondary">{{t "Previous"}}</button>
+      <button type="button" id="ffn-next" class="btn-secondary">{{t "Next"}}</button>
+      <label><input type="checkbox" id="ffn-all"> {{t "Select all on page"}}</label>
+      <button type="button" id="ffn-queue" class="btn-primary">{{t "Queue selected"}}</button>
+      <button type="button" id="ffn-load-all" class="btn-secondary" title="{{t "Load every result page into this page without queueing downloads"}}">{{t "Load all pages"}}</button>
+      <button type="button" id="ffn-queue-all" class="btn-secondary" title="{{t "Follow every result page and queue all stories"}}">{{t "Download all pages"}}</button>
       <span id="ffn-count" class="ffn-hint"></span>
     </div>
     <div id="ffn-pages" class="ffn-pages" hidden></div>

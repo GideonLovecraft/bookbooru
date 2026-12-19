@@ -729,5 +729,15 @@
   "setup.lanHint": "Another device on the same network opens it at this machine's address, port %v. Takes effect when %s restarts.",
   "setup.launching": "Launching %s",
   "setup.addMenu": "Add %s to the applications menu",
-  "setup.openButton": "Open %s"
+  "setup.openButton": "Open %s",
+  "taxonomy.authorsCount": {
+    "one": "%d author",
+    "other": "%d authors"
+  },
+  "taxonomy.seriesCount": {
+    "one": "%d series",
+    "other": "%d series"
+  },
+  "taxonomy.noAuthors": "No authors yet. Edit a book’s metadata or generate tags.",
+  "taxonomy.noSeries": "No series yet. Edit a book’s metadata or generate tags."
 }

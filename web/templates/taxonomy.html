@@ -5,7 +5,7 @@
 <div class="library-hero">
   <div>
     <h1>{{.Heading}}</h1>
-    <p>{{len .Entries}} {{.Kind}}</p>
+    <p>{{if eq .Kind "authors"}}{{tp "taxonomy.authorsCount" (len .Entries)}}{{else if eq .Kind "series"}}{{tp "taxonomy.seriesCount" (len .Entries)}}{{else}}{{len .Entries}} {{.Kind}}{{end}}</p>
   </div>
 </div>
 
@@ -19,7 +19,7 @@
   {{end}}
 </div>
 {{else}}
-<p class="field-hint">No {{.Kind}} yet. Edit a book’s metadata or generate tags.</p>
+<p class="field-hint">{{if eq .Kind "authors"}}{{t "taxonomy.noAuthors"}}{{else if eq .Kind "series"}}{{t "taxonomy.noSeries"}}{{else}}{{.Kind}}{{end}}</p>
 {{end}}
 
 {{template "layout_end" .}}

@@ -6,29 +6,29 @@
   <section class="dl-card">
     <h2>Wattpad</h2>
     <div class="dl-row">
-      <input type="text" id="wattpad-url" placeholder="Wattpad search query, search URL or story URL" autocomplete="off">
-      <button type="button" id="wattpad-load" class="btn-primary">Load</button>
+      <input type="text" id="wattpad-url" placeholder="{{t "Wattpad search query, search URL or story URL"}}" autocomplete="off">
+      <button type="button" id="wattpad-load" class="btn-primary">{{t "Load"}}</button>
     </div>
     <div class="dl-row dl-row-top">
-      <label for="wattpad-format">Download format</label>
+      <label for="wattpad-format">{{t "Download format"}}</label>
       <select id="wattpad-format">
         <option value="epub">EPUB</option>
-        <option value="html">HTML (single file)</option>
+        <option value="html">{{t "HTML (single file)"}}</option>
       </select>
-      <span class="wattpad-hint">Both formats are assembled from the selected story’s parts.</span>
+      <span class="wattpad-hint">{{t "Both formats are assembled from the selected story’s parts."}}</span>
     </div>
     <div id="wattpad-summary" class="wattpad-hint"></div>
     <details class="dl-more">
-      <summary>Search and format help</summary>
-      <p class="wattpad-hint">Search uses the public story API. Categories become genre tags, story tags become general tags. Wattpad has no official export, so selected stories are fetched part by part and assembled as EPUB or AO3-style single-file HTML.</p>
+      <summary>{{t "Search and format help"}}</summary>
+      <p class="wattpad-hint">{{t "Search uses the public story API. Categories become genre tags, story tags become general tags. Wattpad has no official export, so selected stories are fetched part by part and assembled as EPUB or AO3-style single-file HTML."}}</p>
     </details>
     <div class="dl-row dl-row-gap" id="wattpad-controls" hidden>
-      <button type="button" id="wattpad-prev" class="btn-secondary">Previous</button>
-      <button type="button" id="wattpad-next" class="btn-secondary">Next</button>
-      <label><input type="checkbox" id="wattpad-all"> Select all on page</label>
-      <button type="button" id="wattpad-queue" class="btn-primary">Queue selected</button>
-      <button type="button" id="wattpad-load-all" class="btn-secondary" title="Load every result page into this page without queueing downloads">Load all pages</button>
-      <button type="button" id="wattpad-queue-all" class="btn-secondary" title="Follow every result page and queue all stories">Download all pages</button>
+      <button type="button" id="wattpad-prev" class="btn-secondary">{{t "Previous"}}</button>
+      <button type="button" id="wattpad-next" class="btn-secondary">{{t "Next"}}</button>
+      <label><input type="checkbox" id="wattpad-all"> {{t "Select all on page"}}</label>
+      <button type="button" id="wattpad-queue" class="btn-primary">{{t "Queue selected"}}</button>
+      <button type="button" id="wattpad-load-all" class="btn-secondary" title="{{t "Load every result page into this page without queueing downloads"}}">{{t "Load all pages"}}</button>
+      <button type="button" id="wattpad-queue-all" class="btn-secondary" title="{{t "Follow every result page and queue all stories"}}">{{t "Download all pages"}}</button>
       <span id="wattpad-count" class="wattpad-hint"></span>
     </div>
     <div id="wattpad-pages" class="wattpad-pages" hidden></div>
