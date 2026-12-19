@@ -1011,5 +1011,17 @@
   "booklist.manageAliasesTitle": "Задать алиасы, объединить другие написания и переводы",
   "booklist.allAuthors": "Все авторы",
   "booklist.allSeries": "Все серии",
-  "booklist.noBooks": "Здесь нет книг."
+  "booklist.noBooks": "Здесь нет книг.",
+  "setup.tag": "настройка",
+  "setup.whereBooks": "Где находятся ваши книги?",
+  "setup.browse": "Обзор",
+  "setup.laterFolders": "Другие папки можно добавить позже как отдельные библиотеки в настройках.",
+  "setup.whoCanOpen": "Кто может открыть %s?",
+  "setup.onlyThisComputer": "Только этот компьютер",
+  "setup.localHint": "Откройте по адресу http://localhost:%v.",
+  "setup.otherDevices": "Другие устройства в локальной сети",
+  "setup.lanHint": "Другое устройство в той же сети открывает его по адресу этого компьютера, порт %v. Вступит в силу после перезапуска %s.",
+  "setup.launching": "Запуск %s",
+  "setup.addMenu": "Добавить %s в меню приложений",
+  "setup.openButton": "Открыть %s"
 }

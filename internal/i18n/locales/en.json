@@ -717,5 +717,17 @@
   "booklist.manageAliasesTitle": "Set aliases, merge other spellings and translations",
   "booklist.allAuthors": "All authors",
   "booklist.allSeries": "All series",
-  "booklist.noBooks": "No books here."
+  "booklist.noBooks": "No books here.",
+  "setup.tag": "setup",
+  "setup.whereBooks": "Where are your books?",
+  "setup.browse": "Browse",
+  "setup.laterFolders": "Other folders can be added later as further libraries in Settings.",
+  "setup.whoCanOpen": "Who can open %s?",
+  "setup.onlyThisComputer": "Only this computer",
+  "setup.localHint": "Open it at http://localhost:%v.",
+  "setup.otherDevices": "Other devices on the LAN too",
+  "setup.lanHint": "Another device on the same network opens it at this machine's address, port %v. Takes effect when %s restarts.",
+  "setup.launching": "Launching %s",
+  "setup.addMenu": "Add %s to the applications menu",
+  "setup.openButton": "Open %s"
 }

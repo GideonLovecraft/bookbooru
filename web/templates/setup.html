@@ -1,6 +1,6 @@
 {{define "setup.html"}}
 <!DOCTYPE html>
-<html lang="en" data-app="bookbooru">
+<html lang="{{.Lang}}" data-app="bookbooru">
 <head>
 {{template "partials/head.html" .}}
   <script src="{{static "/static/shared/htmx.min.js"}}"></script>
@@ -11,7 +11,7 @@
 <div id="setup-page">
   <div class="setup-brand">
     <img class="setup-logo" src="{{.BooruLogo}}" alt="">
-    <div class="setup-head"><h1>{{wordmark .BooruName}}</h1><span class="setup-tag">setup</span></div>
+    <div class="setup-head"><h1>{{wordmark .BooruName}}</h1><span class="setup-tag">{{t "setup.tag"}}</span></div>
   </div>
   <div class="setup-panel">
   {{if .Err}}<div class="flash flash-err">{{.Err}}</div>{{end}}
@@ -19,38 +19,38 @@
   <form method="post" action="/setup">
     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
 
-    <h2>Where are your books?</h2>
+    <h2>{{t "setup.whereBooks"}}</h2>
     <div class="field">
       <div class="path-row">
         <input type="text" name="gallery_path" id="setup-gallery-path" value="{{.GalleryPath}}" required>
         <button type="button" class="setup-button dir-picker-open" data-into="setup-gallery-path"
-                hx-get="/internal/browse?into=setup-gallery-path" hx-vals='js:{path: document.getElementById("setup-gallery-path").value}' hx-target="#dir-picker-body">Browse</button>
+                hx-get="/internal/browse?into=setup-gallery-path" hx-vals='js:{path: document.getElementById("setup-gallery-path").value}' hx-target="#dir-picker-body">{{t "setup.browse"}}</button>
       </div>
-      <p class="field-hint">Other folders can be added later as further libraries in Settings.</p>
+      <p class="field-hint">{{t "setup.laterFolders"}}</p>
     </div>
 
-    <h2>Who can open {{.BooruName}}?</h2>
+    <h2>{{t "setup.whoCanOpen" .BooruName}}</h2>
     <div class="field">
-      <label><input type="radio" name="reach" value="local" {{if not .LAN}}checked{{end}}{{if .BindPinned}} disabled{{end}}> Only this computer</label>
-      <p class="field-hint">Open it at http://localhost:{{.Port}}.</p>
-      <label><input type="radio" name="reach" value="lan" {{if .LAN}}checked{{end}}{{if .BindPinned}} disabled{{end}}> Other devices on the LAN too</label>
-      <p class="field-hint">Another device on the same network opens it at this machine's address, port {{.Port}}. Takes effect when {{.BooruName}} restarts.</p>
-      {{if .BindPinned}}<p class="field-hint">Set by {{.BindPinned}} in the environment.</p>{{end}}
+      <label><input type="radio" name="reach" value="local" {{if not .LAN}}checked{{end}}{{if .BindPinned}} disabled{{end}}> {{t "setup.onlyThisComputer"}}</label>
+      <p class="field-hint">{{t "setup.localHint" .Port}}</p>
+      <label><input type="radio" name="reach" value="lan" {{if .LAN}}checked{{end}}{{if .BindPinned}} disabled{{end}}> {{t "setup.otherDevices"}}</label>
+      <p class="field-hint">{{t "setup.lanHint" .Port .BooruName}}</p>
+      {{if .BindPinned}}<p class="field-hint">{{t "settings.envPinned" .BindPinned}}</p>{{end}}
     </div>
 
     {{if .Integration.Supported}}
-    <h2>Launching {{.BooruName}}</h2>
+    <h2>{{t "setup.launching" .BooruName}}</h2>
     <div class="field">
       {{if .Integration.MenuSupported}}
-      <label><input type="checkbox" name="menu_entry" {{if .Menu}}checked{{end}}> Add {{.BooruName}} to the applications menu</label>
+      <label><input type="checkbox" name="menu_entry" {{if .Menu}}checked{{end}}> {{t "setup.addMenu" .BooruName}}</label>
       {{end}}
       {{if .Integration.AutostartSupported}}
-      <label><input type="checkbox" name="start_at_login" {{if .Autostart}}checked{{end}}> Start at login</label>
+      <label><input type="checkbox" name="start_at_login" {{if .Autostart}}checked{{end}}> {{t "desktop.startLogin"}}</label>
       {{end}}
     </div>
     {{end}}
     <div class="setup-actions">
-      <button type="submit" class="setup-button setup-primary">Open {{.BooruName}}</button>
+      <button type="submit" class="setup-button setup-primary">{{t "setup.openButton" .BooruName}}</button>
     </div>
   </form>
   </div>

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"bookbooru/internal/config"
+	"bookbooru/internal/i18n"
 	"bookbooru/internal/shared/contract"
 	"bookbooru/internal/shared/desktop"
 	"bookbooru/internal/shared/logx"
@@ -22,6 +23,7 @@ type setupData struct {
 	BooruLogo    string
 	Theme        bool
 	ColorScheme  string
+	Lang         string
 	Err          string
 	GalleryPath  string
 	LAN          bool
@@ -111,6 +113,7 @@ func (s *Server) renderSetup(w http.ResponseWriter, r *http.Request, d setupData
 	d.BooruLogo = s.themes.LogoURL(theme)
 	d.Theme = theme.Path != ""
 	d.ColorScheme = s.themes.Scheme(theme)
+	d.Lang = i18n.Current()
 	d.Port = port
 	d.BindPinned = s.envPinned("server.bind_address")
 	d.Integration = s.desktopIntegration()

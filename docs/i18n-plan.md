@@ -201,6 +201,8 @@ Implemented in Phase 0–1 so far:
   history links and history title count are localized. Author/series book
   listing: book count, tag/manage-alias labels, all-authors/all-series link
   and empty state.
+- First-run setup page localized: path prompt, access choices/hints, launch
+  options and open button; its root `html lang` now follows the UI locale.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
