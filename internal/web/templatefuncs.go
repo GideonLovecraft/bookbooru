@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"bookbooru/internal/book"
 	"bookbooru/internal/config"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/i18n"
@@ -58,8 +57,8 @@ func templateFuncs() template.FuncMap {
 		"t":                 i18n.T,
 		"tp":                i18n.TP,
 		"isVideo":           gallery.IsVideoType,
-		"bookStatusLabel":   book.StatusLabel,
-		"bookRatingLabel":   book.RatingLabel,
+		"bookStatusLabel":   localizedBookStatus,
+		"bookRatingLabel":   localizedBookRating,
 		"bookLanguageLabel": bookLanguageLabel,
 		"authorURL": func(name string) string {
 			return "/authors/" + url.PathEscape(strings.TrimSpace(name))
@@ -67,22 +66,9 @@ func templateFuncs() template.FuncMap {
 		"seriesURL": func(name string) string {
 			return "/series/" + url.PathEscape(strings.TrimSpace(name))
 		},
-		"join": strings.Join,
-		"bookTypeLabel": func(s string) string {
-			switch s {
-			case "short_story":
-				return "Short story"
-			case "light_novel":
-				return "Light novel"
-			case "compilation":
-				return "Compilation"
-			case "novel":
-				return "Novel"
-			default:
-				return s
-			}
-		},
-		"tagDisplay": func(s string) string { return strings.ReplaceAll(s, "_", " ") },
+		"join":          strings.Join,
+		"bookTypeLabel": localizedBookType,
+		"tagDisplay":    func(s string) string { return strings.ReplaceAll(s, "_", " ") },
 		"commaInt": func(n int64) string {
 			s := strconv.FormatInt(n, 10)
 			for i := len(s) - 3; i > 0; i -= 3 {
