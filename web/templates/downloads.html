@@ -17,9 +17,9 @@
       {{if and (not .QueueOnly) (eq .Source "ranobelib")}}
       <section class="dl-card">
         <h2>RanobeLIB</h2>
-        <div id="dl-auth-status">
+        <p id="dl-auth-status" class="dl-hint">
           {{if .LoggedIn}}Signed in as <strong>{{.User}}</strong>.{{else}}Not signed in. Public novels can still be loaded; restricted chapters need a login.{{end}}
-        </div>
+        </p>
         <div class="dl-row dl-row-gap">
           {{if not .LoggedIn}}<button type="button" id="dl-auth-window" class="btn-primary">Login in small browser window</button>{{end}}
           <button type="button" id="dl-auth-logout" class="btn-secondary"{{if not .LoggedIn}} hidden{{end}}>Log out</button>
@@ -88,9 +88,9 @@
       {{if and (not .QueueOnly) (eq .Source "ao3")}}
       <section class="dl-card">
         <h2>AO3 browser session</h2>
-        <div id="ao3-auth-status">
+        <p id="ao3-auth-status" class="dl-hint">
           {{if .AO3Connected}}{{if .AO3User}}Connected as <strong>{{.AO3User}}</strong>.{{else}}AO3 browser session saved.{{end}}{{else}}Not connected. AO3 may treat the app as a bot until you connect the browser.{{end}}
-        </div>
+        </p>
         <div class="dl-row dl-row-gap">
           <button type="button" id="ao3-auth-window" class="btn-primary">Connect AO3 browser</button>
           <button type="button" id="ao3-auth-login" class="btn-secondary">Sign in (optional)</button>

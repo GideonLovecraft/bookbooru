@@ -5,7 +5,7 @@
 {{define "downloads_ficbook_body"}}
   <section class="dl-card">
     <h2>Ficbook browser session</h2>
-    <p id="ficbook-auth-status" class="ficbook-hint">{{if .FicbookConnected}}Connected{{if .FicbookUser}} as {{.FicbookUser}}{{end}}.{{else}}Not connected. Ficbook’s native EPUB/FB2/PDF/TXT downloads require a logged-in account; sign in in the small window.{{end}}</p>
+    <p id="ficbook-auth-status" class="dl-hint">{{if .FicbookConnected}}Connected{{if .FicbookUser}} as {{.FicbookUser}}{{end}}.{{else}}Not connected. Ficbook’s native EPUB/FB2/PDF/TXT downloads require a logged-in account; sign in in the small window.{{end}}</p>
     <div class="dl-row">
       <button type="button" id="ficbook-connect" class="btn-primary">Log in to Ficbook</button>
       <button type="button" id="ficbook-clear" class="btn-secondary">Clear session</button>
