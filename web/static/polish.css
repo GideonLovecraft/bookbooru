@@ -221,6 +221,8 @@ select:focus-visible, textarea:focus-visible { outline: none; border-color: var(
 .download-page .ficbook-legend .ficbook-glossary ul { margin: .35rem 0 0; padding-left: 1.15rem; }
 .download-page .ficbook-legend .ficbook-glossary li { margin: .15rem 0; }
 .download-page .ficbook-legend .ficbook-glossary li strong { color: var(--fg); }
+.download-page .ficbook-glossary-group { margin-top: .8rem; }
+.download-page .ficbook-glossary-group h3 { margin: 0 0 .35rem; color: var(--fg); font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .download-page .dl-session-status { color: var(--fg); }
 .download-page .dl-session-status.dl-ok { color: var(--success); }
 .download-page .dl-session-status strong { color: inherit; }
