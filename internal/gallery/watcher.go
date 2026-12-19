@@ -511,7 +511,7 @@ func (w *Watcher) ingestFile(path string) {
 		w.changed()
 		return
 	}
-	if _, err := DetectFileType(path); err != nil {
+	if fileType, err := DetectFileType(path); err != nil || models.MediaKind(fileType) != "book" {
 		return
 	}
 

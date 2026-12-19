@@ -307,7 +307,14 @@ func walkGalleryFiles(ctx context.Context, bound *Boundary, maxBytes int64, know
 		if d.IsDir() {
 			return nil
 		}
-		if _, typeErr := DetectFileType(path); typeErr != nil {
+		fileType, typeErr := DetectFileType(path)
+		if typeErr != nil {
+			return nil
+		}
+		// Legacy media types are recognized, but a book library only ingests
+		// books. Count them as passed over so older rows are not marked gone.
+		if models.MediaKind(fileType) != "book" {
+			skips.files[path] = struct{}{}
 			return nil
 		}
 		info, statErr := d.Info()
