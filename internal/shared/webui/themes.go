@@ -81,9 +81,9 @@ func (ts *Themes) Mascots(t Theme) map[string]string {
 	for _, face := range ts.Faces {
 		switch {
 		case t.Mascots[face] != "":
-			out[face] = "/theme.mascot/" + face
+			out[face] = "/theme.mascot/" + face + "?v=" + ts.Version
 		case ts.Art[t.Name] != "":
-			out[face] = ts.Art[t.Name] + "mascot-" + face + ".png"
+			out[face] = ts.Art[t.Name] + "mascot-" + face + ".png?v=" + ts.Version
 		}
 	}
 	return out
