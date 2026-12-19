@@ -3,28 +3,35 @@
 {{template "partials/downloads_sidebar.html" dict "Source" "" "QueueOnly" false "History" "wattpad"}}
 {{template "layout_mid" .}}
 <div class="download-page download-history wattpad-history" data-csrf="{{.CSRFToken}}">
-  <div class="library-hero">
+  <div class="download-history-head">
     <div>
+      <p class="download-history-kicker"><a href="/downloads/wattpad">← Wattpad download</a></p>
       <h1>Wattpad download history</h1>
-      <p>Wattpad files in the <strong>{{.ActiveGallery}}</strong> library.</p>
+      <p class="download-history-sub">Wattpad files in the <strong>{{.ActiveGallery}}</strong> library. Redownload fetches a fresh copy and replaces the current file.</p>
     </div>
+    <span class="download-history-count">{{len .Rows}} title{{if ne (len .Rows) 1}}s{{end}}</span>
   </div>
   <div id="wattpad-history-msg" class="download-history-msg wattpad-history-msg" role="status"></div>
   {{if .Rows}}
   <div class="download-history-list wattpad-history-list">
     {{range .Rows}}
-    <div class="download-history-row wattpad-history-row">
-      <div class="download-history-main wattpad-history-main">
-        <div class="download-history-title wattpad-history-title"><a href="/books/{{.FileID}}">{{.Title}}</a></div>
-        <div class="download-history-meta wattpad-history-meta">{{if .Author}}{{.Author}} · {{end}}{{.Format}} · {{.Chapters}} parts{{if .Downloaded}} · {{.Downloaded}}{{end}}</div>
-        <div class="download-history-file wattpad-history-file">{{.FileName}}</div>
+    <article class="download-history-card">
+      <div class="download-history-row wattpad-history-row">
+        <div class="download-history-main wattpad-history-main">
+          <h2 class="download-history-title wattpad-history-title"><a href="/books/{{.FileID}}">{{.Title}}</a></h2>
+          <div class="download-history-meta wattpad-history-meta">{{if .Author}}by {{.Author}} · {{end}}{{.Format}} · {{.Chapters}} parts{{if .Downloaded}} · {{.Downloaded}}{{end}}</div>
+          <div class="download-history-file wattpad-history-file">{{.FileName}}</div>
+        </div>
+        <div class="download-history-buttons">
+          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">Source: Wattpad</a>{{end}}
+          <button type="button" class="btn-secondary" data-wattpad-history-redownload="{{.FileID}}" title="Fetch a fresh copy from Wattpad and replace this file">Redownload</button>
+        </div>
       </div>
-      <button type="button" class="btn-secondary" data-wattpad-history-redownload="{{.FileID}}" title="Fetch a fresh copy from Wattpad and replace this file">Redownload</button>
-    </div>
+    </article>
     {{end}}
   </div>
   {{else}}
-  <p class="field-hint">No Wattpad downloads in this library.</p>
+  <p class="download-history-sub">No Wattpad downloads in this library.</p>
   {{end}}
 </div>
 <script src="/static/wattpad_history.js"></script>

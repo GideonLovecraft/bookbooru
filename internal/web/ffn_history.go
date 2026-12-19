@@ -19,6 +19,7 @@ type ffnHistoryRow struct {
 	Chapters   string
 	Downloaded string
 	FileName   string
+	SourceURL  string
 }
 
 type ffnHistoryPageData struct {
@@ -64,6 +65,7 @@ func (s *Server) ffnHistoryRows(cx *library.Gallery) []ffnHistoryRow {
 			row.Downloaded = t.Local().Format("2006-01-02 15:04")
 		}
 		row.FileName = filepath.Base(path)
+		row.SourceURL = extraStringValue(extra, "ffn_url")
 		out = append(out, row)
 	}
 	return out

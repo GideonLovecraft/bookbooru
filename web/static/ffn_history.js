@@ -1,15 +1,17 @@
 (function () {
   "use strict";
   var root = document.querySelector(".ffn-history");
-  var msg = document.getElementById("ffn-history-msg");
   if (!root) return;
   var csrf = root.getAttribute("data-csrf") || "";
+  function setMsg(text, kind) {
+    if (window.showActionFlash) showActionFlash(escapeHTML(text || ""), kind === "error" ? "err" : "ok");
+  }
   root.addEventListener("click", function (event) {
     var button = event.target.closest("[data-ffn-history-redownload]");
     if (!button) return;
     showConfirm("Fetch a fresh copy from FFN and replace this file? New chapters and any changes will be fetched.", async function () {
       button.disabled = true;
-      if (msg) msg.textContent = "Starting FFN redownload…";
+      setMsg("Starting FFN redownload…", "ok");
       try {
         var fileId = encodeURIComponent(button.getAttribute("data-ffn-history-redownload"));
         var response = await fetch("/books/" + fileId + "/redownload", {
@@ -23,7 +25,7 @@
         window.location.href = "/downloads/queue";
       } catch (error) {
         button.disabled = false;
-        if (msg) msg.textContent = error.message;
+        setMsg(error.message, "error");
       }
     });
   });

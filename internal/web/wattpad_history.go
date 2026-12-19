@@ -19,6 +19,7 @@ type wattpadHistoryRow struct {
 	Chapters   string
 	Downloaded string
 	FileName   string
+	SourceURL  string
 }
 
 type wattpadHistoryPageData struct {
@@ -64,6 +65,7 @@ func (s *Server) wattpadHistoryRows(cx *library.Gallery) []wattpadHistoryRow {
 			row.Downloaded = t.Local().Format("2006-01-02 15:04")
 		}
 		row.FileName = filepath.Base(path)
+		row.SourceURL = extraStringValue(extra, "wattpad_url")
 		out = append(out, row)
 	}
 	return out
