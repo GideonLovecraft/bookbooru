@@ -125,6 +125,10 @@ unchanged, tests pass, and a new locale would only need a catalogue.
   agreement matters; no concatenated English fragments.
 - Preserve placeholders, HTML escaping and `<code>`/`<strong>` semantics.
 - Missing translation: use English fallback and report it; never blank.
+- Do not bulk-translate toast payloads. Technical diagnostics (request
+  failures, backend errors, HTTP/status details, model/download diagnostics)
+  stay in their original source form; translate only user-facing labels,
+  confirmations and short success messages where it clearly helps.
 
 ## Acceptance criteria
 
