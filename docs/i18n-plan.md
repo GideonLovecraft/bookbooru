@@ -180,7 +180,9 @@ Implemented in Phase 0–1 so far:
   library messages with pluralized page counts.
 - Categories page is localized: table/description, add form, rename/delete/
   cleanup dialogs, built-in label, colour/ordering accessibility labels and
-  row actions. Its dynamic JS confirmations still need catalogue entries.
+  row actions. Its JS cleanup counts, confirmations, order-live label and
+  result toasts now use `bbT`; tag/alias/implication counts use Russian plural
+  categories.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

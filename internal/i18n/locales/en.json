@@ -590,5 +590,33 @@
   "categories.colorAria": "Color for %s",
   "categories.hexAria": "Hex color for %s",
   "categories.implications": "Implications",
-  "categories.aliases": "Aliases"
+  "categories.aliases": "Aliases",
+  "categories.tagCount": {
+    "one": "%d tag",
+    "other": "%d tags"
+  },
+  "categories.aliasCount": {
+    "one": "%d alias",
+    "other": "%d aliases"
+  },
+  "categories.implicationCount": {
+    "one": "%d implication",
+    "other": "%d implications"
+  },
+  "No tags in this category.": "No tags in this category.",
+  "Delete category": "Delete category",
+  "%s will be affected.": "%s will be affected.",
+  " Deleting them also deletes %s in other categories that point at these tags.": " Deleting them also deletes %s in other categories that point at these tags.",
+  "Delete all %s & category": "Delete all %s & category",
+  "Delete category \"%s\"? Its tags move to general.": "Delete category \"%s\"? Its tags move to general.",
+  "Delete the %s filed under %s with the aliases pointing at them, and take them off every image.": "Delete the %s filed under %s with the aliases pointing at them, and take them off every image.",
+  "Delete the %s declared on %s tags. Tags they alone added come off the images.": "Delete the %s declared on %s tags. Tags they alone added come off the images.",
+  "Delete the %s filed under %s.": "Delete the %s filed under %s.",
+  "Delete every tag filed under %s?": "Delete every tag filed under %s?",
+  "Remove every implication declared on %s tags?": "Remove every implication declared on %s tags?",
+  "Delete every alias filed under %s?": "Delete every alias filed under %s?",
+  "This cannot be undone.": "This cannot be undone.",
+  "Clean up request failed.": "Clean up request failed.",
+  "Category deleted.": "Category deleted.",
+  "%s, %d of %d": "%s, %d of %d"
 }

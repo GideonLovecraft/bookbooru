@@ -776,5 +776,39 @@
   "categories.colorAria": "Цвет для %s",
   "categories.hexAria": "HEX-цвет для %s",
   "categories.implications": "Импликации",
-  "categories.aliases": "Алиасы"
+  "categories.aliases": "Алиасы",
+  "categories.tagCount": {
+    "one": "%d тег",
+    "few": "%d тега",
+    "many": "%d тегов",
+    "other": "%d тега"
+  },
+  "categories.aliasCount": {
+    "one": "%d алиас",
+    "few": "%d алиаса",
+    "many": "%d алиасов",
+    "other": "%d алиаса"
+  },
+  "categories.implicationCount": {
+    "one": "%d импликация",
+    "few": "%d импликации",
+    "many": "%d импликаций",
+    "other": "%d импликации"
+  },
+  "No tags in this category.": "В этой категории нет тегов.",
+  "Delete category": "Удалить категорию",
+  "%s will be affected.": "%s будут затронуты.",
+  " Deleting them also deletes %s in other categories that point at these tags.": " При удалении также удаляются %s в других категориях, ссылающихся на эти теги.",
+  "Delete all %s & category": "Удалить %s и категорию",
+  "Delete category \"%s\"? Its tags move to general.": "Удалить категорию «%s»? Её теги перейдут в general.",
+  "Delete the %s filed under %s with the aliases pointing at them, and take them off every image.": "Удалить %s в категории %s вместе с алиасами на них и убрать их со всех книг.",
+  "Delete the %s declared on %s tags. Tags they alone added come off the images.": "Удалить %s, объявленные для тегов %s. Теги, добавленные только ими, исчезнут с книг.",
+  "Delete the %s filed under %s.": "Удалить %s в категории %s.",
+  "Delete every tag filed under %s?": "Удалить все теги из категории %s?",
+  "Remove every implication declared on %s tags?": "Удалить все импликации, объявленные для тегов %s?",
+  "Delete every alias filed under %s?": "Удалить все алиасы в категории %s?",
+  "This cannot be undone.": "Это действие нельзя отменить.",
+  "Clean up request failed.": "Не удалось выполнить очистку.",
+  "Category deleted.": "Категория удалена.",
+  "%s, %d of %d": "%s, %d из %d"
 }

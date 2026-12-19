@@ -159,7 +159,7 @@ catList.addEventListener('reorder', function(e) {
   syncCatOrderReset();
   var tr = e.detail.row, rows = Array.from(catList.rows);
   document.getElementById('cat-order-live').textContent =
-    tr.querySelector('td:nth-child(2) span').textContent + ', ' + (rows.indexOf(tr) + 1) + ' of ' + rows.length;
+    bbT('%s, %d of %d', tr.querySelector('td:nth-child(2) span').textContent, rows.indexOf(tr) + 1, rows.length);
   clearTimeout(catKeyTimer);
   catKeyTimer = setTimeout(saveCatOrder, 400);
 });
@@ -217,16 +217,16 @@ function openCatDeleteDialog(catId, catName) {
       });
 
       if (count === 0 && aliases === 0 && linked === 0) {
-        info.textContent = 'No tags in this category.';
+        info.textContent = bbT('No tags in this category.');
         moveSection.style.display = 'none';
-        deleteAllBtn.textContent = 'Delete category';
+        deleteAllBtn.textContent = bbT('Delete category');
         moveBtn.style.display = 'none';
       } else {
-        var what = [count ? count + (count === 1 ? ' tag' : ' tags') : '', aliases ? aliases + (aliases === 1 ? ' alias' : ' aliases') : ''].filter(Boolean).join(', ');
-        info.textContent = what + ' will be affected.' +
-          (linked ? ' Deleting them also deletes ' + linked + (linked === 1 ? ' alias' : ' aliases') + ' in other categories that point at these tags.' : '');
+        var what = [count ? countOf(count, 'tag', 'tags') : '', aliases ? countOf(aliases, 'alias', 'aliases') : ''].filter(Boolean).join(', ');
+        info.textContent = bbT('%s will be affected.', what) +
+          (linked ? bbT(' Deleting them also deletes %s in other categories that point at these tags.', countOf(linked, 'alias', 'aliases')) : '');
         moveSection.style.display = '';
-        deleteAllBtn.textContent = 'Delete all ' + what + ' & category';
+        deleteAllBtn.textContent = bbT('Delete all %s & category', what);
         moveBtn.style.display = '';
       }
 
@@ -241,13 +241,13 @@ function openCatDeleteDialog(catId, catName) {
       document.getElementById('delete-cat-dialog').showModal();
     })
     .catch(function() {
-      showConfirm('Delete category "' + catName + '"? Its tags move to general.', function() {
+      showConfirm(bbT('Delete category "%s"? Its tags move to general.', catName), function() {
         doDeleteCategory(catId, 'move', null);
-      }, '', 'Delete');
+      }, '', bbT('detail.delete'));
     });
 }
 
-function countOf(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+function countOf(n, one, many) { return bbT('categories.' + one + 'Count', n); }
 
 function openCatCleanupDialog(catId, catName) {
   clearSlots('cat-cleanup-flash');
@@ -266,9 +266,9 @@ function openCatCleanupDialog(catId, catName) {
       dlg.dataset.name = catName;
       document.getElementById('cat-cleanup-name').textContent = catName;
       var lines = {
-        tags: [data.count, 'Delete the ' + countOf(data.count, 'tag', 'tags') + ' filed under ' + catName + ' with the aliases pointing at them, and take them off every image.'],
-        implications: [data.implications, 'Delete the ' + countOf(data.implications, 'implication', 'implications') + ' declared on ' + catName + ' tags. Tags they alone added come off the images.'],
-        aliases: [data.aliases, 'Delete the ' + countOf(data.aliases, 'alias', 'aliases') + ' filed under ' + catName + '.']
+        tags: [data.count, bbT('Delete the %s filed under %s with the aliases pointing at them, and take them off every image.', countOf(data.count, 'tag', 'tags'), catName)],
+        implications: [data.implications, bbT('Delete the %s declared on %s tags. Tags they alone added come off the images.', countOf(data.implications, 'implication', 'implications'), catName)],
+        aliases: [data.aliases, bbT('Delete the %s filed under %s.', countOf(data.aliases, 'alias', 'aliases'), catName)]
       };
       Object.keys(lines).forEach(function(kind) {
         document.getElementById('cat-cleanup-' + kind).textContent = lines[kind][1];
@@ -285,14 +285,14 @@ document.getElementById('cat-cleanup-dialog').addEventListener('click', function
   var dlg = document.getElementById('cat-cleanup-dialog');
   var kind = btn.dataset.cleanup, id = dlg.dataset.id, name = dlg.dataset.name;
   var asks = {
-    tags: 'Delete every tag filed under ' + name + '?',
-    implications: 'Remove every implication declared on ' + name + ' tags?',
-    aliases: 'Delete every alias filed under ' + name + '?'
+    tags: bbT('Delete every tag filed under %s?', name),
+    implications: bbT('Remove every implication declared on %s tags?', name),
+    aliases: bbT('Delete every alias filed under %s?', name)
   };
   showConfirm(asks[kind], function() {
     var opts = {
       flashId: 'cat-cleanup-flash',
-      catchMsg: 'Clean up request failed.',
+      catchMsg: bbT('Clean up request failed.'),
       onOK: function() {
         dlg.close();
         setFlashText(document.getElementById('cat-flash'), 'ok', 'Cleaning up ' + name + ': ' + kind + '.');
@@ -304,7 +304,7 @@ document.getElementById('cat-cleanup-dialog').addEventListener('click', function
     } else {
       postForm('/tags/delete-search', {cat: id, type: kind === 'tags' ? 'tag' : 'alias'}, opts);
     }
-  }, 'This cannot be undone.', 'Delete');
+  }, bbT('This cannot be undone.'), bbT('detail.delete'));
 });
 
 function doDeleteCategory(catId, action, targetCatId) {
@@ -315,7 +315,7 @@ function doDeleteCategory(catId, action, targetCatId) {
     onOK: function() {
       // A raw fetch does not process HX-Trigger, so the flash is stashed
       // by hand.
-      stashActionFlash('Category deleted.', 'ok');
+      stashActionFlash(bbT('Category deleted.'), 'ok');
       document.getElementById('delete-cat-dialog').close();
       window.location.href = window.location.pathname + window.location.search;
     },
