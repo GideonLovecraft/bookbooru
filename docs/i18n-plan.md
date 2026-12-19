@@ -161,6 +161,9 @@ Implemented in Phase 0–1 so far:
   reloads the page on change. The setting survives a restart.
 - Root page `lang`, translated navigation/footer labels and pluralized footer
   counts, translated shortcut-sheet title and the new language selector.
+- All 110 shortcut-sheet headings/labels plus the page-jump, library-switch
+  and shared dialog-close affordances are catalogue-backed; verified in
+  Russian and restored to English.
 - A client catalogue bridge (`bb-i18n` JSON + `bbT()` in `base.js`) with
   runtime-verified Russian plural forms.
 
