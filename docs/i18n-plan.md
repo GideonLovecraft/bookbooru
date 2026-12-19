@@ -214,6 +214,11 @@ Implemented in Phase 0–1 so far:
   pagination/queue controls and glossary framing/group headings localized.
   All glossary definitions are translated (inline code styling for tag-type
   names was reduced to plain text).
+- AO3/RanobeLIB main download page: RanobeLIB sign-in/DevTools auth controls,
+  novel loader, AO3 session controls, tag-hierarchy controls/help, AO3 link
+  loader/formats/help, pager/queue controls, queue/last/failed-download
+  headings and actions, and glossary framing/group headings. AO3 glossary
+  definitions and the live tag-count summary still need translation.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
