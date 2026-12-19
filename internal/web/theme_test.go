@@ -12,7 +12,7 @@ import (
 )
 
 func TestBuiltinThemePresetsRegistered(t *testing.T) {
-	want := []string{"dark", "light", "sepia", "meadow", "ocean", "amoled", "ao3", "ficbook"}
+	want := []string{"dark", "light", "sepia", "meadow", "ocean", "amoled", "ao3", "ficbook", "ficbook-dark"}
 	got := make([]string, 0, len(builtinThemes))
 	for _, theme := range builtinThemes {
 		got = append(got, theme.Name)

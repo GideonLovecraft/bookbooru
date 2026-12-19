@@ -28,7 +28,7 @@ A booru for my books, for me.
 - Work / Edition / File model with formats, copies, merge, related books and reading progress.
 - Readers for EPUB, MOBI, AZW3, FB2, PDF and HTML, with bookmarks, annotations, themes and typography.
 - Read aloud with Kokoro (English/Russian, WebGPU) and PDF OCR with PaddleOCR.
-- **Theme presets:** token-driven dark and light themes, plus built-in Sepia, Meadow, Ocean, AMOLED, AO3 (warm paper and red) and Ficbook (charcoal and gold) presets. Existing custom themes keep working.
+- **Theme presets:** token-driven dark and light themes, plus built-in Sepia, Meadow, Ocean, AMOLED, AO3 (warm paper and red), Ficbook light (cream, brown and gold) and Ficbook dark (charcoal and gold) presets. Existing custom themes keep working.
 - **Interface language:** English and Русский, with a persistent picker on the first-run setup page and in Settings. Missing text falls back to English, and additional languages are catalogue-only.
 - **RanobeLIB downloader** — ported from `zeroma25/ranobelib-downloader`: browser login, translation branches, chapter/volume selection, queue, history, and EPUB + sidecar output.
 - **AO3 links, downloads, updates and tag sync** — recreated from AO3's public pages because there is no API: search, tag, author, series, bookmark and direct-work links; optional series expansion; browser session, 429 pacing, queue/history, update checks, redownload, download log, and bounded tag-hierarchy sync.

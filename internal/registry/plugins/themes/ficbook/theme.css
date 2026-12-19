@@ -1,85 +1,86 @@
-/* Ficbook: dark charcoal interface with warm gold accents (inspired by Ficbook's dark theme). */
+/* Ficbook light: cream reading surfaces, dark brown frame tones and warm gold accents. */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --bg:         #1c1c1c;
-  --bg-surface: #2d2d2f;
-  --bg-input:   #1f1f21;
-  --bg-hover:   #3a332c;
-  --bg-elevated: #3e3e3f;
-  --bg-control: #3e3e3f;
-  --bg-control-hover: #4b453e;
-  --border:     #444446;
-  --border-strong: #68625e;
+  --bg:         #f6ecda;
+  --bg-surface: #faf5ea;
+  --bg-input:   #fffaf0;
+  --bg-hover:   #efe2cc;
+  --bg-elevated: #ffffff;
+  --bg-control: #efe3d0;
+  --bg-control-hover: #e5d4bd;
+  --border:     #d1bea3;
+  --border-strong: #9b8164;
 
-  --fg:         #f0f0f0;
-  --fg-dim:     #b5b5b8;
+  --fg:         #2b1d18;
+  --fg-dim:     #6a5544;
 
-  --accent:     #d9a022;
-  --link:       #efbc55;
-  --danger:     #b64a4a;
+  --accent:     #d49600;
+  --link:       #7a5500;
+  --danger:     #a33a2c;
   --on-danger:  #ffffff;
-  --on-accent:  #1c1c1c;
+  --on-accent:  #2b1d18;
 
-  --success:    #7bd3a6;
-  --warning:    #f0c76b;
-  --error:      #ff8f8f;
+  --success:    #2c6b45;
+  --warning:    #7a5500;
+  --error:      #a33a2c;
 
-  --monloader:  #8fb7f5;
+  --monloader:  #2e5f8f;
   --peer:       var(--monloader);
-  --tagger:     #7bd3c0;
-  --plugin:     #c2a8ff;
+  --tagger:     #1e6b67;
+  --plugin:     #6d4b8f;
 
-  --fav:        #ff9ec7;
-  --remove:     #d69ca4;
-  --alternate:  #b6adff;
+  --fav:        #8c2f63;
+  --remove:     #7e4144;
+  --alternate:  #5050a0;
 
-  --scrim:      #000000;
-  --backdrop:   color-mix(in srgb, var(--fg) 58%, transparent);
-  --shadow-block: #000000;
-  --media-bg:   #171717;
+  --scrim:      #2b1d18;
+  --backdrop:   color-mix(in srgb, var(--fg) 48%, transparent);
+  --shadow-block: color-mix(in srgb, var(--fg) 30%, transparent);
+  --media-bg:   #ead9c0;
 
   --font-ui: "Segoe UI", Tahoma, Verdana, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
   --wordmark-font: 700 18px var(--font-ui);
   --wordmark-tracking: -.02em;
   --wordmark-case: none;
-  --wordmark-accent: var(--accent);
+  --wordmark-accent: #7a5500;
 
-  --nav-images:      #d9a022;
-  --nav-inbox:       #e9a970;
-  --nav-categories:  #e8ca6a;
-  --nav-tags:        #7ed4a8;
-  --nav-collections: #7dcfc9;
-  --nav-relations:   #8fb7f5;
-  --nav-settings:    #c2a8ff;
+  --nav-images:      #7a5500;
+  --nav-inbox:       #8a4a1c;
+  --nav-categories:  #725800;
+  --nav-tags:        #2c6b45;
+  --nav-collections: #146a78;
+  --nav-relations:   #2e5f8f;
+  --nav-settings:    #6d4b8f;
 
-  --cat-3d90e3: #74b6ff;
-  --cat-00aa00: #65d68a;
-  --cat-cc0000: #ff858d;
-  --cat-aa00aa: #e68ae8;
-  --cat-ffaa00: #ffd166;
-  --cat-996666: #d6a5a5;
-  --cat-7d4fbf: #bd9cff;
-  --cat-b85c9e: #f08fc7;
-  --cat-4a8fa8: #7ac9e3;
-  --cat-ed5d1f: #ff9a62;
-  --cat-5c9e6a: #7dd09b;
-  --cat-6a9ec9: #85c2ee;
-  --cat-9e7b5c: #d3a57a;
-  --cat-8a8a3d: #d7d36a;
-  --cat-2a9d8f: #69d4c5;
-  --cat-d97706: #ffb15c;
+  --cat-3d90e3: #2b5ea4;
+  --cat-00aa00: #226c3a;
+  --cat-cc0000: #a43743;
+  --cat-aa00aa: #7d3588;
+  --cat-ffaa00: #72540d;
+  --cat-996666: #77505b;
+  --cat-7d4fbf: #6945c4;
+  --cat-b85c9e: #8b376e;
+  --cat-4a8fa8: #2b657b;
+  --cat-ed5d1f: #8f4720;
+  --cat-5c9e6a: #326c45;
+  --cat-6a9ec9: #386a9a;
+  --cat-9e7b5c: #71553c;
+  --cat-8a8a3d: #64641e;
+  --cat-2a9d8f: #146c63;
+  --cat-d97706: #855005;
 }
 
 :root[data-app="monloader"] {
-  --accent:     #a6b8ff;
-  --link:       #c0ccff;
-  --bookbooru:  #ff8fbf;
-  --heat-0:     #11141a;
-  --heat-1:     #252e4c;
-  --heat-2:     #465a9b;
-  --heat-3:     #8ab4f8;
-  --heat-4:     #d4e0ff;
+  --accent:     #3f51b5;
+  --on-accent:  #ffffff;
+  --link:       #303f9f;
+  --bookbooru:  #a3243b;
+  --heat-0:     #e4e2dc;
+  --heat-1:     #c5cae9;
+  --heat-2:     #7986cb;
+  --heat-3:     #3f51b5;
+  --heat-4:     #283593;
 }
