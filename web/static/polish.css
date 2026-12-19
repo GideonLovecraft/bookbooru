@@ -1,6 +1,15 @@
 /* Shared downloader surfaces */
 [hidden] { display: none !important; }
 .download-page { max-width: 1120px; margin: 0 auto; padding: 1.25rem 0 3.5rem; }
+.download-page .download-header { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin: 0 0 18px; }
+.download-page .download-header h1 { margin: 0 0 5px; font-family: "Inter", "Segoe UI", sans-serif; font-size: 28px; font-weight: 750; line-height: 1.15; letter-spacing: -.035em; color: var(--fg); }
+.download-page .download-header-kicker { margin: 0 0 4px; font-size: .84rem; color: var(--fg-dim); }
+.download-page .download-header-kicker a { color: inherit; }
+.download-page .download-header-kicker a:hover { color: var(--link); }
+.download-page .download-header-sub { margin: 0; max-width: 86ch; font-size: 13px; line-height: 1.55; color: var(--fg-dim); }
+.download-page .download-header-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.download-page .download-header-actions .btn-primary,
+.download-page .download-header-actions .btn-secondary { min-height: 34px; padding: 0 12px; font-size: 12px; }
 .download-page .library-hero { margin: 0 0 18px; align-items: flex-start; }
 .download-page .library-hero h1 { margin-bottom: 5px; }
 .download-page .library-hero p { max-width: 86ch; line-height: 1.55; }
@@ -60,15 +69,15 @@
 .download-page #dl-job-count { margin-left: 8px; }
 
 /* Shared result cards for FFN, Wattpad and AO3 */
-.download-page :is(.ffn-results, .wattpad-results, .ao3-results) { display: flex; flex-direction: column; gap: .55rem; margin-top: .7rem; max-height: 64vh; overflow: auto; padding-right: 2px; }
-.download-page :is(.ffn-work, .wattpad-work, .ao3-work) { display: flex; gap: .65rem; align-items: flex-start; border: 1px solid var(--border); border-radius: 10px; padding: .75rem .85rem; background: color-mix(in srgb, var(--bg) 48%, transparent); transition: border-color .12s ease, background .12s ease; }
-.download-page :is(.ffn-work, .wattpad-work, .ao3-work):hover { border-color: var(--border-strong); background: color-mix(in srgb, var(--fg) 4%, transparent); }
-.download-page :is(.ffn-work, .wattpad-work, .ao3-work) > input[type=checkbox] { margin-top: .28rem; flex: 0 0 auto; }
-.download-page :is(.ffn-work-main, .wattpad-work-main, .ao3-work-main) { flex: 1; min-width: 0; }
-.download-page :is(.ffn-work, .wattpad-work, .ao3-work) h3 { margin: 0 0 .15rem; font-size: 1rem; line-height: 1.3; }
-.download-page :is(.ffn-work, .wattpad-work, .ao3-work) h3 a { color: inherit; }
-.download-page :is(.ffn-work, .wattpad-work, .ao3-work) h3 a:hover { color: var(--link); }
-.download-page :is(.ffn-work-meta, .wattpad-work-meta, .ao3-work-meta) { font-size: .8rem; color: var(--fg-dim); opacity: 1; overflow-wrap: anywhere; }
+.download-page :is(.ffn-results, .wattpad-results, .ao3-results, .ficbook-results) { display: flex; flex-direction: column; gap: .55rem; margin-top: .7rem; max-height: 64vh; overflow: auto; padding-right: 2px; }
+.download-page :is(.ffn-work, .wattpad-work, .ao3-work, .ficbook-work) { display: flex; gap: .65rem; align-items: flex-start; border: 1px solid var(--border); border-radius: 10px; padding: .75rem .85rem; background: color-mix(in srgb, var(--bg) 48%, transparent); transition: border-color .12s ease, background .12s ease; }
+.download-page :is(.ffn-work, .wattpad-work, .ao3-work, .ficbook-work):hover { border-color: var(--border-strong); background: color-mix(in srgb, var(--fg) 4%, transparent); }
+.download-page :is(.ffn-work, .wattpad-work, .ao3-work, .ficbook-work) > input[type=checkbox] { margin-top: .28rem; flex: 0 0 auto; }
+.download-page :is(.ffn-work-main, .wattpad-work-main, .ao3-work-main, .ficbook-work-main) { flex: 1; min-width: 0; }
+.download-page :is(.ffn-work, .wattpad-work, .ao3-work, .ficbook-work) h3 { margin: 0 0 .15rem; font-size: 1rem; line-height: 1.3; }
+.download-page :is(.ffn-work, .wattpad-work, .ao3-work, .ficbook-work) h3 a { color: inherit; }
+.download-page :is(.ffn-work, .wattpad-work, .ao3-work, .ficbook-work) h3 a:hover { color: var(--link); }
+.download-page :is(.ffn-work-meta, .wattpad-work-meta, .ao3-work-meta, .ficbook-work-meta) { font-size: .8rem; color: var(--fg-dim); opacity: 1; overflow-wrap: anywhere; }
 .download-page :is(.ffn-work-tags, .wattpad-work-tags, .ao3-work-tags) { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
 .download-page :is(.ffn-tag, .wattpad-tag, .ao3-work-tag) { font-size: .72rem; padding: .12rem .45rem; border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border)); border-radius: 999px; background: color-mix(in srgb, var(--accent) 9%, transparent); opacity: 1; color: var(--fg-dim); }
 .download-page .ao3-work-summary { font-size: .82rem; opacity: .78; white-space: pre-wrap; max-height: 4.5em; overflow: hidden; }
@@ -191,6 +200,10 @@ select:focus-visible, textarea:focus-visible { outline: none; border-color: var(
 .download-page .dl-row-top { margin-top: .55rem; }
 .download-page .dl-row-top-lg { margin-top: .9rem; }
 .download-page .dl-row-gap { margin: .6rem 0; }
+.download-page .ficbook-legend { font-size: .88rem; line-height: 1.5; }
+.download-page .ficbook-legend dt { font-weight: 600; display: inline; }
+.download-page .ficbook-legend dd { display: inline; margin: 0 0 0 .35rem; }
+.download-page .ficbook-legend div { margin: .25rem 0; }
 
 @media (max-width: 700px) {
   .download-page .dl-row { gap: .5rem; }

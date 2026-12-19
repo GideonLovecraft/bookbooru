@@ -1,20 +1,19 @@
 {{define "downloads.html"}}
-{{template "layout_head" .}}
-{{template "partials/downloads_sidebar.html" dict "Source" .Source "QueueOnly" .QueueOnly "History" ""}}
-{{template "layout_mid" .}}
-<div class="download-page" id="download-page" data-csrf="{{.CSRFToken}}" data-source="{{.Source}}" data-logged-in="{{.LoggedIn}}" data-user="{{.User}}">
-  <div class="library-hero">
-    <div>
-      <h1>{{if .QueueOnly}}Download queue{{else}}Download{{end}}</h1>
-      {{if .QueueOnly}}
-      <p>Active and queued downloads for <strong>{{.ActiveGallery}}</strong> library.</p>
-      {{else if eq .Source "ao3"}}
-      <p>AO3 search → <strong>{{.ActiveGallery}}</strong> library. Select works, choose a format, and queue them.</p>
-      {{else}}
-      <p>RanobeLIB → <strong>{{.ActiveGallery}}</strong> library. EPUB + sidecar are written into the library and ingested by the watcher.</p>
-      {{end}}
-    </div>
-  </div>
+{{$title := "Download"}}
+{{$lead := "RanobeLIB →"}}
+{{$tail := "library. EPUB + sidecar are written into the library and ingested by the watcher."}}
+{{if .QueueOnly}}
+{{$title = "Download queue"}}
+{{$lead = "Active and queued downloads for"}}
+{{$tail = "library."}}
+{{else if eq .Source "ao3"}}
+{{$lead = "AO3 search →"}}
+{{$tail = "library. Select works, choose a format, and queue them."}}
+{{end}}
+{{template "download_shell" (dict "Root" . "Kind" "downloads" "Source" .Source "QueueOnly" .QueueOnly "History" false "HistoryKey" "" "Title" $title "Lead" $lead "Tail" $tail "Gallery" true "Class" "" "ID" "download-page")}}
+{{end}}
+
+{{define "downloads_body"}}
       {{if and (not .QueueOnly) (eq .Source "ranobelib")}}
       <section class="dl-card">
         <h2>RanobeLIB</h2>
@@ -195,7 +194,5 @@
         <button type="button" id="dl-queue-clear" class="btn-secondary">Clear queue</button>
       </section>
       {{end}}
-</div>
 <script src="/static/downloads.js"></script>
-{{template "layout_end" .}}
 {{end}}

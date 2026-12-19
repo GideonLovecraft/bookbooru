@@ -1,8 +1,8 @@
 {{define "ffn.html"}}
-{{template "layout_head" .}}
-{{template "partials/downloads_sidebar.html" dict "Source" "ffn" "QueueOnly" false "History" ""}}
-{{template "layout_mid" .}}
-<div class="download-page ffn-page" id="ffn-page" data-csrf="{{.CSRFToken}}">
+{{template "download_shell" (dict "Root" . "Kind" "ffn" "Source" "ffn" "QueueOnly" false "History" false "HistoryKey" "" "Title" "Download" "Lead" "FanFiction.net →" "Tail" "library. Search by fandom, genre or author, or paste a story URL, then select stories to download." "Gallery" true "Class" "ffn-page" "ID" "ffn-page")}}
+{{end}}
+
+{{define "downloads_ffn_body"}}
   <section class="dl-card">
     <h2>FFN browser session</h2>
     <p id="ffn-auth-status" class="ffn-hint">{{if .FFNConnected}}Connected{{if .FFNUser}} as {{.FFNUser}}{{end}}.{{else}}Not connected. FFN opens a small browser window to pass Cloudflare; after that it becomes a background session and the window minimizes itself.{{end}}</p>
@@ -41,7 +41,5 @@
     <div id="ffn-pages" class="ffn-pages" hidden></div>
     <div id="ffn-results" class="ffn-results"></div>
   </section>
-</div>
 <script src="/static/ffn.js"></script>
-{{template "layout_end" .}}
 {{end}}

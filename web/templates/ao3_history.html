@@ -1,87 +1,59 @@
 {{define "ao3_history.html"}}
-{{template "layout_head" .}}
-{{template "partials/downloads_sidebar.html" dict "Source" "" "QueueOnly" false "History" "ao3"}}
-{{template "layout_mid" .}}
+{{template "download_shell" (dict "Root" . "Kind" "ao3_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "ao3" "Title" "AO3 downloads and tags" "Lead" "Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names and aliases; relationship tags also imply their listed characters." "Gallery" false "Kicker" "← AO3 download" "KickerHref" "/downloads/ao3" "ShowCount" true "Count" .Total "Class" "ao3-history" "ID" "")}}
+{{end}}
+
+{{define "ao3_history_header_actions"}}
+  <button type="button" id="ao3-history-sync-all" class="btn-primary">Sync missing AO3 tags</button>
+  <button type="button" id="ao3-history-force-all" class="btn-secondary" title="Re-fetch every used AO3 tag page and update old definitions, ignoring the cache">Force refresh all AO3 tags</button>
+  <button type="button" id="ao3-history-resume" class="btn-primary" hidden>Resume tag sync</button>
+  <button type="button" id="ao3-history-cancel" class="btn-secondary" hidden>Cancel tag sync</button>
+  <button type="button" id="ao3-history-clear" class="btn-secondary">Delete all history</button>
+  <a class="btn-secondary" href="#ao3-download-log">Download log</a>
+{{end}}
+
+{{define "downloads_ao3_history_body"}}
 <style>
 [hidden] { display: none !important; }
-.ao3h-head { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: .8rem; }
-.ao3h-head h1 { margin: .1rem 0 .25rem; }
-.ao3h-kicker { margin: 0 0 .25rem; font-size: .84rem; opacity: .75; }
-.ao3h-kicker a { color: inherit; }
-.ao3h-sub, .ao3h-note { opacity: .78; font-size: .86rem; max-width: 78ch; }
-.ao3h-note { margin: .35rem 0 .9rem; }
-.ao3h-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
-.ao3h-actions .btn-primary, .ao3h-actions .btn-secondary { min-height: 34px; padding: 7px 12px; font-size: 12px; }
-.ao3h-msg { min-height: 1.2rem; margin: .35rem 0 .25rem; font-size: .88rem; }
-.ao3h-msg.busy { opacity: .85; }
-.ao3h-msg.error { color: #ff8c8c; }
-.ao3h-msg.ok { color: #8ee08e; }
+.ao3h-note { margin: .35rem 0 .9rem; font-size: .86rem; line-height: 1.5; color: var(--fg-dim); max-width: 78ch; }
 .ao3h-wait, .ao3h-usage { min-height: 1.1rem; font-size: .82rem; opacity: .8; }
-.ao3h-list { display: flex; flex-direction: column; gap: .8rem; margin-top: .65rem; }
-.ao3h-card { background: var(--panel, #1d1d1f); border: 1px solid var(--border, #333); border-radius: 10px; padding: .85rem 1rem; }
-.ao3h-row { display: flex; gap: .9rem; align-items: flex-start; justify-content: space-between; }
-.ao3h-main { min-width: 0; flex: 1; }
-.ao3h-main h2 { margin: 0 0 .2rem; font-size: 1.05rem; line-height: 1.3; overflow-wrap: anywhere; }
-.ao3h-main h2 a { color: inherit; }
-.ao3h-meta { font-size: .82rem; opacity: .78; overflow-wrap: anywhere; }
-.ao3h-buttons { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: flex-end; }
-.ao3h-buttons .btn-primary, .ao3h-buttons .btn-secondary { min-height: 32px; padding: 6px 10px; font-size: 12px; }
-.ao3h-buttons a.btn-secondary { display: inline-flex; align-items: center; text-decoration: none; }
-.ao3h-progress { height: 8px; background: #333; border-radius: 999px; overflow: hidden; margin: .6rem 0 .35rem; }
-.ao3h-progress span { display: block; height: 100%; background: #58b56b; transition: width .2s; }
+.ao3h-progress { height: 8px; background: color-mix(in srgb, var(--fg) 9%, transparent); border-radius: 999px; overflow: hidden; margin: .6rem 0 .35rem; }
+.ao3h-progress span { display: block; height: 100%; background: var(--success); transition: width .2s; }
 .ao3h-stats { display: flex; flex-wrap: wrap; gap: .35rem .8rem; font-size: .84rem; opacity: .9; }
 .ao3h-stats strong { font-size: 1rem; }
-.ao3h-stats .synced strong { color: #8ee08e; }
-.ao3h-stats .pending-cached strong { color: #e6c35c; }
+.ao3h-stats .synced strong { color: var(--success); }
+.ao3h-stats .pending-cached strong { color: var(--warning); }
 .ao3h-stats .pending-fetch strong { color: #ffae5c; }
-.ao3h-stats .skipped strong { color: #b6bac2; }
-.ao3h-error { color: #ff8c8c; font-size: .82rem; margin-top: .4rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ao3h-stats .skipped strong { color: var(--fg-dim); }
+.ao3h-error { color: var(--error); font-size: .82rem; margin-top: .4rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ao3h-tags { margin-top: .45rem; }
 .ao3h-tags summary { cursor: pointer; font-size: .84rem; opacity: .85; }
 .ao3h-taglist { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 .1rem; max-height: 18rem; overflow: auto; }
 .ao3h-reasons { margin: .2rem 0 .1rem; padding-left: 1.1rem; font-size: .78rem; opacity: .85; max-height: 12rem; overflow: auto; }
-.ao3h-tag { font-size: .78rem; padding: .1rem .45rem; border: 1px solid var(--border, #444); border-radius: 999px; opacity: .9; overflow-wrap: anywhere; }
-.ao3h-tag.synced { border-color: #3f8f55; background: rgba(88, 181, 107, .13); color: #9fe6af; }
-.ao3h-tag.pending-cached { border-color: #b08a32; background: rgba(230, 195, 92, .12); color: #f0d58a; }
+.ao3h-tag { font-size: .78rem; padding: .1rem .45rem; border: 1px solid var(--border); border-radius: 999px; opacity: .9; overflow-wrap: anywhere; }
+.ao3h-tag.synced { border-color: color-mix(in srgb, var(--success) 55%, var(--border)); background: color-mix(in srgb, var(--success) 13%, transparent); color: var(--success); }
+.ao3h-tag.pending-cached { border-color: color-mix(in srgb, var(--warning) 55%, var(--border)); background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); }
 .ao3h-tag.pending-fetch { border-color: #c36a21; background: rgba(255, 174, 92, .12); color: #ffc08a; }
-.ao3h-tag.skipped { border-color: #5a6070; background: rgba(160, 166, 180, .10); color: #c2c7d1; }
-.ao3h-tag.failed { border-color: #a94444; background: rgba(255, 107, 107, .12); color: #ff9c9c; }
+.ao3h-tag.skipped { border-color: var(--border-strong); background: color-mix(in srgb, var(--fg-dim) 10%, transparent); color: var(--fg-dim); }
+.ao3h-tag.failed { border-color: color-mix(in srgb, var(--error) 55%, var(--border)); background: color-mix(in srgb, var(--error) 12%, transparent); color: var(--error); }
 .ao3h-legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .35rem 0 .9rem; font-size: .82rem; opacity: .92; }
 .ao3h-dot { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; margin-right: .28rem; vertical-align: middle; }
-.ao3h-dot.synced { background: #58b56b; }
-.ao3h-dot.pending-cached { background: #e6c35c; }
+.ao3h-dot.synced { background: var(--success); }
+.ao3h-dot.pending-cached { background: var(--warning); }
 .ao3h-dot.pending-fetch { background: #ffae5c; }
-.ao3h-dot.skipped { background: #8a8f99; }
-.ao3h-dot.failed { background: #ff6b6b; }
-.ao3h-empty { padding: 1.2rem 0; opacity: .75; }
+.ao3h-dot.skipped { background: var(--fg-dim); }
+.ao3h-dot.failed { background: var(--error); }
 .ao3h-download-log { margin-top: 1.4rem; }
 .ao3h-download-log summary { cursor: pointer; font-weight: 600; padding: .4rem 0; }
 .ao3h-log-list { display: flex; flex-direction: column; gap: .35rem; margin-top: .4rem; }
-.ao3h-log-row { background: var(--panel, #1d1d1f); border: 1px solid var(--border, #333); border-radius: 8px; padding: .55rem .75rem; font-size: .84rem; }
+.ao3h-log-row { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; padding: .55rem .75rem; font-size: .84rem; }
 .ao3h-log-status { display: inline-block; min-width: 5.5rem; font-weight: 600; text-transform: uppercase; font-size: .72rem; letter-spacing: .03em; }
-.ao3h-log-status.completed { color: #8ee08e; }
-.ao3h-log-status.failed { color: #ff8c8c; }
-.ao3h-log-status.cancelled { color: #e6c35c; }
+.ao3h-log-status.completed { color: var(--success); }
+.ao3h-log-status.failed { color: var(--error); }
+.ao3h-log-status.cancelled { color: var(--warning); }
 .ao3h-log-time { opacity: .65; font-size: .76rem; margin-right: .5rem; }
 .ao3h-log-main a { color: inherit; }
 .ao3h-log-detail { opacity: .8; margin-top: .2rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 </style>
-<div class="download-page download-history ao3-history" data-csrf="{{.CSRFToken}}" data-page="{{.Page}}">
-  <div class="download-history-head ao3h-head">
-    <div>
-      <p class="download-history-kicker ao3h-kicker"><a href="/downloads/ao3">← AO3 download</a></p>
-      <h1>AO3 downloads and tags</h1>
-      <p class="download-history-sub ao3h-sub">Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names and aliases; relationship tags also imply their listed characters.</p>
-    </div>
-    <div class="download-history-actions ao3h-actions">
-      <button type="button" id="ao3-history-sync-all" class="btn-primary">Sync missing AO3 tags</button>
-      <button type="button" id="ao3-history-force-all" class="btn-secondary" title="Re-fetch every used AO3 tag page and update old definitions, ignoring the cache">Force refresh all AO3 tags</button>
-      <button type="button" id="ao3-history-resume" class="btn-primary" hidden>Resume tag sync</button>
-      <button type="button" id="ao3-history-cancel" class="btn-secondary" hidden>Cancel tag sync</button>
-      <button type="button" id="ao3-history-clear" class="btn-secondary">Delete all history</button>
-      <a class="btn-secondary" href="#ao3-download-log">Download log</a>
-    </div>
-  </div>
   <div id="ao3-history-msg" class="download-history-msg ao3h-msg" role="status"></div>
   <div id="ao3-history-wait" class="ao3h-wait"></div>
   <div id="ao3-history-usage" class="ao3h-usage"></div>
@@ -171,7 +143,5 @@
     </details>
   </section>
   <div id="ao3-flash" data-action-flash role="status"></div>
-</div>
 <script src="/static/ao3_history.js"></script>
-{{template "layout_end" .}}
 {{end}}

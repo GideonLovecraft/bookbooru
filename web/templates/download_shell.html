@@ -1,0 +1,31 @@
+{{define "download_shell"}}
+{{template "layout_head" .Root}}
+{{template "partials/downloads_sidebar.html" (dict "Source" .Source "QueueOnly" .QueueOnly "History" .HistoryKey)}}
+{{template "layout_mid" .Root}}
+<div class="download-page{{if .History}} download-history{{end}}{{if .Class}} {{.Class}}{{end}}"{{if .ID}} id="{{.ID}}"{{end}} data-csrf="{{.Root.CSRFToken}}" data-source="{{.Source}}"{{if eq .Kind "downloads"}} data-logged-in="{{.Root.LoggedIn}}" data-user="{{.Root.User}}"{{end}}{{if eq .Kind "ao3_history"}} data-page="{{.Root.Page}}"{{end}}>
+  <header class="download-header">
+    <div>
+      {{if .Kicker}}<p class="download-header-kicker"><a href="{{.KickerHref}}">{{.Kicker}}</a></p>{{end}}
+      <h1>{{.Title}}</h1>
+      <p class="download-header-sub">{{.Lead}}{{if .Gallery}} <strong>{{.Root.ActiveGallery}}</strong> {{.Tail}}{{end}}</p>
+    </div>
+    {{if or .ShowCount (eq .Kind "ao3_history") (eq .Kind "ranobe_history")}}
+    <div class="download-header-actions">
+      {{if eq .Kind "ao3_history"}}{{template "ao3_history_header_actions" .Root}}
+      {{else if eq .Kind "ranobe_history"}}{{template "ranobe_history_header_actions" .Root}}{{end}}
+      {{if .ShowCount}}<span class="download-history-count">{{.Count}} title{{if ne .Count 1}}s{{end}}</span>{{end}}
+    </div>
+    {{end}}
+  </header>
+  {{if eq .Kind "downloads"}}{{template "downloads_body" .Root}}
+  {{else if eq .Kind "ffn"}}{{template "downloads_ffn_body" .Root}}
+  {{else if eq .Kind "wattpad"}}{{template "downloads_wattpad_body" .Root}}
+  {{else if eq .Kind "ao3_history"}}{{template "downloads_ao3_history_body" .Root}}
+  {{else if eq .Kind "ffn_history"}}{{template "downloads_ffn_history_body" .Root}}
+  {{else if eq .Kind "wattpad_history"}}{{template "downloads_wattpad_history_body" .Root}}
+  {{else if eq .Kind "ranobe_history"}}{{template "downloads_ranobe_history_body" .Root}}
+  {{else if eq .Kind "ficbook"}}{{template "downloads_ficbook_body" .Root}}
+  {{end}}
+</div>
+{{template "layout_end" .Root}}
+{{end}}

@@ -1,18 +1,12 @@
 {{define "ranobe_history.html"}}
-{{template "layout_head" .}}
-{{template "partials/downloads_sidebar.html" dict "Source" "" "QueueOnly" false "History" "ranobelib"}}
-{{template "layout_mid" .}}
-<div class="download-page download-history ranobe-history" data-csrf="{{.CSRFToken}}">
-  <div class="download-history-head rh-head">
-    <div>
-      <p class="download-history-kicker rh-kicker"><a href="/downloads/ranobelib">← RanobeLIB download</a></p>
-      <h1>RanobeLIB download history</h1>
-      <p class="download-history-sub rh-sub">Books and volumes downloaded from RanobeLIB. Titles open the downloaded book; the source stays on its own button.</p>
-    </div>
-    <div class="download-history-actions rh-actions">
-      <button type="button" id="ranobe-history-clear" class="btn-secondary">Delete all history</button>
-    </div>
-  </div>
+{{template "download_shell" (dict "Root" . "Kind" "ranobe_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "ranobelib" "Title" "RanobeLIB download history" "Lead" "Books and volumes downloaded from RanobeLIB. Titles open the downloaded book; the source stays on its own button." "Gallery" false "Kicker" "← RanobeLIB download" "KickerHref" "/downloads/ranobelib" "ShowCount" true "Count" .Total "Class" "ranobe-history" "ID" "")}}
+{{end}}
+
+{{define "ranobe_history_header_actions"}}
+  <button type="button" id="ranobe-history-clear" class="btn-secondary">Delete all history</button>
+{{end}}
+
+{{define "downloads_ranobe_history_body"}}
   <div id="ranobe-history-msg" class="download-history-msg rh-msg" role="status"></div>
   {{if .Rows}}
   {{template "partials/pagination.html" (dict "Base" .Base "Page" .Page "Total" .TotalPages)}}
@@ -39,7 +33,5 @@
   {{else}}
   <div class="download-history-sub rh-empty">No RanobeLIB downloads in history.</div>
   {{end}}
-</div>
 <script src="/static/ranobe_history.js"></script>
-{{template "layout_end" .}}
 {{end}}

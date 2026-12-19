@@ -1,16 +1,8 @@
 {{define "wattpad_history.html"}}
-{{template "layout_head" .}}
-{{template "partials/downloads_sidebar.html" dict "Source" "" "QueueOnly" false "History" "wattpad"}}
-{{template "layout_mid" .}}
-<div class="download-page download-history wattpad-history" data-csrf="{{.CSRFToken}}">
-  <div class="download-history-head">
-    <div>
-      <p class="download-history-kicker"><a href="/downloads/wattpad">← Wattpad download</a></p>
-      <h1>Wattpad download history</h1>
-      <p class="download-history-sub">Wattpad files in the <strong>{{.ActiveGallery}}</strong> library. Redownload fetches a fresh copy and replaces the current file.</p>
-    </div>
-    <span class="download-history-count">{{len .Rows}} title{{if ne (len .Rows) 1}}s{{end}}</span>
-  </div>
+{{template "download_shell" (dict "Root" . "Kind" "wattpad_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "wattpad" "Title" "Wattpad download history" "Lead" "Wattpad files in the" "Tail" "library. Redownload fetches a fresh copy and replaces the current file." "Gallery" true "Kicker" "← Wattpad download" "KickerHref" "/downloads/wattpad" "ShowCount" true "Count" (len .Rows) "Class" "wattpad-history" "ID" "")}}
+{{end}}
+
+{{define "downloads_wattpad_history_body"}}
   <div id="wattpad-history-msg" class="download-history-msg wattpad-history-msg" role="status"></div>
   {{if .Rows}}
   <div class="download-history-list wattpad-history-list">
@@ -23,8 +15,8 @@
           <div class="download-history-file wattpad-history-file">{{.FileName}}</div>
         </div>
         <div class="download-history-buttons">
-          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">Source: Wattpad</a>{{end}}
           <button type="button" class="btn-secondary" data-wattpad-history-redownload="{{.FileID}}" title="Fetch a fresh copy from Wattpad and replace this file">Redownload</button>
+          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">Source: Wattpad</a>{{end}}
         </div>
       </div>
     </article>
@@ -33,7 +25,5 @@
   {{else}}
   <p class="download-history-sub">No Wattpad downloads in this library.</p>
   {{end}}
-</div>
 <script src="/static/wattpad_history.js"></script>
-{{template "layout_end" .}}
 {{end}}

@@ -1,8 +1,8 @@
 {{define "wattpad.html"}}
-{{template "layout_head" .}}
-{{template "partials/downloads_sidebar.html" dict "Source" "wattpad" "QueueOnly" false "History" ""}}
-{{template "layout_mid" .}}
-<div class="download-page wattpad-page" id="wattpad-page" data-csrf="{{.CSRFToken}}">
+{{template "download_shell" (dict "Root" . "Kind" "wattpad" "Source" "wattpad" "QueueOnly" false "History" false "HistoryKey" "" "Title" "Download" "Lead" "Wattpad →" "Tail" "library. Search or paste a story URL, then select stories to download." "Gallery" true "Class" "wattpad-page" "ID" "wattpad-page")}}
+{{end}}
+
+{{define "downloads_wattpad_body"}}
   <section class="dl-card">
     <h2>Wattpad</h2>
     <div class="dl-row">
@@ -31,7 +31,5 @@
     <div id="wattpad-pages" class="wattpad-pages" hidden></div>
     <div id="wattpad-results" class="wattpad-results"></div>
   </section>
-</div>
 <script src="/static/wattpad.js"></script>
-{{template "layout_end" .}}
 {{end}}
