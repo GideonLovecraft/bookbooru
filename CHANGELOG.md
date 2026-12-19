@@ -9,6 +9,9 @@ First public release. Earlier monbooru and pre-release history is not published.
 - `ficbook` built-in theme: cream and brown reading surfaces with warm gold accents, matching Ficbook's light interface.
 - `ficbook-dark` built-in theme: dark charcoal surfaces with warm gold accents, matching Ficbook's dark interface.
 
+### Changed
+- Ficbook presets now carry component styling as well as colours: serif headings/book titles, Arial-like UI text, a larger text scale and compact flat amber buttons. The light preset adds Ficbook's dark-brown top bar/sidebar framing around deeper cream paper.
+
 ## [v1.5.0] - 2026-12-19
 
 ### Added
