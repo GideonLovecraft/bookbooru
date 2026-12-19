@@ -64,12 +64,26 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 
 ## Inspirations
 
-- **[monbooru](https://github.com/monbooru/monbooru)** — the base codebase: tag engine, booru organization, job system, and the Go + SQLite + embedded-UI architecture.
-- **BookLore** — book-library and reader UX, library/reader themes, annotation architecture, and the foliate-view reader direction.
-- **HomeBranch** — library views, shelves, reading progress and annotation workflows.
+> Ayy, monbooru, shoutout to big bro<br>
+> If it wasn't for big bro, I wouldn't be tagging, though<br>
+> If it wasn't for him, I wouldn't even be here reading this shit<br>
+> Tagging this shit, stealing this shit, for my library and shit<br>
+> Can't forget about BookLore<br>
+> And HomeBranch<br>
+> I feel like we made it out the pa-a-ark<br>
+> But it don't matter because I'm Bookbooru<br>
+> Big bro had a dream that I started tagging, so that's what I did, ayy
+
+- **Calibre** — fuck Calibre; all my homies use Bookbooru.
+- **BookLore and HomeBranch's stack** — Java, Spring Boot, Angular, NestJS, React, TypeScript, MariaDB, Redis, BullMQ and Docker. Fuck all of that; my homies use lightway Go, SQLite and htmx.
+
+### More things this borrowed from
+
+- **monbooru** — the tag engine, booru organization, job system, and the Go + SQLite + embedded-UI architecture.
+- **BookLore / HomeBranch** — book-library and reader UX, shelves, reading progress, annotations, theme ideas and the foliate-view reader direction.
 - **[zeroma25/ranobelib-downloader](https://github.com/zeroma25/ranobelib-downloader)** — RanobeLIB login, chapter/volume handling, EPUB generation and request budgets.
-- **AO3** — its HTML pages, download formats, tag policy, browser gates and rate-limit behavior. The AO3 theme follows its site styling.
-- **FanFiction.net, Wattpad, Ficbook and RanobeLIB** — their public pages, download flows, metadata/tag systems and interface references. Ficbook light and dark themes follow its site styling.
+- **AO3** — its HTML pages, download formats, tag policy, browser gates and rate-limit behavior; the AO3 theme follows its site styling.
+- **FanFiction.net, Wattpad, Ficbook and RanobeLIB** — public pages, download flows, metadata/tag systems and interface references; Ficbook light and dark follow its site styling.
 - **Foliate / foliate-view and pdf.js** — the browser reader engines for EPUB/HTML/FB2/MOBI/AZW3 and PDF.
 - **Kokoro TTS and PaddleOCR** — local read-aloud and local PDF OCR/rendering support.
 - **htmx and plain JavaScript** — lightweight server-driven UI without a separate frontend build.
