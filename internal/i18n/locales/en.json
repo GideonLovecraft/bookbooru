@@ -756,5 +756,15 @@
   "tagger.workersWant": {
     "one": "%d worker wants to pair.",
     "other": "%d workers want to pair."
-  }
+  },
+  "downloads.workCount": {
+    "one": "%d work",
+    "other": "%d works"
+  },
+  "downloads.tagNameCount": {
+    "one": "%d tag name",
+    "other": "%d tag names"
+  },
+  "downloads.noAO3Requests": "(no AO3 requests)",
+  "downloads.noTagNames": "no tag names"
 }

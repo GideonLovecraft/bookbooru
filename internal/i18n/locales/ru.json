@@ -696,7 +696,7 @@
   "Installed": "Установлено",
   "Partial": "Частично",
   "Missing": "Отсутствует",
-  "Download": "Скачать",
+  "Download": "Загрузка",
   "Starting %s…": "Запуск %s…",
   "Remove %s files?": "Удалить файлы %s?",
   "Could not load model status.": "Не удалось загрузить состояние моделей.",
@@ -1589,5 +1589,27 @@
   "Sources": "Источники",
   "Folders": "Папки",
   "Saved Searches": "Сохранённые поиски",
-  "Add tag": "Добавить тег"
+  "Add tag": "Добавить тег",
+  "Download queue": "Очередь загрузок",
+  "Active and queued downloads for": "Активные и ожидающие загрузки для",
+  "library.": "библиотеки.",
+  "AO3 search →": "Поиск AO3 →",
+  "library. Select works, choose a format, and queue them.": "библиотеки. Выберите работы, выберите формат и поставьте их в очередь.",
+  "library. EPUB + sidecar are written into the library and ingested by the watcher.": "библиотеки. EPUB и sidecar записываются в библиотеку и подхватываются наблюдателем.",
+  "(no AO3 requests)": "(без запросов к AO3)",
+  "no tag names": "без имён тегов",
+  "downloads.workCount": {
+    "one": "%d работа",
+    "few": "%d работы",
+    "many": "%d работ",
+    "other": "%d работы"
+  },
+  "downloads.tagNameCount": {
+    "one": "%d имя тега",
+    "few": "%d имени тега",
+    "many": "%d имён тегов",
+    "other": "%d имени тега"
+  },
+  "downloads.noAO3Requests": "(без запросов к AO3)",
+  "downloads.noTagNames": "без имён тегов"
 }

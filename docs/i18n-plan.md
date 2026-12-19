@@ -309,3 +309,7 @@ Russian coverage/QA from the phases above.
   import-progress text, and final Russian QA. Technical toast diagnostics,
   tooltips/aria-only labels and settings-only internals are intentionally not
   bulk-translated.
+- Download-page follow-up: fixed page title/queue title and lead/tail intro
+  copy (previously raw template variables), translated Failed downloads /
+  Queued downloads headings, and localized AO3 current-tag summary counts
+  with Russian plurals.

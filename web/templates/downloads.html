@@ -1,14 +1,14 @@
 {{define "downloads.html"}}
-{{$title := "Download"}}
+{{$title := t "Download"}}
 {{$lead := "RanobeLIB →"}}
-{{$tail := "library. EPUB + sidecar are written into the library and ingested by the watcher."}}
+{{$tail := t "library. EPUB + sidecar are written into the library and ingested by the watcher."}}
 {{if .QueueOnly}}
-{{$title = "Download queue"}}
-{{$lead = "Active and queued downloads for"}}
-{{$tail = "library."}}
+{{$title = t "Download queue"}}
+{{$lead = t "Active and queued downloads for"}}
+{{$tail = t "library."}}
 {{else if eq .Source "ao3"}}
-{{$lead = "AO3 search →"}}
-{{$tail = "library. Select works, choose a format, and queue them."}}
+{{$lead = t "AO3 search →"}}
+{{$tail = t "library. Select works, choose a format, and queue them."}}
 {{end}}
 {{template "download_shell" (dict "Root" . "Kind" "downloads" "Source" .Source "QueueOnly" .QueueOnly "History" false "HistoryKey" "" "Title" $title "Lead" $lead "Tail" $tail "Gallery" true "Class" "" "ID" "download-page")}}
 {{end}}
@@ -115,14 +115,14 @@
 </details>
 {{if .AO3CurrentTags}}
 <details class="ao3-current-tags">
-  <summary>Current book tags — {{.AO3CurrentWorkCount}} work{{if ne .AO3CurrentWorkCount 1}}s{{end}}, {{len .AO3CurrentTags}} tag name{{if ne (len .AO3CurrentTags) 1}}s{{end}} (no AO3 requests)</summary>
+  <summary>{{t "Current book tags —"}} {{tp "downloads.workCount" .AO3CurrentWorkCount}}, {{tp "downloads.tagNameCount" (len .AO3CurrentTags)}} {{t "downloads.noAO3Requests"}}</summary>
   <p class="dl-hint">{{t "These are the exact source tags recorded on downloaded AO3 works. Site canonical names, aliases and parent tags are only fetched when you press the button above."}}</p>
   <div class="dl-tags ao3-tag-preview">
     {{range .AO3CurrentTags}}<span class="dl-tag" title="{{.Count}} work{{if ne .Count 1}}s{{end}}">{{.Name}} <small>{{.Count}}</small></span>{{end}}
   </div>
 </details>
 {{else if .AO3CurrentWorkCount}}
-<details class="ao3-current-tags"><summary>Current book tags — {{.AO3CurrentWorkCount}} work{{if ne .AO3CurrentWorkCount 1}}s{{end}}, no tag names</summary></details>
+<details class="ao3-current-tags"><summary>{{t "Current book tags —"}} {{tp "downloads.workCount" .AO3CurrentWorkCount}}, {{t "downloads.noTagNames"}}</summary></details>
 {{else}}
 <p class="dl-hint">{{t "No downloaded AO3 works yet."}}</p>
 {{end}}
@@ -271,7 +271,7 @@
       </section>
 
       <section class="dl-card dl-failures-card" id="dl-failures" hidden>
-        <h2>Failed downloads <span id="dl-failures-count" class="dl-hint"></span></h2>
+        <h2>{{t "Failed downloads"}} <span id="dl-failures-count" class="dl-hint"></span></h2>
         <p class="dl-hint">{{t "Saved across restarts. Retry requeues the failed work or volume; the saved entry disappears once a retry succeeds."}}</p>
         <div id="dl-failures-list" class="dl-queue-list"></div>
         <div class="dl-row dl-row-top">
@@ -282,7 +282,7 @@
       </section>
 
       <section class="dl-card dl-queue-card" id="dl-queue" hidden>
-        <h2>Queued downloads <span id="dl-queue-count" class="dl-hint"></span></h2>
+        <h2>{{t "Queued downloads"}} <span id="dl-queue-count" class="dl-hint"></span></h2>
         <div id="dl-queue-list" class="dl-queue-list"></div>
         <div id="dl-queue-msg" class="dl-hint"></div>
         <button type="button" id="dl-queue-clear" class="btn-secondary">{{t "Clear queue"}}</button>
