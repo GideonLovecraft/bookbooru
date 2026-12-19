@@ -254,6 +254,10 @@ Implemented in Phase 0–1 so far:
   mapping filters/editor labels, reset/export button labels, label-rows
   headings/status/actions and tagger stats labels are localized. Tagger
   label names/model outputs remain verbatim; technical errors stay English.
+- Tagger workers and add-worker dialog: worker/pairing tables, approve/deny,
+  enable/disable, pause/resume/remove actions, connection guidance, fields
+  and helper labels are localized. Worker names/addresses/states and model
+  outputs remain verbatim.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

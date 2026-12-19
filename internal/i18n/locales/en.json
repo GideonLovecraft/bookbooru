@@ -752,5 +752,9 @@
   "emptyFolders.withheld": {
     "one": "%d more not listed - remove these and scan again.",
     "other": "%d more not listed - remove these and scan again."
+  },
+  "tagger.workersWant": {
+    "one": "%d worker wants to pair.",
+    "other": "%d workers want to pair."
   }
 }

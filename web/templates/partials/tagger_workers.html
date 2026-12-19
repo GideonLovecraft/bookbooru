@@ -1,36 +1,36 @@
 {{define "partials/tagger_workers.html"}}
 <div id="tagger-workers" class="settings-sub" hx-get="/internal/workers" hx-trigger="every 5s [!confirmOpen()]" hx-swap="outerHTML"{{if .OOB}} hx-swap-oob="true"{{end}}>
   <div class="sub-with-action">
-    <h4>Workers</h4>
+    <h4>{{t "Workers"}}</h4>
     {{if not .None}}
     <form id="tagger-jobs" class="tagger-jobs" hx-post="/settings/tagger/jobs" hx-target="#flash-tagger" hx-swap="innerHTML" hx-preserve="true">
-      {{template "partials/range_field.html" dict "Name" "prepare_parallel" "Label" "Images prepared at once" "Min" 0 "Max" .CPUCount "Step" 1 "Value" .PrepareParallel "ZeroLabel" "auto"}}
+      {{template "partials/range_field.html" dict "Name" "prepare_parallel" "Label" (t "Images prepared at once") "Min" 0 "Max" .CPUCount "Step" 1 "Value" .PrepareParallel "ZeroLabel" (t "auto")}}
       <button type="submit" class="btn-sm">Save</button>
     </form>
     {{end}}
-    <button type="button" class="btn-sm pair-window-toggle" onclick="document.getElementById('worker-add-dialog').showModal()">Add a worker</button>
+    <button type="button" class="btn-sm pair-window-toggle" onclick="document.getElementById('worker-add-dialog').showModal()">{{t "Add a worker"}}</button>
   </div>
   {{if .Pending}}
   <div class="pairing-pending">
-  <p class="pairing-pending-msg">{{with len .Pending}}{{if eq . 1}}A worker wants{{else}}{{.}} workers want{{end}}{{end}} to pair.</p>
+  <p class="pairing-pending-msg">{{tp "tagger.workersWant" (len .Pending)}}</p>
   <div class="table-scroll">
   <table class="data-table stack-table">
-    <thead><tr><th>Worker</th><th>Address</th><th>Expires</th><th class="cell-action">Approve</th><th class="cell-action">Deny</th></tr></thead>
+    <thead><tr><th>{{t "Worker"}}</th><th>{{t "Address"}}</th><th>{{t "Expires"}}</th><th class="cell-action">{{t "Approve"}}</th><th class="cell-action">{{t "Deny"}}</th></tr></thead>
     <tbody>
       {{range .Pending}}
       <tr>
         <td class="stack-head"><strong>{{.WorkerName}}</strong>{{if .Version}} <span class="field-hint">{{.Version}}</span>{{end}}
-          {{if .Repair}}<span class="status-badge status-warn">re-pair</span>{{end}}</td>
+          {{if .Repair}}<span class="status-badge status-warn">{{t "re-pair"}}</span>{{end}}</td>
         <td data-label="Address"><code class="peer-address">{{.Address}}</code></td>
         <td data-label="Expires">{{minutesLeft .ExpiresAt}}</td>
         <td class="cell-action">
           <form hx-post="/settings/plugins/pair/{{.ID}}/approve" hx-target="#tagger-workers" hx-swap="outerHTML" style="display:inline">
-            <button type="submit" class="btn-sm btn-success">Approve</button>
+            <button type="submit" class="btn-sm btn-success">{{t "Approve"}}</button>
           </form>
         </td>
         <td class="cell-action">
           <form hx-post="/settings/plugins/pair/{{.ID}}/deny" hx-target="#tagger-workers" hx-swap="outerHTML" style="display:inline">
-            <button type="submit" class="btn-sm">Deny</button>
+            <button type="submit" class="btn-sm">{{t "Deny"}}</button>
           </form>
         </td>
       </tr>
@@ -43,26 +43,26 @@
   {{if .Rows}}
   <div class="table-scroll">
   <table class="data-table stack-table worker-table">
-    <thead><tr><th>Worker</th><th>Where</th><th>Provider</th><th>State</th><th>Models</th><th class="cell-action">Actions</th></tr></thead>
+    <thead><tr><th>{{t "Worker"}}</th><th>{{t "Where"}}</th><th>{{t "Provider"}}</th><th>{{t "State"}}</th><th>Models</th><th class="cell-action">{{t "Actions"}}</th></tr></thead>
     <tbody>
       {{range .Rows}}
       <tr data-worker="{{.Name}}">
-        <td class="stack-head worker-name"><span class="footer-dot footer-dot-{{.Dot}}"></span> <strong>{{.Name}}</strong>{{if .Version}} <span class="field-hint">{{.Version}}</span>{{end}}{{if .OnDemand}} <span class="status-badge" title="Not polled: started only by a job that names it">on demand</span>{{end}}</td>
+        <td class="stack-head worker-name"><span class="footer-dot footer-dot-{{.Dot}}"></span> <strong>{{.Name}}</strong>{{if .Version}} <span class="field-hint">{{.Version}}</span>{{end}}{{if .OnDemand}} <span class="status-badge" title="{{t "Not polled: started only by a job that names it"}}">{{t "on demand"}}</span>{{end}}</td>
         <td data-label="Where">{{if .Local}}this machine{{else}}<code class="peer-address">{{.URL}}</code>{{end}}</td>
         <td data-label="Provider">{{or .Provider "-"}}</td>
-        <td data-label="State"{{if eq .State "standby"}} title="Takes calls only when no paired worker can"{{end}}>{{.State}}</td>
-        <td data-label="Models">{{if .Missing}}<span class="field-hint">No monworker beside bookbooru or on PATH.</span>{{else}}{{range $i, $m := .Models}}{{if $i}}, {{end}}{{$m.Name}}{{with $m.Differs}} <span class="status-badge status-warn" title="Not the files {{.}} holds under this name">differs</span>{{end}}{{else}}<span class="status-dim">-</span>{{end}}{{end}}</td>
+        <td data-label="State"{{if eq .State "standby"}} title="{{t "Takes calls only when no paired worker can"}}"{{end}}>{{.State}}</td>
+        <td data-label="Models">{{if .Missing}}<span class="field-hint">No monworker beside bookbooru or on PATH.</span>{{else}}{{range $i, $m := .Models}}{{if $i}}, {{end}}{{$m.Name}}{{with $m.Differs}} <span class="status-badge status-warn" title="Not the files {{.}} holds under this name">{{t "differs"}}</span>{{end}}{{else}}<span class="status-dim">-</span>{{end}}{{end}}</td>
         <td class="cell-action">
           {{if and .Local $.LocalPin}}<span class="field-hint">Set by {{$.LocalPin}}</span>
           {{else}}<div class="worker-actions">
           {{if .Local}}
             {{if .Disabled}}<button type="button" class="btn-sm btn-success" hx-post="/settings/workers/local/enable" hx-swap="none">Enable</button>
-            {{else}}<button type="button" class="btn-sm" hx-post="/settings/workers/local/disable" hx-swap="none">Disable</button>{{end}}
+            {{else}}<button type="button" class="btn-sm" hx-post="/settings/workers/local/disable" hx-swap="none">{{t "Disable"}}</button>{{end}}
           {{else}}
-            {{if .Paused}}<button type="button" class="btn-sm" hx-post="/settings/workers/{{.Name}}/resume" hx-target="#tagger-workers" hx-swap="outerHTML">Resume</button>
-            {{else}}<button type="button" class="btn-sm" hx-post="/settings/workers/{{.Name}}/pause" hx-target="#tagger-workers" hx-swap="outerHTML">Pause</button>{{end}}
+            {{if .Paused}}<button type="button" class="btn-sm" hx-post="/settings/workers/{{.Name}}/resume" hx-target="#tagger-workers" hx-swap="outerHTML">{{t "Resume"}}</button>
+            {{else}}<button type="button" class="btn-sm" hx-post="/settings/workers/{{.Name}}/pause" hx-target="#tagger-workers" hx-swap="outerHTML">{{t "Pause"}}</button>{{end}}
             <button type="button" class="btn-sm btn-danger" hx-post="/settings/workers/{{.Name}}/remove" hx-target="#tagger-workers" hx-swap="outerHTML"
-                    hx-confirm="Remove the worker {{.Name}}?" data-confirm-ok="Remove"
+                    hx-confirm="{{t "Remove the worker %s?" .Name}}" data-confirm-ok="{{t "Remove"}}"
                     data-confirm-danger="{{.Name}} must {{if .Manual}}be added{{else}}pair{{end}} again before bookbooru can tag with it.">Remove</button>
           {{end}}
           </div>{{end}}
@@ -73,7 +73,7 @@
   </table>
   </div>
   {{else}}
-  <p class="field-hint">No worker.</p>
+  <p class="field-hint">{{t "No worker."}}</p>
   {{end}}
 </div>
 {{if .Swap}}<span id="settings-worker-count" class="nav-count" hx-swap-oob="true">{{with len .Pending}} ({{.}}){{end}}</span>{{end}}
@@ -82,40 +82,40 @@
 <dialog id="worker-add-dialog">
   <p class="dlg-title">Add a worker{{template "webui/dialog_x"}}</p>
   <div class="field" onchange="workerAddWay(this)">
-    <label>Which side can reach the other?</label>
+    <label>{{t "Which side can reach the other?"}}</label>
     <label><input type="radio" name="worker_add_way" value="pair" checked> The worker reaches bookbooru</label>
     <label><input type="radio" name="worker_add_way" value="add"> bookbooru reaches the worker</label>
   </div>
   <div data-worker-way="pair">
-    <p class="field-hint">For a worker on your network. Start it with bookbooru's address, then approve it in the Workers block.</p>
-    <p class="code-block-label"><strong>On the worker</strong>
-      <button type="button" class="btn-sm code-block-copy" data-copy-from="#worker-add-pair-cmd" title="Copy command">Copy</button>
+    <p class="field-hint">{{t "For a worker on your network. Start it with bookbooru's address, then approve it in the Workers block."}}</p>
+    <p class="code-block-label"><strong>{{t "On the worker"}}</strong>
+      <button type="button" class="btn-sm code-block-copy" data-copy-from="#worker-add-pair-cmd" title="{{t "Copy command"}}">Copy</button>
       <span class="copy-flash" hidden>copied</span>
     </p>
     <pre class="code-block"><code id="worker-add-pair-cmd">MONWORKER_BOOKBOORU_URL={{or .BookbooruURL "<bookbooru's address on your network>"}} monworker</code></pre>
-    {{with .LoopbackBind}}<p class="flash flash-warn">bookbooru listens on {{.}} only.</p>{{end}}
+    {{with .LoopbackBind}}<p class="flash flash-warn">{{t "bookbooru listens on %s only." .}}</p>{{end}}
     <div class="dialog-actions">
       <button type="button" onclick="document.getElementById('worker-add-dialog').close()">Close</button>
     </div>
   </div>
   <form data-worker-way="add" hidden hx-post="/settings/workers/add" hx-target="#worker-add-flash" hx-swap="innerHTML" hx-disabled-elt="find button[type=submit]">
-    <p class="field-hint">For a rented or remote machine. Start it with a token of your choice, then give its address here.</p>
-    <p class="code-block-label"><strong>On the worker</strong>
-      <button type="button" class="btn-sm code-block-copy" data-copy-from="#worker-add-token-cmd" title="Copy command">Copy</button>
+    <p class="field-hint">{{t "For a rented or remote machine. Start it with a token of your choice, then give its address here."}}</p>
+    <p class="code-block-label"><strong>{{t "On the worker"}}</strong>
+      <button type="button" class="btn-sm code-block-copy" data-copy-from="#worker-add-token-cmd" title="{{t "Copy command"}}">Copy</button>
       <span class="copy-flash" hidden>copied</span>
     </p>
     <pre class="code-block"><code id="worker-add-token-cmd">MONWORKER_TOKEN=&lt;token&gt; monworker</code></pre>
-    <div class="field"><label for="worker-add-name">Name</label><input type="text" id="worker-add-name" name="name" maxlength="32" pattern="[A-Za-z0-9_\-]+" autocomplete="off" required></div>
-    <div class="field"><label for="worker-add-url">Address</label><input type="url" id="worker-add-url" name="url" placeholder="http://" autocomplete="off" required></div>
-    <div class="field"><label for="worker-add-token">Token</label><input type="password" id="worker-add-token" name="token" autocomplete="off" required></div>
-    <div class="field"><label for="worker-add-gateway">Gateway token</label><input type="password" id="worker-add-gateway" name="gateway_token" autocomplete="off">
-      <span class="field-hint">Only for a worker behind a gateway that wants its own key.</span></div>
+    <div class="field"><label for="worker-add-name">{{t "Name"}}</label><input type="text" id="worker-add-name" name="name" maxlength="32" pattern="[A-Za-z0-9_\-]+" autocomplete="off" required></div>
+    <div class="field"><label for="worker-add-url">{{t "Address"}}</label><input type="url" id="worker-add-url" name="url" placeholder="http://" autocomplete="off" required></div>
+    <div class="field"><label for="worker-add-token">{{t "Token"}}</label><input type="password" id="worker-add-token" name="token" autocomplete="off" required></div>
+    <div class="field"><label for="worker-add-gateway">{{t "Gateway token"}}</label><input type="password" id="worker-add-gateway" name="gateway_token" autocomplete="off">
+      <span class="field-hint">{{t "Only for a worker behind a gateway that wants its own key."}}</span></div>
     <div class="field">
-      <label><input type="checkbox" name="on_demand"> On demand</label>
-      <span class="field-hint">For a worker billed while it runs: bookbooru leaves it alone until a job that names it starts.</span>
+      <label><input type="checkbox" name="on_demand"> {{t "On demand"}}</label>
+      <span class="field-hint">{{t "For a worker billed while it runs: bookbooru leaves it alone until a job that names it starts."}}</span>
     </div>
     <div id="worker-add-flash"></div>
-    {{template "webui/dialog_actions" dict "ID" "worker-add-dialog" "Submit" "Add"}}
+    {{template "webui/dialog_actions" dict "ID" "worker-add-dialog" "Submit" (t "Add")}}
   </form>
 </dialog>
 <script>
