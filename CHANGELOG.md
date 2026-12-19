@@ -2,6 +2,11 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [Unreleased]
+
+### Fixed
+- Replaced the remaining monbooru cat-girl mascot images with the current Bookbooru character across the empty, search, error and job states, for the dark and light art sets.
+
 ## [v1.5.2] - 2026-12-19
 
 ### Fixed
