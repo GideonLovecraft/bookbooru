@@ -408,7 +408,10 @@
       if (st.error) { showAuth(st.error, "error"); return; }
       if (st.connected) {
         showAuth("FFN background browser session is connected.", "ok");
-        if (authStatus) authStatus.textContent = "Connected" + (st.session_user ? " as " + st.session_user : "") + ".";
+        if (authStatus) {
+          authStatus.textContent = "Connected" + (st.session_user ? " as " + st.session_user : "") + ".";
+          authStatus.classList.add("dl-ok");
+        }
         authTimer = setTimeout(pollFFNAuth, 2500);
         return;
       }
@@ -417,6 +420,7 @@
         authTimer = setTimeout(pollFFNAuth, 1000);
       } else if (authStatus) {
         authStatus.textContent = "Not connected. Connect FFN browser to start a session.";
+        authStatus.classList.remove("dl-ok");
       }
     }).catch(function () { authTimer = setTimeout(pollFFNAuth, 1500); });
   }

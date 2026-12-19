@@ -38,7 +38,10 @@
       if (st.error) { setFlash(authMessage, st.error, "error"); return; }
       if (st.connected && !st.running) {
         setFlash(authMessage, "Ficbook browser session saved.", "ok");
-        if (authStatus) authStatus.textContent = "Connected" + (st.session_user ? " as " + st.session_user : "") + ".";
+        if (authStatus) {
+          authStatus.textContent = "Connected" + (st.session_user ? " as " + st.session_user : "") + ".";
+          authStatus.classList.add("dl-ok");
+        }
         return;
       }
       if (st.running) {
