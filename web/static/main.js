@@ -3108,6 +3108,10 @@ document.body.addEventListener('htmx:afterSettle', function(e) {
       _jobAutoClearFinishedAt = '';
       dismissJobStatus();
     }, 30000);
+    if (isErr) {
+      var errNode = el.querySelector('.job-error');
+      if (errNode) showActionFlash(escapeHTML(errNode.getAttribute('title') || errNode.textContent || ''), 'err');
+    }
   }
 
   if ((isDone || isErr) && 'keep' in el.dataset && window.importEnded && finishedAt !== _lastReloadedFinishedAt &&

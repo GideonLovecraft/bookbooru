@@ -874,13 +874,14 @@
     var btn = $('dl-cancel');
     var msg = $('dl-job-msg');
     if (btn) btn.disabled = true;
-    if (msg) msg.textContent = 'Cancelling…';
+    setFlash(msg, 'Cancelling…', 'dl-hint');
     try { await post('/downloads/cancel', {}); }
-    catch (e) { if (btn) btn.disabled = false; }
+    catch (e) { if (btn) btn.disabled = false; setFlash(msg, e.message, 'dl-error'); }
     startPolling();
   });
   if ($('dl-queue-clear')) $('dl-queue-clear').addEventListener('click', async function () {
-    try { await post('/downloads/queue/clear', {}); poll(); } catch (e) {}
+    try { await post('/downloads/queue/clear', {}); setFlash($('dl-queue-msg'), 'Queue cleared.', 'dl-ok'); poll(); }
+    catch (e) { setFlash($('dl-queue-msg'), e.message, 'dl-error'); }
   });
   if ($('dl-retry-all')) $('dl-retry-all').addEventListener('click', async function () {
     var button = this;
