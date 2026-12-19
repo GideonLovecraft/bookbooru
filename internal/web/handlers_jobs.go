@@ -36,6 +36,7 @@ func (s *Server) footerCountsHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) jobStatusHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	// MarkViewed first: a finished job's first render starts its dismiss timer.
 	s.jobs.MarkViewed()
 	n, auto := s.pairNotice(), s.autoPairNotice()
