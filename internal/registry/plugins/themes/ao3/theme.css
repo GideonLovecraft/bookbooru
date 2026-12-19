@@ -3,57 +3,57 @@
 :root {
   color-scheme: light;
 
-  --bg:         #f6f1ea;
-  --bg-surface: #fffdf9;
+  --bg:         #ffffff;
+  --bg-surface: #f7f7f7;
   --bg-input:   #ffffff;
-  --bg-hover:   #eee4da;
+  --bg-hover:   #eeeeee;
   --bg-elevated: #ffffff;
-  --bg-control: #efe5db;
-  --bg-control-hover: #e3d4c7;
-  --border:     #cebcae;
-  --border-strong: #9b8371;
+  --bg-control: #efefef;
+  --bg-control-hover: #e2e2e2;
+  --border:     #cccccc;
+  --border-strong: #999999;
 
-  --fg:         #2b211c;
-  --fg-dim:     #65564d;
+  --fg:         #111111;
+  --fg-dim:     #444444;
 
-  --accent:     #8f1a1a;
-  --link:       #1c5d99;
-  --danger:     #a12626;
+  --accent:     #990000;
+  --link:       #990000;
+  --danger:     #b32020;
   --on-danger:  #ffffff;
   --on-accent:  #ffffff;
 
-  --success:    #256847;
+  --success:    #2e6b46;
   --warning:    #7a5200;
-  --error:      #a12626;
+  --error:      #b00020;
 
-  --monloader:  #2f6290;
+  --monloader:  #2f5b8a;
   --peer:       var(--monloader);
-  --tagger:     #1d6a63;
-  --plugin:     #6a4a91;
+  --tagger:     #1f6965;
+  --plugin:     #674690;
 
-  --fav:        #982c5b;
-  --remove:     #7e4144;
-  --alternate:  #4c4c9f;
+  --fav:        #9c2c58;
+  --remove:     #7d4a45;
+  --alternate:  #4a50a0;
 
-  --scrim:      #2a1814;
+  --scrim:      #000000;
   --backdrop:   color-mix(in srgb, var(--fg) 48%, transparent);
   --shadow-block: color-mix(in srgb, var(--fg) 30%, transparent);
-  --media-bg:   #eae0d7;
+  --media-bg:   #e8e8e8;
 
-  --font-ui: Verdana, Geneva, "DejaVu Sans", sans-serif;
+  --font-ui: "Lucida Grande", "Lucida Sans Unicode", Verdana, Helvetica, Arial, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
   --wordmark-font: 700 18px Georgia, "Times New Roman", serif;
   --wordmark-tracking: -.02em;
   --wordmark-case: none;
   --wordmark-accent: var(--accent);
 
-  --nav-images:      #8f1a1a;
-  --nav-inbox:       #8a4a1c;
-  --nav-categories:  #755f00;
-  --nav-tags:        #256847;
-  --nav-collections: #7b2b58;
-  --nav-relations:   #2f6290;
-  --nav-settings:    #6a4a91;
+  --nav-images:      #990000;
+  --nav-inbox:       #990000;
+  --nav-categories:  #990000;
+  --nav-tags:        #990000;
+  --nav-collections: #990000;
+  --nav-relations:   #990000;
+  --nav-settings:    #990000;
 
   --cat-3d90e3: #2b5ea4;
   --cat-00aa00: #226c3a;
@@ -82,4 +82,68 @@
   --heat-2:     #7986cb;
   --heat-3:     #3f51b5;
   --heat-4:     #283593;
+}
+
+
+/* AO3 reference: white content, light-grey controls, red toolbar and serif headings. */
+:root[data-app="bookbooru"] body { background: var(--bg); font-size: 15px; }
+:root[data-app="bookbooru"] #nav a { font-size: 14px; }
+:root[data-app="bookbooru"] button,
+:root[data-app="bookbooru"] .btn,
+:root[data-app="bookbooru"] .btn-primary,
+:root[data-app="bookbooru"] .btn-secondary,
+:root[data-app="bookbooru"] .btn-sm,
+:root[data-app="bookbooru"] .btn-fav,
+:root[data-app="bookbooru"] .btn-inbox { border-radius: 3px; font-size: 14px; font-weight: 500; letter-spacing: 0; }
+:root[data-app="bookbooru"] .btn-primary,
+:root[data-app="bookbooru"] button.btn-primary { background: linear-gradient(#fbfbfb, #e5e5e5); border: 1px solid #b8b8b8; color: #111111; box-shadow: none; padding: 8px 13px; }
+:root[data-app="bookbooru"] .btn-primary:hover,
+:root[data-app="bookbooru"] button.btn-primary:hover { background: linear-gradient(#ffffff, #eeeeee); filter: none; }
+:root[data-app="bookbooru"] .btn-secondary,
+:root[data-app="bookbooru"] button.btn-secondary,
+:root[data-app="bookbooru"] .btn-fav,
+:root[data-app="bookbooru"] .btn-inbox { background: linear-gradient(#fbfbfb, #e5e5e5); border-color: #b8b8b8; color: #111111; padding: 8px 13px; }
+:root[data-app="bookbooru"] .btn-secondary:hover,
+:root[data-app="bookbooru"] button.btn-secondary:hover { background: linear-gradient(#ffffff, #eeeeee); border-color: #999999; }
+:root[data-app="bookbooru"] input[type="text"],
+:root[data-app="bookbooru"] input[type="search"],
+:root[data-app="bookbooru"] input[type="number"],
+:root[data-app="bookbooru"] input[type="url"],
+:root[data-app="bookbooru"] input[type="file"],
+:root[data-app="bookbooru"] select,
+:root[data-app="bookbooru"] textarea { border-radius: 3px; font-size: 14px; padding: 7px 9px; }
+:root[data-app="bookbooru"] .library-hero h1 { font-family: Georgia, "Times New Roman", serif; font-size: 30px; font-weight: 700; letter-spacing: 0; }
+:root[data-app="bookbooru"] .library-hero p { font-size: 14px; }
+:root[data-app="bookbooru"] h1,
+:root[data-app="bookbooru"] h2,
+:root[data-app="bookbooru"] h3 { font-family: Georgia, "Times New Roman", serif; letter-spacing: 0; }
+:root[data-app="bookbooru"] .thumb-caption .book-title { font-family: Georgia, "Times New Roman", serif; font-size: 15px; font-weight: 700; line-height: 1.3; }
+:root[data-app="bookbooru"] .thumb-caption .book-author { font-size: 13px; }
+:root[data-app="bookbooru"] .thumb-caption .book-meta { font-size: 11.5px; }
+
+/* AO3 deep-red header and light-grey filter panel. */
+:root[data-app="bookbooru"] #topbar {
+  --bg: #870000; --bg-surface: #870000; --bg-input: #7a0000; --bg-hover: #a31616;
+  --bg-elevated: #962222; --bg-control: #e9e9e9; --bg-control-hover: #dadada;
+  --border: #6f0000; --border-strong: #a84f4f; --fg: #ffffff; --fg-dim: #f2dddd;
+  --accent: #f0caca; --on-accent: #420000; --link: #ffffff;
+  --success: #b9f2cc; --warning: #ffe5af; --error: #ffd7d7; --danger: #ffd7d7; --on-danger: #420000;
+  --nav-images: #ffffff; --nav-inbox: #ffffff; --nav-categories: #ffffff; --nav-tags: #ffffff;
+  --nav-collections: #ffffff; --nav-relations: #ffffff; --nav-settings: #ffffff;
+  --wordmark-accent: #fff3f3;
+  background: #870000;
+  color: var(--fg);
+  border-color: #6f0000;
+  backdrop-filter: none;
+}
+:root[data-app="bookbooru"] #topbar #logo img { background: #ffffff; border-radius: 3px; }
+:root[data-app="bookbooru"] #sidebar {
+  --bg: #dddddd; --bg-surface: #e6e6e6; --bg-input: #ffffff; --bg-hover: #cfcfcf;
+  --bg-elevated: #f2f2f2; --bg-control: #efefef; --bg-control-hover: #e1e1e1;
+  --border: #c1c1c1; --border-strong: #888888; --fg: #111111; --fg-dim: #444444;
+  --accent: #990000; --on-accent: #ffffff; --link: #990000;
+  --success: #2e6b46; --warning: #7a5200; --error: #b00020;
+  background: #dddddd;
+  color: #111111;
+  border-color: #c1c1c1;
 }

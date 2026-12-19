@@ -5,12 +5,13 @@ First public release. Earlier monbooru and pre-release history is not published.
 ## [Unreleased]
 
 ### Added
-- `ao3` built-in theme: warm paper surfaces, deep AO3-style red accent and link blue.
+- `ao3` built-in theme: white content, deep-red toolbar and links, light-grey filter sidebar and buttons, serif headings.
 - `ficbook` built-in theme: cream and brown reading surfaces with warm gold accents, matching Ficbook's light interface.
 - `ficbook-dark` built-in theme: dark charcoal surfaces with warm gold accents, matching Ficbook's dark interface.
 
 ### Changed
 - Ficbook presets now carry component styling as well as colours: serif headings/book titles, Arial-like UI text, a larger text scale and compact flat amber buttons. The light preset adds Ficbook's dark-brown top bar/sidebar framing around deeper cream paper.
+- The AO3 preset now follows its reference screenshots beyond color: deep-red navigation bar with white links, grey controls and filter sidebar, Georgia headings and a larger text scale.
 
 ## [v1.5.0] - 2026-12-19
 
