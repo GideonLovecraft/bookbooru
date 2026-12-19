@@ -87,3 +87,10 @@ func TestDownloadLinks(t *testing.T) {
 		t.Fatalf("links=%v", links)
 	}
 }
+
+func TestDownloadLinksDisabled(t *testing.T) {
+	body := `<fanfic-download-button :can-download="false" :download-links="[{&quot;link&quot;:&quot;\/fanfic_download\/abc\/Flamingo.epub&quot;}]"></fanfic-download-button>`
+	if links := downloadLinks([]byte(body)); len(links) != 0 {
+		t.Fatalf("disabled download links=%v", links)
+	}
+}

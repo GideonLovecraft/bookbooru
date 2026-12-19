@@ -453,6 +453,9 @@ func ParseChapter(body []byte) (string, error) {
 }
 
 func downloadLinks(body []byte) map[string]string {
+	if strings.Contains(string(body), `:can-download="false"`) {
+		return map[string]string{}
+	}
 	text := strings.ReplaceAll(stdhtml.UnescapeString(string(body)), `\/`, "/")
 	links := map[string]string{}
 	for _, m := range downloadLinkRE.FindAllStringSubmatch(text, -1) {

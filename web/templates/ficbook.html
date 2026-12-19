@@ -5,7 +5,7 @@
 {{define "downloads_ficbook_body"}}
   <section class="dl-card">
     <h2>{{t "Ficbook browser session"}}</h2>
-    <p id="ficbook-auth-status" class="dl-hint dl-session-status{{if .FicbookConnected}} dl-ok{{end}}">{{if .FicbookConnected}}{{t "Connected"}}{{if .FicbookUser}} {{t "as"}} {{.FicbookUser}}{{end}}.{{else}}{{t "Not connected. Ficbook’s native EPUB/FB2/PDF/TXT downloads require a logged-in account; sign in in the small window."}}{{end}}</p>
+    <p id="ficbook-auth-status" class="dl-hint dl-session-status{{if .FicbookConnected}} dl-ok{{end}}">{{if .FicbookConnected}}{{t "Connected"}}{{if .FicbookUser}} {{t "as"}} {{.FicbookUser}}{{end}}.{{else}}{{t "Not connected. Ficbook’s native downloads require an improved Ficbook account; sign in in the small window if you have one. Bookbooru can still download works chapter by chapter."}}{{end}}</p>
     <div class="dl-row">
       <button type="button" id="ficbook-connect" class="btn-primary">{{t "Log in to Ficbook"}}</button>
       <button type="button" id="ficbook-clear" class="btn-secondary">{{t "Clear session"}}</button>
@@ -21,7 +21,7 @@
     <div id="ficbook-flash" class="ficbook-flash" role="status"></div>
     <details class="dl-more">
       <summary>{{t "Search and format help"}}</summary>
-      <p class="ficbook-hint">{{t "Search works without login. Use the Ficbook browser login for native EPUB download; if it is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below."}}</p>
+      <p class="ficbook-hint">{{t "Search works without login. Ficbook’s native EPUB/FB2/PDF/TXT downloads require an improved Ficbook account; otherwise Bookbooru fetches selected works chapter by chapter and assembles an EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below."}}</p>
     </details>
     <div class="dl-row" id="ficbook-controls" hidden style="margin:.55rem 0">
       <button type="button" id="ficbook-next" class="btn-secondary">{{t "Next"}}</button>
