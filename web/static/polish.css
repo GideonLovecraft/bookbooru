@@ -210,19 +210,15 @@ select:focus-visible, textarea:focus-visible { outline: none; border-color: var(
 .download-page .ranobe-bookmark-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
 .download-page .ranobe-bookmark-row > div { flex: 1; min-width: 220px; }
 .download-page .ranobe-bookmark-row .dl-hint { display: block; margin-top: .15rem; }
-.download-page .ficbook-legend { font-size: .88rem; line-height: 1.5; }
-.download-page .ficbook-legend dt { font-weight: 600; display: inline; }
-.download-page .ficbook-legend dd { display: inline; margin: 0 0 0 .35rem; }
-.download-page .ficbook-legend div { margin: .25rem 0; }
-.download-page .ficbook-legend .ficbook-glossary { margin: 0; }
-.download-page .ficbook-legend .ficbook-glossary > div { display: grid; grid-template-columns: minmax(7.5rem, max-content) minmax(0, 1fr); gap: .2rem .75rem; margin: .55rem 0; }
-.download-page .ficbook-legend .ficbook-glossary dt { display: block; color: var(--fg); }
-.download-page .ficbook-legend .ficbook-glossary dd { display: block; margin: 0; color: var(--fg-dim); }
-.download-page .ficbook-legend .ficbook-glossary ul { margin: .35rem 0 0; padding-left: 1.15rem; }
-.download-page .ficbook-legend .ficbook-glossary li { margin: .15rem 0; }
-.download-page .ficbook-legend .ficbook-glossary li strong { color: var(--fg); }
-.download-page .ficbook-glossary-group { margin-top: .8rem; }
-.download-page .ficbook-glossary-group h3 { margin: 0 0 .35rem; color: var(--fg); font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.download-page .dl-glossary { margin: 0; font-size: .88rem; line-height: 1.5; }
+.download-page .dl-glossary > div { display: grid; grid-template-columns: minmax(7.5rem, max-content) minmax(0, 1fr); gap: .2rem .75rem; margin: .55rem 0; }
+.download-page .dl-glossary dt { display: block; color: var(--fg); font-weight: 600; }
+.download-page .dl-glossary dd { display: block; margin: 0; color: var(--fg-dim); }
+.download-page .dl-glossary ul { margin: .35rem 0 0; padding-left: 1.15rem; }
+.download-page .dl-glossary li { margin: .15rem 0; }
+.download-page .dl-glossary li strong { color: var(--fg); }
+.download-page .dl-glossary-group { margin-top: .8rem; }
+.download-page .dl-glossary-group h3 { margin: 0 0 .35rem; color: var(--fg); font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .download-page .dl-session-status { color: var(--fg); }
 .download-page .dl-session-status.dl-ok { color: var(--success); }
 .download-page .dl-session-status strong { color: inherit; }
