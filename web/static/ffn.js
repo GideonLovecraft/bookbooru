@@ -11,7 +11,16 @@
   var authTimer = null;
   var $ = function (id) { return document.getElementById(id); };
 
+  function showTextNotice(text, kind) {
+    if (!text || !window.showActionFlash) return false;
+    var html = window.escapeHTML ? escapeHTML(text) : text;
+    showActionFlash(html, kind === "error" ? "err" : kind === "warn" ? "warn" : "ok");
+    return true;
+  }
+
   function setFlash(text, kind) {
+    if (flash) flash.textContent = "";
+    if (showTextNotice(text, kind)) return;
     if (!flash) return;
     flash.textContent = text || "";
     flash.className = "ffn-flash" + (kind ? " " + kind : "");
@@ -382,9 +391,15 @@
     } catch (e) { /* ignore stale FFN state */ }
   }
 
+  var lastAuthNotice = "";
   function showAuth(text, kind) {
+    text = text || "";
+    if (authMessage) authMessage.textContent = "";
+    if (!text || text === lastAuthNotice) return;
+    lastAuthNotice = text;
+    if (showTextNotice(text, kind)) return;
     if (!authMessage) return;
-    authMessage.textContent = text || "";
+    authMessage.textContent = text;
     authMessage.className = "ffn-flash" + (kind ? " " + kind : "");
   }
 

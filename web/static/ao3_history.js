@@ -18,10 +18,15 @@
   var lastProcessed = 0;
   var lastTagToast = '';
 
+  var lastMsgShown = "";
   function setMsg(text, kind) {
     if (!msg) return;
     msg.textContent = text || '';
     msg.className = 'download-history-msg ao3h-msg' + (kind ? ' ' + kind : '');
+    var key = (text || '') + '|' + (kind || '');
+    if (!text || key === lastMsgShown) return;
+    lastMsgShown = key;
+    flash(text, kind === 'error' ? 'err' : kind === 'warn' ? 'warn' : 'ok');
   }
 
   function flash(text, kind) {

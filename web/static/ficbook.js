@@ -11,8 +11,15 @@
   var authStatus = document.getElementById("ficbook-auth-status");
 
   function setFlash(el, text, kind) {
+    if (el) el.textContent = "";
+    if (!text) return;
+    if (window.showActionFlash) {
+      var html = window.escapeHTML ? escapeHTML(text) : text;
+      showActionFlash(html, kind === "error" ? "err" : kind === "warn" ? "warn" : "ok");
+      return;
+    }
     if (!el) return;
-    el.textContent = text || "";
+    el.textContent = text;
     el.className = "ficbook-flash" + (kind ? " " + kind : "");
   }
   async function post(url, body) {

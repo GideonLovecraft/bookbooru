@@ -13,9 +13,20 @@
 
   function $(id) { return document.getElementById(id); }
   function setFlash(el, text, cls) {
+    if (el) {
+      el.textContent = '';
+      el.className = 'dl-hint';
+    }
+    if (!text) return;
+    if (window.showActionFlash) {
+      var kind = cls === 'dl-error' ? 'err' : cls === 'dl-ok' ? 'ok' : 'ok';
+      var html = window.escapeHTML ? escapeHTML(text) : text;
+      window.showActionFlash(html, kind);
+      return;
+    }
     if (!el) return;
-    el.textContent = text || '';
     el.className = cls || 'dl-hint';
+    el.textContent = text;
   }
   async function post(url, params) {
     var body = new URLSearchParams();

@@ -8,9 +8,12 @@
   var clearAll = document.getElementById('ranobe-history-clear');
 
   function setMsg(text, kind) {
-    if (!msg) return;
-    msg.textContent = text || '';
-    msg.className = 'download-history-msg rh-msg' + (kind ? ' ' + kind : '');
+    if (msg) msg.textContent = '';
+    if (!text) return;
+    if (window.showActionFlash) {
+      var html = window.escapeHTML ? escapeHTML(text) : text;
+      showActionFlash(html, kind === 'error' ? 'err' : kind === 'warn' ? 'warn' : 'ok');
+    }
   }
 
   function post(url, params) {

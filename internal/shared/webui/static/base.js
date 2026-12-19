@@ -427,6 +427,7 @@ function showPageNotice(text) {
   el.textContent = text;
   delete el.dataset.session;
   el.hidden = false;
+  if (text) showActionFlash(escapeHTML(text), 'err');
   return el;
 }
 
@@ -450,6 +451,7 @@ function showLoginNotice() {
   a.textContent = '[log in]';
   el.append(a, ' in another tab, then retry here. This page keeps what you typed.');
   el.dataset.session = '1';
+  showActionFlash(escapeHTML(el.textContent), 'err');
 }
 
 document.body.addEventListener('htmx:beforeSwap', function(e) {
