@@ -6,18 +6,18 @@
 {{if .AppliedBy}}
 <div class="table-scroll">
 <table class="grid-table tag-table tag-applied-table">
-  <thead><tr><th>Source</th><th>Kind</th><th>Images</th></tr></thead>
+  <thead><tr><th>{{t "Source"}}</th><th>{{t "Kind"}}</th><th>{{t "Images"}}</th></tr></thead>
   <tbody>
     {{range .AppliedBy}}
     <tr>
       <td>
-        {{if .Implied}}<span class="origin-user">implied</span>
+        {{if .Implied}}<span class="origin-user">{{t "implied"}}</span>
         {{else if .Label}}
         {{$kind := index $kinds .Label}}
         <span class="origin-chip origin-{{$kind}}">{{.Label}}</span>
-        {{else}}<span class="origin-user">user</span>{{end}}
+        {{else}}<span class="origin-user">{{t "user"}}</span>{{end}}
       </td>
-      <td class="field-hint">{{if .Implied}}implication{{else if .IsAuto}}auto{{else if .Label}}source{{else}}manual{{end}}</td>
+      <td class="field-hint">{{if .Implied}}{{t "implication"}}{{else if .IsAuto}}{{t "auto"}}{{else if .Label}}{{t "source"}}{{else}}{{t "manual"}}{{end}}</td>
       <td>{{.Count}}</td>
     </tr>
     {{end}}
@@ -25,17 +25,17 @@
 </table>
 </div>
 {{else}}
-<p class="field-hint">Not applied to any image.</p>
+<p class="field-hint">{{t "Not applied to any image."}}</p>
 {{end}}
 
 </div>
 <div>
-<h3>Usage over time</h3>
+<h3>{{t "Usage over time"}}</h3>
 {{if .Bars}}
 <pre class="tag-usage-graph">{{range .Bars}}{{.Month}}  <span class="usage-bar">{{.Bar}}</span> {{.Count}}
 {{end}}</pre>
 {{else}}
-<p class="field-hint">No applications recorded.</p>
+<p class="field-hint">{{t "No applications recorded."}}</p>
 {{end}}
 </div>
 </div>

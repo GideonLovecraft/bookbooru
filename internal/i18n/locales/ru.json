@@ -1462,5 +1462,17 @@
   "Could not be fetched in the last pass": "Не удалось загрузить в последнем проходе",
   "Download log — newest first": "Журнал загрузок — сначала новые",
   "No AO3 downloads logged yet. Completed, skipped, failed and cancelled downloads appear here once they finish.": "Журнал загрузок AO3 пока пуст. Завершённые, пропущенные, неудачные и отменённые загрузки появятся здесь после завершения.",
-  "No AO3 downloads in history.": "В истории нет загрузок AO3."
+  "No AO3 downloads in history.": "В истории нет загрузок AO3.",
+  "Source": "Источник",
+  "Kind": "Тип",
+  "Images": "Книги",
+  "implied": "по импликации",
+  "user": "пользователь",
+  "implication": "импликация",
+  "auto": "авто",
+  "source": "источник",
+  "manual": "вручную",
+  "Not applied to any image.": "Не применяется ни к одной книге.",
+  "Usage over time": "Использование во времени",
+  "No applications recorded.": "Применений не зафиксировано."
 }
