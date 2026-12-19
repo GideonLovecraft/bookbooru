@@ -142,6 +142,10 @@ type Server struct {
 	downloadFailures       []downloadFailure
 	downloadFailuresLoaded bool
 	downloadHistoryMu      sync.Mutex
+	retryWaitMu            sync.Mutex
+	retryWaitSource        string
+	retryWaitUntil         time.Time
+	retryWaitReason        string
 	jobNoticeMu            sync.Mutex
 	jobNotices             []jobNotice
 	jobNoticeSeq           int64

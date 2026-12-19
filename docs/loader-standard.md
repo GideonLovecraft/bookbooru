@@ -207,7 +207,7 @@ Acceptance cases:
 | Capability | RanobeLIB | AO3 | FFN | Wattpad | Ficbook |
 |---|---|---|---|---|---|
 | Durable page cache / resume | **yes** — per-volume/branch chapter checkpoints | native file download (no chapter cache needed for normal EPUB) | **yes** (`chapterCheckpoint*`) | **yes** (same helpers) | **yes** — chapter checkpoints by part ID |
-| Visible rate-limit wait | WaitInfo in limiters | WaitInfo/pacing | pacing helpers | pacing test/helpers | **yes** — WaitInfo exposed in shared status |
+| Visible rate-limit wait | WaitInfo in limiters | WaitInfo/pacing | **yes** — shared retry countdown | **yes** — shared retry countdown | **yes** — WaitInfo exposed in shared status |
 | Existing-work skip/update | `findRanobeExisting` | `findAO3Existing*` | `findFFNExisting` | `findWattpadExisting` | **yes** — lookup, skip, forced in-place update |
 | Per-source history page | yes | yes | yes | yes | **yes** |
 | Search + paging + card metadata | yes (API) | yes | yes | yes | yes |
@@ -262,10 +262,10 @@ standard; Ficbook is the active work item.
 
 ## Remaining follow-up candidates after the 2026-12-19 cache audit
 
-- **FFN and Wattpad rate-limit visibility:** they keep checkpoints and show
-  retry text in the job message, but do not publish shared `WaitUntil` values
-  for a countdown like AO3/RanobeLIB/Ficbook. This is lower priority UI
-  consistency, not a cache-loss bug.
+- **FFN and Wattpad rate-limit visibility:** implemented via the shared
+  `retryWaitInfo` state set by their retry callbacks. `/downloads/status` now
+  publishes `wait_until`, `wait_kind=retry` and a source-specific reason, so
+  the shared UI can show a countdown like AO3/RanobeLIB/Ficbook.
 - **AO3:** uses a direct native file download rather than chapter-by-chapter
   assembly, so a chapter cache is not applicable to that path. If a fallback
   chapter path is added later, it must follow the same checkpoint contract.

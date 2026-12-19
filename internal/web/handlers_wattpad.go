@@ -166,9 +166,11 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 		return fmt.Errorf("unsupported Wattpad format %q", req.Format)
 	}
 	s.jobs.Update(0, 1, "Fetching Wattpad story…")
+	s.clearRetryWait("wattpad")
 	var story *wattpad.Story
 	storyAttempt := 0
 	err := ffnRetry(ctx, ffnRetryAttempts, ffnRetryBaseDelay, func(nextAttempt int, wait time.Duration) {
+		s.setRetryWait("wattpad", wait, "Wattpad retry wait")
 		s.jobs.Update(0, 1, fmt.Sprintf("Wattpad story fetch failed; retrying in %ds (attempt %d/%d)…",
 			ffnRetrySeconds(wait), nextAttempt, ffnRetryAttempts))
 	}, func() error {
@@ -242,6 +244,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 		s.jobs.Update(i, total, fmt.Sprintf("Downloading Wattpad part %d/%d…", i+1, total))
 		chapterAttempt := 0
 		err = ffnRetry(ctx, ffnRetryAttempts, ffnRetryBaseDelay, func(nextAttempt int, wait time.Duration) {
+			s.setRetryWait("wattpad", wait, "Wattpad retry wait")
 			s.jobs.Update(i, total, fmt.Sprintf("Wattpad part %d/%d failed; retrying in %ds (attempt %d/%d)…",
 				i+1, total, ffnRetrySeconds(wait), nextAttempt, ffnRetryAttempts))
 		}, func() error {

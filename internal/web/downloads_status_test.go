@@ -61,3 +61,31 @@ func TestDownloadsStatusReportsAO3SpacingWait(t *testing.T) {
 		t.Fatalf("status = %+v", status)
 	}
 }
+
+func TestDownloadsStatusReportsFFNAndWattpadRetryWait(t *testing.T) {
+	cases := []struct {
+		source string
+		reason string
+		req    downloadRequest
+	}{
+		{source: "ffn", reason: "FFN retry wait", req: downloadRequest{Source: "ffn", FFNID: 123, Format: "epub"}},
+		{source: "wattpad", reason: "Wattpad retry wait", req: downloadRequest{Source: "wattpad", Slug: "123", Format: "epub"}},
+	}
+	for _, tc := range cases {
+		s := &Server{
+			cfg:           &config.Config{Paths: config.PathsConfig{DataPath: t.TempDir()}},
+			jobs:          jobs.NewManager(),
+			ranobeCurrent: &tc.req,
+		}
+		s.setRetryWait(tc.source, time.Minute, tc.reason)
+		rec := httptest.NewRecorder()
+		s.downloadsStatus(rec, httptest.NewRequest(http.MethodGet, "/downloads/status", nil))
+		var status downloadJobStatus
+		if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil {
+			t.Fatal(err)
+		}
+		if status.WaitUntil == 0 || status.WaitKind != "retry" || status.WaitReason != tc.reason {
+			t.Fatalf("%s status = %+v", tc.source, status)
+		}
+	}
+}

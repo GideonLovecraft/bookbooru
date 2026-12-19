@@ -369,9 +369,11 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		return fmt.Errorf("unsupported FFN format %q", format)
 	}
 	s.jobs.Update(0, 1, "Fetching FFN story…")
+	s.clearRetryWait("ffn")
 	var story *ffn.Story
 	storyAttempt := 0
 	err := ffnRetry(ctx, ffnRetryAttempts, ffnRetryBaseDelay, func(nextAttempt int, wait time.Duration) {
+		s.setRetryWait("ffn", wait, "FFN retry wait")
 		s.jobs.Update(0, 1, fmt.Sprintf("FFN story fetch failed; retrying in %ds (attempt %d/%d)…",
 			ffnRetrySeconds(wait), nextAttempt, ffnRetryAttempts))
 	}, func() error {
@@ -453,6 +455,7 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		s.jobs.Update(i, total, fmt.Sprintf("Downloading FFN chapter %d/%d…", i+1, total))
 		chapterAttempt := 0
 		err = ffnRetry(ctx, ffnRetryAttempts, ffnRetryBaseDelay, func(nextAttempt int, wait time.Duration) {
+			s.setRetryWait("ffn", wait, "FFN retry wait")
 			s.jobs.Update(i, total, fmt.Sprintf("FFN chapter %d/%d failed; retrying in %ds (attempt %d/%d)…",
 				i+1, total, ffnRetrySeconds(wait), nextAttempt, ffnRetryAttempts))
 		}, func() error {

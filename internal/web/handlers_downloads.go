@@ -501,6 +501,10 @@ func (s *Server) downloadsStatus(w http.ResponseWriter, r *http.Request) {
 				out.WaitUntil, out.WaitKind, out.WaitReason = until.UnixMilli(), "rate limit", reason
 			}
 		}
+	} else if out.Current != nil && (out.Current.Source == "ffn" || out.Current.Source == "wattpad") {
+		if until, reason := s.retryWaitInfo(out.Current.Source); !until.IsZero() {
+			out.WaitUntil, out.WaitKind, out.WaitReason = until.UnixMilli(), "retry", reason
+		}
 	} else if out.Current == nil || out.Current.Source == "" || out.Current.Source == "ranobelib" {
 		if until, kind, reason := ranobelib.DefaultLimiters().WaitInfo(); !until.IsZero() {
 			out.WaitUntil, out.WaitKind, out.WaitReason = until.UnixMilli(), kind, reason
