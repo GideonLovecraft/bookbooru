@@ -14,11 +14,11 @@ Click any screenshot to open the full-size image.
 
 | Library and tags | Reader, themes and local read-aloud |
 |:---:|:---:|
-| [![Bookbooru library grid with cover cards, tag sidebar, and filters](docs/screenshots/library-grid.jpg)](docs/screenshots/library-grid.jpg) | [![Bookbooru two-page reader with chapter sidebar, local Kokoro TTS, and theme picker](docs/screenshots/reader-themes.jpg)](docs/screenshots/reader-themes.jpg) |
+| [![Bookbooru library grid with cover cards, tag sidebar, and filters](docs/screenshots/library-grid.webp)](docs/screenshots/library-grid.webp) | [![Bookbooru two-page reader with chapter sidebar, local Kokoro TTS, and theme picker](docs/screenshots/reader-themes.webp)](docs/screenshots/reader-themes.webp) |
 | **Library grid and tag sidebar** | **Reader, theme picker and Kokoro TTS** |
-| [![Bookbooru AO3 download page with queue and AO3 links](docs/screenshots/ao3-download.jpg)](docs/screenshots/ao3-download.jpg) | [![AO3 downloads and tags page showing synced tags and AO3 tag history](docs/screenshots/ao3-tag-sync.jpg)](docs/screenshots/ao3-tag-sync.jpg) |
+| [![Bookbooru AO3 download page with queue and AO3 links](docs/screenshots/ao3-download.webp)](docs/screenshots/ao3-download.webp) | [![AO3 downloads and tags page showing synced tags and AO3 tag history](docs/screenshots/ao3-tag-sync.webp)](docs/screenshots/ao3-tag-sync.webp) |
 | **Search, select and queue AO3 works** | **AO3 tags, aliases and source history** |
-| [![Imported AO3 fanfiction work with tags, metadata and reading options](docs/screenshots/ao3-work.jpg)](docs/screenshots/ao3-work.jpg) | [![Book details page showing EPUB and MOBI editions for The Blade Itself](docs/screenshots/book-details.jpg)](docs/screenshots/book-details.jpg) |
+| [![Imported AO3 fanfiction work with tags, metadata and reading options](docs/screenshots/ao3-work.webp)](docs/screenshots/ao3-work.webp) | [![Book details page showing EPUB and MOBI editions for The Blade Itself](docs/screenshots/book-details.webp)](docs/screenshots/book-details.webp) |
 | **An imported AO3 work in the library** | **Work, editions and formats** |
 
 ## What it does
