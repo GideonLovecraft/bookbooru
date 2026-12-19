@@ -8,7 +8,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - The Logs page now has a live log-level selector (Debug, Info, Warning), so debug logging can be enabled or turned off without editing the config.
 
 ### Changed
-- Library cards are wider and use a shared padded card layout across themes. Titles keep a fixed two-line slot, authors align and have stronger contrast, and word counts are removed from the grid.
+- Library cards are wider and use a shared padded card layout across themes. Titles use Material 3's 16/24 title size in a fixed two-line slot, authors use 14/20 body text, metadata uses 12/16 label text, and word counts are removed from the grid. Authors now align and have higher contrast; the choices are documented in [docs/ui-typography.md](docs/ui-typography.md).
 
 ### Fixed
 - Replaced the remaining monbooru cat-girl mascot images with the current Bookbooru character across the empty, search, error and job states, for the dark and light art sets.
