@@ -4,33 +4,33 @@
 <p class="field-hint">{{.Err}}</p>
 {{else}}
 <table class="tagger-labels-table">
-  <thead><tr><th>Label</th><th>Emits as</th><th>Rule</th><th></th></tr></thead>
+  <thead><tr><th>{{t "Label"}}</th><th>{{t "Emits as"}}</th><th>{{t "Rule"}}</th><th></th></tr></thead>
   <tbody>
     {{range .Rows}}
     <tr data-source="{{.Source}}" data-category="{{.CatName}}" data-name="{{.TagName}}" data-rule="{{.Rule}}"{{if .Muted}} data-muted="1"{{end}}>
       <td class="tc-source">{{.Source}}</td>
       <td class="tc-emits">
-        {{- if .Muted}}<span class="status-dim">dropped</span>
-        {{- else}}<span style="color:{{catColor .Color}}">{{.CatName}}:{{.TagName}}</span>{{if .CategoryOff}} <span class="status-dim">dropped (category off)</span>{{end}}{{end -}}
+        {{- if .Muted}}<span class="status-dim">{{t "dropped"}}</span>
+        {{- else}}<span style="color:{{catColor .Color}}">{{.CatName}}:{{.TagName}}</span>{{if .CategoryOff}} <span class="status-dim">{{t "dropped (category off)"}}</span>{{end}}{{end -}}
       </td>
       <td class="tc-rule">
-        {{- if eq .Rule "custom"}}<span class="status-badge status-custom">custom</span>{{else}}<span class="status-badge">default</span>{{end -}}
+        {{- if eq .Rule "custom"}}<span class="status-badge status-custom">{{t "custom"}}</span>{{else}}<span class="status-badge">{{t "default"}}</span>{{end -}}
       </td>
       <td class="tc-actions">
-        <button type="button" class="btn-sm tc-edit">Edit</button>
+        <button type="button" class="btn-sm tc-edit">{{t "Edit"}}</button>
         {{- if eq .Rule "custom"}}
         <button type="button" class="btn-sm tc-reset" name="rule_source" value="{{.Source}}"
                 hx-post="/settings/tagger/{{$.Name}}/mapping" hx-vals='{"rule_reset":"1"}'
-                hx-target="#tc-labels-{{$.Name}}" hx-swap="innerHTML">Reset</button>
+                hx-target="#tc-labels-{{$.Name}}" hx-swap="innerHTML">{{t "Reset"}}</button>
         {{end -}}
       </td>
     </tr>
     {{else}}
-    <tr><td colspan="4"><span class="status-dim">no matching labels</span></td></tr>
+    <tr><td colspan="4"><span class="status-dim">{{t "no matching labels"}}</span></td></tr>
     {{end}}
     {{if gt .More 0}}
     <tr class="tc-more"><td colspan="4">
-      {{if .CanGrow}}<button type="button" class="btn-link-accent tc-more-btn" data-limit="{{.NextLimit}}">[+ more]</button>{{end}}
+      {{if .CanGrow}}<button type="button" class="btn-link-accent tc-more-btn" data-limit="{{.NextLimit}}">{{t "[+ more]"}}</button>{{end}}
       <span class="status-dim">{{.More}} not shown</span>
     </td></tr>
     {{end}}

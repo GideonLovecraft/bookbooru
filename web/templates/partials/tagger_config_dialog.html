@@ -2,24 +2,24 @@
 <form hx-post="/settings/tagger/{{.Name}}/config"
       hx-target="#flash-tagger-config-{{.Name}}" hx-swap="innerHTML">
   <div class="dialog-tabs">
-    <button type="button" class="dialog-tab active" data-panel="tc-galleries-{{.Name}}">libraries</button>
-    <button type="button" class="dialog-tab" data-panel="tc-thresholds-{{.Name}}">thresholds</button>
-    <button type="button" class="dialog-tab" data-panel="tc-mappings-{{.Name}}">mappings</button>
-    <button type="button" class="dialog-tab" data-panel="tc-export-{{.Name}}">export</button>
+    <button type="button" class="dialog-tab active" data-panel="tc-galleries-{{.Name}}">{{t "libraries"}}</button>
+    <button type="button" class="dialog-tab" data-panel="tc-thresholds-{{.Name}}">{{t "thresholds"}}</button>
+    <button type="button" class="dialog-tab" data-panel="tc-mappings-{{.Name}}">{{t "mappings"}}</button>
+    <button type="button" class="dialog-tab" data-panel="tc-export-{{.Name}}">{{t "export"}}</button>
   </div>
   <div class="dialog-panel" id="tc-galleries-{{.Name}}">
-    <p class="field-hint">Libraries this tagger runs on.</p>
+    <p class="field-hint">{{t "Libraries this tagger runs on."}}</p>
     <div class="tagger-gal-cols">
       <div class="field tagger-gal-allrow">
         <label><input type="checkbox" name="all" value="on"
                       {{if .AllChecked}}checked{{end}}
-                      onchange="taggerGalAllToggle(this)"> All libraries
-          <span class="field-hint">(including ones added later)</span></label>
+                      onchange="taggerGalAllToggle(this)"> {{t "All libraries"}}
+          <span class="field-hint">{{t "(including ones added later)"}}</span></label>
       </div>
       <div>
         <div class="tagger-gal-actions">
-          <button type="button" class="btn-sm" onclick="taggerGalSelect(this, true)">Select all</button>
-          <button type="button" class="btn-sm" onclick="taggerGalSelect(this, false)">Select none</button>
+          <button type="button" class="btn-sm" onclick="taggerGalSelect(this, true)">{{t "Select all"}}</button>
+          <button type="button" class="btn-sm" onclick="taggerGalSelect(this, false)">{{t "Select none"}}</button>
         </div>
         <ul class="tagger-gal-list">
           {{range .GalRows}}
@@ -31,15 +31,15 @@
     </div>
   </div>
   <div class="dialog-panel" id="tc-thresholds-{{.Name}}" hidden>
-    <p class="field-hint">Threshold sets the minimum confidence a tag in this category needs to be added. <span class="status-badge status-ok">this tagger</span><span class="status-badge status-off">at tagging</span><br>
-      Max tags caps how many tags the auto-tagger adds in this category per image. (set to 0 to keep every tag)<br>
-      Disable a category to stop this tagger emitting it at all.</p>
+    <p class="field-hint">{{t "Threshold sets the minimum confidence a tag in this category needs to be added."}} <span class="status-badge status-ok">{{t "this tagger"}}</span><span class="status-badge status-off">{{t "at tagging"}}</span><br>
+      {{t "Max tags caps how many tags the auto-tagger adds in this category per image. (set to 0 to keep every tag)"}}<br>
+      {{t "Disable a category to stop this tagger emitting it at all."}}</p>
     <div class="table-scroll">
     <table class="tagger-thresh-table">
-      <thead><tr><th>Category</th><th>Threshold</th><th>Max tags</th><th>Enable</th><th></th></tr></thead>
+      <thead><tr><th>{{t "Category"}}</th><th>{{t "Threshold"}}</th><th>{{t "Max tags"}}</th><th>{{t "Enable"}}</th><th></th></tr></thead>
       <tbody>
         <tr class="tagger-thresh-global">
-          <td><strong>Global</strong></td>
+          <td><strong>{{t "Global"}}</strong></td>
           <td>
             <input type="number" name="global_threshold" value="{{printf "%.2f" .Global}}"
                    min="0" max="1" step="0.01" required>
@@ -53,7 +53,7 @@
           <td>
             <input type="hidden" name="category" value="{{.Category}}">
             <span style="color:{{catColor .Color}}">{{.Category}}</span>
-            {{if .ViaRules}}<span class="field-hint">via rules</span>{{end}}
+            {{if .ViaRules}}<span class="field-hint">{{t "via rules"}}</span>{{end}}
           </td>
           <td>
             <input type="number" name="threshold_{{.Category}}" value="{{.Override}}"
@@ -70,7 +70,7 @@
           </td>
           <td>
             <a href="#" class="reset-thresh"
-               onclick="resetThreshRow(this); return false;">Reset</a>
+               onclick="resetThreshRow(this); return false;">{{t "Reset"}}</a>
           </td>
         </tr>
         {{end}}
@@ -79,11 +79,11 @@
     </div>
   </div>
   <div class="dialog-panel tc-mappings" id="tc-mappings-{{.Name}}" hidden>
-    <p class="field-hint">Rules rename a label, change its category, or drop it for this tagger. <span class="status-badge status-ok">this tagger</span><span class="status-badge status-off">at tagging</span><br>
+    <p class="field-hint">Rules rename a label, change its category, or drop it for this tagger. <span class="status-badge status-ok">{{t "this tagger"}}</span><span class="status-badge status-off">{{t "at tagging"}}</span><br>
       Applied edits take effect on the next run.<br>
       {{.LabelCount}} labels - <span id="tc-custom-count-{{.Name}}">{{.CustomRules}}</span> custom.</p>
     <div class="tc-search-row" id="tc-search-row-{{.Name}}">
-      <input type="search" name="q" placeholder="search labels"
+      <input type="search" name="q" placeholder="{{t "search labels"}}"
              hx-get="/settings/tagger/{{.Name}}/labels"
              hx-trigger="input changed delay:300ms, search"
              hx-target="#tc-labels-{{.Name}}"
@@ -91,29 +91,29 @@
       <input type="hidden" name="filter" value="">
       <input type="hidden" name="limit" value="">
       <span class="tc-filters">
-        <button type="button" class="tc-filter active" data-filter="">all</button>
-        <button type="button" class="tc-filter" data-filter="customized">customized</button>
-        <button type="button" class="tc-filter" data-filter="muted">dropped</button>
+        <button type="button" class="tc-filter active" data-filter="">{{t "all"}}</button>
+        <button type="button" class="tc-filter" data-filter="customized">{{t "customized"}}</button>
+        <button type="button" class="tc-filter" data-filter="muted">{{t "dropped"}}</button>
       </span>
     </div>
     <div id="tc-labels-{{.Name}}" class="table-scroll"
          hx-get="/settings/tagger/{{.Name}}/labels"
          hx-trigger="load"
          hx-target="this"
-         hx-include="#tc-search-row-{{.Name}}">Loading...</div>
+         hx-include="#tc-search-row-{{.Name}}">{{t "Loading..."}}</div>
     <template class="tc-editor-template">
       <tr class="tc-editor-row">
         <td colspan="4">
           <span class="tc-editor-fields">
-            <label>category <select name="rule_category" class="tc-edit-category">
+            <label>{{t "category"}} <select name="rule_category" class="tc-edit-category">
               {{range .Categories}}<option value="{{.}}">{{.}}</option>{{end}}
             </select></label>
-            <label>rename to <input type="text" name="rule_name" class="tc-edit-name" placeholder="(keep name)"></label>
-            <label><input type="checkbox" name="rule_mute" value="1" class="tc-edit-mute"> drop</label>
+            <label>{{t "rename to"}} <input type="text" name="rule_name" class="tc-edit-name" placeholder="(keep name)"></label>
+            <label><input type="checkbox" name="rule_mute" value="1" class="tc-edit-mute"> {{t "drop"}}</label>
             <button type="button" class="btn-sm tc-edit-apply" name="rule_source"
                     hx-post="/settings/tagger/{{.Name}}/mapping"
-                    hx-target="#tc-labels-{{.Name}}" hx-swap="innerHTML">Apply</button>
-            <button type="button" class="btn-sm tc-edit-cancel">Cancel</button>
+                    hx-target="#tc-labels-{{.Name}}" hx-swap="innerHTML">{{t "Apply"}}</button>
+            <button type="button" class="btn-sm tc-edit-cancel">{{t "Cancel"}}</button>
           </span>
         </td>
       </tr>
@@ -122,18 +122,18 @@
   {{template "tagger_export_panel" .}}
   <div id="flash-tagger-config-{{.Name}}">{{if .OverlayErr}}<div class="flash flash-err">dispatch.json cannot be read, so mapping edits are refused: {{.OverlayErr}}</div>{{end}}</div>
   <div class="dialog-actions">
-    <button type="submit">Save</button>
-    <button type="button" onclick="this.closest('dialog').close()">Close</button>
+    <button type="submit">{{t "Save"}}</button>
+    <button type="button" onclick="this.closest('dialog').close()">{{t "Close"}}</button>
   </div>
 </form>
 {{end}}
 
 {{define "tagger_export_panel"}}
   <div class="dialog-panel" id="tc-export-{{.Name}}" hidden{{if .OOB}} hx-swap-oob="true"{{end}}>
-    {{template "tagger_export_block" dict "Label" "rules" "Hint" (printf "%d rules - %d changes vs stock" .RuleCount .CustomRules) "ID" (printf "tc-export-json-%s" .Name) "Title" "Copy the merged dispatch.json" "Lines" .ExportRules "JSON" .ExportJSON}}
+    {{template "tagger_export_block" dict "Label" "rules" "Hint" (printf "%d rules - %d changes vs stock" .RuleCount .CustomRules) "ID" (printf "tc-export-json-%s" .Name) "Title" (t "Copy the merged dispatch.json") "Lines" .ExportRules "JSON" .ExportJSON}}
     {{if .ProfileJSON}}
     {{$hint := "tagger.json"}}{{if .ProfileStock}}{{$hint = "tagger.json - stock"}}{{end}}
-    {{template "tagger_export_block" dict "Label" "profile" "Hint" $hint "ID" (printf "tc-profile-json-%s" .Name) "Title" "Copy the effective tagger.json" "Lines" .ProfileLines "JSON" .ProfileJSON}}
+    {{template "tagger_export_block" dict "Label" "profile" "Hint" $hint "ID" (printf "tc-profile-json-%s" .Name) "Title" (t "Copy the effective tagger.json") "Lines" .ProfileLines "JSON" .ProfileJSON}}
     {{end}}
   </div>
 {{end}}
@@ -141,8 +141,8 @@
 {{define "tagger_export_block"}}
     <p class="code-block-label"><strong>{{.Label}}</strong>
       <span class="field-hint">{{.Hint}}</span>
-      <button type="button" class="btn-sm" data-copy-from="#{{.ID}}" title="{{.Title}}">Copy</button>
-      <span class="copy-flash" hidden>copied</span>
+      <button type="button" class="btn-sm" data-copy-from="#{{.ID}}" title="{{.Title}}">{{t "Copy"}}</button>
+      <span class="copy-flash" hidden>{{t "copied"}}</span>
     </p>
     <pre class="export-block">{{range .Lines}}<span{{if .Mark}} class="exp-{{.Mark}}"{{end}}>{{.Text}}</span>{{end}}</pre>
     <textarea id="{{.ID}}" hidden readonly>{{.JSON}}</textarea>
@@ -153,5 +153,5 @@
           hx-post="/settings/tagger/{{.Name}}/reset" hx-target="#flash-tagger" hx-swap="innerHTML"
           hx-confirm="Reset tagger {{.Name}} to stock?"
           data-confirm-danger="Thresholds, library scope and custom mapping rules will be discarded."
-          data-confirm-ok="Reset">Reset</button>
+          data-confirm-ok="Reset">{{t "Reset"}}</button>
 {{end}}</span>{{end}}

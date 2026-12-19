@@ -250,6 +250,10 @@ Implemented in Phase 0–1 so far:
 - Small partial batch: folder-cleanup confirmation/actions/plural summaries,
   tag-origin rules heading/hint, reusable batch-dialog labels/placeholders
   and plugin-button tab/close labels are localized.
+- Tagger UI: config-dialog tabs, library scope, threshold controls and help,
+  mapping filters/editor labels, reset/export button labels, label-rows
+  headings/status/actions and tagger stats labels are localized. Tagger
+  label names/model outputs remain verbatim; technical errors stay English.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
