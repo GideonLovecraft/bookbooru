@@ -177,8 +177,11 @@ Implemented in Phase 0–1 so far:
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
-  Still pending in Settings: shared Desktop block, remaining library/auth/
-  maintenance/schedule/stats sections, dialogs and model-status JS messages.
+  Shared Desktop controls (folders, launch/tray options, restart/stop) and
+  the Libraries table plus add/rename/delete/export/import dialogs are
+  localized and visually verified in Russian.
+  Still pending in Settings: Plugins/auth/maintenance/schedule/stats sections,
+  some inline confirmation strings and model-status JS messages.
 - A client catalogue bridge (`bb-i18n` JSON + `bbT()` in `base.js`) with
   runtime-verified Russian plural forms.
 

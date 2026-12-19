@@ -251,51 +251,51 @@
   </section>
 
   <section id="galleries" class="settings-section">
-    {{template "webui/settings_section_header" dict "Title" "Libraries"}}
+    {{template "webui/settings_section_header" dict "Title" (t "settings.nav.libraries")}}
     <div id="flash-galleries"></div>
     <div class="table-scroll">
     <table class="gallery-table stack-table">
       <thead>
         <tr>
-          <th>Name</th><th>Library path</th><th>Status</th><th>Content</th><th>Actions</th>
+          <th>{{t "settings.libraries.name"}}</th><th>{{t "settings.libraries.path"}}</th><th>{{t "settings.libraries.status"}}</th><th>{{t "settings.libraries.content"}}</th><th>{{t "settings.libraries.actions"}}</th>
         </tr>
       </thead>
       <tbody>
         {{range $galleries}}
         <tr>
           <td class="stack-head"><strong>{{.Name}}</strong></td>
-          <td class="gallery-path-cell" data-label="Library path"><code>{{.GalleryPath}}</code>{{range .LeavesOut}}<span class="gallery-leaves">leaves out {{.}}</span>{{end}}</td>
-          <td class="gallery-status-cell" data-label="Status">
-            {{- if eq .Name $active}}<span class="status-badge status-ok">active</span>{{end}}
-            {{- if eq .Name $cfg.DefaultGallery}}<span class="status-badge status-ok">default</span>{{end -}}
+          <td class="gallery-path-cell" data-label="{{t "settings.libraries.path"}}"><code>{{.GalleryPath}}</code>{{range .LeavesOut}}<span class="gallery-leaves">{{t "settings.libraries.leavesOut" .}}</span>{{end}}</td>
+          <td class="gallery-status-cell" data-label="{{t "settings.libraries.status"}}">
+            {{- if eq .Name $active}}<span class="status-badge status-ok">{{t "settings.libraries.active"}}</span>{{end}}
+            {{- if eq .Name $cfg.DefaultGallery}}<span class="status-badge status-ok">{{t "settings.libraries.default"}}</span>{{end -}}
           </td>
-          <td class="gallery-info" data-label="Content"><span>{{.Images}} book{{if ne .Images 1}}s{{end}}{{if .Images}} · {{.Tags}} tags{{end}}</span></td>
+          <td class="gallery-info" data-label="{{t "settings.libraries.content"}}"><span>{{tp "footer.books" .Images}}{{if .Images}} · {{tp "footer.tags" .Tags}}{{end}}</span></td>
           <td>
             <div class="gallery-actions">
             {{if ne .Name $active}}
             <form hx-post="/internal/gallery/switch" hx-target="#flash-galleries" hx-swap="innerHTML">
               <input type="hidden" name="name" value="{{.Name}}">
-              <button type="submit" class="btn-sm">Switch</button>
+              <button type="submit" class="btn-sm">{{t "settings.libraries.switch"}}</button>
             </form>
             {{else}}
-            <button class="btn-sm gallery-action-spacer" tabindex="-1" aria-hidden="true">Switch</button>
+            <button class="btn-sm gallery-action-spacer" tabindex="-1" aria-hidden="true">{{t "settings.libraries.switch"}}</button>
             {{end}}
             {{if ne .Name $cfg.DefaultGallery}}
             <form hx-post="/settings/galleries/{{.Name}}/default" hx-target="#flash-galleries" hx-swap="innerHTML">
-              <button type="submit" class="btn-sm btn-success">Set default</button>
+              <button type="submit" class="btn-sm btn-success">{{t "settings.libraries.setDefault"}}</button>
             </form>
             {{else}}
-            <button class="btn-sm gallery-action-spacer" tabindex="-1" aria-hidden="true">Set default</button>
+            <button class="btn-sm gallery-action-spacer" tabindex="-1" aria-hidden="true">{{t "settings.libraries.setDefault"}}</button>
             {{end}}
-            <button class="btn-sm btn-gallery-rename" data-name="{{.Name}}">Rename</button>
-            <button class="btn-sm btn-gallery-export" data-name="{{.Name}}">Export</button>
+            <button class="btn-sm btn-gallery-rename" data-name="{{.Name}}">{{t "settings.libraries.rename"}}</button>
+            <button class="btn-sm btn-gallery-export" data-name="{{.Name}}">{{t "settings.libraries.export"}}</button>
             <button class="btn-sm btn-danger btn-gallery-import"
                     data-name="{{.Name}}"
-                    data-can-replace="{{if or (eq .Name $active) (eq .Name $cfg.DefaultGallery)}}false{{else}}true{{end}}">Import</button>
+                    data-can-replace="{{if or (eq .Name $active) (eq .Name $cfg.DefaultGallery)}}false{{else}}true{{end}}">{{t "settings.libraries.import"}}</button>
             {{if and (ne .Name $active) (ne .Name $cfg.DefaultGallery) (gt (len $galleries) 1)}}
-            <button class="btn-sm btn-danger btn-gallery-delete" data-name="{{.Name}}" data-keeps="{{range $i, $k := .LeavesOut}}{{if $i}}, {{end}}{{$k}}{{end}}">Delete</button>
+            <button class="btn-sm btn-danger btn-gallery-delete" data-name="{{.Name}}" data-keeps="{{range $i, $k := .LeavesOut}}{{if $i}}, {{end}}{{$k}}{{end}}">{{t "settings.libraries.delete"}}</button>
             {{else}}
-            <button class="btn-sm btn-danger" disabled title="{{if le (len $galleries) 1}}The last library cannot be deleted{{else if eq .Name $active}}Switch to another library first{{else}}Set another library as the default first{{end}}">Delete</button>
+            <button class="btn-sm btn-danger" disabled title="{{if le (len $galleries) 1}}{{t "settings.libraries.deleteDisabledLast"}}{{else if eq .Name $active}}{{t "settings.libraries.deleteDisabledActive"}}{{else}}{{t "settings.libraries.deleteDisabledDefault"}}{{end}}">{{t "settings.libraries.delete"}}</button>
             {{end}}
             </div>
           </td>
@@ -306,7 +306,7 @@
     </div>
     <div class="settings-actions">
       <button type="button" id="add-gallery-btn"
-              onclick="openAddGalleryDialog()">Add library</button>
+              onclick="openAddGalleryDialog()">{{t "settings.libraries.add"}}</button>
     </div>
 
     <dialog id="gallery-add-dialog">
@@ -316,35 +316,35 @@
             hx-on::before-request="if (importFits(this, event, 'import_file', 'flash-gallery-add')) setAddGalleryBusy(this, true)"
             hx-on:htmx:xhr:progress="showImportProgress(this, event)"
             hx-on::after-request="onAddGalleryResponse(this, event)">
-        <p class="dlg-title">Add a new library{{template "webui/dialog_x"}}</p>
+        <p class="dlg-title">{{t "settings.libraries.addTitle"}}{{template "webui/dialog_x"}}</p>
         <div class="field">
-          <label>Name</label>
+          <label>{{t "settings.libraries.name"}}</label>
           <input type="text" name="name" required pattern="[A-Za-z0-9_\-]+"
-                 title="Letters, digits, underscore, dash"
-                 placeholder="letters / digits / _ / -">
+                 title="{{t "settings.libraries.nameTitle"}}"
+                 placeholder="{{t "settings.libraries.namePlaceholder"}}">
         </div>
         <div class="field">
-          <label>Library path</label>
+          <label>{{t "settings.libraries.path"}}</label>
           <div class="path-row">
             <input type="text" name="gallery_path" id="gallery-add-path" required>
             {{if .DesktopProfile}}
             <button type="button" class="btn-sm dir-picker-open" data-into="gallery-add-path"
-                    hx-get="/internal/browse?into=gallery-add-path" hx-vals='js:{path: document.getElementById("gallery-add-path").value}' hx-target="#dir-picker-body">Browse</button>
+                    hx-get="/internal/browse?into=gallery-add-path" hx-vals='js:{path: document.getElementById("gallery-add-path").value}' hx-target="#dir-picker-body">{{t "settings.libraries.browse"}}</button>
             {{end}}
           </div>
         </div>
         <div class="field">
-          <label><input type="checkbox" id="gallery-add-import-toggle" onchange="syncImportToggle()"> Import an existing library</label>
+          <label><input type="checkbox" id="gallery-add-import-toggle" onchange="syncImportToggle()"> {{t "settings.libraries.importExisting"}}</label>
         </div>
         <div class="field" id="gallery-add-import-row" hidden>
-          <label>Import file (.db / .json / .zip)</label>
+          <label>{{t "settings.libraries.importFile"}}</label>
           <input type="file" name="import_file" accept=".db,.sqlite,.json,.zip" onchange="dropServerFile(this.form)">
         </div>
         <div class="field" data-import-files hidden></div>
         <p class="field-hint" data-import-progress hidden></p>
         <div class="meter" data-import-meter hidden><div class="meter-fill"></div></div>
         <div id="flash-gallery-add"></div>
-        {{template "webui/dialog_actions" dict "ID" "gallery-add-dialog" "Submit" "Add"}}
+        {{template "webui/dialog_actions" dict "ID" "gallery-add-dialog" "Submit" (t "gallery.add")}}
       </form>
     </dialog>
     <script>
@@ -389,53 +389,53 @@
   <dialog id="gallery-rename-dialog">
     <form id="gallery-rename-form" hx-post="" hx-target="#flash-gallery-rename" hx-swap="innerHTML"
           hx-on::after-request="onRenameGalleryResponse()">
-      <p class="dlg-title">Rename <strong id="gallery-rename-src"></strong>{{template "webui/dialog_x"}}</p>
+      <p class="dlg-title">{{t "settings.libraries.rename"}} <strong id="gallery-rename-src"></strong>{{template "webui/dialog_x"}}</p>
       <div class="field">
-        <label>New name</label>
+        <label>{{t "settings.libraries.newName"}}</label>
         <input type="text" name="new_name" id="gallery-rename-input" required pattern="[A-Za-z0-9_\-]+" autocomplete="off"
-               title="Letters, digits, underscore, dash"
-               placeholder="letters / digits / _ / -">
+               title="{{t "settings.libraries.nameTitle"}}"
+               placeholder="{{t "settings.libraries.namePlaceholder"}}">
       </div>
       <div id="flash-gallery-rename"></div>
-      {{template "webui/dialog_actions" dict "ID" "gallery-rename-dialog" "Submit" "Rename"}}
+      {{template "webui/dialog_actions" dict "ID" "gallery-rename-dialog" "Submit" (t "settings.libraries.rename")}}
     </form>
   </dialog>
 
   <dialog id="gallery-delete-dialog">
     <form id="gallery-delete-form" hx-post="" hx-target="#flash-gallery-delete" hx-swap="innerHTML"
           hx-on::after-request="onDeleteGalleryResponse()">
-      <p class="dlg-title">Delete library <strong id="gallery-delete-src"></strong>?{{template "webui/dialog_x"}}</p>
-      <p class="confirm-dialog-danger">The database and covers will be erased.</p>
+      <p class="dlg-title">{{t "settings.libraries.deleteTitle"}} <strong id="gallery-delete-src"></strong>?{{template "webui/dialog_x"}}</p>
+      <p class="confirm-dialog-danger">{{t "settings.libraries.deleteWarn"}}</p>
       <div class="field">
-        <label><input type="checkbox" name="remove_folder"> Also delete the library folder and everything in it</label>
+        <label><input type="checkbox" name="remove_folder"> {{t "settings.libraries.deleteFolder"}}</label>
         <span class="field-hint" id="gallery-delete-keeps"></span>
       </div>
       <div class="field">
-        <label>Type the library name to confirm</label>
+        <label>{{t "settings.libraries.typeConfirm"}}</label>
         <input type="text" name="confirm_name" id="gallery-delete-confirm" required autocomplete="off">
       </div>
       <div id="flash-gallery-delete"></div>
-      {{template "webui/dialog_actions" dict "ID" "gallery-delete-dialog" "Submit" "Delete" "Class" "btn-danger"}}
+      {{template "webui/dialog_actions" dict "ID" "gallery-delete-dialog" "Submit" (t "detail.delete") "Class" "btn-danger"}}
     </form>
   </dialog>
 
   <dialog id="gallery-export-dialog">
     <form id="gallery-export-form" method="get" action=""
           onsubmit="setTimeout(function(){document.getElementById('gallery-export-dialog').close()}, 100)">
-      <p class="dlg-title">Export library <strong id="gallery-export-src"></strong>{{template "webui/dialog_x"}}</p>
+      <p class="dlg-title">{{t "settings.libraries.exportTitle"}} <strong id="gallery-export-src"></strong>{{template "webui/dialog_x"}}</p>
       <div class="field">
-        <label><input type="radio" name="format" value="db" checked> Database (.db): SQLite snapshot, bookbooru format</label>
+        <label><input type="radio" name="format" value="db" checked> {{t "settings.libraries.exportDb"}}</label>
       </div>
       <div class="field">
-        <label><input type="radio" name="format" value="json"> JSON (.json): human-readable dump, bookbooru format</label>
+        <label><input type="radio" name="format" value="json"> {{t "settings.libraries.exportJson"}}</label>
       </div>
       <div class="field">
-        <label><input type="radio" name="format" value="light"> Light (.json): books → tags only, no bookbooru-specific data, missing books left out</label>
+        <label><input type="radio" name="format" value="light"> {{t "settings.libraries.exportLight"}}</label>
       </div>
       <div class="field">
-        <label><input type="checkbox" name="with_images" value="true" id="gallery-export-with-images"> Include book files (bundled in a .zip)</label>
+        <label><input type="checkbox" name="with_images" value="true" id="gallery-export-with-images"> {{t "settings.libraries.includeFiles"}}</label>
       </div>
-      {{template "webui/dialog_actions" dict "ID" "gallery-export-dialog" "Submit" "Download"}}
+      {{template "webui/dialog_actions" dict "ID" "gallery-export-dialog" "Submit" (t "gallery.download")}}
     </form>
   </dialog>
 
@@ -446,27 +446,27 @@
           hx-on::before-request="if (importFits(this, event, 'file', 'flash-gallery-import')) setImportBusy(this, true)"
           hx-on:htmx:xhr:progress="showImportProgress(this, event)"
           hx-on::after-request="onImportResponse(this, event)">
-      <p class="dlg-title">Import into library <strong id="gallery-import-src"></strong>{{template "webui/dialog_x"}}</p>
+      <p class="dlg-title">{{t "settings.libraries.importTitle"}} <strong id="gallery-import-src"></strong>{{template "webui/dialog_x"}}</p>
       <div class="field">
-        <label><input type="radio" name="mode" value="merge" checked onchange="syncImportModeFields()"> Merge: add tags from the uploaded file, and books too when it carries their files (.zip)</label>
+        <label><input type="radio" name="mode" value="merge" checked onchange="syncImportModeFields()"> {{t "settings.libraries.mergeMode"}}</label>
       </div>
       <div class="field">
-        <label><input type="radio" name="mode" value="replace" onchange="syncImportModeFields()"> Replace: wipe this library and restore from the uploaded file</label>
+        <label><input type="radio" name="mode" value="replace" onchange="syncImportModeFields()"> {{t "settings.libraries.replaceMode"}}</label>
       </div>
-      <p id="gallery-import-danger" class="confirm-dialog-danger">Destructive: replaces the current database. If the uploaded file is a .zip with book files, the source folder is replaced as well.</p>
+      <p id="gallery-import-danger" class="confirm-dialog-danger">{{t "settings.libraries.replaceDanger"}}</p>
       <div class="field" id="gallery-import-confirm-row">
-        <label>Type the library name to confirm</label>
+        <label>{{t "settings.libraries.typeConfirm"}}</label>
         <input type="text" name="confirm_name" autocomplete="off">
       </div>
       <div class="field">
-        <label>File (.db, .json, or .zip)</label>
+        <label>{{t "settings.libraries.fileLabel"}}</label>
         <input type="file" name="file" accept=".db,.sqlite,.json,.zip" required onchange="dropServerFile(this.form)">
       </div>
       <div class="field" data-import-files></div>
       <p class="field-hint" data-import-progress hidden></p>
       <div class="meter" data-import-meter hidden><div class="meter-fill"></div></div>
       <div id="flash-gallery-import"></div>
-      {{template "webui/dialog_actions" dict "ID" "gallery-import-dialog" "Submit" "Import" "Class" "btn-danger"}}
+      {{template "webui/dialog_actions" dict "ID" "gallery-import-dialog" "Submit" (t "settings.libraries.import") "Class" "btn-danger"}}
     </form>
   </dialog>
 
