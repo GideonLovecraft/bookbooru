@@ -696,5 +696,26 @@
   "bookform.convertTitle": "Convert to EPUB 3",
   "bookform.convertedFile": "Converted file:",
   "bookform.convertHint": "On confirm, the EPUB is written next to the original file, the original FB2 is deleted, and the book row points at the new file with fresh hashes.",
-  "bookform.confirmConversion": "Confirm conversion"
+  "bookform.confirmConversion": "Confirm conversion",
+  "downloads.source": "Source",
+  "downloads.queue": "Queue",
+  "downloads.history": "History",
+  "downloads.downloadQueue": "Download queue",
+  "downloads.sourceAria": "Download source",
+  "downloads.queueAria": "Download queue",
+  "downloads.historyAria": "Download history",
+  "downloads.ao3Downloads": "AO3 downloads",
+  "downloads.ffnDownloads": "FFN downloads",
+  "downloads.wattpadDownloads": "Wattpad downloads",
+  "downloads.ranobelibDownloads": "RanobeLIB downloads",
+  "downloads.titleCount": {
+    "one": "%d title",
+    "other": "%d titles"
+  },
+  "booklist.tag": "Tag",
+  "booklist.manageAliases": "manage aliases / merge →",
+  "booklist.manageAliasesTitle": "Set aliases, merge other spellings and translations",
+  "booklist.allAuthors": "All authors",
+  "booklist.allSeries": "All series",
+  "booklist.noBooks": "No books here."
 }

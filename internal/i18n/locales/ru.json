@@ -988,5 +988,28 @@
   "Text view": "Текстовый вид",
   "Hide": "Скрыть",
   "Text layer keeps the scan and places selectable OCR text exactly on top of it. Text view hides the scan. OCR is cached per page.": "Текстовый слой сохраняет скан и накладывает распознанный текст точно поверх него. Текстовый вид скрывает скан. OCR кэшируется для каждой страницы.",
-  "Close": "Закрыть"
+  "Close": "Закрыть",
+  "downloads.source": "Источник",
+  "downloads.queue": "Очередь",
+  "downloads.history": "История",
+  "downloads.downloadQueue": "Очередь загрузок",
+  "downloads.sourceAria": "Источник загрузки",
+  "downloads.queueAria": "Очередь загрузок",
+  "downloads.historyAria": "История загрузок",
+  "downloads.ao3Downloads": "Загрузки AO3",
+  "downloads.ffnDownloads": "Загрузки FFN",
+  "downloads.wattpadDownloads": "Загрузки Wattpad",
+  "downloads.ranobelibDownloads": "Загрузки RanobeLIB",
+  "downloads.titleCount": {
+    "one": "%d title",
+    "few": "%d произведения",
+    "many": "%d произведений",
+    "other": "%d произведения"
+  },
+  "booklist.tag": "Тег",
+  "booklist.manageAliases": "управлять алиасами / объединить →",
+  "booklist.manageAliasesTitle": "Задать алиасы, объединить другие написания и переводы",
+  "booklist.allAuthors": "Все авторы",
+  "booklist.allSeries": "Все серии",
+  "booklist.noBooks": "Здесь нет книг."
 }

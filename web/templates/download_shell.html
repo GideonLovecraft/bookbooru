@@ -13,7 +13,7 @@
     <div class="download-header-actions">
       {{if eq .Kind "ao3_history"}}{{template "ao3_history_header_actions" .Root}}
       {{else if eq .Kind "ranobe_history"}}{{template "ranobe_history_header_actions" .Root}}{{end}}
-      {{if .ShowCount}}<span class="download-history-count">{{.Count}} title{{if ne .Count 1}}s{{end}}</span>{{end}}
+      {{if .ShowCount}}<span class="download-history-count">{{tp "downloads.titleCount" .Count}}</span>{{end}}
     </div>
     {{end}}
   </header>

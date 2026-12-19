@@ -197,6 +197,10 @@ Implemented in Phase 0–1 so far:
   dialogs, display settings (font/size/line height/margins/width/columns/
   justify/hyphenate), note/context menus, selection highlights, TTS and OCR
   panel labels/buttons/notes. Reader-engine JS status messages still pending.
+- Download sidebar and shared shell: sidebar section labels, sources, queue/
+  history links and history title count are localized. Author/series book
+  listing: book count, tag/manage-alias labels, all-authors/all-series link
+  and empty state.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

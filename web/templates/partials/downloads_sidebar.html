@@ -8,25 +8,25 @@
 </style>
 <div id="sidebar-inner">
   <div class="sidebar-section">
-    <h3 class="tags-filter-heading">Downloads</h3>
-    <nav class="filter-group dl-source-group" aria-label="Download source">
-      <span class="filter-label">Source</span>
+    <h3 class="tags-filter-heading">{{t "nav.download"}}</h3>
+    <nav class="filter-group dl-source-group" aria-label="{{t "downloads.sourceAria"}}">
+      <span class="filter-label">{{t "downloads.source"}}</span>
       <a class="filter-btn{{if eq .Source "ranobelib"}} active{{end}}" href="/downloads/ranobelib">RanobeLIB</a>
       <a class="filter-btn{{if eq .Source "ao3"}} active{{end}}" href="/downloads/ao3">AO3</a>
       <a class="filter-btn{{if eq .Source "ffn"}} active{{end}}" href="/downloads/ffn">FanFiction.net</a>
       <a class="filter-btn{{if eq .Source "wattpad"}} active{{end}}" href="/downloads/wattpad">Wattpad</a>
       <a class="filter-btn{{if eq .Source "ficbook"}} active{{end}}" href="/downloads/ficbook">Ficbook</a>
     </nav>
-    <nav class="filter-group dl-source-group" aria-label="Download queue">
-      <span class="filter-label">Queue</span>
-      <a class="filter-btn{{if .QueueOnly}} active{{end}}" href="/downloads/queue">Download queue</a>
+    <nav class="filter-group dl-source-group" aria-label="{{t "downloads.queueAria"}}">
+      <span class="filter-label">{{t "downloads.queue"}}</span>
+      <a class="filter-btn{{if .QueueOnly}} active{{end}}" href="/downloads/queue">{{t "downloads.downloadQueue"}}</a>
     </nav>
-    <nav class="filter-group dl-source-group" aria-label="Download history">
-      <span class="filter-label">History</span>
-      <a class="filter-btn{{if eq .History "ao3"}} active{{end}}" href="/downloads/ao3/history">AO3 downloads</a>
-      <a class="filter-btn{{if eq .History "ffn"}} active{{end}}" href="/downloads/ffn/history">FFN downloads</a>
-      <a class="filter-btn{{if eq .History "wattpad"}} active{{end}}" href="/downloads/wattpad/history">Wattpad downloads</a>
-      <a class="filter-btn{{if eq .History "ranobelib"}} active{{end}}" href="/downloads/ranobelib/history">RanobeLIB downloads</a>
+    <nav class="filter-group dl-source-group" aria-label="{{t "downloads.historyAria"}}">
+      <span class="filter-label">{{t "downloads.history"}}</span>
+      <a class="filter-btn{{if eq .History "ao3"}} active{{end}}" href="/downloads/ao3/history">{{t "downloads.ao3Downloads"}}</a>
+      <a class="filter-btn{{if eq .History "ffn"}} active{{end}}" href="/downloads/ffn/history">{{t "downloads.ffnDownloads"}}</a>
+      <a class="filter-btn{{if eq .History "wattpad"}} active{{end}}" href="/downloads/wattpad/history">{{t "downloads.wattpadDownloads"}}</a>
+      <a class="filter-btn{{if eq .History "ranobelib"}} active{{end}}" href="/downloads/ranobelib/history">{{t "downloads.ranobelibDownloads"}}</a>
     </nav>
   </div>
 </div>

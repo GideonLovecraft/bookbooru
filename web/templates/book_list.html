@@ -5,10 +5,10 @@
 <div class="library-hero">
   <div>
     <h1>{{.Heading}}</h1>
-    <p>{{.Kind}} · {{.Count}} {{if eq .Count 1}}book{{else}}books{{end}}</p>
-    {{if .TagID}}<p class="field-hint">Tag <a href="/tags/{{.TagID}}"><code>{{.TagForm}}</code></a> · <a href="/tags/{{.TagID}}" title="Set aliases, merge other spellings and translations">manage aliases / merge →</a></p>{{end}}
+    <p>{{tp "footer.books" .Count}}</p>
+    {{if .TagID}}<p class="field-hint">{{t "booklist.tag"}} <a href="/tags/{{.TagID}}"><code>{{.TagForm}}</code></a> · <a href="/tags/{{.TagID}}" title="{{t "booklist.manageAliasesTitle"}}">{{t "booklist.manageAliases"}}</a></p>{{end}}
   </div>
-  <a class="btn-secondary" href="/{{.Kind}}">All {{.Kind}}</a>
+  <a class="btn-secondary" href="/{{.Kind}}">{{if eq .Kind "authors"}}{{t "booklist.allAuthors"}}{{else if eq .Kind "series"}}{{t "booklist.allSeries"}}{{else}}{{.Kind}}{{end}}</a>
 </div>
 
 {{if .Books}}
@@ -31,7 +31,7 @@
   {{end}}
 </div>
 {{else}}
-<p class="field-hint">No books here.</p>
+<p class="field-hint">{{t "booklist.noBooks"}}</p>
 {{end}}
 
 {{template "layout_end" .}}
