@@ -208,6 +208,16 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 				title = fmt.Sprintf("Часть %d", chapter.Number)
 			}
 			ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
+			if i+1 < len(story.Chapters) {
+				// Ficbook rate-limits short bursts of chapter requests.
+				t := time.NewTimer(750 * time.Millisecond)
+				select {
+				case <-ctx.Done():
+					t.Stop()
+					return ctx.Err()
+				case <-t.C:
+				}
+			}
 		}
 		var buf bytes.Buffer
 		s.jobs.Update(len(story.Chapters), len(story.Chapters), "Building Ficbook EPUB…")

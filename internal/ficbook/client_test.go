@@ -2,10 +2,12 @@ package ficbook
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -74,5 +76,63 @@ func TestParseListingSearchPagination(t *testing.T) {
 	}
 	if page.NextURL != "https://ficbook.net/search_fanfics?query=test&p=2" {
 		t.Fatalf("next=%q", page.NextURL)
+	}
+}
+
+func TestFetchRetries429ThenSucceeds(t *testing.T) {
+	attempts := 0
+	c := NewClient()
+	c.HTTP = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		attempts++
+		if attempts == 1 {
+			return &http.Response{
+				StatusCode: http.StatusTooManyRequests,
+				Header:     http.Header{"Retry-After": []string{"0"}},
+				Body:       io.NopCloser(strings.NewReader("slow down")),
+				Request:    r,
+			}, nil
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     make(http.Header),
+			Body:       io.NopCloser(strings.NewReader("ok")),
+			Request:    r,
+		}, nil
+	})}
+	body, _, resp, err := c.fetchAbsolute(context.Background(), "https://ficbook.net/test")
+	if err != nil || attempts != 2 || resp.StatusCode != http.StatusOK || string(body) != "ok" {
+		t.Fatalf("attempts=%d status=%v body=%q err=%v", attempts, resp, body, err)
+	}
+}
+
+func TestFetchRetryWaitHonorsCancel(t *testing.T) {
+	c := NewClient()
+	c.HTTP = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusTooManyRequests,
+			Header:     http.Header{"Retry-After": []string{"60"}},
+			Body:       io.NopCloser(strings.NewReader("slow down")),
+			Request:    r,
+		}, nil
+	})}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, _, _, err := c.fetchAbsolute(ctx, "https://ficbook.net/test")
+	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
+		t.Fatalf("err=%v elapsed=%v", err, time.Since(start))
+	}
+}
+
+func TestRetryDelayBacksOffWithoutRetryAfter(t *testing.T) {
+	resp := &http.Response{StatusCode: http.StatusTooManyRequests, Header: make(http.Header)}
+	if wait := ficbookRetryDelay(0, resp); wait != 30*time.Second {
+		t.Fatalf("first 429 wait=%v", wait)
+	}
+	if wait := ficbookRetryDelay(1, resp); wait != time.Minute {
+		t.Fatalf("second 429 wait=%v", wait)
+	}
+	if wait := ficbookRetryDelay(4, resp); wait != 2*time.Minute {
+		t.Fatalf("429 wait was not capped: %v", wait)
 	}
 }

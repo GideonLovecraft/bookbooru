@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -15,11 +16,12 @@ import (
 const defaultUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 type Client struct {
-	BaseURL string
-	HTTP    *http.Client
-	UA      string
-	mu      sync.Mutex
-	cookie  string
+	BaseURL      string
+	HTTP         *http.Client
+	UA           string
+	mu           sync.Mutex
+	cookie       string
+	blockedUntil time.Time
 }
 
 func NewClient() *Client {
@@ -67,7 +69,120 @@ func (c *Client) fetch(ctx context.Context, raw string) ([]byte, string, *http.R
 	return c.fetchAbsolute(ctx, u)
 }
 
+const (
+	ficbookMaxFetchAttempts = 5
+	ficbookMaxRetryWait     = 2 * time.Minute
+	ficbookRateLimitBase    = 30 * time.Second
+)
+
 func (c *Client) fetchAbsolute(ctx context.Context, raw string) ([]byte, string, *http.Response, error) {
+	for attempt := 0; ; attempt++ {
+		if err := c.waitForFicbookCooldown(ctx); err != nil {
+			return nil, "", nil, err
+		}
+		body, final, resp, err := c.fetchAbsoluteOnce(ctx, raw)
+		if err == nil {
+			return body, final, resp, nil
+		}
+		if ctx.Err() != nil {
+			return nil, final, resp, ctx.Err()
+		}
+		retryable := resp != nil && (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusRequestTimeout || resp.StatusCode >= 500)
+		if resp != nil && resp.StatusCode == http.StatusTooManyRequests {
+			c.noteFicbookCooldown(ficbookRetryDelay(attempt, resp))
+		}
+		if !retryable || attempt >= ficbookMaxFetchAttempts-1 {
+			return body, final, resp, err
+		}
+		// A 429 wait happens at the top of the loop after the shared cooldown
+		// is set, so every request waits even if this job has already failed.
+		if resp.StatusCode == http.StatusTooManyRequests {
+			continue
+		}
+		if sleepErr := ficbookSleepCtx(ctx, ficbookRetryDelay(attempt, resp)); sleepErr != nil {
+			return nil, final, resp, sleepErr
+		}
+	}
+}
+
+func ficbookRetryDelay(attempt int, resp *http.Response) time.Duration {
+	if resp != nil {
+		if wait, ok := ficbookRetryAfter(resp.Header.Get("Retry-After")); ok {
+			if wait > ficbookMaxRetryWait {
+				wait = ficbookMaxRetryWait
+			}
+			return wait
+		}
+	}
+	base := 2 * time.Second
+	if resp != nil && resp.StatusCode == http.StatusTooManyRequests {
+		base = ficbookRateLimitBase
+	}
+	wait := base * time.Duration(1<<attempt)
+	if wait > ficbookMaxRetryWait {
+		wait = ficbookMaxRetryWait
+	}
+	return wait
+}
+
+func (c *Client) noteFicbookCooldown(wait time.Duration) {
+	if wait <= 0 {
+		return
+	}
+	c.mu.Lock()
+	if until := time.Now().Add(wait); until.After(c.blockedUntil) {
+		c.blockedUntil = until
+	}
+	c.mu.Unlock()
+}
+
+func (c *Client) waitForFicbookCooldown(ctx context.Context) error {
+	for {
+		c.mu.Lock()
+		until := c.blockedUntil
+		c.mu.Unlock()
+		wait := time.Until(until)
+		if wait <= 0 {
+			return nil
+		}
+		if err := ficbookSleepCtx(ctx, wait); err != nil {
+			return err
+		}
+	}
+}
+
+func ficbookRetryAfter(raw string) (time.Duration, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, false
+	}
+	if seconds, err := strconv.Atoi(raw); err == nil && seconds >= 0 {
+		return time.Duration(seconds) * time.Second, true
+	}
+	if at, err := http.ParseTime(raw); err == nil {
+		if wait := time.Until(at); wait > 0 {
+			return wait, true
+		}
+		return 0, true
+	}
+	return 0, false
+}
+
+func ficbookSleepCtx(ctx context.Context, wait time.Duration) error {
+	if wait <= 0 {
+		return nil
+	}
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+func (c *Client) fetchAbsoluteOnce(ctx context.Context, raw string) ([]byte, string, *http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {
 		return nil, "", nil, err
