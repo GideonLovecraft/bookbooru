@@ -119,6 +119,10 @@ unchanged, tests pass, and a new locale would only need a catalogue.
 
 - Do not translate user content, tag names, source identifiers, file paths,
   MIME/formats, keyboard key names or code tokens.
+- Tag names, aliases, category names and tag-like metadata values are data:
+  never pass them through `t`/`bbT` or auto-wrap them. Translate only the
+  surrounding UI label, legend or explanation. Glossary term names from
+  external sites (AO3 English terms, Ficbook Russian terms) stay verbatim.
 - Translate UI labels, help prose, errors, confirmations, empty states,
   tooltips and placeholders.
 - Catalogue messages must be complete sentences where Russian case/gender
