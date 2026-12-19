@@ -2,7 +2,7 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
-## [Unreleased]
+## [v1.5.4] - 2026-12-19
 
 ### Fixed
 - Reader text no longer clips at the right edge: the reader is excluded from the app-wide 125% page zoom, which made Foliate's measured columns wider than its viewport. Verified for EPUB and MOBI in single-page and two-page modes.
