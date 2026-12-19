@@ -15,6 +15,6 @@
     {{range .Ticks}}<option value="{{.}}"></option>{{end}}
   </datalist>
   {{if .Hint}}<span class="field-hint">{{.Hint}}</span>{{end}}
-  {{if .Pinned}}<span class="field-hint">Set by {{.Pinned}} in the environment.</span>{{end}}
+  {{if .Pinned}}<span class="field-hint">{{t "settings.envPinned" .Pinned}}</span>{{end}}
 </div>
 {{end}}
