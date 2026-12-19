@@ -6,6 +6,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 
 ### Fixed
 - Replaced the remaining monbooru cat-girl mascot images with the current Bookbooru character across the empty, search, error and job states, for the dark and light art sets.
+- Capped the Logs page output window to a readable scrollable height instead of stretching to the full viewport.
 
 ## [v1.5.2] - 2026-12-19
 
