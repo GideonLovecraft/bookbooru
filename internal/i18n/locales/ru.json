@@ -1648,5 +1648,6 @@
   "No Ficbook downloads in this library.": "В этой библиотеке нет загрузок Ficbook.",
   "Source: Ficbook": "Источник: Ficbook",
   "← Ficbook download": "← Загрузка Ficbook",
-  "downloads.ficbookDownloads": "Загрузки Ficbook"
+  "downloads.ficbookDownloads": "Загрузки Ficbook",
+  "Paste a Ficbook search, listing or /readfic/ work URL, or a search query": "Вставьте ссылку Ficbook на поиск, список работ или /readfic/, либо поисковый запрос"
 }

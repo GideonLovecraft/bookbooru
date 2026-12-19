@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -62,6 +63,46 @@ func TestFetchListingStillAcceptsBareStoryID(t *testing.T) {
 	page, err := c.FetchListing(context.Background(), id)
 	if err != nil || got == nil || got.URL.Path != "/readfic/"+id || len(page.Works) != 1 {
 		t.Fatalf("page=%+v err=%v request=%v", page, err, got)
+	}
+}
+
+func TestFetchListingAcceptsListingPages(t *testing.T) {
+	cases := []string{
+		"https://ficbook.net/fanfiction/movies_and_tv_series/garri_potter",
+		"https://ficbook.net/fanfiction/movies_and_tv_series/garri_potter?p=2&sort=1",
+		"https://ficbook.net/authors/2699956",
+		"https://ficbook.net/tags/1682",
+	}
+	for _, raw := range cases {
+		var got *http.Request
+		c := NewClient()
+		c.HTTP = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			got = r
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(strings.NewReader(`<article class="fanfic-inline"><h3 class="fanfic-inline-title"><a class="visit-link" href="/readfic/abc">Work</a></h3><dl class="fanfic-inline-info"><dt>Автор:</dt><dd><a href="/authors/1">Author</a></dd></dl></article>`)),
+				Header:     make(http.Header),
+				Request:    r,
+			}, nil
+		})}
+		page, err := c.FetchListing(context.Background(), raw)
+		if err != nil || got == nil || len(page.Works) != 1 || page.Works[0].Author != "Author" {
+			t.Fatalf("%q: page=%+v err=%v request=%v", raw, page, err, got)
+		}
+		want, _ := url.Parse(raw)
+		if got.URL.Path != want.Path || got.URL.RawQuery != want.RawQuery {
+			t.Fatalf("%q: request URL = %v", raw, got.URL)
+		}
+	}
+
+	called := false
+	c := NewClient()
+	c.HTTP = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		called = true
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header), Request: r}, nil
+	})}
+	if _, err := c.FetchListing(context.Background(), "https://example.com/fanfiction/x"); err == nil || called {
+		t.Fatalf("foreign listing host should be rejected without a request, err=%v called=%v", err, called)
 	}
 }
 

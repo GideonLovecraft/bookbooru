@@ -242,7 +242,7 @@ func (c *Client) fetchAbsoluteOnce(ctx context.Context, raw string) ([]byte, str
 func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return nil, fmt.Errorf("paste a Ficbook search URL or story URL")
+		return nil, fmt.Errorf("paste a Ficbook search, listing or story URL")
 	}
 	var u *url.URL
 	if strings.Contains(raw, "://") || strings.HasPrefix(raw, "/") {
@@ -297,7 +297,20 @@ func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error)
 		}
 		return ParseListing(final, body)
 	}
-	return nil, fmt.Errorf("not a Ficbook search or story URL")
+	if path == "fanfiction" || strings.HasPrefix(path, "fanfiction/") ||
+		strings.HasPrefix(path, "authors/") || strings.HasPrefix(path, "tags/") ||
+		strings.HasPrefix(path, "collections/") {
+		normalized, err := c.normalize(u.String())
+		if err != nil {
+			return nil, err
+		}
+		body, final, _, err := c.fetchAbsolute(ctx, normalized)
+		if err != nil {
+			return nil, err
+		}
+		return ParseListing(final, body)
+	}
+	return nil, fmt.Errorf("not a Ficbook search, listing or story URL")
 }
 
 func storyIDFromText(raw string) string {

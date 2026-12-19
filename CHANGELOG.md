@@ -13,6 +13,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Ficbook queueing now skips up-to-date downloaded works and active/queued duplicates. Forced redownload replaces the existing Ficbook file while preserving Work/Edition UIDs.
 - Added the Ficbook download-history page with downloaded-file list, source links and explicit redownload.
 - Ficbook search cards now populate author, rating, status, word/page/chapter counts, fandoms, tags, summary, updated date and likes when the card provides them.
+- Ficbook now accepts fandom/category, author, tag and collection listing URLs as input, using the existing listing parser and preserving filters/pagination.
 
 ## [v1.5.1] - 2026-12-19
 

@@ -24,8 +24,12 @@ not from the beginning.
 
 ### 1. Input, identity and selection
 
-- Accept the source's canonical record URL and documented short form (ID or
-  search URL). Reject or explain unsupported hosts clearly.
+- Accept every work-discovery input the source exposes: canonical record URL,
+  documented short form (ID or query), search URL, and listing pages such as
+  fandom/category catalogs, author works pages, tag pages and collections.
+  Reject or explain unsupported hosts clearly; do not reject a listing merely
+  because it is not the search endpoint. Preserve its filters and pagination
+  query string.
 - Keep the source's own ID separate from Bookbooru's random `work_uid` and
   `edition_uid`.
 - Search may use HTML or an API, but must be sequential and respect rate
@@ -35,6 +39,16 @@ not from the beginning.
   the source did not provide.
 - Queueing is the only action that starts a download. Reload/refresh/search
   must not start one.
+
+Acceptance cases:
+
+1. A Ficbook fandom/category URL such as
+   `https://ficbook.net/fanfiction/movies_and_tv_series/garri_potter` loads its
+   works instead of returning "not a Ficbook search or story URL".
+2. A Ficbook author page such as `https://ficbook.net/authors/2699956` loads
+   that author's works with the same metadata parsing as a search result.
+3. Direct work URLs, bare IDs, search URLs, bare queries and legacy `/find`
+   links continue to work, and foreign hosts are still rejected.
 
 ### 2. Durable page/chapter cache and resume (hard requirement)
 
@@ -228,5 +242,10 @@ standard; Ficbook is the active work item.
 - Ficbook search, pagination, cross-page selection, chapter fallback, EPUB,
   sidecar, tag ingestion and search-card metadata are verified and must not
   regress.
+- Ficbook listing-page forms were verified live: the fandom page
+  `/fanfiction/movies_and_tv_series/garri_potter` parsed 41 works and the author
+  page `/authors/2699956` parsed 10 works. `FetchListing` now accepts
+  `/fanfiction/...`, `/authors/...`, `/tags/...` and `/collections/...` listing
+  URLs; the old "not a Ficbook search or story URL" rejection was the gap.
 - This standard will be applied to every future loader before its first
   release; deviations need an explicit reason and a test.
