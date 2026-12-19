@@ -583,33 +583,33 @@ var tagClickRoutes = [
   ['#btn-batch-clear', function() { clearTagSelection(); }],
   ['#btn-batch-category', function() {
     clearSlots('batch-category-flash');
-    document.getElementById('batch-category-scope').textContent = 'Change category of ' + tagScopeLabel();
+    document.getElementById('batch-category-scope').textContent = bbT('Change category of %s', tagScopeLabel());
     document.getElementById('batch-category-dialog').showModal();
   }],
   ['#btn-batch-merge', function() { openBatchMerge(); }],
   ['#btn-batch-alias', function() {
     clearSlots('batch-alias-flash', 'batch-alias-suggest');
     document.getElementById('batch-alias-canon').value = '';
-    document.getElementById('batch-alias-scope').textContent = 'Alias ' + tagScopeLabel();
+    document.getElementById('batch-alias-scope').textContent = bbT('Alias %s', tagScopeLabel());
     document.getElementById('batch-alias-dialog').showModal();
     document.getElementById('batch-alias-canon').focus();
   }],
   ['#btn-batch-imply', function() {
     clearSlots('batch-imply-flash', 'batch-imply-suggest');
     document.getElementById('batch-imply-target').value = '';
-    document.getElementById('batch-imply-scope').textContent = 'Implications of ' + tagScopeLabel();
+    document.getElementById('batch-imply-scope').textContent = bbT('Implications of %s', tagScopeLabel());
     document.getElementById('batch-imply-dialog').showModal();
     document.getElementById('batch-imply-target').focus();
   }],
   ['#btn-batch-delete', function() {
     clearSlots('delete-tags-search-flash');
     document.getElementById('delete-tags-reject').checked = false;
-    document.getElementById('delete-tags-scope-line').textContent = 'Delete ' + tagScopeLabel() + '?';
+    document.getElementById('delete-tags-scope-line').textContent = bbT('Delete %s?', tagScopeLabel());
     document.getElementById('delete-tags-search-dialog').showModal();
   }],
   ['#btn-batch-reject', function() {
     clearSlots('reject-tags-search-flash');
-    document.getElementById('reject-tags-scope-line').textContent = 'Reject ' + tagScopeLabel() + '?';
+    document.getElementById('reject-tags-scope-line').textContent = bbT('Reject %s?', tagScopeLabel());
     document.getElementById('reject-tags-search-dialog').showModal();
   }],
   ['#btn-reject-tags', function() {
@@ -620,20 +620,20 @@ var tagClickRoutes = [
   }],
   ['#btn-batch-ptr', function() {
     clearSlots('ptr-lookup-search-flash');
-    document.getElementById('ptr-lookup-scope-line').textContent = 'Find aliases and implications for ' + tagScopeLabel() + '?';
+    document.getElementById('ptr-lookup-scope-line').textContent = bbT('Find aliases and implications for %s?', tagScopeLabel());
     document.getElementById('ptr-lookup-search-dialog').showModal();
   }],
   ['#btn-batch-distinct', function() { postBatchDistinct(''); }],
   ['#btn-batch-undistinct', function() { postBatchDistinct('remove'); }],
   ['#btn-batch-merge-folded', function() {
-    showConfirm('Merge ' + tagScopeLabel() + ' into corrected spellings?', function() {
+    showConfirm(bbT('Merge %s into corrected spellings?', tagScopeLabel()), function() {
       postForm('/tags/merge-folded', tagScopeParams(), {
         flashId: 'tag-flash',
-        failMsg: 'Merge failed.',
-        catchMsg: 'Merge request failed.',
+        failMsg: bbT('Merge failed.'),
+        catchMsg: bbT('Merge request failed.'),
         onOK: tagBatchDone
       });
-    }, "Each old spelling's images get its corrected tag, and the old name keeps working as an alias. This cannot be undone.", 'Merge');
+    }, bbT("Each old spelling's images get its corrected tag, and the old name keeps working as an alias. This cannot be undone."), bbT('Merge'));
   }],
   ['#btn-batch-global', function() {
     openMakeGlobal(tagScopeParams(), tagScopeLabel(), tagBatchDone);
@@ -649,7 +649,7 @@ var tagClickRoutes = [
     clearSlots('batch-clean-flash', 'batch-clean-preview');
     var chars = document.getElementById('batch-clean-chars');
     chars.value = readCleanChars();
-    document.getElementById('batch-clean-scope').textContent = 'Clean the names of ' + tagScopeLabel();
+    document.getElementById('batch-clean-scope').textContent = bbT('Clean the names of %s', tagScopeLabel());
     document.getElementById('batch-clean-dialog').showModal();
     chars.focus();
     htmx.trigger(chars, 'preview');
@@ -837,9 +837,9 @@ function tagScopeParams() {
 
 function tagScopeLabel() {
   var bar = document.getElementById('tag-batch-bar');
-  if (tagSelectAllMatching) return 'all ' + bar.dataset.total + ' tags matching the current search';
+  if (tagSelectAllMatching) return bbT('tags.allMatchingScope', bar.dataset.total);
   var n = selectedTagIds().length;
-  return n + ' selected tag' + (n === 1 ? '' : 's');
+  return bbT('tags.selectionScope', n);
 }
 
 // The escalated scope is a filter, not rows, so it is not stashed across
@@ -877,7 +877,7 @@ function confirmBatchClean() {
   try { localStorage.setItem('bookbooru_clean_chars', chars); } catch (e) {}
   var params = tagScopeParams();
   params.set('chars', chars);
-  postTagBatch('batch-clean', '/tags/batch-clean', params, 'Name cleanup failed.', 'Name cleanup request failed.');
+  postTagBatch('batch-clean', '/tags/batch-clean', params, bbT('Name cleanup failed.'), bbT('Name cleanup request failed.'));
 }
 
 function confirmBatchCategory() {
@@ -885,18 +885,18 @@ function confirmBatchCategory() {
   params.set('category_id', document.getElementById('batch-category-select').value);
   if (document.getElementById('batch-category-merge').checked) params.set('merge', '1');
   if (document.getElementById('batch-category-keep').checked) params.set('keep_alias', '1');
-  postTagBatch('batch-category', '/tags/batch-category', params, 'Category move failed.', 'Category move request failed.');
+  postTagBatch('batch-category', '/tags/batch-category', params, bbT('Category move failed.'), bbT('Category move request failed.'));
 }
 
 function openBatchMerge() {
   var flash = document.getElementById('tag-flash');
   if (tagSelectAllMatching) {
-    setFlashText(flash, 'err', 'Merge needs an explicit selection: check the rows to merge.');
+    setFlashText(flash, 'err', bbT('Merge needs an explicit selection: check the rows to merge.'));
     return;
   }
   var boxes = document.querySelectorAll('.tag-select:checked');
   if (boxes.length < 2) {
-    setFlashText(flash, 'err', 'Select at least two tags to merge.');
+    setFlashText(flash, 'err', bbT('Select at least two tags to merge.'));
     return;
   }
   clearSlots('batch-merge-flash');
@@ -917,7 +917,7 @@ function openBatchMerge() {
       label.append(name, cat);
     }));
   });
-  document.getElementById('batch-merge-scope').textContent = 'Merge ' + tagScopeLabel();
+  document.getElementById('batch-merge-scope').textContent = bbT('Merge %s', tagScopeLabel());
   document.getElementById('batch-merge-dialog').showModal();
 }
 
@@ -927,7 +927,7 @@ function postBatchDistinct(mode) {
   postForm('/tags/batch-distinct', params, {
     hx: true,
     flashId: 'tag-flash',
-    failMsg: 'Request failed.',
+    failMsg: bbT('Request failed.'),
     onOK: function(res) {
       // A raw fetch does not process HX-Trigger, so the flash is stashed
       // for the reload by hand.
@@ -943,13 +943,13 @@ function confirmBatchMerge() {
   if (!canon) return;
   var params = tagScopeParams();
   params.set('canonical_id', '#' + canon.value);
-  postTagBatch('batch-merge', '/tags/batch-alias', params, 'Merge failed.', 'Merge request failed.');
+  postTagBatch('batch-merge', '/tags/batch-alias', params, bbT('Merge failed.'), bbT('Merge request failed.'));
 }
 
 function confirmBatchAlias() {
   var params = tagScopeParams();
   params.set('canonical_id', document.getElementById('batch-alias-canon').value);
-  postTagBatch('batch-alias', '/tags/batch-alias', params, 'Alias failed.', 'Alias request failed.');
+  postTagBatch('batch-alias', '/tags/batch-alias', params, bbT('Alias failed.'), bbT('Alias request failed.'));
 }
 
 function confirmBatchImply() {
@@ -957,7 +957,7 @@ function confirmBatchImply() {
   var mode = document.querySelector('input[name=imply_mode]:checked');
   params.set('mode', mode ? mode.value : 'add');
   params.set('target', document.getElementById('batch-imply-target').value);
-  postTagBatch('batch-imply', '/tags/batch-imply', params, 'Implication batch failed.', 'Implication batch request failed.');
+  postTagBatch('batch-imply', '/tags/batch-imply', params, bbT('Implication batch failed.'), bbT('Implication batch request failed.'));
 }
 
 // The create dialogs need no after-request hook: success is an
@@ -987,7 +987,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function confirmPTRLookupSearch() {
   postTagBatch('ptr-lookup-search', '/tags/ptr-lookup-search', tagScopeParams(),
-    'PTR lookup failed.', 'PTR lookup request failed.', function() {
+    bbT('PTR lookup failed.'), bbT('PTR lookup request failed.'), function() {
       markPTRReviewStart();
       tagBatchDone();
     });
@@ -996,11 +996,11 @@ function confirmPTRLookupSearch() {
 function confirmDeleteTagsSearch() {
   var params = tagScopeParams();
   if (document.getElementById('delete-tags-reject').checked) params.set('reject', '1');
-  postTagBatch('delete-tags-search', '/tags/delete-search', params, 'Delete failed.', 'Delete request failed.');
+  postTagBatch('delete-tags-search', '/tags/delete-search', params, bbT('Delete failed.'), bbT('Delete request failed.'));
 }
 
 function confirmRejectTagsSearch() {
-  postTagBatch('reject-tags-search', '/tags/reject-search', tagScopeParams(), 'Reject failed.', 'Reject request failed.');
+  postTagBatch('reject-tags-search', '/tags/reject-search', tagScopeParams(), bbT('Reject failed.'), bbT('Reject request failed.'));
 }
 
 function updateTagColor(sel) {

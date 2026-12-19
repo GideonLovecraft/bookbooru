@@ -739,5 +739,10 @@
     "other": "%d series"
   },
   "taxonomy.noAuthors": "No authors yet. Edit a book’s metadata or generate tags.",
-  "taxonomy.noSeries": "No series yet. Edit a book’s metadata or generate tags."
+  "taxonomy.noSeries": "No series yet. Edit a book’s metadata or generate tags.",
+  "tags.selectionScope": {
+    "one": "%d selected tag",
+    "other": "%d selected tags"
+  },
+  "tags.allMatchingScope": "all %s tags matching the current search"
 }

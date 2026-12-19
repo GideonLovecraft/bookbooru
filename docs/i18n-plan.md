@@ -224,7 +224,9 @@ Implemented in Phase 0–1 so far:
   headings, badge labels and row actions, empty state and first bulk-category
   dialog labels. Bulk alias/merge/imply/clean, create tag/alias, reject/delete
   and PTR lookup dialogs are localized too. Tags inline JS messages still
-  need a follow-up pass.
+  had a follow-up pass: scope labels, merge confirmations, selection errors
+  and batch failure toasts use `bbT`; selected-tag counts use Russian plural
+  forms.
 - Tag detail page static sections/actions are localized: aliases/implied
   relationship headings, no-relations empty states, notes/recent-books
   sections, relation-row/group action titles, badges and loading/empty text.
