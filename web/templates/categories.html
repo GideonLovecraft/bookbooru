@@ -3,14 +3,14 @@
 
 
 <div id="categories-page">
-  <h2>Categories</h2>
-  <p class="field-hint">Categories group tags (artist, character, ...), set their color and the order tags are grouped in. Drag &equiv; to reorder, or focus it and press &uarr; / &darr;.</p>
+  <h2>{{t "categories.title"}}</h2>
+  <p class="field-hint">{{t "categories.hint"}}</p>
   <span id="cat-order-live" class="cat-order-live" aria-live="polite"></span>
 
   <div id="cat-flash" data-action-flash role="status"></div>
   <div class="table-scroll">
   <table class="grid-table cat-table">
-    <thead><tr><th class="cat-grip">Order</th><th>Name</th><th>Color</th><th>Actions</th></tr></thead>
+    <thead><tr><th class="cat-grip">{{t "categories.order"}}</th><th>{{t "categories.name"}}</th><th>{{t "categories.color"}}</th><th>{{t "categories.actions"}}</th></tr></thead>
     <tbody id="cat-list" data-reorder data-default-order="{{range $i, $id := .DefaultOrder}}{{if $i}},{{end}}{{$id}}{{end}}">
       {{range .Categories}}
       {{template "partials/category_row.html" .}}
@@ -21,16 +21,16 @@
   <form hx-post="/tags/categories"
         hx-target="#cat-flash" hx-swap="innerHTML"
         class="add-cat-form">
-    <input type="text" name="name" placeholder="New category" required>
+    <input type="text" name="name" placeholder="{{t "categories.newCategoryPlaceholder"}}" required>
     <span class="cat-color-pair">
-      <input type="color" id="add-cat-swatch" value="#5c6bc0" aria-label="Color for the new category">
+      <input type="color" id="add-cat-swatch" value="#5c6bc0" aria-label="{{t "categories.newColorAria"}}">
       <input type="text" name="color" id="add-cat-hex" value="#5c6bc0" class="cat-hex mono-small"
              list="cat-palette" pattern="#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})" maxlength="7" required
-             spellcheck="false" autocomplete="off" aria-label="Hex color for the new category">
+             spellcheck="false" autocomplete="off" aria-label="{{t "categories.newHexAria"}}">
     </span>
-    <button type="submit">Add</button>
+    <button type="submit">{{t "categories.add"}}</button>
     <button type="button" id="cat-order-reset" hidden
-            title="Back to the shipped order: rating, year, meta, medium, person, artist, copyright, character, species, your categories, general">Reset order</button>
+            title="{{t "categories.resetOrderTitle"}}">{{t "categories.resetOrder"}}</button>
   </form>
 
   <datalist id="cat-palette">
@@ -40,48 +40,48 @@
 
 <dialog id="cat-rename-dialog">
   <form id="cat-rename-form" hx-post="" hx-target="#cat-rename-error" hx-swap="innerHTML">
-    <p class="dlg-title">Rename category <strong id="cat-rename-src"></strong>{{template "webui/dialog_x"}}</p>
+    <p class="dlg-title">{{t "categories.renameTitle"}} <strong id="cat-rename-src"></strong>{{template "webui/dialog_x"}}</p>
     <div class="field">
-      <label>New name</label>
+      <label>{{t "categories.newName"}}</label>
       <input type="text" name="name" id="cat-rename-input" required autocomplete="off">
     </div>
     <div id="cat-rename-error"></div>
-    {{template "webui/dialog_actions" dict "ID" "cat-rename-dialog" "Submit" "Rename"}}
+    {{template "webui/dialog_actions" dict "ID" "cat-rename-dialog" "Submit" (t "categories.rename")}}
   </form>
 </dialog>
 
 <dialog id="delete-cat-dialog">
-  <p class="dlg-title">Delete category <strong id="del-cat-name"></strong>?{{template "webui/dialog_x"}}</p>
+  <p class="dlg-title">{{t "categories.deleteTitle"}} <strong id="del-cat-name"></strong>?{{template "webui/dialog_x"}}</p>
   <p id="del-cat-tag-info" class="field-hint"></p>
   <div id="del-cat-move-section">
     <div class="field">
-      <label>Move tags to category:</label>
+      <label>{{t "categories.moveTagsTo"}}</label>
       {{template "partials/category_select.html" dict "ID" "del-cat-target" "Categories" .Categories}}
     </div>
   </div>
   <div id="del-cat-flash"></div>
   <div class="dialog-actions" id="del-cat-actions">
-    <button type="button" id="del-cat-move-btn" class="btn-sm">Move tags &amp; delete</button>
-    <button type="button" id="del-cat-delete-all-btn" class="btn-danger btn-sm">Delete all tags &amp; category</button>
-    <button type="button" onclick="document.getElementById('delete-cat-dialog').close()">Cancel</button>
+    <button type="button" id="del-cat-move-btn" class="btn-sm">{{t "categories.moveDelete"}}</button>
+    <button type="button" id="del-cat-delete-all-btn" class="btn-danger btn-sm">{{t "categories.deleteAll"}}</button>
+    <button type="button" onclick="document.getElementById('delete-cat-dialog').close()">{{t "common.cancel"}}</button>
   </div>
 </dialog>
 
 <dialog id="cat-cleanup-dialog">
-  <p class="dlg-title">Clean up <strong id="cat-cleanup-name"></strong>{{template "webui/dialog_x"}}</p>
+  <p class="dlg-title">{{t "categories.cleanupTitle"}} <strong id="cat-cleanup-name"></strong>{{template "webui/dialog_x"}}</p>
   <table class="maintenance-table stack-table">
     <tbody>
-      <tr><td><strong>Tags</strong> <span class="field-hint" id="cat-cleanup-tags"></span></td>
-          <td><button type="button" class="btn-sm btn-danger" data-cleanup="tags">Delete tags</button></td></tr>
-      <tr><td><strong>Implications</strong> <span class="field-hint" id="cat-cleanup-implications"></span></td>
-          <td><button type="button" class="btn-sm btn-danger" data-cleanup="implications">Delete implications</button></td></tr>
-      <tr><td><strong>Aliases</strong> <span class="field-hint" id="cat-cleanup-aliases"></span></td>
-          <td><button type="button" class="btn-sm btn-danger" data-cleanup="aliases">Delete aliases</button></td></tr>
+      <tr><td><strong>{{t "nav.tags"}}</strong> <span class="field-hint" id="cat-cleanup-tags"></span></td>
+          <td><button type="button" class="btn-sm btn-danger" data-cleanup="tags">{{t "categories.deleteTags"}}</button></td></tr>
+      <tr><td><strong>{{t "categories.implications"}}</strong> <span class="field-hint" id="cat-cleanup-implications"></span></td>
+          <td><button type="button" class="btn-sm btn-danger" data-cleanup="implications">{{t "categories.deleteImplications"}}</button></td></tr>
+      <tr><td><strong>{{t "categories.aliases"}}</strong> <span class="field-hint" id="cat-cleanup-aliases"></span></td>
+          <td><button type="button" class="btn-sm btn-danger" data-cleanup="aliases">{{t "categories.deleteAliases"}}</button></td></tr>
     </tbody>
   </table>
   <div id="cat-cleanup-flash"></div>
   <div class="dialog-actions">
-    <button type="button" onclick="document.getElementById('cat-cleanup-dialog').close()">Close</button>
+    <button type="button" onclick="document.getElementById('cat-cleanup-dialog').close()">{{t "common.close"}}</button>
   </div>
 </dialog>
 

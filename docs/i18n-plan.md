@@ -178,6 +178,9 @@ Implemented in Phase 0–1 so far:
   favorite/missing/ghost/similarity badges, shelf titles, preview errors,
   upload drop zone, cluster select/unselect controls and inbox/search/empty-
   library messages with pluralized page counts.
+- Categories page is localized: table/description, add form, rename/delete/
+  cleanup dialogs, built-in label, colour/ordering accessibility labels and
+  row actions. Its dynamic JS confirmations still need catalogue entries.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
