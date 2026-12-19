@@ -191,7 +191,7 @@ Acceptance cases:
 |---|---|---|---|---|---|
 | Durable page cache / resume | not found | native file download (no chapter cache needed for normal EPUB) | **yes** (`chapterCheckpoint*`) | **yes** (same helpers) | **yes** — chapter checkpoints by part ID |
 | Visible rate-limit wait | WaitInfo in limiters | WaitInfo/pacing | pacing helpers | pacing test/helpers | **yes** — WaitInfo exposed in shared status |
-| Existing-work skip/update | `findRanobeExisting` | `findAO3Existing*` | `findFFNExisting` | `findWattpadExisting` | **missing** |
+| Existing-work skip/update | `findRanobeExisting` | `findAO3Existing*` | `findFFNExisting` | `findWattpadExisting` | **yes** — lookup, skip, forced in-place update |
 | Per-source history page | yes | yes | yes | yes | **missing** |
 | Search + paging | yes (API) | yes | yes | yes | yes (fixed this session) |
 | Tags into library | yes | yes | yes | yes | yes (verified) |
@@ -208,7 +208,7 @@ standard; Ficbook is the active work item.
    reuse on retry, cleanup after final output, Cancel-safe.
 2. **P0 — visible cooldown — implemented.** `WaitInfo` is exposed in
    `/downloads/status` so the shared UI can show a countdown while retrying.
-3. **P1 — dedupe/update and duplicate queue protection.**
+3. **P1 — dedupe/update and duplicate queue protection — implemented.**
 4. **P1/P2 — history, search-card metadata, any remaining source parity.**
 
 ## Recheck notes (code audit)
@@ -221,8 +221,9 @@ standard; Ficbook is the active work item.
 - AO3 and RanobeLIB expose WaitInfo; shared `downloadsStatus` already has
   `WaitUntil`/`WaitKind`/`WaitReason`. Ficbook's `WaitInfo` is now wired into
   that status for 429 cooldowns.
-- `download_redownload.go` can label Ficbook records but has no
-  `findFicbookExisting`; the Ficbook template explicitly sets `History false`.
+- Ficbook now has `findFicbookExisting`, `ficbookShouldSkip`,
+  `ficbookQueueMatches` and `startFicbookRedownload`; the template still sets
+  `History false`.
 - Ficbook search, pagination, cross-page selection, chapter fallback, EPUB,
   sidecar and tag ingestion are already verified and must not regress.
 - This standard will be applied to every future loader before its first

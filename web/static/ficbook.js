@@ -175,7 +175,8 @@
     button.disabled = true;
     try {
       var data = await post("/downloads/ficbook/queue", body);
-      setFlash(flash, "Queued " + data.queued + " Ficbook work" + (data.queued === 1 ? "" : "s") + ". Open Download queue to track it.", "ok");
+      if (data.queued === 0) setFlash(flash, "Nothing new to queue — already downloaded or already queued.", "ok");
+      else setFlash(flash, "Queued " + data.queued + " Ficbook work" + (data.queued === 1 ? "" : "s") + (data.skipped ? " (" + data.skipped + " skipped)" : "") + ". Open Download queue to track it.", "ok");
     } catch (error) { setFlash(flash, error.message, "error"); }
     finally { button.disabled = false; }
   });

@@ -181,6 +181,16 @@ func (s *Server) startWattpadRedownload(cx *library.Gallery, id, format, title s
 	})
 }
 
+func (s *Server) startFicbookRedownload(cx *library.Gallery, id, title string) (bool, error) {
+	if strings.TrimSpace(id) == "" {
+		return false, errors.New("invalid Ficbook work")
+	}
+	return s.queueDownloadRequest(downloadRequest{
+		Source: "ficbook", Slug: id, Title: title, Format: "epub",
+		Force: true, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
+	})
+}
+
 func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -264,6 +274,15 @@ func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 			format = "epub"
 		}
 		queued, err := s.startWattpadRedownload(cx, id, format, bm.Title)
+		if err != nil {
+			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued})
+		return
+	}
+	if id := extraStringValue(extra, "ficbook_id"); id != "" {
+		queued, err := s.startFicbookRedownload(cx, id, bm.Title)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return

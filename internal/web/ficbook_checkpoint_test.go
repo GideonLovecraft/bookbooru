@@ -50,6 +50,17 @@ func TestFicbookCheckpointIdentity(t *testing.T) {
 	}
 }
 
+func TestFicbookQueueMatchesAndSkips(t *testing.T) {
+	req := downloadRequest{Source: "ficbook", Slug: "01991aa9-c7cd-7bc2-9c31-fdb09145fb52", Format: "epub"}
+	if !ficbookQueueMatches(req, req.Slug) || ficbookQueueMatches(req, "other") || ficbookQueueMatches(downloadRequest{Source: "ffn", Slug: req.Slug}, req.Slug) {
+		t.Fatal("Ficbook queue matching is wrong")
+	}
+	existing := []ficbookExisting{{Chapters: "44"}}
+	if ficbookShouldSkip(nil, "44") || !ficbookShouldSkip(existing, "44") || ficbookShouldSkip(existing, "45") || !ficbookShouldSkip(existing, "") {
+		t.Fatal("Ficbook existing-work skip rules are wrong")
+	}
+}
+
 func TestDownloadsStatusReportsFicbookWait(t *testing.T) {
 	c := ficbook.NewClient()
 	c.HTTP = &http.Client{Transport: ficbookTestRoundTrip(func(r *http.Request) (*http.Response, error) {

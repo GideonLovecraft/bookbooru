@@ -16,6 +16,7 @@ import (
 	"bookbooru/internal/book"
 	"bookbooru/internal/ficbook"
 	"bookbooru/internal/i18n"
+	"bookbooru/internal/models"
 	"bookbooru/internal/ranobelib"
 	"bookbooru/internal/shared/logx"
 )
@@ -99,32 +100,128 @@ func (s *Server) downloadsFicbookQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ids, titles := r.Form["id"], r.Form["title"]
-	queued, skipped := 0, 0
+	var reqs []downloadRequest
+	skippedInputs := 0
 	for i, id := range ids {
 		id = strings.TrimSpace(id)
 		if id == "" {
-			skipped++
+			skippedInputs++
 			continue
 		}
 		title := ""
 		if i < len(titles) {
 			title = strings.TrimSpace(titles[i])
 		}
-		req := downloadRequest{
+		reqs = append(reqs, downloadRequest{
 			Source: "ficbook", Slug: id, Title: title, Format: "epub",
 			Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
-		}
-		if _, err := s.queueDownloadRequest(req); err != nil {
-			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		queued++
+		})
 	}
-	if queued == 0 {
+	if len(reqs) == 0 {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "select at least one Ficbook work"})
 		return
 	}
+	s.ranobeQueueMu.Lock()
+	if st := s.jobs.Get(); st != nil && st.Running && st.JobType != models.JobTypeDownload {
+		s.ranobeQueueMu.Unlock()
+		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "another job is already running"})
+		return
+	}
+	queued, skipped := 0, skippedInputs
+	for _, req := range reqs {
+		dup := false
+		for _, q := range s.ranobeQueue {
+			if ficbookQueueMatches(q, req.Slug) {
+				dup = true
+				break
+			}
+		}
+		if !dup && s.ranobeCurrent != nil && ficbookQueueMatches(*s.ranobeCurrent, req.Slug) {
+			dup = true
+		}
+		if dup || ficbookShouldSkip(s.findFicbookExisting(req.Slug, false), "") {
+			skipped++
+			continue
+		}
+		s.queueSeq++
+		req.ID = s.queueSeq
+		s.ranobeQueue = append(s.ranobeQueue, req)
+		queued++
+	}
+	if queued > 0 && !s.jobs.IsRunning() {
+		first := s.ranobeQueue[0]
+		if err := s.launchDownloadLocked(first); err == nil {
+			s.ranobeQueue = s.ranobeQueue[1:]
+		}
+	}
+	s.ranobeQueueMu.Unlock()
 	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued, "skipped": skipped})
+}
+
+func ficbookQueueMatches(req downloadRequest, id string) bool {
+	return req.Source == "ficbook" && req.Slug == id
+}
+
+type ficbookExisting struct {
+	Path       string
+	Chapters   string
+	WorkUID    string
+	EditionUID string
+}
+
+func ficbookShouldSkip(existing []ficbookExisting, newChapters string) bool {
+	if len(existing) == 0 {
+		return false
+	}
+	newCount := ao3ChapterCount(newChapters)
+	if newCount <= 0 {
+		return true
+	}
+	for _, e := range existing {
+		if n := ao3ChapterCount(e.Chapters); n > 0 && n >= newCount {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) findFicbookExisting(id string, includeMissing bool) []ficbookExisting {
+	if s.set == nil {
+		return nil
+	}
+	cx := s.active()
+	if cx == nil {
+		return nil
+	}
+	where := `bm.extra LIKE '%ficbook_id%'`
+	if !includeMissing {
+		where += ` AND f.is_missing = 0`
+	}
+	rows, err := cx.DB.Read.Query(`SELECT f.canonical_path, bm.chapters, bm.extra,
+		COALESCE(w.uid, ''), COALESCE(e.uid, '')
+		FROM book_metadata bm
+		JOIN files f ON f.id = bm.file_id
+		LEFT JOIN work_files wf ON wf.file_id = f.id
+		LEFT JOIN works w ON w.id = wf.work_id
+		LEFT JOIN editions e ON e.id = wf.edition_id
+		WHERE ` + where + ` ORDER BY f.is_missing, f.id`)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	var out []ficbookExisting
+	for rows.Next() {
+		var path, chapters, extraRaw, workUID, editionUID string
+		if rows.Scan(&path, &chapters, &extraRaw, &workUID, &editionUID) != nil {
+			continue
+		}
+		var extra map[string]any
+		if json.Unmarshal([]byte(extraRaw), &extra) != nil || extraStringValue(extra, "ficbook_id") != id {
+			continue
+		}
+		out = append(out, ficbookExisting{Path: path, Chapters: chapters, WorkUID: workUID, EditionUID: editionUID})
+	}
+	return out
 }
 
 func ficbookWorkTags(w *ficbook.Story) []book.Tag {
@@ -183,6 +280,42 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	total := len(story.Chapters)
+	if total == 0 {
+		return fmt.Errorf("Ficbook work %s has no chapters", story.ID)
+	}
+	existing := s.findFicbookExisting(story.ID, req.Force)
+	if !req.Force && ficbookShouldSkip(existing, strconv.Itoa(total)) {
+		summary := fmt.Sprintf("Ficbook work %s is already up to date (%d chapters).", story.ID, total)
+		s.recordRanobeResult("completed", summary, "", req, total, total)
+		s.jobs.Complete(summary)
+		return nil
+	}
+	author := firstNonEmpty(story.Author, "Unknown")
+	title := firstNonEmpty(strings.TrimSuffix(strings.TrimSpace(story.Title), "+"), "Untitled Ficbook work")
+	workUID, editionUID := randomUID(), randomUID()
+	updating := len(existing) > 0
+	var path, sidecarPath string
+	if updating {
+		path = existing[0].Path
+		sidecarPath = book.SidecarPath(path)
+		if old, ok := book.ReadSidecar(path); ok {
+			if old.WorkUID != "" {
+				workUID = old.WorkUID
+			}
+			if old.EditionUID != "" {
+				editionUID = old.EditionUID
+			}
+		}
+		if existing[0].WorkUID != "" {
+			workUID = existing[0].WorkUID
+		}
+		if existing[0].EditionUID != "" {
+			editionUID = existing[0].EditionUID
+		}
+	} else {
+		path, sidecarPath = uniqueDownloadTarget(req.GalleryDir, ficbookDownloadName(story.ID, author, title)+".epub")
+	}
 	var epub []byte
 	if links, linkErr := s.ficbook.FetchDownloadLinks(ctx, story.ID); linkErr == nil {
 		if link := links["epub"]; link != "" {
@@ -192,16 +325,12 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 		}
 	}
 	if len(epub) == 0 {
-		if len(story.Chapters) == 0 {
-			return fmt.Errorf("Ficbook work %s has no chapters", story.ID)
-		}
 		checkpointDir := ficbookCheckpointDir(s.dataPath(), story.ID)
 		ebook := ranobelib.Ebook{
 			Title: story.Title, Author: story.Author, Language: "ru",
 			Description: story.Summary, SourceURL: story.URL, SourceID: story.ID, CoverURL: story.CoverURL,
 		}
 		pace := ficbookChapterPace
-		total := len(story.Chapters)
 		for i, chapter := range story.Chapters {
 			title := chapter.Title
 			if title == "" {
@@ -251,10 +380,8 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 		}
 		epub = buf.Bytes()
 	}
-	author := firstNonEmpty(story.Author, "Unknown")
-	title := firstNonEmpty(strings.TrimSuffix(strings.TrimSpace(story.Title), "+"), "Untitled Ficbook work")
 	meta := book.Metadata{
-		WorkUID: randomUID(), EditionUID: randomUID(), IsOriginal: true,
+		WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
 		Title: title, Author: author, Language: "ru", Summary: story.Summary,
 		Rating: strings.ToLower(strings.TrimSpace(story.Rating)), Status: story.Status,
 		Series: story.Series, SeriesIndex: story.SeriesIndex, Words: story.Words,
@@ -262,9 +389,10 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 		Year: ficbookYear(firstNonEmpty(story.Updated, story.Published)), Source: story.URL,
 		Tags: ficbookWorkTags(story),
 		Extra: map[string]any{
-			"ficbook_id":    story.ID,
-			"ficbook_url":   story.URL,
-			"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
+			"ficbook_id":     story.ID,
+			"ficbook_format": "epub",
+			"ficbook_url":    story.URL,
+			"downloaded_at":  time.Now().UTC().Format(time.RFC3339Nano),
 		},
 	}
 	sidecar, err := json.MarshalIndent(meta, "", "  ")
@@ -272,7 +400,6 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 		return err
 	}
 	sidecar = append(sidecar, '\n')
-	path, sidecarPath := uniqueDownloadTarget(req.GalleryDir, ficbookDownloadName(story.ID, author, title)+".epub")
 	if err := writeFileAtomic(sidecarPath, sidecar); err != nil {
 		return fmt.Errorf("write Ficbook sidecar: %w", err)
 	}
@@ -284,7 +411,7 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 		logx.Warnf("Ficbook checkpoint cleanup %s: %v", story.ID, err)
 	}
 	summary := fmt.Sprintf("Saved Ficbook work %s into %s; the library watcher will ingest it.", title, req.Gallery)
-	s.recordRanobeResult("completed", summary, "", req, 1, 1)
+	s.recordRanobeResult("completed", summary, "", req, total, total)
 	s.jobs.Complete(summary)
 	logx.Infof("Ficbook downloaded work %s: %s", story.ID, filepath.Base(path))
 	return nil
