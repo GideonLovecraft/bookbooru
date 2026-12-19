@@ -189,8 +189,8 @@ Acceptance cases:
 
 | Capability | RanobeLIB | AO3 | FFN | Wattpad | Ficbook |
 |---|---|---|---|---|---|
-| Durable page cache / resume | not found | native file download (no chapter cache needed for normal EPUB) | **yes** (`ffnCheckpoint*`) | **yes** (same helpers) | **missing — current P0** |
-| Visible rate-limit wait | WaitInfo in limiters | WaitInfo/pacing | pacing helpers | pacing test/helpers | internal cooldown exists, not exposed in status |
+| Durable page cache / resume | not found | native file download (no chapter cache needed for normal EPUB) | **yes** (`chapterCheckpoint*`) | **yes** (same helpers) | **yes** — chapter checkpoints by part ID |
+| Visible rate-limit wait | WaitInfo in limiters | WaitInfo/pacing | pacing helpers | pacing test/helpers | **yes** — WaitInfo exposed in shared status |
 | Existing-work skip/update | `findRanobeExisting` | `findAO3Existing*` | `findFFNExisting` | `findWattpadExisting` | **missing** |
 | Per-source history page | yes | yes | yes | yes | **missing** |
 | Search + paging | yes (API) | yes | yes | yes | yes (fixed this session) |
@@ -203,22 +203,24 @@ standard; Ficbook is the active work item.
 
 ## Implementation order for the current Ficbook case
 
-1. **P0 — cache/resume.** Add source checkpoint helpers (per Ficbook ID and
-   stable chapter part ID), atomic writes, reuse on retry, cleanup after final
-   output, Cancel-safe.
-2. **P0 — visible cooldown.** Expose the existing cooldown/wait info in
-   `/downloads/status` and show a countdown while retrying.
+1. **P0 — cache/resume — implemented.** Shared `chapterCheckpoint*` helpers,
+   Ficbook directory per work ID, stable chapter-part ID keys, atomic writes,
+   reuse on retry, cleanup after final output, Cancel-safe.
+2. **P0 — visible cooldown — implemented.** `WaitInfo` is exposed in
+   `/downloads/status` so the shared UI can show a countdown while retrying.
 3. **P1 — dedupe/update and duplicate queue protection.**
 4. **P1/P2 — history, search-card metadata, any remaining source parity.**
 
 ## Recheck notes (code audit)
 
-- FFN defines `ffnCheckpointDir` / `readFFNChapterCheckpoint` /
-  `writeFFNChapterCheckpoint`; Wattpad reuses them. Both append cached HTML
-  without fetching and remove the checkpoint dir after output succeeds.
+- FFN defines `ffnCheckpointDir`; FFN and Wattpad now use the shared
+  `readChapterCheckpoint` / `writeChapterCheckpoint` helpers. Both append
+  cached HTML without fetching and remove the checkpoint dir after output
+  succeeds. Ficbook now uses the same helpers via `ficbookCheckpointDir` and
+  `ficbookChapterCheckpointKey`.
 - AO3 and RanobeLIB expose WaitInfo; shared `downloadsStatus` already has
-  `WaitUntil`/`WaitKind`/`WaitReason`. Ficbook currently has none of those
-  fields wired.
+  `WaitUntil`/`WaitKind`/`WaitReason`. Ficbook's `WaitInfo` is now wired into
+  that status for 429 cooldowns.
 - `download_redownload.go` can label Ficbook records but has no
   `findFicbookExisting`; the Ficbook template explicitly sets `History false`.
 - Ficbook search, pagination, cross-page selection, chapter fallback, EPUB,

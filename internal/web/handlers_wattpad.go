@@ -231,12 +231,12 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 		if title == "" {
 			title = fmt.Sprintf("Part %d", i+1)
 		}
-		html, checkpointErr := readFFNChapterCheckpoint(checkpointDir, int(part.ID))
+		html, checkpointErr := readChapterCheckpoint(checkpointDir, int(part.ID))
 		if checkpointErr == nil && html != "" {
 			ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
 			continue
 		}
-		if !isFFNCheckpointMissing(checkpointErr) {
+		if !isChapterCheckpointMissing(checkpointErr) {
 			return fmt.Errorf("read Wattpad part checkpoint %d: %w", part.ID, checkpointErr)
 		}
 		s.jobs.Update(i, total, fmt.Sprintf("Downloading Wattpad part %d/%d…", i+1, total))
@@ -256,7 +256,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 		if err != nil {
 			return fmt.Errorf("Wattpad paused at part %d/%d; progress is saved and Retry resumes at part %d: %w", i+1, total, i+1, err)
 		}
-		if err := writeFFNChapterCheckpoint(checkpointDir, int(part.ID), html); err != nil {
+		if err := writeChapterCheckpoint(checkpointDir, int(part.ID), html); err != nil {
 			return fmt.Errorf("save Wattpad part %d checkpoint: %w", part.ID, err)
 		}
 		ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})

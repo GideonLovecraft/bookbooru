@@ -122,6 +122,9 @@ func TestFetchRetryWaitHonorsCancel(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
 		t.Fatalf("err=%v elapsed=%v", err, time.Since(start))
 	}
+	if until, reason := c.WaitInfo(); until.IsZero() || reason == "" {
+		t.Fatalf("wait info missing after 429: until=%v reason=%q", until, reason)
+	}
 }
 
 func TestRetryDelayBacksOffWithoutRetryAfter(t *testing.T) {

@@ -169,6 +169,8 @@ func looksLikeEPUB(body []byte) bool {
 	return len(body) > 4 && bytes.HasPrefix(body, []byte("PK\x03\x04"))
 }
 
+var ficbookChapterPace = 2 * time.Second
+
 // runFicbookDownload prefers Ficbook's own EPUB download when the browser
 // session is logged in. If that endpoint is unavailable it falls back to
 // fetching the work's chapter pages and building the EPUB ourselves.
@@ -193,13 +195,29 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 		if len(story.Chapters) == 0 {
 			return fmt.Errorf("Ficbook work %s has no chapters", story.ID)
 		}
+		checkpointDir := ficbookCheckpointDir(s.dataPath(), story.ID)
 		ebook := ranobelib.Ebook{
 			Title: story.Title, Author: story.Author, Language: "ru",
 			Description: story.Summary, SourceURL: story.URL, SourceID: story.ID, CoverURL: story.CoverURL,
 		}
-		pace := 2 * time.Second
+		pace := ficbookChapterPace
+		total := len(story.Chapters)
 		for i, chapter := range story.Chapters {
-			s.jobs.Update(i, len(story.Chapters), fmt.Sprintf("Downloading Ficbook chapter %d/%d…", i+1, len(story.Chapters)))
+			title := chapter.Title
+			if title == "" {
+				title = fmt.Sprintf("Часть %d", chapter.Number)
+			}
+			key := ficbookChapterCheckpointKey(chapter.URL, chapter.Number)
+			html, checkpointErr := readChapterCheckpoint(checkpointDir, key)
+			if checkpointErr == nil && html != "" {
+				ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
+				s.jobs.Update(i+1, total, fmt.Sprintf("Reusing cached Ficbook chapter %d/%d…", i+1, total))
+				continue
+			}
+			if !isChapterCheckpointMissing(checkpointErr) {
+				return fmt.Errorf("read Ficbook chapter %d checkpoint: %w", chapter.Number, checkpointErr)
+			}
+			s.jobs.Update(i, total, fmt.Sprintf("Downloading Ficbook chapter %d/%d…", i+1, total))
 			rateLimitHits := s.ficbook.RateLimitHits()
 			html, err := s.ficbook.FetchChapter(ctx, chapter.URL)
 			if err != nil {
@@ -211,12 +229,11 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 					pace = 15 * time.Second
 				}
 			}
-			title := chapter.Title
-			if title == "" {
-				title = fmt.Sprintf("Часть %d", chapter.Number)
+			if err := writeChapterCheckpoint(checkpointDir, key, html); err != nil {
+				return fmt.Errorf("save Ficbook chapter %d checkpoint: %w", chapter.Number, err)
 			}
 			ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
-			if i+1 < len(story.Chapters) {
+			if i+1 < total {
 				// Ficbook rate-limits bursts; slow down further after any 429.
 				t := time.NewTimer(pace)
 				select {
@@ -262,6 +279,9 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 	if err := writeFileAtomic(path, epub); err != nil {
 		_ = os.Remove(sidecarPath)
 		return fmt.Errorf("write Ficbook EPUB: %w", err)
+	}
+	if err := os.RemoveAll(ficbookCheckpointDir(s.dataPath(), story.ID)); err != nil {
+		logx.Warnf("Ficbook checkpoint cleanup %s: %v", story.ID, err)
 	}
 	summary := fmt.Sprintf("Saved Ficbook work %s into %s; the library watcher will ingest it.", title, req.Gallery)
 	s.recordRanobeResult("completed", summary, "", req, 1, 1)

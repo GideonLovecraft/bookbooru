@@ -442,12 +442,12 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		if title == "" {
 			title = fmt.Sprintf("Chapter %d", number)
 		}
-		html, checkpointErr := readFFNChapterCheckpoint(checkpointDir, number)
+		html, checkpointErr := readChapterCheckpoint(checkpointDir, number)
 		if checkpointErr == nil && html != "" {
 			ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
 			continue
 		}
-		if !isFFNCheckpointMissing(checkpointErr) {
+		if !isChapterCheckpointMissing(checkpointErr) {
 			return fmt.Errorf("read FFN chapter checkpoint %d: %w", number, checkpointErr)
 		}
 		s.jobs.Update(i, total, fmt.Sprintf("Downloading FFN chapter %d/%d…", i+1, total))
@@ -467,7 +467,7 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		if err != nil {
 			return fmt.Errorf("FFN paused at chapter %d/%d; progress is saved and Retry resumes at chapter %d: %w", i+1, total, i+1, err)
 		}
-		if err := writeFFNChapterCheckpoint(checkpointDir, number, html); err != nil {
+		if err := writeChapterCheckpoint(checkpointDir, number, html); err != nil {
 			return fmt.Errorf("save FFN chapter %d checkpoint: %w", number, err)
 		}
 		ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})

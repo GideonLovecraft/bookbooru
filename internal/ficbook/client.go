@@ -161,6 +161,16 @@ func (c *Client) RateLimitHits() uint64 {
 	return c.rateLimitHits
 }
 
+func (c *Client) WaitInfo() (time.Time, string) {
+	c.mu.Lock()
+	until := c.blockedUntil
+	c.mu.Unlock()
+	if until.After(time.Now()) {
+		return until, "Ficbook rate limit"
+	}
+	return time.Time{}, ""
+}
+
 func ficbookRetryAfter(raw string) (time.Duration, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

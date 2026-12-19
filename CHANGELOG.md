@@ -9,6 +9,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Ficbook downloader now skips native download links when Ficbook marks them disabled (`can-download=false`) and uses the chapter-by-chapter EPUB fallback. UI copy now states that native downloads require an improved Ficbook account.
 - Ficbook search results now keep selected works across Next pages, and the Select all on page checkbox reflects only the current page.
 - Ficbook chapter downloads now start with a 2-second gap, slow the remaining chapters after any 429, and handle 429/5xx responses with backoff. A 429 starts a shared cooldown (honoring `Retry-After`, otherwise 30 seconds with exponential growth), and Cancel still interrupts the wait.
+- Ficbook chapters are now cached under `data/ficbook/downloads/<work-id>/` by stable chapter part ID. Retry and app restart reuse cached chapters without re-requesting them; the cache is removed only after the EPUB and sidecar are written.
 
 ## [v1.5.1] - 2026-12-19
 
