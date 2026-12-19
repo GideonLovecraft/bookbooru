@@ -73,9 +73,16 @@
   function countLabel() {
     document.getElementById("ficbook-count").textContent = Object.keys(selected).length + " selected";
   }
+  function syncSelectAll() {
+    var all = document.getElementById("ficbook-all");
+    var boxes = results.querySelectorAll("input[type=checkbox]");
+    var checked = 0;
+    boxes.forEach(function (cb) { if (cb.checked) checked++; });
+    all.checked = boxes.length > 0 && checked === boxes.length;
+    all.indeterminate = checked > 0 && checked < boxes.length;
+  }
   function render(page) {
     current = page;
-    selected = {};
     results.textContent = "";
     document.getElementById("ficbook-controls").hidden = !(page && page.works && page.works.length);
     document.getElementById("ficbook-next").disabled = !page || !page.next_url;
@@ -85,6 +92,7 @@
       empty.className = "ficbook-hint";
       empty.textContent = "No Ficbook results found.";
       results.appendChild(empty);
+      syncSelectAll();
       return;
     }
     page.works.forEach(function (w) {
@@ -92,10 +100,12 @@
       row.className = "ficbook-work";
       var cb = document.createElement("input");
       cb.type = "checkbox";
+      cb.checked = !!selected[String(w.id)];
       cb.addEventListener("change", function () {
         if (cb.checked) selected[String(w.id)] = w;
         else delete selected[String(w.id)];
         countLabel();
+        syncSelectAll();
       });
       var main = document.createElement("div");
       main.className = "ficbook-work-main";
@@ -122,8 +132,9 @@
       row.appendChild(main);
       results.appendChild(row);
     });
+    syncSelectAll();
   }
-  async function load(raw) {
+  async function load(raw, keepSelection) {
     if (!raw) { setFlash(flash, "Paste a Ficbook URL.", "error"); return; }
     var button = document.getElementById("ficbook-load");
     button.disabled = true;
@@ -133,6 +144,7 @@
       body.set("url", raw);
       var data = await post("/downloads/ficbook/search", body);
       document.getElementById("ficbook-url").value = raw;
+      if (!keepSelection) selected = {};
       render(data.page);
       setFlash(flash, "Loaded Ficbook results.", "ok");
     } catch (error) { setFlash(flash, error.message, "error"); }
@@ -142,7 +154,7 @@
     load(document.getElementById("ficbook-url").value.trim());
   });
   document.getElementById("ficbook-next").addEventListener("click", function () {
-    if (current && current.next_url) load(current.next_url);
+    if (current && current.next_url) load(current.next_url, true);
   });
   document.getElementById("ficbook-all").addEventListener("change", function () {
     var on = this.checked;
