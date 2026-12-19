@@ -1,10 +1,30 @@
 package web
 
 import (
+	"strings"
 	"testing"
 
 	"bookbooru/internal/i18n"
 )
+
+func TestBookTypeOptionsSortedLocalized(t *testing.T) {
+	previous := i18n.Current()
+	defer i18n.SetLanguage(previous)
+	for _, lang := range []string{"en", "ru"} {
+		i18n.SetLanguage(lang)
+		options := bookTypeOptions()
+		if len(options) != len(bookTypeValues) {
+			t.Fatalf("%s: got %d options, want %d", lang, len(options), len(bookTypeValues))
+		}
+		for i := 1; i < len(options); i++ {
+			prev := strings.ToLower(options[i-1].Label)
+			next := strings.ToLower(options[i].Label)
+			if strings.Compare(prev, next) > 0 {
+				t.Errorf("%s: %q sorts before %q", lang, options[i].Label, options[i-1].Label)
+			}
+		}
+	}
+}
 
 func TestLocalizedBookLabels(t *testing.T) {
 	previous := i18n.Current()

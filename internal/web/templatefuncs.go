@@ -66,9 +66,10 @@ func templateFuncs() template.FuncMap {
 		"seriesURL": func(name string) string {
 			return "/series/" + url.PathEscape(strings.TrimSpace(name))
 		},
-		"join":          strings.Join,
-		"bookTypeLabel": localizedBookType,
-		"tagDisplay":    func(s string) string { return strings.ReplaceAll(s, "_", " ") },
+		"join":            strings.Join,
+		"bookTypeLabel":   localizedBookType,
+		"bookTypeOptions": bookTypeOptions,
+		"tagDisplay":      func(s string) string { return strings.ReplaceAll(s, "_", " ") },
 		"commaInt": func(n int64) string {
 			s := strconv.FormatInt(n, 10)
 			for i := len(s) - 3; i > 0; i -= 3 {

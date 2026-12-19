@@ -22,15 +22,7 @@
       <label>{{t "bookform.type"}}
         <select name="book_type">
           <option value="" {{if eq .Book.BookType ""}}selected{{end}}>{{t "bookform.unknown"}}</option>
-          <option value="novel" {{if eq .Book.BookType "novel"}}selected{{end}}>{{t "book.type.novel"}}</option>
-          <option value="fanfiction" {{if eq .Book.BookType "fanfiction"}}selected{{end}}>{{t "book.type.fanfiction"}}</option>
-          <option value="light_novel" {{if eq .Book.BookType "light_novel"}}selected{{end}}>{{t "book.type.light_novel"}}</option>
-          <option value="short_story" {{if eq .Book.BookType "short_story"}}selected{{end}}>{{t "book.type.short_story"}}</option>
-          <option value="compilation" {{if eq .Book.BookType "compilation"}}selected{{end}}>{{t "book.type.compilation"}}</option>
-          <option value="article" {{if eq .Book.BookType "article"}}selected{{end}}>{{t "book.type.article"}}</option>
-          <option value="textbook" {{if eq .Book.BookType "textbook"}}selected{{end}}>{{t "book.type.textbook"}}</option>
-          <option value="non_fiction" {{if eq .Book.BookType "non_fiction"}}selected{{end}}>{{t "book.type.non_fiction"}}</option>
-          <option value="academic_work" {{if eq .Book.BookType "academic_work"}}selected{{end}}>{{t "book.type.academic_work"}}</option>
+          {{range bookTypeOptions}}<option value="{{.Value}}"{{if eq .Value $.Book.BookType}} selected{{end}}>{{.Label}}</option>{{end}}
         </select>
       </label>
       <label>{{t "bookform.year"}}<input name="year" value="{{.Book.Year}}" inputmode="numeric" placeholder="1920"></label>

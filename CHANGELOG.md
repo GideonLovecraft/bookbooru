@@ -10,6 +10,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Added four more metadata book types: `article`, `textbook`, `non_fiction` and `academic_work`. They are available in the book editor and gallery type filter.
 
 ### Changed
+- Book-type dropdowns now sort all real types alphabetically by their displayed label in English or Russian, with Unknown/All types kept first.
 - Retuned the Ficbook dark accent family to wood tones like Ficbook light: accent, link, warning, wordmark and navigation accents. The charcoal surfaces, text, borders and category colors are unchanged.
 - Library cards follow HomeBranch's clean structure: borderless, shadowless covers with title and author directly below. Captions show only title and author, and type/series/word count stay in metadata. Titles no longer reserve a second line; their inherited page-title margin is removed so the cover-to-title gap is truly 2px, and the year is a bottom-right cover badge. Grid covers use a HomeBranch-style 4:5 crop that overrides the natural-fit setting. Generated placeholder covers no longer have the colored side stripe or type/year text. S/M/L cover presets are compensated for the 125% page zoom (128/176/256 CSS px → 160/220/320px before the flexible grid fills spare width).
 
