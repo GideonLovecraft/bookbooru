@@ -1087,5 +1087,17 @@
   "Delete from history": "Удалить из истории",
   "No FFN downloads in this library.": "В этой библиотеке нет загрузок FFN.",
   "No Wattpad downloads in this library.": "В этой библиотеке нет загрузок Wattpad.",
-  "No RanobeLIB downloads in history.": "В истории нет загрузок RanobeLIB."
+  "No RanobeLIB downloads in history.": "В истории нет загрузок RanobeLIB.",
+  "Ficbook browser session": "Сессия браузера Ficbook",
+  "Not connected. Ficbook’s native EPUB/FB2/PDF/TXT downloads require a logged-in account; sign in in the small window.": "Не подключено. Для нативных загрузок Ficbook в EPUB/FB2/PDF/TXT нужна учётная запись; войдите в небольшом окне.",
+  "Log in to Ficbook": "Войти в Ficbook",
+  "Uses the Ficbook browser login for /find and native EPUB download. If the native EPUB is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below.": "Использует вход в браузер Ficbook для /find и нативной загрузки EPUB. Если нативный EPUB недоступен, выбранные произведения загружаются по главам и собираются в EPUB. Русские названия тегов сохраняются; категории сопоставляются так, как показано в легенде ниже.",
+  "Paste a Ficbook /find… URL, search query or /readfic/… URL": "Вставьте URL Ficbook /find…, поисковый запрос или URL /readfic/…",
+  "Ficbook terms": "Термины Ficbook",
+  "Show Ficbook jargon glossary": "Показать словарь жанрового сленга Ficbook",
+  "Ficbook tag names are kept in Russian. These are the less obvious ones:": "Названия тегов Ficbook остаются на русском. Ниже — менее очевидные из них:",
+  "Ficbook fields": "Поля Ficbook",
+  "Story size and abbreviations": "Размеры произведений и сокращения",
+  "Genres, setting and narrative": "Жанры, сеттинг и повествование",
+  "Rating": "Рейтинг"
 }

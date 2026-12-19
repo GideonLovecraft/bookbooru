@@ -210,6 +210,9 @@ Implemented in Phase 0–1 so far:
 - FFN, Wattpad and RanobeLIB download-history pages: local titles/leads,
   kickers, metadata labels, redownload/source/delete controls and empty
   messages.
+- Ficbook page: browser-session status/actions, URL placeholder, help text,
+  pagination/queue controls and glossary framing/group headings localized.
+  Per-term glossary definitions still need translation.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

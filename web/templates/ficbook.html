@@ -4,10 +4,10 @@
 
 {{define "downloads_ficbook_body"}}
   <section class="dl-card">
-    <h2>Ficbook browser session</h2>
-    <p id="ficbook-auth-status" class="dl-hint dl-session-status{{if .FicbookConnected}} dl-ok{{end}}">{{if .FicbookConnected}}Connected{{if .FicbookUser}} as {{.FicbookUser}}{{end}}.{{else}}Not connected. Ficbook’s native EPUB/FB2/PDF/TXT downloads require a logged-in account; sign in in the small window.{{end}}</p>
+    <h2>{{t "Ficbook browser session"}}</h2>
+    <p id="ficbook-auth-status" class="dl-hint dl-session-status{{if .FicbookConnected}} dl-ok{{end}}">{{if .FicbookConnected}}{{t "Connected"}}{{if .FicbookUser}} {{t "as"}} {{.FicbookUser}}{{end}}.{{else}}{{t "Not connected. Ficbook’s native EPUB/FB2/PDF/TXT downloads require a logged-in account; sign in in the small window."}}{{end}}</p>
     <div class="dl-row">
-      <button type="button" id="ficbook-connect" class="btn-primary">Log in to Ficbook</button>
+      <button type="button" id="ficbook-connect" class="btn-primary">{{t "Log in to Ficbook"}}</button>
       <button type="button" id="ficbook-clear" class="btn-secondary">Clear session</button>
     </div>
     <div id="ficbook-auth-msg" class="ficbook-flash" role="status"></div>
@@ -15,13 +15,13 @@
   <section class="dl-card">
     <h2>Ficbook</h2>
     <div class="dl-row">
-      <input type="text" id="ficbook-url" placeholder="Paste a Ficbook /find… URL, search query or /readfic/… URL" autocomplete="off">
+      <input type="text" id="ficbook-url" placeholder="{{t "Paste a Ficbook /find… URL, search query or /readfic/… URL"}}" autocomplete="off">
       <button type="button" id="ficbook-load" class="btn-primary">Load</button>
     </div>
     <div id="ficbook-flash" class="ficbook-flash" role="status"></div>
     <details class="dl-more">
-      <summary>Search and format help</summary>
-      <p class="ficbook-hint">Uses the Ficbook browser login for /find and native EPUB download. If the native EPUB is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below.</p>
+      <summary>{{t "Search and format help"}}</summary>
+      <p class="ficbook-hint">{{t "Uses the Ficbook browser login for /find and native EPUB download. If the native EPUB is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below."}}</p>
     </details>
     <div class="dl-row" id="ficbook-controls" hidden style="margin:.55rem 0">
       <button type="button" id="ficbook-next" class="btn-secondary">Next</button>
@@ -32,13 +32,13 @@
     <div id="ficbook-results" class="ficbook-results"></div>
   </section>
   <section class="dl-card ficbook-legend" id="ficbook-legend">
-    <h2>Ficbook terms</h2>
+    <h2>{{t "Ficbook terms"}}</h2>
     <details class="dl-more">
-      <summary>Show Ficbook jargon glossary</summary>
+      <summary>{{t "Show Ficbook jargon glossary"}}</summary>
       <div class="dl-more-body">
-        <p class="dl-hint">Ficbook tag names are kept in Russian. These are the less obvious ones:</p>
+        <p class="dl-hint">{{t "Ficbook tag names are kept in Russian. These are the less obvious ones:"}}</p>
         <div class="dl-glossary-group">
-          <h3>Ficbook fields</h3>
+          <h3>{{t "Ficbook fields"}}</h3>
           <dl class="dl-glossary">
             <div><dt>Фэндом</dt><dd>The source universe — the book, series, film, etc. the fanfic is based on. Imported as a <code>fandom</code> tag.</dd></div>
             <div><dt>Метки</dt><dd>Story tags for genres, themes, warnings and tropes. Imported as <code>general</code> tags.</dd></div>
@@ -54,7 +54,7 @@
           </dl>
         </div>
         <div class="dl-glossary-group">
-          <h3>Story size and abbreviations</h3>
+          <h3>{{t "Story size and abbreviations"}}</h3>
           <dl class="dl-glossary">
             <div><dt>Драббл</dt><dd>A very short sketch or single scene, roughly 100–1,000 words.</dd></div>
             <div><dt>Мини</dt><dd>A short story — up to about 20 typed pages.</dd></div>
@@ -65,7 +65,7 @@
           </dl>
         </div>
         <div class="dl-glossary-group">
-          <h3>Genres, setting and narrative</h3>
+          <h3>{{t "Genres, setting and narrative"}}</h3>
           <dl class="dl-glossary">
             <div><dt>Ангст</dt><dd>Angst — heavy emotional suffering and painful themes.</dd></div>
             <div><dt>Флафф</dt><dd>Fluff — warm, gentle, feel-good scenes or relationships.</dd></div>
@@ -81,7 +81,7 @@
           </dl>
         </div>
         <div class="dl-glossary-group">
-          <h3>Rating</h3>
+          <h3>{{t "Rating"}}</h3>
           <dl class="dl-glossary">
             <div><dt>G</dt><dd>General audiences — suitable for all readers.</dd></div>
             <div><dt>PG-13</dt><dd>Teens 13+ — mild language, violence or suggestive themes.</dd></div>
