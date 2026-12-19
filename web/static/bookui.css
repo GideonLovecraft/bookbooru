@@ -1645,6 +1645,7 @@ dialog { color: var(--fg); }
 .tag-table th:last-child, .tag-table td:last-child { width: 1%; min-width: 240px; white-space: nowrap; }
 
 /* Tags page header actions: generous hit areas, square corners, one baseline. */
+#tags-page { padding-top: 18px; }
 #tags-page-header { align-items: center; gap: 12px; margin-bottom: 12px; }
 #tags-page-header > span:first-child { display: inline-flex; align-items: baseline; gap: 8px; }
 #tags-page-header .btn-sm { min-height: 36px; padding: 7px 15px; border-radius: 2px; font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
