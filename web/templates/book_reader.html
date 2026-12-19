@@ -76,6 +76,7 @@
   {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}
   <div class="reader-main reader-main-epub">
     <div id="viewer"></div>
+    <div id="epub-column-gutter" class="epub-column-gutter" aria-hidden="true" hidden></div>
   </div>
   {{else}}
   <div class="reader-main">

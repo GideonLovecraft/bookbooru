@@ -165,6 +165,7 @@ function makeHTMLBook(text, bookCfg) {
 }
 
 const viewer = document.getElementById("viewer");
+const columnGutter = document.getElementById("epub-column-gutter");
 const pageLabel = document.getElementById("epub-page-label");
 const pageInput = document.getElementById("page-input");
 const pageForm = document.getElementById("page-form");
@@ -359,6 +360,11 @@ function syncSettingsUI() {
   if (justifyCheck) justifyCheck.checked = !!settings.justify;
   if (hyphenateCheck) hyphenateCheck.checked = !!settings.hyphenate;
   if (fontFamily) fontFamily.value = settings.fontFamily;
+  if (spreadBtn) {
+    spreadBtn.disabled = scrolled;
+    spreadBtn.textContent = twoPages ? "1 page" : "2 pages";
+  }
+  if (scrollBtn) scrollBtn.textContent = scrolled ? "Paginate" : "Scroll";
 }
 
 await customElements.whenDefined("foliate-view");
@@ -436,7 +442,13 @@ function applyStyles() {
     el.style.setProperty("--reader-chrome-border", t.fg + "33");
   }
   syncSettingsUI();
+  syncColumnGutter();
   refreshPageCount();
+}
+
+function syncColumnGutter() {
+  if (!columnGutter || !viewer) return;
+  columnGutter.hidden = !(twoPages && !scrolled && viewer.clientWidth > Number(settings.maxWidth || 720));
 }
 
 function refreshPageCount() {
@@ -942,6 +954,7 @@ function setFontPercent(next) {
   syncSettingsUI();
 }
 window.BookbooruZoom = (dir) => setFontPercent(fontPercent + (dir > 0 ? 10 : -10));
+window.addEventListener("resize", syncColumnGutter);
 if (fontInc) fontInc.addEventListener("click", () => setFontPercent(fontPercent + 10));
 if (fontDec) fontDec.addEventListener("click", () => setFontPercent(fontPercent - 10));
 if (fontFamily) fontFamily.addEventListener("change", () => { saveSettings(); applyStyles(); });

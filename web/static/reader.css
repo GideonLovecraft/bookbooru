@@ -105,6 +105,19 @@ body.book-reader {
   padding: 0;
 }
 
+.epub-column-gutter {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--reader-chrome-border, currentColor);
+  opacity: .7;
+  pointer-events: none;
+}
+
 .reader-pager {
   position: absolute;
   left: 50%;

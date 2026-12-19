@@ -711,7 +711,7 @@ export class Paginator extends HTMLElement {
         //     f(x) = x / (1 + x).
         // But we want to keep the outer padding, and make the inner gap bigger.
         // So we apply the inverse, f⁻¹ = -x / (x - 1) to the column gap.
-        const gap = -g / (g - 1) * size
+        let gap = -g / (g - 1) * size
 
         const flow = this.getAttribute('flow')
         if (flow === 'scrolled') {
@@ -729,6 +729,9 @@ export class Paginator extends HTMLElement {
         }
 
         const divisor = Math.min(maxColumnCount, Math.ceil(size / maxInlineSize))
+        // Never let a zero/low Column gap collapse two pages into each other.
+        // 1 cm at 96 dpi is about 38 CSS pixels.
+        if (divisor > 1) gap = Math.max(gap, 38)
         const columnWidth = (size / divisor) - gap
         this.setAttribute('dir', rtl ? 'rtl' : 'ltr')
 

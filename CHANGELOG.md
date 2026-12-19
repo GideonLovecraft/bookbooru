@@ -7,6 +7,8 @@ First public release. Earlier monbooru and pre-release history is not published.
 ### Fixed
 - Reader text no longer clips at the right edge: the reader is excluded from the app-wide 125% page zoom, which made Foliate's measured columns wider than its viewport. Verified for EPUB and MOBI in single-page and two-page modes.
 - The reader page counter for books without word/character metadata no longer grows on every zoom: its location-count fallback now has a stable base, so repeated font-size changes settle at the normal 180% maximum instead of overflowing to `NaN / Infinity`.
+- The two-page button is now disabled when the reader opens in scroll mode. Leaving scroll mode restores the saved two-page spread instead of leaving the button active but ineffective.
+- Two-page spreads now enforce at least a 1 cm column gutter (even when Column gap is set to 0%), with a subtle vertical divider centered between the pages; the divider is hidden in scroll and single-page modes.
 
 ## [v1.5.3] - 2026-12-19
 
