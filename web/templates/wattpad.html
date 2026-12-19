@@ -9,7 +9,7 @@
       <input type="text" id="wattpad-url" placeholder="Wattpad search query, search URL or story URL" autocomplete="off">
       <button type="button" id="wattpad-load" class="btn-primary">Load</button>
     </div>
-    <div class="dl-row" style="margin-top:.55rem">
+    <div class="dl-row dl-row-top">
       <label for="wattpad-format">Download format</label>
       <select id="wattpad-format">
         <option value="epub">EPUB</option>
@@ -19,7 +19,7 @@
     </div>
     <div id="wattpad-summary" class="wattpad-hint"></div>
     <p class="wattpad-hint">Search uses the public story API. Categories become genre tags, story tags become general tags. Wattpad has no official export, so selected stories are fetched part by part and assembled as EPUB or AO3-style single-file HTML.</p>
-    <div class="dl-row" id="wattpad-controls" hidden style="margin:.55rem 0">
+    <div class="dl-row dl-row-gap" id="wattpad-controls" hidden>
       <button type="button" id="wattpad-prev" class="btn-secondary">Previous</button>
       <button type="button" id="wattpad-next" class="btn-secondary">Next</button>
       <label><input type="checkbox" id="wattpad-all"> Select all on page</label>

@@ -21,7 +21,7 @@
         <div id="dl-auth-status">
           {{if .LoggedIn}}Signed in as <strong>{{.User}}</strong>.{{else}}Not signed in. Public novels can still be loaded; restricted chapters need a login.{{end}}
         </div>
-        <div class="dl-row" style="margin:.6rem 0">
+        <div class="dl-row dl-row-gap">
           {{if not .LoggedIn}}<button type="button" id="dl-auth-window" class="btn-primary">Login in small browser window</button>{{end}}
           <button type="button" id="dl-auth-logout" class="btn-secondary"{{if not .LoggedIn}} hidden{{end}}>Log out</button>
           <a class="btn-secondary" href="/downloads/ranobelib/history">Download history</a>
@@ -62,7 +62,7 @@
             <div id="dl-summary" class="dl-hint"></div>
           </div>
         </div>
-        <div class="dl-row" style="margin-top:.9rem">
+        <div class="dl-row dl-row-top-lg">
           <label for="dl-branch">Translation branch</label>
           <select id="dl-branch"></select>
           <label><input type="checkbox" id="dl-select-all" checked> Select all chapters</label>
@@ -81,7 +81,7 @@
         <div id="ao3-auth-status">
           {{if .AO3Connected}}{{if .AO3User}}Connected as <strong>{{.AO3User}}</strong>.{{else}}AO3 browser session saved.{{end}}{{else}}Not connected. AO3 may treat the app as a bot until you connect the browser.{{end}}
         </div>
-        <div class="dl-row" style="margin:.6rem 0">
+        <div class="dl-row dl-row-gap">
           <button type="button" id="ao3-auth-window" class="btn-primary">Connect AO3 browser</button>
           <button type="button" id="ao3-auth-login" class="btn-secondary">Sign in (optional)</button>
           <button type="button" id="ao3-auth-clear" class="btn-secondary"{{if not .AO3Connected}} hidden{{end}}>Forget session</button>
@@ -93,7 +93,7 @@
       <section class="dl-card" id="ao3-tags-card">
         <h2>AO3 tag hierarchy</h2>
         <div id="ao3-tags-status" class="dl-hint">Not started.</div>
-        <div class="dl-row" style="margin:.6rem 0">
+        <div class="dl-row dl-row-gap">
 <button type="button" id="ao3-tags-start" class="btn-primary">Fetch AO3 aliases + parents</button>
 <button type="button" id="ao3-tags-cancel" class="btn-secondary" hidden>Cancel tag sync</button>
 <a class="btn-secondary" href="/downloads/ao3/history">Download history</a>
@@ -122,7 +122,7 @@
           <button type="button" id="ao3-load" class="btn-primary">Load</button>
           <label title="Also load every work in series linked from the loaded works"><input type="checkbox" id="ao3-include-series"> Include series</label>
         </div>
-        <div class="dl-row" style="margin-top:.55rem">
+        <div class="dl-row dl-row-top">
           <label for="ao3-format">Download format</label>
           <select id="ao3-format">
             <option value="auto">Auto (EPUB if available, else HTML)</option>
@@ -138,7 +138,7 @@
         <div id="ao3-summary" class="dl-hint"></div>
         <div id="ao3-wait" class="dl-hint" role="status"></div>
         <p class="dl-hint">Works with search, tag, author, series, bookmark and direct work links. AO3 returns 20 works per listing page; <strong>Include series</strong> follows series linked from the loaded works. Loaded pages stay as buttons above the results; <strong>Load all pages</strong> scans them without queueing, and <strong>Download all pages</strong> queues every page. After an interruption, run <strong>Download all pages</strong> again: works already in the library are skipped, and missing ones are queued again.</p>
-        <div class="dl-row" id="ao3-controls" hidden style="margin:.55rem 0">
+        <div class="dl-row dl-row-gap" id="ao3-controls" hidden>
           <button type="button" id="ao3-prev" class="btn-secondary">Previous</button>
           <button type="button" id="ao3-next" class="btn-secondary">Next</button>
           <label><input type="checkbox" id="ao3-all"> Select all on page</label>
@@ -181,7 +181,7 @@
         <h2>Failed downloads <span id="dl-failures-count" class="dl-hint"></span></h2>
         <p class="dl-hint">Saved across restarts. Retry requeues the failed work or volume; the saved entry disappears once a retry succeeds.</p>
         <div id="dl-failures-list" class="dl-queue-list"></div>
-        <div class="dl-row" style="margin-top:.6rem">
+        <div class="dl-row dl-row-top">
           <button type="button" id="dl-retry-all" class="btn-secondary">Retry all failed</button>
           <button type="button" id="dl-clear-failures" class="btn-secondary">Clear failed list</button>
           <span id="dl-failures-msg" class="dl-hint"></span>
