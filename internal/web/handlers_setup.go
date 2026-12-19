@@ -33,6 +33,8 @@ type setupData struct {
 	BindPinned   string
 	Integration  desktop.Integration
 	Languages    []i18n.Locale
+	ThemeNames   []string
+	ActiveTheme  string
 }
 
 func (s *Server) setupPending() bool {
@@ -67,7 +69,7 @@ func (s *Server) setupMiddleware(next http.Handler) http.Handler {
 
 func setupExempt(path string) bool {
 	switch path {
-	case "/health", "/setup", "/setup/language", "/internal/browse":
+	case "/health", "/setup", "/setup/language", "/setup/theme", "/internal/browse":
 		return true
 	}
 	if strings.HasPrefix(path, "/theme.mascot/") {
@@ -119,6 +121,9 @@ func (s *Server) renderSetup(w http.ResponseWriter, r *http.Request, d setupData
 	d.BindPinned = s.envPinned("server.bind_address")
 	d.Integration = s.desktopIntegration()
 	d.Languages = i18n.Locales
+	cluster := s.themes.Cluster()
+	d.ThemeNames = cluster.Names
+	d.ActiveTheme = cluster.Active
 	s.renderTemplate(w, "setup.html", d)
 }
 
@@ -146,6 +151,39 @@ func (s *Server) setupLanguagePost(w http.ResponseWriter, r *http.Request) {
 	}
 	i18n.SetLanguage(lang)
 	logx.Infof("setup: interface language set to %q", lang)
+	http.Redirect(w, r, "/setup", http.StatusSeeOther)
+}
+
+// setupThemePost lets the greeting page preview and choose a theme before
+// setup is finished. It persists the same server.theme setting as Settings.
+func (s *Server) setupThemePost(w http.ResponseWriter, r *http.Request) {
+	if !s.setupPending() {
+		http.Redirect(w, r, "/settings", http.StatusSeeOther)
+		return
+	}
+	if !parseFormOK(w, r) {
+		return
+	}
+	name := strings.TrimSpace(r.FormValue("theme"))
+	found := false
+	for _, available := range s.themes.Cluster().Names {
+		if available == name {
+			found = true
+			break
+		}
+	}
+	if !found {
+		http.Error(w, "unknown theme", http.StatusBadRequest)
+		return
+	}
+	if err := s.withConfig(func(c *config.Config) error {
+		c.Server.Theme = name
+		return nil
+	}); err != nil {
+		http.Error(w, "Could not save theme: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	logx.Infof("setup: theme set to %q", name)
 	http.Redirect(w, r, "/setup", http.StatusSeeOther)
 }
 

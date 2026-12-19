@@ -1635,5 +1635,7 @@
   "Delete and reject": "Удалить и отклонить",
   "dialog.escClose": "esc  отмена",
   "Create tag": "Создать тег",
-  "Create alias": "Создать алиас"
+  "Create alias": "Создать алиас",
+  "setup.theme": "Тема",
+  "setup.apply": "Применить"
 }

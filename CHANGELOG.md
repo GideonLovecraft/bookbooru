@@ -17,6 +17,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Preload PT Sans regular and bold before stylesheets and block the fallback paint for UI/tag text, removing the brief bold flash on page refresh.
 - Default UI scale is now 125% across pages; the Settings content and navigation are scaled to 150% while the shared top bar stays at 125%.
 - Tags header actions are larger, padded, square-cornered and aligned with the Tags title/count, with the ellipsis removed from the labels. The delete-tag confirmation title, warning, primary/alternate labels and `esc` hint are localized.
+- First-run greeting page now has a theme picker alongside the language picker; choosing a theme saves it and reloads setup in that theme.
 
 ## [v1.5.0] - 2026-12-19
 

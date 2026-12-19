@@ -47,7 +47,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 
 - **Windows:** run the installer. It asks for administrator rights and installs under `C:\Program Files\Bookbooru`. The portable ZIP keeps its data in its own folder.
 - **Linux:** `sudo apt install ./bookbooru-v1.5.0-linux-amd64.deb`, then launch **Bookbooru**.
-- First run opens a browser wizard with a language picker.
+- First run opens a browser wizard with language and theme pickers.
 
 ## Inspirations
 

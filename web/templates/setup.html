@@ -16,14 +16,24 @@
   <div class="setup-panel">
   {{if .Err}}<div class="flash flash-err">{{.Err}}</div>{{end}}
 
-  <form method="post" action="/setup/language" class="setup-language" style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-bottom:10px">
-    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
-    <label for="setup-language">{{t "settings.language.label"}}</label>
-    <select id="setup-language" name="language" onchange="this.form.submit()">
-      {{range .Languages}}<option value="{{.Code}}"{{if eq .Code $.Lang}} selected{{end}}>{{.Name}}</option>{{end}}
-    </select>
-    <noscript><button type="submit" class="setup-button">{{t "settings.language.apply"}}</button></noscript>
-  </form>
+  <div class="setup-preferences" style="display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 16px;margin-bottom:10px">
+    <form method="post" action="/setup/language" class="setup-language" style="display:flex;align-items:center;gap:8px">
+      <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+      <label for="setup-language">{{t "settings.language.label"}}</label>
+      <select id="setup-language" name="language" onchange="this.form.submit()">
+        {{range .Languages}}<option value="{{.Code}}"{{if eq .Code $.Lang}} selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+      <noscript><button type="submit" class="setup-button">{{t "settings.language.apply"}}</button></noscript>
+    </form>
+    <form method="post" action="/setup/theme" class="setup-theme" style="display:flex;align-items:center;gap:8px">
+      <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+      <label for="setup-theme">{{t "setup.theme"}}</label>
+      <select id="setup-theme" name="theme" onchange="this.form.submit()">
+        {{range .ThemeNames}}<option value="{{.}}"{{if eq . $.ActiveTheme}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+      <noscript><button type="submit" class="setup-button">{{t "setup.apply"}}</button></noscript>
+    </form>
+  </div>
 
   <form method="post" action="/setup">
     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">

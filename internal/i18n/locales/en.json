@@ -767,5 +767,7 @@
   },
   "downloads.noAO3Requests": "(no AO3 requests)",
   "downloads.noTagNames": "no tag names",
-  "dialog.escClose": "esc  cancel"
+  "dialog.escClose": "esc  cancel",
+  "setup.theme": "Theme",
+  "setup.apply": "Apply"
 }
