@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"bookbooru/internal/book"
+	"bookbooru/internal/i18n"
 	"bookbooru/internal/models"
 	"bookbooru/internal/ranobelib"
 	"bookbooru/internal/shared/logx"
@@ -25,7 +26,7 @@ type wattpadPageData struct {
 
 func (s *Server) downloadsWattpadPage(w http.ResponseWriter, r *http.Request) {
 	s.renderTemplate(w, "wattpad.html", wattpadPageData{
-		baseData: s.base(r, "downloads", "Download Wattpad - "+s.booruName()),
+		baseData: s.base(r, "downloads", i18n.T("Download Wattpad - %s", s.booruName())),
 	})
 }
 

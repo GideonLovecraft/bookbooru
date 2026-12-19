@@ -15,6 +15,7 @@ import (
 
 	"bookbooru/internal/book"
 	"bookbooru/internal/ficbook"
+	"bookbooru/internal/i18n"
 	"bookbooru/internal/ranobelib"
 	"bookbooru/internal/shared/logx"
 )
@@ -31,7 +32,7 @@ func (s *Server) downloadsFicbookPage(w http.ResponseWriter, r *http.Request) {
 		connected, user = s.ficbookAuth.Status()
 	}
 	s.renderTemplate(w, "ficbook.html", ficbookPageData{
-		baseData:         s.base(r, "downloads", "Download Ficbook - "+s.booruName()),
+		baseData:         s.base(r, "downloads", i18n.T("Download Ficbook - %s", s.booruName())),
 		FicbookConnected: connected,
 		FicbookUser:      user,
 	})

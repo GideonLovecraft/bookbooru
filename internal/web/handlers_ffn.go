@@ -15,6 +15,7 @@ import (
 
 	"bookbooru/internal/book"
 	"bookbooru/internal/ffn"
+	"bookbooru/internal/i18n"
 	"bookbooru/internal/models"
 	"bookbooru/internal/ranobelib"
 	"bookbooru/internal/shared/logx"
@@ -46,7 +47,7 @@ func (s *Server) downloadsFFNPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.renderTemplate(w, "ffn.html", ffnPageData{
-		baseData:     s.base(r, "downloads", "Download FFN - "+s.booruName()),
+		baseData:     s.base(r, "downloads", i18n.T("Download FFN - %s", s.booruName())),
 		FFNConnected: connected,
 		FFNUser:      user,
 	})

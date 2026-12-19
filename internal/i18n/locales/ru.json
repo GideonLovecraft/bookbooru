@@ -1624,5 +1624,8 @@
   "AO3 downloads and tags": "Загрузки и теги AO3",
   "Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names and aliases; relationship tags also imply their listed characters.": "Загруженные работы сохраняют собственные теги. Страницы тегов AO3 дополняют их каноническими именами и алиасами сайта; теги отношений также имплицируют указанных персонажей.",
   "← AO3 download": "← Загрузка AO3",
-  "by": "от"
+  "by": "от",
+  "Download FFN - %s": "Загрузка FFN — %s",
+  "Download Wattpad - %s": "Загрузка Wattpad — %s",
+  "Download Ficbook - %s": "Загрузка Ficbook — %s"
 }
