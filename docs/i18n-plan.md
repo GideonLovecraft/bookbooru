@@ -193,6 +193,10 @@ Implemented in Phase 0–1 so far:
 - Book edit/create form (all field labels, book type/status/rating options,
   hints, save/create/cancel), attach-file page and FB2→EPUB conversion page
   are localized.
+- Reader chrome: toolbar tooltips, find bar, chapter/bookmark/highlight
+  dialogs, display settings (font/size/line height/margins/width/columns/
+  justify/hyphenate), note/context menus, selection highlights, TTS and OCR
+  panel labels/buttons/notes. Reader-engine JS status messages still pending.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

@@ -12,41 +12,41 @@
 <body class="book-reader">
   <header class="reader-header">
     <div class="reader-header-left">
-      {{if ne .Image.FileType "pdf"}}<button id="toc-btn" type="button" class="reader-icon-btn" title="Chapters"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>{{end}}
-      <button id="bookmarks-btn" type="button" class="reader-icon-btn" title="Bookmarks"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button>
-      <button id="bookmark-add" type="button" class="reader-icon-btn" title="Add bookmark"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-      <button id="find-toggle" type="button" class="reader-icon-btn" title="Search"><svg class="reader-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>
+      {{if ne .Image.FileType "pdf"}}<button id="toc-btn" type="button" class="reader-icon-btn" title="{{t "Chapters"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>{{end}}
+      <button id="bookmarks-btn" type="button" class="reader-icon-btn" title="{{t "Bookmarks"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button>
+      <button id="bookmark-add" type="button" class="reader-icon-btn" title="{{t "Add bookmark"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="find-toggle" type="button" class="reader-icon-btn" title="{{t "Search"}}"><svg class="reader-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>
     </div>
     <span id="reader-chapter" class="reader-chapter">{{.Book.Title}}</span>
     <div class="reader-header-right">
-      <div class="reader-font-controls" role="group" aria-label="Text size">
-        <button type="button" id="reader-font-dec" class="reader-icon-btn reader-font-btn" title="Smaller text"
+      <div class="reader-font-controls" role="group" aria-label="{{t "Text size"}}">
+        <button type="button" id="reader-font-dec" class="reader-icon-btn reader-font-btn" title="{{t "Smaller text"}}"
                 onclick="document.getElementById('font-dec').click()">A−</button>
-        <button type="button" id="reader-font-inc" class="reader-icon-btn reader-font-btn" title="Larger text"
+        <button type="button" id="reader-font-inc" class="reader-icon-btn reader-font-btn" title="{{t "Larger text"}}"
                 onclick="document.getElementById('font-inc').click()">A+</button>
       </div>
       {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3") (eq .Image.FileType "pdf")}}
-      <button id="annotations-btn" type="button" class="reader-icon-btn" title="Highlights"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button>
+      <button id="annotations-btn" type="button" class="reader-icon-btn" title="{{t "Highlights"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button>
       {{end}}
       {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}
-      <button id="tts-btn" type="button" class="reader-icon-btn reader-speak-btn" title="Read aloud">Speak</button>
+      <button id="tts-btn" type="button" class="reader-icon-btn reader-speak-btn" title="{{t "Read aloud"}}">Speak</button>
       {{end}}
       {{if eq .Image.FileType "pdf"}}
-      <button id="pdf-tts-btn" type="button" class="reader-icon-btn reader-speak-btn" title="Read aloud">Speak</button>
-      <button id="ocr-btn" type="button" class="reader-icon-btn reader-ocr-btn" title="OCR this PDF">OCR</button>
+      <button id="pdf-tts-btn" type="button" class="reader-icon-btn reader-speak-btn" title="{{t "Read aloud"}}">Speak</button>
+      <button id="ocr-btn" type="button" class="reader-icon-btn reader-ocr-btn" title="{{t "OCR this PDF"}}">OCR</button>
       {{end}}
-      <button id="display-btn" type="button" class="reader-icon-btn" title="Display settings"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
-      <button id="fullscreen-btn" type="button" class="reader-icon-btn" title="Fullscreen"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      <a href="/books/{{.Image.ID}}" class="reader-close" title="Close reader"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+      <button id="display-btn" type="button" class="reader-icon-btn" title="{{t "Display settings"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+      <button id="fullscreen-btn" type="button" class="reader-icon-btn" title="{{t "Fullscreen"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <a href="/books/{{.Image.ID}}" class="reader-close" title="{{t "Close reader"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
     </div>
   </header>
 
   <div id="find-bar" class="reader-find-bar" hidden>
     <form id="find-form" class="reader-inline-form">
-      <input id="find-input" type="search" placeholder="Find in book" aria-label="Find in book">
-      <button type="submit">Find</button>
-      <button id="find-prev" type="button" title="Previous match">‹</button>
-      <button id="find-next" type="button" title="Next match">›</button>
+      <input id="find-input" type="search" placeholder="{{t "Find in book"}}" aria-label="{{t "Find in book"}}">
+      <button type="submit">{{t "Find"}}</button>
+      <button id="find-prev" type="button" title="{{t "Previous match"}}">‹</button>
+      <button id="find-next" type="button" title="{{t "Next match"}}">›</button>
       <span id="find-count" class="reader-find-count"></span>
       <button id="find-close" type="button" class="reader-icon-btn">×</button>
     </form>
@@ -69,7 +69,7 @@
   </div>
   {{else}}
   <aside id="toc-panel" class="reader-toc" hidden>
-    <div class="reader-toc-head">Chapters <button id="toc-close" type="button">×</button></div>
+    <div class="reader-toc-head">{{t "Chapters"}} <button id="toc-close" type="button">×</button></div>
     <div id="toc-list"></div>
   </aside>
 
@@ -82,7 +82,7 @@
     {{if .Content}}
     <article id="book-content" class="book-content">{{.Content}}</article>
     {{else}}
-    <p class="reader-msg">This format does not have an in-browser reader yet. Use <a href="/read/{{.Image.ID}}/file">the file</a>.</p>
+    <p class="reader-msg">This format does not have an in-browser reader yet. Use <a href="/read/{{.Image.ID}}/file">{{t "the file"}}</a>.</p>
     {{end}}
   </div>
   {{end}}
@@ -90,50 +90,50 @@
 
   <div id="location-popover" class="location-popover" hidden>
     <form id="jump-form">
-      <label for="jump-page">Page</label>
+      <label for="jump-page">{{t "Page"}}</label>
       <input id="jump-page" type="number" min="1" value="1">
-      <button type="submit">Go</button>
+      <button type="submit">{{t "Go"}}</button>
       <span id="jump-info"></span>
     </form>
   </div>
 
   <footer class="reader-navbar">
-    {{if eq .Image.FileType "pdf"}}<button id="pdf-prev" type="button" class="reader-icon-btn" title="Previous page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}<button id="epub-prev" type="button" class="reader-icon-btn" title="Previous page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{end}}
+    {{if eq .Image.FileType "pdf"}}<button id="pdf-prev" type="button" class="reader-icon-btn" title="{{t "Previous page"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}<button id="epub-prev" type="button" class="reader-icon-btn" title="{{t "Previous page"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>{{end}}
     <button id="reader-progress" type="button" class="reader-percent">{{.ProgressLabel}}</button>
-    <input id="reader-slider" class="reader-slider" type="range" min="0" max="100" value="{{.ProgressPercent}}" aria-label="Reading progress">
+    <input id="reader-slider" class="reader-slider" type="range" min="0" max="100" value="{{.ProgressPercent}}" aria-label="{{t "Reading progress"}}">
     {{if eq .Image.FileType "pdf"}}<span id="pdf-page" class="reader-page-label"></span>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}<span id="epub-page-label" class="reader-page-label"></span>{{end}}
-    {{if eq .Image.FileType "pdf"}}<button id="pdf-next" type="button" class="reader-icon-btn" title="Next page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}<button id="epub-next" type="button" class="reader-icon-btn" title="Next page"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>{{end}}
+    {{if eq .Image.FileType "pdf"}}<button id="pdf-next" type="button" class="reader-icon-btn" title="{{t "Next page"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>{{else if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}<button id="epub-next" type="button" class="reader-icon-btn" title="{{t "Next page"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>{{end}}
   </footer>
 
   <dialog id="bookmarks-dialog" class="bookmarks-dialog">
-    <div class="reader-toc-head">Bookmarks <button id="bookmarks-close" type="button">×</button></div>
+    <div class="reader-toc-head">{{t "Bookmarks"}} <button id="bookmarks-close" type="button">×</button></div>
     <div id="bookmark-list" class="bookmark-list"></div>
   </dialog>
 
   <dialog id="annotations-dialog" class="bookmarks-dialog">
-    <div class="reader-toc-head">Highlights <button id="annotations-close" type="button">×</button></div>
+    <div class="reader-toc-head">{{t "Highlights"}} <button id="annotations-close" type="button">×</button></div>
     <div id="annotation-list" class="bookmark-list"></div>
   </dialog>
 
   <dialog id="display-dialog" class="bookmarks-dialog">
-    <div class="reader-toc-head">Display <button id="display-close" type="button">×</button></div>
+    <div class="reader-toc-head">{{t "Display"}} <button id="display-close" type="button">×</button></div>
     {{if ne .Image.FileType "pdf"}}
-    <p class="field-hint">Reading theme for this book.</p>
+    <p class="field-hint">{{t "Reading theme for this book."}}</p>
     <div id="theme-grid" class="theme-grid"></div>
     {{end}}
     <div class="reader-display-controls">
       {{if ne .Image.FileType "pdf"}}
       <div class="reader-setting">
-        <label for="font-family">Font</label>
+        <label for="font-family">{{t "Font"}}</label>
         <select id="font-family">
-          <option value="" selected>Book default</option>
-          <option value="serif">Serif</option>
-          <option value="system-ui, sans-serif">Sans serif</option>
+          <option value="" selected>{{t "Book default"}}</option>
+          <option value="serif">{{t "Serif"}}</option>
+          <option value="system-ui, sans-serif">{{t "Sans serif"}}</option>
           <option value="Roboto, sans-serif">Roboto</option>
-          <option value="cursive">Cursive</option>
-          <option value="monospace">Monospace</option>
-          <option value="'Bookbooru Quill', 'Bookbooru Hand Cyrillic', 'Caveat', 'Marck Script', 'Segoe Script', cursive">Quill</option>
-          <option value="'Bookbooru Greengoth', 'Greengoth', 'Bookbooru Gothic', 'Bookbooru Gothic Cyrillic', 'Ruslan Display', 'Old English Text MT', serif">Gothic</option>
+          <option value="cursive">{{t "Cursive"}}</option>
+          <option value="monospace">{{t "Monospace"}}</option>
+          <option value="'Bookbooru Quill', 'Bookbooru Hand Cyrillic', 'Caveat', 'Marck Script', 'Segoe Script', cursive">{{t "Quill"}}</option>
+          <option value="'Bookbooru Greengoth', 'Greengoth', 'Bookbooru Gothic', 'Bookbooru Gothic Cyrillic', 'Ruslan Display', 'Old English Text MT', serif">{{t "Gothic"}}</option>
           <option value="Georgia, 'Times New Roman', serif">Georgia</option>
           <option value="'Times New Roman', serif">Times New Roman</option>
           <option value="'Segoe UI', sans-serif">Segoe UI</option>
@@ -141,59 +141,59 @@
         </select>
       </div>
       <div class="reader-setting">
-        <label>Size <span id="font-size-value">100%</span></label>
+        <label>{{t "Size"}} <span id="font-size-value">100%</span></label>
         <div class="reader-inline-form">
           <button id="font-dec" type="button">A−</button>
           <button id="font-inc" type="button">A+</button>
         </div>
       </div>
       <div class="reader-setting">
-        <label for="line-height">Line height <span id="line-height-value">1.65</span></label>
+        <label for="line-height">{{t "Line height"}} <span id="line-height-value">1.65</span></label>
         <input id="line-height" type="range" min="1.2" max="2.2" step="0.05" value="1.65">
       </div>
       <div class="reader-setting">
-        <label for="margin-size">Margins</label>
+        <label for="margin-size">{{t "Margins"}}</label>
         <select id="margin-size">
-          <option value="0">None</option>
-          <option value="2">Narrow</option>
-          <option value="4" selected>Normal</option>
-          <option value="8">Wide</option>
-          <option value="12">Extra wide</option>
+          <option value="0">{{t "None"}}</option>
+          <option value="2">{{t "Narrow"}}</option>
+          <option value="4" selected>{{t "Normal"}}</option>
+          <option value="8">{{t "Wide"}}</option>
+          <option value="12">{{t "Extra wide"}}</option>
         </select>
       </div>
       <div class="reader-setting">
-        <label for="max-width">Text width</label>
+        <label for="max-width">{{t "Text width"}}</label>
         <select id="max-width">
-          <option value="600">Narrow</option>
-          <option value="720" selected>Normal</option>
-          <option value="860">Wide</option>
-          <option value="1000">Full</option>
+          <option value="600">{{t "Narrow"}}</option>
+          <option value="720" selected>{{t "Normal"}}</option>
+          <option value="860">{{t "Wide"}}</option>
+          <option value="1000">{{t "Full"}}</option>
         </select>
       </div>
       <div class="reader-setting">
-        <label for="column-gap">Column gap <span id="column-gap-value">5%</span></label>
+        <label for="column-gap">{{t "Column gap"}} <span id="column-gap-value">5%</span></label>
         <input id="column-gap" type="range" min="0" max="12" step="1" value="5">
       </div>
       <div class="reader-setting reader-setting-checks">
-        <label><input id="justify" type="checkbox"> Justify text</label>
-        <label><input id="hyphenate" type="checkbox"> Hyphenate</label>
+        <label><input id="justify" type="checkbox"> {{t "Justify text"}}</label>
+        <label><input id="hyphenate" type="checkbox"> {{t "Hyphenate"}}</label>
       </div>
       {{end}}
       {{if eq .Image.FileType "pdf"}}
       <div class="reader-tool-group">
-        <button id="font-dec" type="button" title="Zoom out">A−</button>
-        <button id="font-inc" type="button" title="Zoom in">A+</button>
+        <button id="font-dec" type="button" title="{{t "Zoom out"}}">A−</button>
+        <button id="font-inc" type="button" title="{{t "Zoom in"}}">A+</button>
       </div>
       {{end}}
       {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3") (eq .Image.FileType "pdf")}}
       <div class="reader-tool-group">
-        <button id="spread-btn" type="button">2 pages</button>
-        {{if ne .Image.FileType "pdf"}}<button id="scroll-btn" type="button">Scroll</button>{{end}}
+        <button id="spread-btn" type="button">{{t "2 pages"}}</button>
+        {{if ne .Image.FileType "pdf"}}<button id="scroll-btn" type="button">{{t "Scroll"}}</button>{{end}}
       </div>
       <div class="reader-tool-group">
         <form id="page-form" class="reader-inline-form" novalidate>
-          <input id="page-input" type="number" min="1" value="1" aria-label="Page number">
-          <button type="submit">Go</button>
+          <input id="page-input" type="number" min="1" value="1" aria-label="{{t "Page number"}}">
+          <button type="submit">{{t "Go"}}</button>
         </form>
       </div>
       {{end}}
@@ -201,69 +201,69 @@
   </dialog>
 
   <dialog id="note-dialog" class="note-dialog">
-    <div class="reader-toc-head">Note <button id="note-close" type="button">×</button></div>
-    <textarea id="note-text" rows="6" placeholder="Write a note for this highlight…"></textarea>
+    <div class="reader-toc-head">{{t "Note"}} <button id="note-close" type="button">×</button></div>
+    <textarea id="note-text" rows="6" placeholder="{{t "Write a note for this highlight…"}}"></textarea>
     <div class="note-actions">
-      <button id="note-cancel" type="button">Cancel</button>
-      <button id="note-save" type="button" class="primary">Save note</button>
+      <button id="note-cancel" type="button">{{t "Cancel"}}</button>
+      <button id="note-save" type="button" class="primary">{{t "Save note"}}</button>
     </div>
   </dialog>
 
   <div id="reader-context-menu" class="reader-context-menu" hidden>
-    <button id="ctx-bookmark" type="button">Add bookmark</button>
-    <button id="ctx-copy" type="button">Copy text</button>
-    <button id="ctx-google" type="button">Search Google</button>
-    <button id="ctx-oxford" type="button">Oxford Dictionary (placeholder)</button>
+    <button id="ctx-bookmark" type="button">{{t "Add bookmark"}}</button>
+    <button id="ctx-copy" type="button">{{t "Copy text"}}</button>
+    <button id="ctx-google" type="button">{{t "Search Google"}}</button>
+    <button id="ctx-oxford" type="button">{{t "Oxford Dictionary (placeholder)"}}</button>
   </div>
 
   <div id="selection-popup" class="selection-popup" hidden>
-    <button type="button" class="selection-color" data-color="#ffd54f" title="Yellow highlight"></button>
-    <button type="button" class="selection-color" data-color="#7ed6a2" title="Green highlight"></button>
-    <button type="button" class="selection-color" data-color="#8ab4ff" title="Blue highlight"></button>
-    <button type="button" class="selection-color" data-color="#f2a1c8" title="Pink highlight"></button>
+    <button type="button" class="selection-color" data-color="#ffd54f" title="{{t "Yellow highlight"}}"></button>
+    <button type="button" class="selection-color" data-color="#7ed6a2" title="{{t "Green highlight"}}"></button>
+    <button type="button" class="selection-color" data-color="#8ab4ff" title="{{t "Blue highlight"}}"></button>
+    <button type="button" class="selection-color" data-color="#f2a1c8" title="{{t "Pink highlight"}}"></button>
     <span class="selection-sep"></span>
-    <button type="button" id="selection-note" class="selection-note">Note</button>
+    <button type="button" id="selection-note" class="selection-note">{{t "Note"}}</button>
   </div>
 
   {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}
-  <aside id="tts-panel" class="tts-panel" hidden aria-label="Read aloud">
+  <aside id="tts-panel" class="tts-panel" hidden aria-label="{{t "Read aloud"}}">
     <div class="tts-head">
-      <strong>Read aloud</strong>
-      <button id="tts-close" type="button" title="Close">×</button>
+      <strong>{{t "Read aloud"}}</strong>
+      <button id="tts-close" type="button" title="{{t "Close"}}">×</button>
     </div>
     <div class="tts-controls">
-      <label>Model
+      <label>{{t "Model"}}
         <select id="tts-model">
           <option value="kokoro">Kokoro 82M · EN (GPU)</option>
           <option value="kokoro-ru">Kokoro-ru · RU (GPU)</option>
         </select>
       </label>
-      <label>Voice
+      <label>{{t "Voice"}}
         <select id="tts-voice"></select>
       </label>
-      <label class="tts-range">Speed
+      <label class="tts-range">{{t "Speed"}}
         <input id="tts-speed" type="range" min="0.7" max="1.6" step="0.05" value="1">
         <output id="tts-speed-value">1.00×</output>
       </label>
-      <label class="tts-range">Pitch
+      <label class="tts-range">{{t "Pitch"}}
         <input id="tts-pitch" type="range" min="-6" max="6" step="0.5" value="0">
         <output id="tts-pitch-value">0 st</output>
       </label>
-      <label class="tts-range">Volume
+      <label class="tts-range">{{t "Volume"}}
         <input id="tts-volume" type="range" min="0" max="1" step="0.05" value="1">
         <output id="tts-volume-value">100%</output>
       </label>
     </div>
-    <p class="tts-note">Kokoro runs on the GPU (WebGPU) and has fixed pitch; browser voices support pitch.</p>
-    <p id="tts-status" class="tts-status">Ready.</p>
+    <p class="tts-note">{{t "Kokoro runs on the GPU (WebGPU) and has fixed pitch; browser voices support pitch."}}</p>
+    <p id="tts-status" class="tts-status">{{t "Ready."}}</p>
     <p id="tts-sentence" class="tts-sentence"></p>
     <div class="tts-meter">
       <span id="tts-words">0 words</span>
       <span id="tts-current-word"></span>
     </div>
     <div class="tts-actions">
-      <button id="tts-play" type="button" class="primary">Play</button>
-      <button id="tts-stop" type="button">Stop</button>
+      <button id="tts-play" type="button" class="primary">{{t "Play"}}</button>
+      <button id="tts-stop" type="button">{{t "Stop"}}</button>
     </div>
     <div id="tts-model-info" class="model-info"></div>
   </aside>
@@ -271,29 +271,29 @@
 
 
   {{if eq .Image.FileType "pdf"}}
-  <aside id="pdf-tts-panel" class="tts-panel pdf-tts-panel" hidden aria-label="Read aloud">
+  <aside id="pdf-tts-panel" class="tts-panel pdf-tts-panel" hidden aria-label="{{t "Read aloud"}}">
     <div class="tts-head">
-      <strong>Read aloud</strong>
-      <button id="pdf-tts-close" type="button" title="Close">×</button>
+      <strong>{{t "Read aloud"}}</strong>
+      <button id="pdf-tts-close" type="button" title="{{t "Close"}}">×</button>
     </div>
     <div class="tts-body">
-      <label class="field-label" for="pdf-tts-model">Model</label>
+      <label class="field-label" for="pdf-tts-model">{{t "Model"}}</label>
       <select id="pdf-tts-model">
         <option value="kokoro">Kokoro 82M · EN (GPU)</option>
         <option value="kokoro-ru">Kokoro-ru · RU (GPU)</option>
       </select>
-      <label class="field-label" for="pdf-tts-voice">Voice</label>
+      <label class="field-label" for="pdf-tts-voice">{{t "Voice"}}</label>
       <select id="pdf-tts-voice"></select>
-      <label class="field-label" for="pdf-tts-speed">Speed <span id="pdf-tts-speed-value">1.00×</span></label>
+      <label class="field-label" for="pdf-tts-speed">{{t "Speed"}} <span id="pdf-tts-speed-value">1.00×</span></label>
       <input id="pdf-tts-speed" type="range" min="0.6" max="1.6" step="0.05" value="1">
-      <label class="field-label" for="pdf-tts-volume">Volume <span id="pdf-tts-volume-value">100%</span></label>
+      <label class="field-label" for="pdf-tts-volume">{{t "Volume"}} <span id="pdf-tts-volume-value">100%</span></label>
       <input id="pdf-tts-volume" type="range" min="0" max="1" step="0.05" value="1">
-      <p class="field-hint">Reads the PDF’s own text layer when present; otherwise OCRs the page, then continues.</p>
+      <p class="field-hint">{{t "Reads the PDF’s own text layer when present; otherwise OCRs the page, then continues."}}</p>
       <div class="tts-actions">
-        <button id="pdf-tts-play" type="button" class="primary">Play</button>
-        <button id="pdf-tts-stop" type="button">Stop</button>
+        <button id="pdf-tts-play" type="button" class="primary">{{t "Play"}}</button>
+        <button id="pdf-tts-stop" type="button">{{t "Stop"}}</button>
       </div>
-      <p id="pdf-tts-status" class="tts-status">Ready.</p>
+      <p id="pdf-tts-status" class="tts-status">{{t "Ready."}}</p>
       <p id="pdf-tts-sentence" class="tts-sentence"></p>
       <p id="pdf-tts-words" class="tts-meter">0 words</p>
       <div id="pdf-tts-model-info" class="model-info"></div>
@@ -304,27 +304,27 @@
   <aside id="ocr-panel" class="ocr-panel" hidden aria-label="OCR">
     <div class="tts-head">
       <strong>OCR</strong>
-      <button id="ocr-close" type="button" title="Close">×</button>
+      <button id="ocr-close" type="button" title="{{t "Close"}}">×</button>
     </div>
-    <label class="ocr-lang">Language
+    <label class="ocr-lang">{{t "Language"}}
       <select id="ocr-lang">
-        <option value="eng">English</option>
-        <option value="rus">Russian</option>
-        <option value="eng+rus">English + Russian</option>
+        <option value="eng">{{t "English"}}</option>
+        <option value="rus">{{t "Russian"}}</option>
+        <option value="eng+rus">{{t "English + Russian"}}</option>
       </select>
     </label>
-    <p id="ocr-status" class="tts-status">Ready.</p>
+    <p id="ocr-status" class="tts-status">{{t "Ready."}}</p>
     <div class="ocr-actions">
-      <button id="ocr-page" type="button" class="primary">OCR this page</button>
-      <button id="ocr-all" type="button">OCR all pages</button>
+      <button id="ocr-page" type="button" class="primary">{{t "OCR this page"}}</button>
+      <button id="ocr-all" type="button">{{t "OCR all pages"}}</button>
     </div>
-    <button id="ocr-cancel" type="button" class="ocr-cancel" hidden>Stop OCR</button>
+    <button id="ocr-cancel" type="button" class="ocr-cancel" hidden>{{t "Stop OCR"}}</button>
     <div class="ocr-modes">
-      <button id="ocr-mode-layer" type="button" class="btn-secondary">Text layer</button>
-      <button id="ocr-mode-text" type="button" class="btn-secondary">Text view</button>
-      <button id="ocr-mode-hide" type="button" class="btn-secondary">Hide</button>
+      <button id="ocr-mode-layer" type="button" class="btn-secondary">{{t "Text layer"}}</button>
+      <button id="ocr-mode-text" type="button" class="btn-secondary">{{t "Text view"}}</button>
+      <button id="ocr-mode-hide" type="button" class="btn-secondary">{{t "Hide"}}</button>
     </div>
-    <p class="field-hint">Text layer keeps the scan and places selectable OCR text exactly on top of it. Text view hides the scan. OCR is cached per page.</p>
+    <p class="field-hint">{{t "Text layer keeps the scan and places selectable OCR text exactly on top of it. Text view hides the scan. OCR is cached per page."}}</p>
     <div id="ocr-model-info" class="model-info"></div>
   </aside>
   {{end}}
