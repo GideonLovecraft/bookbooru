@@ -116,9 +116,6 @@
 :root[data-app="bookbooru"] h1,
 :root[data-app="bookbooru"] h2,
 :root[data-app="bookbooru"] h3 { letter-spacing: 0; }
-:root[data-app="bookbooru"] .thumb-caption .book-title { font-size: 15px; font-weight: 700; line-height: 1.3; }
-:root[data-app="bookbooru"] .thumb-caption .book-author { font-size: 13px; }
-:root[data-app="bookbooru"] .thumb-caption .book-meta { font-size: 11.5px; }
 
 /* AO3 deep-red header and light-grey filter panel. */
 :root[data-app="bookbooru"] #topbar {

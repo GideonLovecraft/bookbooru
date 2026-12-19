@@ -557,6 +557,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/history/clear", s.downloadsHistoryClear)
 	rt.read("GET /logs", s.logsPage)
 	rt.read("GET /logs/data", s.logsData)
+	rt.write("POST /logs/level", s.logsLevelPost)
 	rt.read("GET /", s.notFoundHandler)
 
 	// Switches the active gallery when the image lives in another one.

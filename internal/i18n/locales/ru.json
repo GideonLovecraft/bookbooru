@@ -1649,5 +1649,10 @@
   "Source: Ficbook": "Источник: Ficbook",
   "← Ficbook download": "← Загрузка Ficbook",
   "downloads.ficbookDownloads": "Загрузки Ficbook",
-  "Paste a Ficbook search, listing or /readfic/ work URL, or a search query": "Вставьте ссылку Ficbook на поиск, список работ или /readfic/, либо поисковый запрос"
+  "Paste a Ficbook search, listing or /readfic/ work URL, or a search query": "Вставьте ссылку Ficbook на поиск, список работ или /readfic/, либо поисковый запрос",
+  "Log level": "Уровень логирования",
+  "Debug (detailed)": "Отладка (подробно)",
+  "Info (normal)": "Информация (обычно)",
+  "Warning (errors only)": "Предупреждения (только ошибки)",
+  "Debug logging adds detailed events; switch back to Info after troubleshooting.": "Отладочное логирование добавляет подробные события; после проверки верните уровень «Информация»."
 }

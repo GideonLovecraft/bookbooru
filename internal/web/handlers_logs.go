@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
+	"bookbooru/internal/config"
 	"bookbooru/internal/shared/logx"
 )
 
@@ -29,6 +31,26 @@ func (s *Server) logsPage(w http.ResponseWriter, r *http.Request) {
 		LogPath:  s.logFilePath(),
 		LogLevel: logx.Get(),
 	})
+}
+
+func (s *Server) logsLevelPost(w http.ResponseWriter, r *http.Request) {
+	if !parseFormOK(w, r) {
+		return
+	}
+	level := strings.ToLower(strings.TrimSpace(r.FormValue("level")))
+	if level != "debug" && level != "info" && level != "warn" {
+		http.Error(w, "invalid log level", http.StatusBadRequest)
+		return
+	}
+	if err := s.withConfig(func(c *config.Config) error {
+		c.Log.Level = level
+		return nil
+	}); err != nil {
+		http.Error(w, "Could not save log level: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	logx.Set(level)
+	http.Redirect(w, r, "/logs", http.StatusSeeOther)
 }
 
 func (s *Server) logsData(w http.ResponseWriter, r *http.Request) {

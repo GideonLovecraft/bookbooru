@@ -4,6 +4,12 @@ First public release. Earlier monbooru and pre-release history is not published.
 
 ## [Unreleased]
 
+### Added
+- The Logs page now has a live log-level selector (Debug, Info, Warning), so debug logging can be enabled or turned off without editing the config.
+
+### Changed
+- Library cards are wider and use a shared padded card layout across themes. Titles keep a fixed two-line slot, authors align and have stronger contrast, and word counts are removed from the grid.
+
 ### Fixed
 - Replaced the remaining monbooru cat-girl mascot images with the current Bookbooru character across the empty, search, error and job states, for the dark and light art sets.
 - Capped the Logs page output window to a readable scrollable height instead of stretching to the full viewport.

@@ -6,16 +6,28 @@
 .logs-head p { margin: 0 0 .7rem; color: var(--fg-dim, #9ca3af); }
 .logs-tools { display: flex; gap: .85rem; align-items: center; flex-wrap: wrap; margin: .6rem 0; font-size: .86rem; color: var(--fg-dim, #9ca3af); }
 .logs-tools label { display: inline-flex; gap: .35rem; align-items: center; }
+.logs-level-form { display: inline-flex; align-items: center; gap: .4rem; margin: 0; }
+.logs-level-form select { min-height: 28px; padding: 2px 8px; font-size: .86rem; }
 .logs-path { font-family: monospace; word-break: break-all; }
 .log-output { margin: 0; padding: .85rem 1rem; height: clamp(280px, 55vh, 640px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 8px; color: var(--fg); font: 12px/1.45 Consolas, "Cascadia Mono", monospace; tab-size: 4; }
 </style>
 <section class="logs-page">
   <div class="logs-head">
     <h1>{{t "nav.logs"}}</h1>
-    <p>{{t "logs.description"}} <strong>{{.LogLevel}}</strong>{{t "logs.debugHint"}}</p>
+    <p>{{t "logs.description"}} <strong>{{.LogLevel}}</strong>. {{t "Debug logging adds detailed events; switch back to Info after troubleshooting."}}</p>
   </div>
   <div class="logs-tools">
     <label><input type="checkbox" id="log-follow" checked> {{t "logs.follow"}}</label>
+    <form method="post" action="/logs/level" class="logs-level-form">
+      <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+      <label for="log-level">{{t "Log level"}}</label>
+      <select id="log-level" name="level" onchange="this.form.submit()">
+        <option value="debug"{{if eq .LogLevel "debug"}} selected{{end}}>{{t "Debug (detailed)"}}</option>
+        <option value="info"{{if eq .LogLevel "info"}} selected{{end}}>{{t "Info (normal)"}}</option>
+        <option value="warn"{{if eq .LogLevel "warn"}} selected{{end}}>{{t "Warning (errors only)"}}</option>
+      </select>
+      <noscript><button type="submit" class="btn-sm">{{t "Apply"}}</button></noscript>
+    </form>
     <span id="log-status"></span>
     {{if .LogPath}}<span class="logs-path">{{.LogPath}}</span>{{else}}<span class="logs-path">{{t "logs.noFile"}}</span>{{end}}
   </div>
