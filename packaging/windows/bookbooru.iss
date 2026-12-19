@@ -1,5 +1,5 @@
 #define MyAppName "Bookbooru"
-#define MyAppVersion "1.5.1"
+#define MyAppVersion "1.5.2"
 #define MyAppPublisher "GideonLovecraft"
 #define MyAppURL "https://github.com/GideonLovecraft/bookbooru"
 #define MyAppExeName "bookbooru.exe"
