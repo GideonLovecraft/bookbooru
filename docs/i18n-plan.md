@@ -313,3 +313,7 @@ Russian coverage/QA from the phases above.
   copy (previously raw template variables), translated Failed downloads /
   Queued downloads headings, and localized AO3 current-tag summary counts
   with Russian plurals.
+- First-run setup now has a language selector on the greeting page. Changing
+  it persists the language immediately and reloads setup in that language;
+  the options come from the same locale registry as Settings. Verified with
+  a temporary first-run instance switching English -> Russian.

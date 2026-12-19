@@ -702,6 +702,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /setup", s.setupPage)
 	// The wizard's submit repoints the default gallery.
 	rt.write("POST /setup", s.localOnly(s.setupPost))
+	rt.write("POST /setup/language", s.localOnly(s.setupLanguagePost))
 	rt.free("GET /internal/browse", s.localOnly(s.browseDirs))
 	rt.free("POST /internal/open-folder", s.localOnly(s.openFolder))
 	rt.free("POST /settings/desktop", s.localOnly(s.settingsDesktopPost))

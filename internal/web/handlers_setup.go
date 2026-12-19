@@ -32,6 +32,7 @@ type setupData struct {
 	Port         string
 	BindPinned   string
 	Integration  desktop.Integration
+	Languages    []i18n.Locale
 }
 
 func (s *Server) setupPending() bool {
@@ -66,7 +67,7 @@ func (s *Server) setupMiddleware(next http.Handler) http.Handler {
 
 func setupExempt(path string) bool {
 	switch path {
-	case "/health", "/setup", "/internal/browse":
+	case "/health", "/setup", "/setup/language", "/internal/browse":
 		return true
 	}
 	if strings.HasPrefix(path, "/theme.mascot/") {
@@ -117,7 +118,35 @@ func (s *Server) renderSetup(w http.ResponseWriter, r *http.Request, d setupData
 	d.Port = port
 	d.BindPinned = s.envPinned("server.bind_address")
 	d.Integration = s.desktopIntegration()
+	d.Languages = i18n.Locales
 	s.renderTemplate(w, "setup.html", d)
+}
+
+// setupLanguagePost lets the greeting page switch language before setup is
+// finished. It writes the same persisted setting as the Settings picker.
+func (s *Server) setupLanguagePost(w http.ResponseWriter, r *http.Request) {
+	if !s.setupPending() {
+		http.Redirect(w, r, "/settings", http.StatusSeeOther)
+		return
+	}
+	if !parseFormOK(w, r) {
+		return
+	}
+	lang := strings.TrimSpace(r.FormValue("language"))
+	if !i18n.Supported(lang) {
+		http.Error(w, i18n.T("settings.language.refused", "unsupported language"), http.StatusBadRequest)
+		return
+	}
+	if err := s.withConfig(func(c *config.Config) error {
+		c.Server.Language = lang
+		return nil
+	}); err != nil {
+		http.Error(w, i18n.T("settings.language.refused", err.Error()), http.StatusInternalServerError)
+		return
+	}
+	i18n.SetLanguage(lang)
+	logx.Infof("setup: interface language set to %q", lang)
+	http.Redirect(w, r, "/setup", http.StatusSeeOther)
 }
 
 // The gallery goes first, the one input that can fail; SetupDone is saved
