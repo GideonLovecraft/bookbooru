@@ -2,6 +2,20 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.5.0] - 2026-12-19
+
+### Added
+- **Theme rework:** completed the semantic token set for shared UI, reworked the built-in `light` theme into a neutral paper palette and refined the default `dark` theme. Added the BookLore-inspired built-in presets `sepia`, `meadow`, `ocean` and `amoled`; old custom themes keep working through the existing theme-variable contract.
+- **Theme verification:** added theme registration, token-coverage and WCAG contrast tests plus light/dark/preset screenshot checks.
+- **Localization core:** embedded English and Russian catalogues, English-default fallback, CLDR plural handling, server/template translation helpers and a browser message bridge. The UI language is an application setting and never follows the browser locale automatically.
+- **Language pickers:** language selection in Settings and on the first-run setup page. Changing the setup language saves it immediately and reloads the greeting page in that language. A new language needs only a catalogue and registry entry.
+- **Russian UI:** translated the main chrome, library and book views, settings, categories, shelves, history/logs, reader chrome, book forms, downloaders and histories, tag pages/dialogs and many shared messages. User content, tag names, aliases, category names and tag-like data stay verbatim.
+
+### Changed
+- Hard-coded dark colours in shared CSS, downloader panels, logs, AO3 statuses and book badges now use theme tokens, removing light-theme islands.
+- Restored book-page hotkeys and adapted the shortcut help; expanded AO3 and Ficbook fanfic glossaries; grouped long downloader help into collapsible sections and unified downloader history styling.
+- Gallery sync and the watcher skip non-book media.
+
 ## [v1.4.0] - 2026-12-19
 
 ### Added

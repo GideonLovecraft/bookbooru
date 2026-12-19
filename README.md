@@ -28,6 +28,8 @@ A booru for my books, for me.
 - Work / Edition / File model with formats, copies, merge, related books and reading progress.
 - Readers for EPUB, MOBI, AZW3, FB2, PDF and HTML, with bookmarks, annotations, themes and typography.
 - Read aloud with Kokoro (English/Russian, WebGPU) and PDF OCR with PaddleOCR.
+- **Theme presets:** token-driven dark and light themes, plus built-in Sepia, Meadow, Ocean and AMOLED presets. Existing custom themes keep working.
+- **Interface language:** English and Русский, with a persistent picker on the first-run setup page and in Settings. Missing text falls back to English, and additional languages are catalogue-only.
 - **RanobeLIB downloader** — ported from `zeroma25/ranobelib-downloader`: browser login, translation branches, chapter/volume selection, queue, history, and EPUB + sidecar output.
 - **AO3 links, downloads, updates and tag sync** — recreated from AO3's public pages because there is no API: search, tag, author, series, bookmark and direct-work links; optional series expansion; browser session, 429 pacing, queue/history, update checks, redownload, download log, and bounded tag-hierarchy sync.
 - **FanFiction.net** — search, category, author and direct-story links; a verified background browser session for Cloudflare; AO3-style multi-page loading and selection; resumable chapter downloads into EPUB or single-file HTML; fandom, genre, character and pairing tags.
@@ -41,8 +43,8 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 [releases page](https://github.com/GideonLovecraft/bookbooru/releases).
 
 - **Windows:** run the installer. It asks for administrator rights and installs under `C:\Program Files\Bookbooru`. The portable ZIP keeps its data in its own folder.
-- **Linux:** `sudo apt install ./bookbooru-v1.4.0-linux-amd64.deb`, then launch **Bookbooru**.
-- First run opens a browser wizard.
+- **Linux:** `sudo apt install ./bookbooru-v1.5.0-linux-amd64.deb`, then launch **Bookbooru**.
+- First run opens a browser wizard with a language picker.
 
 ## Inspirations
 
@@ -66,12 +68,12 @@ is embedded. Installer and Linux package scripts live in [packaging](packaging).
 Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.4.0" -o bookbooru.exe ./cmd/bookbooru
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.5.0" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.4.0" \
+  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.5.0" \
   -o bookbooru ./cmd/bookbooru
 ```
 
