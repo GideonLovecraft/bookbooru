@@ -87,7 +87,6 @@
 
 /* AO3 reference: white content, light-grey controls, red toolbar and serif headings. */
 :root[data-app="bookbooru"] body { background: var(--bg); font-size: 15px; }
-:root[data-app="bookbooru"] #nav a { font-size: 14px; }
 :root[data-app="bookbooru"] button,
 :root[data-app="bookbooru"] .btn,
 :root[data-app="bookbooru"] .btn-primary,

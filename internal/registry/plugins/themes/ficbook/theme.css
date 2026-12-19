@@ -88,7 +88,6 @@
 
 /* Ficbook typography and compact flat controls. */
 :root[data-app="bookbooru"] body { background: var(--bg); font-size: 15px; }
-:root[data-app="bookbooru"] #nav a { font-size: 14px; }
 :root[data-app="bookbooru"] button,
 :root[data-app="bookbooru"] .btn,
 :root[data-app="bookbooru"] .btn-primary,
