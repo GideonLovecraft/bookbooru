@@ -8,16 +8,6 @@ Bookbooru is a fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.
 
 [Changelog](CHANGELOG.md) · [Releases](https://github.com/GideonLovecraft/bookbooru/releases)
 
-## What I wanted
-
-A booru for my books, for me.
-
-- Tags first. Not a reader with tags bolted on.
-- One person, one library, one machine. No accounts, no telemetry, no client ecosystem.
-- My books stay as untouched files in folders. One SQLite file per library. One binary that runs on a home machine.
-- A tool that fits the way I actually use a library: drop files in, scan, download, read, tag, search.
-- Pull requests and forks are welcome.
-
 ## What it does
 
 Bookbooru combines a tag-first book library, a multi-format in-browser reader, and fanfiction/web-novel downloaders in one local app.
@@ -74,18 +64,15 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 
 ## Inspirations
 
-> Ayy, monbooru, shoutout to big bro<br>
-> If it wasn't for big bro, I wouldn't be tagging, though<br>
-> If it wasn't for him, I wouldn't even be here reading this shit<br>
-> Tagging this shit, stealing this shit, for my library and shit<br>
-> Can't forget about BookLore<br>
-> And HomeBranch<br>
-> I feel like we made it out the pa-a-ark<br>
-> But it don't matter because I'm Bookbooru<br>
-> Big bro had a dream that I started tagging, so that's what I did, ayy
-
-- **Calibre** — fuck Calibre; all my homies use Bookbooru.
-- **BookLore and HomeBranch's stack** — Java, Spring Boot, Angular, NestJS, React, TypeScript, MariaDB, Redis, BullMQ and Docker. Fuck all of that; my homies use lightway Go, SQLite and htmx.
+- **[monbooru](https://github.com/monbooru/monbooru)** — the base codebase: tag engine, booru organization, job system, and the Go + SQLite + embedded-UI architecture.
+- **BookLore** — book-library and reader UX, library/reader themes, annotation architecture, and the foliate-view reader direction.
+- **HomeBranch** — library views, shelves, reading progress and annotation workflows.
+- **[zeroma25/ranobelib-downloader](https://github.com/zeroma25/ranobelib-downloader)** — RanobeLIB login, chapter/volume handling, EPUB generation and request budgets.
+- **AO3** — its HTML pages, download formats, tag policy, browser gates and rate-limit behavior. The AO3 theme follows its site styling.
+- **FanFiction.net, Wattpad, Ficbook and RanobeLIB** — their public pages, download flows, metadata/tag systems and interface references. Ficbook light and dark themes follow its site styling.
+- **Foliate / foliate-view and pdf.js** — the browser reader engines for EPUB/HTML/FB2/MOBI/AZW3 and PDF.
+- **Kokoro TTS and PaddleOCR** — local read-aloud and local PDF OCR/rendering support.
+- **htmx and plain JavaScript** — lightweight server-driven UI without a separate frontend build.
 
 ## Build
 
