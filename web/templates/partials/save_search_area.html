@@ -1,3 +1,3 @@
 {{define "partials/save_search_area.html"}}
-{{if and (not .Degraded) .Query}}<button id="save-search-btn" type="button" onclick="openSaveSearchDialog()" title="Save search (S)">Save search</button>{{end}}
+{{if and (not .Degraded) .Query}}<button id="save-search-btn" type="button" onclick="openSaveSearchDialog()" title="{{t "gallery.saveSearchTitle"}}">{{t "gallery.saveSearch"}}</button>{{end}}
 {{end}}

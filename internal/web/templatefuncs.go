@@ -314,7 +314,12 @@ var sortLabels = map[string]string{
 	"similarity":  "Similarity",
 }
 
-func sortLabel(s string) string { return cmp.Or(sortLabels[s], s) }
+func sortLabel(s string) string {
+	if _, known := sortLabels[s]; known {
+		return i18n.T("sort." + s)
+	}
+	return s
+}
 
 var jobLabels = map[string]string{
 	"autotag":         "auto-tag",

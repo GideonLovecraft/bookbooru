@@ -5,10 +5,10 @@
 
 <div class="library-hero">
   <div>
-    <h1>{{if .InboxNavActive}}Inbox{{else}}Library{{end}}</h1>
-    <p>{{if .Query}}{{.Result.Total}}{{else}}{{.VisibleCount}}{{end}} {{if eq (or .Result.Total .VisibleCount) 1}}book{{else}}books{{end}}{{if .Query}} matching “{{.Query}}”{{end}}</p>
+    <h1>{{if .InboxNavActive}}{{t "nav.inbox"}}{{else}}{{t "gallery.library"}}{{end}}</h1>
+    <p>{{if .Query}}{{tp "footer.books" .Result.Total}}{{else}}{{tp "footer.books" .VisibleCount}}{{end}}{{if .Query}} {{t "gallery.matching" .Query}}{{end}}</p>
   </div>
-  <a class="btn-primary" href="/books/new">+ Add missing book</a>
+  <a class="btn-primary" href="/books/new">+ {{t "gallery.addMissingBook"}}</a>
 </div>
 
 <div id="gallery-header">
@@ -16,24 +16,24 @@
     {{template "partials/search_input.html" .Query}}
     <span class="search-controls">
       {{template "partials/sort_select.html" .}}
-      <select name="order" class="sort-order" aria-label="Sort direction" onchange="submitSearch()">
+      <select name="order" class="sort-order" aria-label="{{t "gallery.sortDirection"}}" onchange="submitSearch()">
         <option value="desc" {{if eq .Order "desc"}}selected{{end}}>↓</option>
         <option value="asc"  {{if eq .Order "asc"}}selected{{end}}>↑</option>
       </select>
-      <select id="booktype" aria-label="Book type">
-        <option value="">All types</option>
-        <option value="novel">Novel</option>
-        <option value="light_novel">Light novel</option>
-        <option value="short_story">Short story</option>
-        <option value="compilation">Compilation</option>
+      <select id="booktype" aria-label="{{t "gallery.bookType"}}">
+        <option value="">{{t "gallery.allTypes"}}</option>
+        <option value="novel">{{t "book.type.novel"}}</option>
+        <option value="light_novel">{{t "book.type.light_novel"}}</option>
+        <option value="short_story">{{t "book.type.short_story"}}</option>
+        <option value="compilation">{{t "book.type.compilation"}}</option>
       </select>
       {{if .RandomSeed}}<input type="hidden" name="seed" value="{{.RandomSeed}}">{{end}}
-      <button type="submit">Search</button>
+      <button type="submit">{{t "gallery.search"}}</button>
       <button type="button" id="fav-filter-btn" class="{{if hasFavFilter .Query}}active{{end}}"
-              onclick="toggleFavFilter()" title="Show favorites (F)" aria-label="Show favorites">♥&#xFE0E;</button>
+              onclick="toggleFavFilter()" title="{{t "gallery.showFavoritesTitle"}}" aria-label="{{t "gallery.showFavorites"}}">♥&#xFE0E;</button>
       <button type="button" id="random-sort-btn" class="{{if eq .Sort "random"}}active{{end}}"
-              onclick="applyRandomSort()" title="{{if eq .Sort "random"}}Re-shuffle{{else}}Random order{{end}} (R)" aria-label="{{if eq .Sort "random"}}Re-shuffle{{else}}Random order{{end}}">⇄</button>
-      <button type="button" id="viewer-btn" onclick="viewer.start(this)" title="View the selection or search (v)" aria-label="Viewer">▶&#xFE0E;</button>
+              onclick="applyRandomSort()" title="{{if eq .Sort "random"}}{{t "gallery.reshuffle"}}{{else}}{{t "gallery.randomOrder"}}{{end}} (R)" aria-label="{{if eq .Sort "random"}}{{t "gallery.reshuffle"}}{{else}}{{t "gallery.randomOrder"}}{{end}}">⇄</button>
+      <button type="button" id="viewer-btn" onclick="viewer.start(this)" title="{{t "gallery.viewerTitle"}}" aria-label="{{t "gallery.viewer"}}">▶&#xFE0E;</button>
     </span>
   </form>
   <div class="gallery-header-end">
@@ -66,49 +66,49 @@
 
 <div class="gallery-status-row">
   {{template "partials/gallery_status.html" .}}
-  <button type="button" id="select-mode-btn" aria-pressed="false" onclick="toggleSelectMode()" title="Select mode (V)">Select mode</button>
+  <button type="button" id="select-mode-btn" aria-pressed="false" onclick="toggleSelectMode()" title="{{t "gallery.selectModeTitle"}}">{{t "gallery.selectMode"}}</button>
 </div>
 
 <div id="batch-bars">
 <div id="batch-bar" class="batch-bar" hidden>
-  <span class="batch-group"><span class="batch-group-label">select</span><span class="batch-ramp">
-    <button type="button" onclick="selectAll()" title="Select page">Page</button>
-    <button type="button" id="batch-invert" onclick="invertSelection()" title="Invert the page's selection">Invert</button>
-    <button type="button" id="batch-cancel" onclick="clearSelection()" title="Clear selection">None</button>
-  </span><button type="button" id="batch-exit" onclick="toggleSelectMode()" title="Exit select mode (V)">Exit</button></span>
+  <span class="batch-group"><span class="batch-group-label">{{t "gallery.groupSelect"}}</span><span class="batch-ramp">
+    <button type="button" onclick="selectAll()" title="{{t "help.label.select_page"}}">{{t "gallery.page"}}</button>
+    <button type="button" id="batch-invert" onclick="invertSelection()" title="{{t "gallery.invert"}}">{{t "gallery.invert"}}</button>
+    <button type="button" id="batch-cancel" onclick="clearSelection()" title="{{t "help.label.clear_selection"}}">{{t "gallery.none"}}</button>
+  </span><button type="button" id="batch-exit" onclick="toggleSelectMode()" title="{{t "gallery.exit"}}">{{t "gallery.exit"}}</button></span>
   <span class="batch-actions">
     <span class="batch-bar-spacer"></span>
-    <span class="batch-group"><span class="batch-group-label">tags</span><span class="batch-ramp">
-      <button type="button" onclick="openTagDialog('selection')" title="Add tags">Add</button>
-      <button type="button" onclick="openStripDialog('selection')" title="Remove tags">Remove</button>
-      <button type="button" onclick="batchGenerateBookTags()" title="Generate author, series, year, language and format tags for selected books">Generate tags</button>
-      {{if .TaggersPresent}}<button type="button" class="btn-autotag"{{if not .EnabledTaggers}} disabled title="{{.TaggerReason}}"{{end}} onclick="openBatchAutotagDialog('selection')">Auto-tag</button>{{end}}
-      {{if .MonloaderPaired}}<button type="button" class="peer-accent" data-peer-title="Find tags" title="{{if .MonloaderUsable}}Find tags{{else}}{{monloaderOffReason .MonloaderConn}}{{end}}"{{if not .MonloaderUsable}} disabled{{end}} onclick="openBatchLookupDialog('selection')">Find</button>{{end}}
+    <span class="batch-group"><span class="batch-group-label">{{t "gallery.groupTags"}}</span><span class="batch-ramp">
+      <button type="button" onclick="openTagDialog('selection')" title="{{t "help.label.add_tags"}}">{{t "gallery.add"}}</button>
+      <button type="button" onclick="openStripDialog('selection')" title="{{t "help.label.remove_tags"}}">{{t "gallery.remove"}}</button>
+      <button type="button" onclick="batchGenerateBookTags()" title="{{t "gallery.generateTagsTitle"}}">{{t "detail.generateTags"}}</button>
+      {{if .TaggersPresent}}<button type="button" class="btn-autotag"{{if not .EnabledTaggers}} disabled title="{{.TaggerReason}}"{{end}} onclick="openBatchAutotagDialog('selection')">{{t "gallery.autoTag"}}</button>{{end}}
+      {{if .MonloaderPaired}}<button type="button" class="peer-accent" data-peer-title="{{t "gallery.findTags"}}" title="{{if .MonloaderUsable}}{{t "gallery.findTags"}}{{else}}{{monloaderOffReason .MonloaderConn}}{{end}}"{{if not .MonloaderUsable}} disabled{{end}} onclick="openBatchLookupDialog('selection')">{{t "gallery.find"}}</button>{{end}}
     </span></span>
-    <span class="batch-group"><span class="batch-group-label">toggle</span><span class="batch-ramp">
-      <button type="button" onclick="openBatchDialog('batch-inbox', 'selection')" title="Toggle inbox">Inbox</button>
-      <button type="button" onclick="openBatchDialog('batch-fav', 'selection')" title="Toggle favorite">Favorite</button>
+    <span class="batch-group"><span class="batch-group-label">{{t "gallery.groupToggle"}}</span><span class="batch-ramp">
+      <button type="button" onclick="openBatchDialog('batch-inbox', 'selection')" title="{{t "gallery.toggleInbox"}}">{{t "nav.inbox"}}</button>
+      <button type="button" onclick="openBatchDialog('batch-fav', 'selection')" title="{{t "gallery.toggleFavorite"}}">{{t "gallery.favorite"}}</button>
     </span></span>
     <span class="batch-ramp">
-      <button type="button" onclick="openBatchCollectionDialog('selection')" title="Set shelf">Shelf</button>
-      <button type="button" id="batch-download" onclick="openBatchDownloadDialog('selection')">Download</button>
-      <button type="button" id="batch-convert" onclick="openBatchConvertDialog()" title="Convert selected FB2 books to EPUB 3">Convert FB2</button>
-      <button type="button" id="batch-merge" onclick="mergeSelectedWorks()" title="Merge selected books into one work: first selected is the target; same language becomes formats/copies, different language becomes editions">Merge works</button>
-      {{if gt (len .Galleries) 1}}<button type="button" id="batch-transfer" onclick="openBatchTransferDialog('selection')">Transfer</button>{{end}}
-      <button type="button" onclick="openBatchPlaceDialog('selection')">Rename / move</button>
+      <button type="button" onclick="openBatchCollectionDialog('selection')" title="{{t "gallery.setShelf"}}">{{t "detail.shelf"}}</button>
+      <button type="button" id="batch-download" onclick="openBatchDownloadDialog('selection')">{{t "gallery.download"}}</button>
+      <button type="button" id="batch-convert" onclick="openBatchConvertDialog()" title="{{t "gallery.convertFb2Title"}}">{{t "gallery.convertFb2"}}</button>
+      <button type="button" id="batch-merge" onclick="mergeSelectedWorks()" title="{{t "gallery.mergeWorksTitle"}}">{{t "gallery.mergeWorks"}}</button>
+      {{if gt (len .Galleries) 1}}<button type="button" id="batch-transfer" onclick="openBatchTransferDialog('selection')">{{t "gallery.transfer"}}</button>{{end}}
+      <button type="button" onclick="openBatchPlaceDialog('selection')">{{t "detail.renameMove"}}</button>
     </span>
-    <button type="button" class="btn-danger" onclick="openBatchDeleteDialog('selection')">Delete</button>
+    <button type="button" class="btn-danger" onclick="openBatchDeleteDialog('selection')">{{t "detail.delete"}}</button>
   </span>
 </div>
 
 <dialog id="merge-preview-dialog">
-  <p class="dlg-title">Merge works <button type="button" class="dialog-x" onclick="document.getElementById('merge-preview-dialog').close()">×</button></p>
-  <p class="field-hint">Choose the target work. Same language becomes formats/copies; a different language becomes an edition. Tags, shelves and reviews move to the target; files and reading progress stay. This cannot be undone except by removing files or merging again.</p>
+  <p class="dlg-title">{{t "gallery.mergeWorks"}} <button type="button" class="dialog-x" onclick="document.getElementById('merge-preview-dialog').close()">×</button></p>
+  <p class="field-hint">{{t "gallery.mergeHint"}}</p>
   <div id="merge-preview-body"></div>
   <div id="merge-preview-flash"></div>
   <div class="dialog-actions">
-    <button type="button" class="btn-danger" onclick="confirmMergePreview()">Merge into selected target</button>
-    <button type="button" onclick="document.getElementById('merge-preview-dialog').close()">Cancel</button>
+    <button type="button" class="btn-danger" onclick="confirmMergePreview()">{{t "gallery.mergeTarget"}}</button>
+    <button type="button" onclick="document.getElementById('merge-preview-dialog').close()">{{t "common.cancel"}}</button>
   </div>
 </dialog>
 
@@ -130,26 +130,26 @@
     <input type="hidden" name="sort" id="save-search-sort" value="{{.Sort}}">
     <input type="hidden" name="order" id="save-search-order" value="{{.Order}}">
     <input type="hidden" name="seed" id="save-search-seed" value="{{if .RandomSeed}}{{.RandomSeed}}{{end}}">
-    <p class="dlg-title">Save search{{template "webui/dialog_x"}}</p>
+    <p class="dlg-title">{{t "gallery.saveSearch"}}{{template "webui/dialog_x"}}</p>
     <p><code id="save-search-preview" class="save-search-terms">{{.Query}}</code></p>
     <div class="field">
-      <label>Name</label>
-      <input type="text" name="name" id="save-search-name" placeholder="Search name" required
+      <label>{{t "gallery.name"}}</label>
+      <input type="text" name="name" id="save-search-name" placeholder="{{t "gallery.searchNamePlaceholder"}}" required
              onkeydown="if(event.key==='Enter'){event.preventDefault();this.closest('form').requestSubmit();}">
     </div>
     <div id="save-search-result"></div>
-    {{template "webui/dialog_actions" dict "ID" "save-search-dialog" "Submit" "Save"}}
+    {{template "webui/dialog_actions" dict "ID" "save-search-dialog" "Submit" (t "gallery.save")}}
   </form>
 </dialog>
 
 <dialog id="batch-delete-dialog">
   <input type="hidden" id="batch-delete-scope">
   <p class="dlg-title">Delete {{template "batch_count" "batch-delete"}}?{{template "webui/dialog_x"}}</p>
-  <p style="color:var(--error);font-size:12px">Books are permanently deleted from disk. This cannot be undone.</p>
+  <p style="color:var(--error);font-size:12px">{{t "gallery.deletePermanentHint"}}</p>
   <div id="batch-delete-flash"></div>
   <div class="dialog-actions">
-    <button type="button" class="btn-danger" onclick="confirmBatchDelete()">Delete</button>
-    <button type="button" autofocus onclick="document.getElementById('batch-delete-dialog').close()">Cancel</button>
+    <button type="button" class="btn-danger" onclick="confirmBatchDelete()">{{t "detail.delete"}}</button>
+    <button type="button" autofocus onclick="document.getElementById('batch-delete-dialog').close()">{{t "common.cancel"}}</button>
   </div>
 </dialog>
 

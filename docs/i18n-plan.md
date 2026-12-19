@@ -168,6 +168,12 @@ Implemented in Phase 0–1 so far:
   add-copy dialog, tags/bookmarks/notes, details/stats, shelves, related books,
   rename/move dialog, empty states, tooltips and Go-generated book
   type/status/rating labels. Verified by a Russian screenshot and restored.
+- Library page header and main controls are localized: search placeholder,
+  book-type filter, sort menu and `sortLabel`, favorites/random/viewer
+  buttons, select-mode/batch action bar, result/status strip, per-page/thumb
+  controls, pagination, save-search dialog and the merge preview dialog.
+  A count-format bug found by the Russian screenshot was fixed and covered by
+  a word-only plural regression check.
 - A client catalogue bridge (`bb-i18n` JSON + `bbT()` in `base.js`) with
   runtime-verified Russian plural forms.
 

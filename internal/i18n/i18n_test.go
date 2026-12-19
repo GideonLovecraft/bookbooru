@@ -56,6 +56,9 @@ func TestRussianPluralForms(t *testing.T) {
 	if got := TPFor("en", "footer.books", 2); got != "2 books" {
 		t.Errorf("English plural = %q", got)
 	}
+	if got := TPFor("ru", "gallery.matches", 5); got != "совпадений" {
+		t.Errorf("word-only plural = %q", got)
+	}
 }
 
 func TestLocaleNormalizationAndFallback(t *testing.T) {

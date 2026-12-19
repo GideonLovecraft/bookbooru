@@ -1,31 +1,31 @@
 {{define "partials/sort_select.html"}}
 <span id="sort-control" class="sort-control"{{if .SortSelectOOB}} hx-swap-oob="true"{{end}}>
-  <span class="sort-caption">Sort</span>
+  <span class="sort-caption">{{t "gallery.sort"}}</span>
   <button type="button" id="sort-button" class="sort-button" aria-haspopup="listbox" aria-expanded="false">
     <span id="sort-button-label">{{sortLabel .Sort}}</span>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
   </button>
   <div id="sort-menu" class="sort-menu" role="listbox" hidden>
-    <button type="button" class="sort-option{{if eq .Sort "newest"}} selected{{end}}" data-sort="newest" role="option">Date added</button>
-    <button type="button" class="sort-option{{if eq .Sort "filecreated"}} selected{{end}}" data-sort="filecreated" role="option">File creation</button>
-    <button type="button" class="sort-option{{if eq .Sort "filesize"}} selected{{end}}" data-sort="filesize" role="option">File size</button>
-    <button type="button" class="sort-option{{if eq .Sort "title"}} selected{{end}}" data-sort="title" role="option">Name</button>
-    <button type="button" class="sort-option{{if eq .Sort "year"}} selected{{end}}" data-sort="year" role="option">Year</button>
-    <button type="button" class="sort-option{{if eq .Sort "series"}} selected{{end}}" data-sort="series" role="option">Series</button>
-    <button type="button" class="sort-option{{if eq .Sort "order"}} selected{{end}}" data-sort="order" role="option">Collection order</button>
-    {{if eq .Sort "random"}}<button type="button" class="sort-option selected" data-sort="random" role="option">Random</button>{{end}}
-    {{if eq .Sort "similarity"}}<button type="button" class="sort-option selected" data-sort="similarity" role="option">Similarity</button>{{end}}
+    <button type="button" class="sort-option{{if eq .Sort "newest"}} selected{{end}}" data-sort="newest" role="option">{{t "sort.newest"}}</button>
+    <button type="button" class="sort-option{{if eq .Sort "filecreated"}} selected{{end}}" data-sort="filecreated" role="option">{{t "sort.filecreated"}}</button>
+    <button type="button" class="sort-option{{if eq .Sort "filesize"}} selected{{end}}" data-sort="filesize" role="option">{{t "sort.filesize"}}</button>
+    <button type="button" class="sort-option{{if eq .Sort "title"}} selected{{end}}" data-sort="title" role="option">{{t "sort.title"}}</button>
+    <button type="button" class="sort-option{{if eq .Sort "year"}} selected{{end}}" data-sort="year" role="option">{{t "sort.year"}}</button>
+    <button type="button" class="sort-option{{if eq .Sort "series"}} selected{{end}}" data-sort="series" role="option">{{t "sort.series"}}</button>
+    <button type="button" class="sort-option{{if eq .Sort "order"}} selected{{end}}" data-sort="order" role="option">{{t "sort.order"}}</button>
+    {{if eq .Sort "random"}}<button type="button" class="sort-option selected" data-sort="random" role="option">{{t "sort.random"}}</button>{{end}}
+    {{if eq .Sort "similarity"}}<button type="button" class="sort-option selected" data-sort="similarity" role="option">{{t "sort.similarity"}}</button>{{end}}
   </div>
   <select name="sort" id="search-sort" class="sort-native" aria-hidden="true" tabindex="-1" onchange="applySortChange(this)">
-    <option value="newest"      {{if eq .Sort "newest"}}selected{{end}}>Date added</option>
-    <option value="filecreated" {{if eq .Sort "filecreated"}}selected{{end}}>File creation</option>
-    <option value="filesize"    {{if eq .Sort "filesize"}}selected{{end}}>File size</option>
-    <option value="title"       {{if eq .Sort "title"}}selected{{end}}>Name</option>
-    <option value="year"        {{if eq .Sort "year"}}selected{{end}}>Year</option>
-    <option value="series"      {{if eq .Sort "series"}}selected{{end}}>Series</option>
-    <option value="order"       {{if eq .Sort "order"}}selected{{end}}>Collection order</option>
-    {{if eq .Sort "random"}}<option value="random" selected>Random</option>{{end}}
-    {{if eq .Sort "similarity"}}<option value="similarity" selected>Similarity</option>{{end}}
+    <option value="newest"      {{if eq .Sort "newest"}}selected{{end}}>{{t "sort.newest"}}</option>
+    <option value="filecreated" {{if eq .Sort "filecreated"}}selected{{end}}>{{t "sort.filecreated"}}</option>
+    <option value="filesize"    {{if eq .Sort "filesize"}}selected{{end}}>{{t "sort.filesize"}}</option>
+    <option value="title"       {{if eq .Sort "title"}}selected{{end}}>{{t "sort.title"}}</option>
+    <option value="year"        {{if eq .Sort "year"}}selected{{end}}>{{t "sort.year"}}</option>
+    <option value="series"      {{if eq .Sort "series"}}selected{{end}}>{{t "sort.series"}}</option>
+    <option value="order"       {{if eq .Sort "order"}}selected{{end}}>{{t "sort.order"}}</option>
+    {{if eq .Sort "random"}}<option value="random" selected>{{t "sort.random"}}</option>{{end}}
+    {{if eq .Sort "similarity"}}<option value="similarity" selected>{{t "sort.similarity"}}</option>{{end}}
   </select>
 </span>
 {{end}}

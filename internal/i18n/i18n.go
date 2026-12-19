@@ -108,7 +108,7 @@ func valueFor(c *catalogue, key string) any {
 }
 
 func format(format string, args ...any) string {
-	if len(args) == 0 {
+	if len(args) == 0 || !strings.Contains(format, "%") {
 		return format
 	}
 	return fmt.Sprintf(format, args...)
