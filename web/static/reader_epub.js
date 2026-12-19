@@ -321,21 +321,61 @@ let scrolled = !!settings.scrolled;
 let fontPercent = Number(settings.fontPercent) || 100;
 
 const THEMES = [
-  { name: "night", label: "Night", bg: "#0f1218", fg: "#e6e9f0", link: "#9db1ff", divider: "#303746" },
+  { name: "night", label: "Night", bg: "#0f1218", fg: "#e6e9f0", link: "#9db1ff", divider: "#303746", dark: true },
   { name: "default", label: "Default", bg: "#ffffff", fg: "#000000", link: "#0066cc", divider: "#dedfe3" },
   { name: "gray", label: "Gray", bg: "#e0e0e0", fg: "#222222", link: "#4488cc", divider: "#c2c6cc" },
   { name: "sepia", label: "Sepia", bg: "#f1e8d0", fg: "#5b4636", link: "#008b8b", divider: "#d6c4a1" },
   { name: "meadow", label: "Meadow", bg: "#d7dbbd", fg: "#232c16", link: "#177b4d", divider: "#b7c09f" },
-  { name: "rosewood", label: "Rosewood", bg: "#f0d1d5", fg: "#4e1609", link: "#de3838", divider: "#d8abb4" },
-  { name: "azure", label: "Azure", bg: "#cedef5", fg: "#262d48", link: "#2d53e5", divider: "#aabddc" },
-  { name: "dawn", label: "Dawn", bg: "#fdf6e3", fg: "#586e75", link: "#268bd2", divider: "#dacdad" },
-  { name: "aurora", label: "Aurora", bg: "#2e3440", fg: "#d8dee9", link: "#88c0d0", divider: "#4a5568" },
-  { name: "amoled", label: "AMOLED", bg: "#000000", fg: "#ffffff", link: "#77bbee", divider: "#2a2c31" },
-  { name: "parchment", label: "Parchment", bg: "#f1e2c2", fg: "#3d2b1c", link: "#7a431c", divider: "#d4bd95" },
-  { name: "gothic", label: "Gothic", bg: "#e7d3ae", fg: "#2d1b10", link: "#6b1f1f", divider: "#cdb086" },
+  { name: "ao3", label: "AO3", bg: "#ffffff", fg: "#111111", link: "#990000", divider: "#dcd2d2" },
+  { name: "aurora", label: "Aurora", bg: "#2e3440", fg: "#d8dee9", link: "#88c0d0", divider: "#4a5568", dark: true },
+  { name: "amoled", label: "AMOLED", bg: "#000000", fg: "#ffffff", link: "#77bbee", divider: "#2a2c31", dark: true },
+  { name: "ficbook", label: "Ficbook", bg: "#f6ecda", fg: "#2b1d18", link: "#6f472c", divider: "#d6c3a6" },
+  { name: "ficbook-dark", label: "Ficbook Dark", bg: "#1c1c1c", fg: "#f0f0f0", link: "#e0b893", divider: "#4b433a", dark: true },
 ];
-let selectedTheme = settings.theme || "night";
+
+const THEME_ALIASES = { dawn: "ao3", parchment: "ficbook", gothic: "ficbook-dark", azure: "default", rosewood: "default" };
+settings.theme = THEME_ALIASES[settings.theme] || settings.theme;
+if (!THEMES.some((t) => t.name === settings.theme)) settings.theme = "night";
+let selectedTheme = settings.theme;
 function theme() { return THEMES.find((t) => t.name === selectedTheme) || THEMES[0]; }
+
+const THEME_PALETTES = {
+  ao3: {
+    "--bg": "#ffffff", "--bg-surface": "#f7f7f7", "--bg-input": "#ffffff", "--bg-hover": "#eeeeee",
+    "--bg-elevated": "#ffffff", "--bg-control": "#efefef", "--bg-control-hover": "#e2e2e2",
+    "--border": "#cccccc", "--border-strong": "#999999",
+    "--fg": "#111111", "--fg-dim": "#444444", "--accent": "#990000", "--link": "#990000",
+    "--on-accent": "#ffffff", "--media-bg": "#e8e8e8"
+  },
+  ficbook: {
+    "--bg": "#f6ecda", "--bg-surface": "#faf5ea", "--bg-input": "#fffaf0", "--bg-hover": "#efe0c8",
+    "--bg-elevated": "#fffcf6", "--bg-control": "#eddcc2", "--bg-control-hover": "#e1cba9",
+    "--border": "#cfb594", "--border-strong": "#977452",
+    "--fg": "#2b1d18", "--fg-dim": "#66503d", "--accent": "#6f472c", "--link": "#6f472c",
+    "--on-accent": "#fff7e8", "--media-bg": "#ead9c0"
+  },
+  "ficbook-dark": {
+    "--bg": "#1c1c1c", "--bg-surface": "#2d2d2f", "--bg-input": "#1f1f21", "--bg-hover": "#3a332c",
+    "--bg-elevated": "#3e3e3f", "--bg-control": "#3e3e3f", "--bg-control-hover": "#4b453e",
+    "--border": "#444446", "--border-strong": "#68625e",
+    "--fg": "#f0f0f0", "--fg-dim": "#b5b5b8", "--accent": "#b68055", "--link": "#e0b893",
+    "--on-accent": "#24150d", "--media-bg": "#171717"
+  }
+};
+
+function applyReaderPalette(t) {
+  const mix = (fgPct, bgPct) => `color-mix(in srgb, ${t.fg} ${fgPct}%, ${t.bg} ${bgPct}%)`;
+  const vars = {
+    "--bg": t.bg, "--fg": t.fg, "--fg-dim": mix(68, 32),
+    "--bg-surface": mix(6, 94), "--bg-input": mix(3, 97), "--bg-hover": mix(11, 89),
+    "--bg-elevated": mix(9, 91), "--bg-control": mix(9, 91), "--bg-control-hover": mix(15, 85),
+    "--border": mix(22, 78), "--border-strong": mix(38, 62),
+    "--accent": t.link, "--link": t.link, "--on-accent": t.bg, "--media-bg": t.bg
+  };
+  Object.assign(vars, THEME_PALETTES[t.name] || {});
+  for (const [name, value] of Object.entries(vars)) document.documentElement.style.setProperty(name, value);
+  document.documentElement.style.colorScheme = t.dark ? "dark" : "light";
+}
 
 function saveSettings() {
   settings.fontPercent = fontPercent;
@@ -379,6 +419,12 @@ function applyStyles() {
   const renderer = view.renderer;
   const t = theme();
   const family = normalizeFont(settings.fontFamily);
+  const contentDoc = renderer.getContents?.()[0]?.doc;
+  const bookStyle = contentDoc?.body ? contentDoc.defaultView.getComputedStyle(contentDoc.body) : null;
+  document.documentElement.style.setProperty(
+    "--reader-book-font",
+    family || bookStyle?.fontFamily || "Georgia, 'Times New Roman', serif"
+  );
   const css = `
     @font-face {
       font-family: 'Bookbooru Quill';
@@ -438,6 +484,7 @@ function applyStyles() {
   renderer.setAttribute("max-block-size", "1600px");
   renderer.setAttribute("gap", String(settings.gap) + "%");
   renderer.setAttribute("flow", settings.scrolled ? "scrolled" : "paginated");
+  applyReaderPalette(t);
   const header = document.querySelector(".reader-header");
   const footer = document.querySelector(".reader-navbar");
   const main = document.querySelector(".reader-main-epub");
@@ -448,6 +495,7 @@ function applyStyles() {
     el.style.setProperty("--reader-chrome-border", t.fg + "33");
   }
   document.documentElement.style.background = t.bg;
+  document.body.style.color = t.fg;
   if (columnGutter) columnGutter.style.background = t.divider;
   syncSettingsUI();
   syncColumnGutter();

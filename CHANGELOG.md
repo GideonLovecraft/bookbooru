@@ -10,6 +10,8 @@ First public release. Earlier monbooru and pre-release history is not published.
 - The two-page button is now disabled when the reader opens in scroll mode. Leaving scroll mode restores the saved two-page spread instead of leaving the button active but ineffective.
 - Two-page spreads now enforce at least a 1 cm column gutter (even when Column gap is set to 0%). Added an optional Page divider setting: the divider is centered between the pages, uses a subtle theme-specific color, matches the rendered text block height, and is hidden in scroll and single-page modes.
 - Reader page backgrounds now extend all the way to the fixed bottom bar, and the space below the page is painted with the active theme instead of leaving a dark band.
+- Reader chrome, TOC, dialogs, context menus, selection popups, and TTS panels now inherit the active reading theme instead of staying on the app's dark colors. AO3, Ficbook, and Ficbook Dark use the corresponding app-theme palettes; removed Azure and Rosewood, and saved Dawn/Parchment/Gothic choices automatically migrate to AO3/Ficbook/Ficbook Dark.
+- The chapter title in the reader header is now centered, uses the book's rendered font, and is much larger (`20–26px`) than the old 12.5px label.
 
 ## [v1.5.3] - 2026-12-19
 
