@@ -1,4 +1,4 @@
-/* Ficbook: dark charcoal interface with warm gold accents (inspired by Ficbook's dark theme). */
+/* Ficbook: dark charcoal interface with warm wood accents (inspired by Ficbook's dark theme). */
 
 :root {
   color-scheme: dark;
@@ -16,14 +16,14 @@
   --fg:         #f0f0f0;
   --fg-dim:     #b5b5b8;
 
-  --accent:     #d9a022;
-  --link:       #efbc55;
+  --accent:     #b68055;
+  --link:       #e0b893;
   --danger:     #b64a4a;
   --on-danger:  #ffffff;
-  --on-accent:  #1c1c1c;
+  --on-accent:  #24150d;
 
   --success:    #7bd3a6;
-  --warning:    #f0c76b;
+  --warning:    #d8a56e;
   --error:      #ff8f8f;
 
   --monloader:  #8fb7f5;
@@ -45,15 +45,15 @@
   --wordmark-font: 700 18px var(--font-ui);
   --wordmark-tracking: -.02em;
   --wordmark-case: none;
-  --wordmark-accent: var(--accent);
+  --wordmark-accent: #d3a378;
 
-  --nav-images:      #d9a022;
-  --nav-inbox:       #e9a970;
-  --nav-categories:  #e8ca6a;
-  --nav-tags:        #7ed4a8;
-  --nav-collections: #7dcfc9;
-  --nav-relations:   #8fb7f5;
-  --nav-settings:    #c2a8ff;
+  --nav-images:      #d9a878;
+  --nav-inbox:       #d1a078;
+  --nav-categories:  #d2b98f;
+  --nav-tags:        #91c9a7;
+  --nav-collections: #86c9c2;
+  --nav-relations:   #9bb9dc;
+  --nav-settings:    #c4b0d8;
 
   --cat-3d90e3: #74b6ff;
   --cat-00aa00: #65d68a;
@@ -84,6 +84,7 @@
   --heat-4:     #d4e0ff;
 }
 
+:root[data-app="bookbooru"] ::selection { background: var(--accent); color: var(--on-accent); }
 
 /* Ficbook typography and compact flat controls. */
 :root[data-app="bookbooru"] body { background: var(--bg); font-size: 15px; }
