@@ -23,6 +23,7 @@ func TestFetchListingUsesCurrentSearchEndpoint(t *testing.T) {
 	}{
 		{"Гарри Поттер", "Гарри Поттер", ""},
 		{"test", "test", ""},
+		{"https://ficbook.net/search_fanfics?query=obsession", "obsession", ""},
 		{"https://ficbook.net/find?find=1&q=Гарри%20Поттер", "Гарри Поттер", ""},
 		{"https://ficbook.net/search_fanfics?query=test&p=2", "test", "2"},
 	}

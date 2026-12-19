@@ -47,8 +47,11 @@ Acceptance cases:
    works instead of returning "not a Ficbook search or story URL".
 2. A Ficbook author page such as `https://ficbook.net/authors/2699956` loads
    that author's works with the same metadata parsing as a search result.
-3. Direct work URLs, bare IDs, search URLs, bare queries and legacy `/find`
-   links continue to work, and foreign hosts are still rejected.
+3. The exact site search URL
+   `https://ficbook.net/search_fanfics?query=obsession` loads its results and
+   preserves `query`; `&p=N` and other filters remain intact. A bare query,
+   direct work URL, bare ID and legacy `/find` link continue to work, and
+   foreign hosts are still rejected.
 
 ### 2. Durable page/chapter cache and resume (hard requirement)
 
@@ -247,5 +250,9 @@ standard; Ficbook is the active work item.
   page `/authors/2699956` parsed 10 works. `FetchListing` now accepts
   `/fanfiction/...`, `/authors/...`, `/tags/...` and `/collections/...` listing
   URLs; the old "not a Ficbook search or story URL" rejection was the gap.
+- The exact site search URL `https://ficbook.net/search_fanfics?query=obsession`
+  was verified live: 31 works, first result "Как второстепенный герой приручает
+  одержимого герцога…", next URL with `p=2`. Search URLs must never be rejected
+  as non-search inputs.
 - This standard will be applied to every future loader before its first
   release; deviations need an explicit reason and a test.
