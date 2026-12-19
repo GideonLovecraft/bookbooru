@@ -2,13 +2,9 @@
 
 ![Bookbooru](web/static/logo.png)
 
-**A local, tag-first booru for books.** EPUB, MOBI, AZW3, FB2, PDF and HTML.
+**A local, tag-first book library, multi-format reader, and fanfiction/web-novel downloader.** EPUB, MOBI, AZW3, FB2, PDF and HTML.
 
-Bookbooru is a fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0)
-that keeps the booru spine and replaces images with books. Tags, aliases,
-implications, global tags and search are the base. Books are ordinary files in
-ordinary folders; each library is one SQLite database. One Go binary, one
-embedded web UI, no Docker/Postgres/Redis/Node stack.
+Bookbooru is a fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0) that keeps the booru spine and replaces images with books, then adds an in-browser reader and downloaders for AO3, FanFiction.net, Wattpad, Ficbook and RanobeLIB. Tags, aliases, implications, global tags and search are the base. Books are ordinary files in ordinary folders; each library is one SQLite database. One Go binary, one embedded web UI, no Docker/Postgres/Redis/Node stack.
 
 [Changelog](CHANGELOG.md) · [Releases](https://github.com/GideonLovecraft/bookbooru/releases)
 
@@ -24,21 +20,48 @@ A booru for my books, for me.
 
 ## What it does
 
-- Tag engine: categories, aliases, implications, global tags, tag search, tag provenance graph.
-- Work / Edition / File model with formats, copies, merge, related books and reading progress.
-- Readers for EPUB, MOBI, AZW3, FB2, PDF and HTML, with bookmarks, annotations, themes and typography.
-- Read aloud with Kokoro (English/Russian, WebGPU) and PDF OCR with PaddleOCR.
-- **Theme presets:** token-driven dark and light themes, plus built-in Sepia, Meadow, Ocean, AMOLED, AO3 (white page, deep-red toolbar, grey controls), Ficbook light (chocolate/wood frame, cream paper, walnut controls) and Ficbook dark (charcoal and amber) presets. The AO3 and Ficbook themes also carry their own control styling. Existing custom themes keep working.
-- **Shared top bar:** every theme and both interface languages use the same centered header, with a larger logo and Bookbooru title and 16px navigation labels. Interface text uses the bundled Latin/Cyrillic PT Sans typeface for consistent English/Russian typography.
-- **Tags table:** action buttons auto-size to their labels, Edit is a centered button, and rows use larger, consistent typography. The Tags header actions are larger, padded and square-cornered.
-- **Comfortable scale:** pages render at 125% by default; the Settings page and its navigation render at 150%.
-- **Interface language:** English and Русский, with a persistent picker on the first-run setup page and in Settings. Missing text falls back to English, and additional languages are catalogue-only.
-- **RanobeLIB downloader** — ported from `zeroma25/ranobelib-downloader`: browser login, translation branches, chapter/volume selection, queue, history, and EPUB + sidecar output.
-- **AO3 links, downloads, updates and tag sync** — recreated from AO3's public pages because there is no API: search, tag, author, series, bookmark and direct-work links; optional series expansion; browser session, 429 pacing, queue/history, update checks, redownload, download log, and bounded tag-hierarchy sync.
-- **FanFiction.net** — search, category, author and direct-story links; a verified background browser session for Cloudflare; AO3-style multi-page loading and selection; resumable chapter downloads into EPUB or single-file HTML; fandom, genre, character and pairing tags.
-- **Wattpad** — search API, search URL and story links; category → genre and tag → general tags; chapter-to-EPUB download.
-- **Ficbook** — logged-in browser session for find links and native EPUB/FB2/PDF/TXT download; EPUB fallback; Russian tag names with fandom, general, pairing, character and direction mapping.
-- Download, install and read on Windows or Linux. See [releases](https://github.com/GideonLovecraft/bookbooru/releases).
+Bookbooru combines a tag-first book library, a multi-format in-browser reader, and fanfiction/web-novel downloaders in one local app.
+
+### Library and tag engine
+
+- Categories, aliases, implications, global tags, tag rules, tag search and the tag provenance graph.
+- Work / Edition / File model: multiple formats and copies, series, related books, merging, covers, metadata and reading progress.
+- Drop files into ordinary folders and let the watcher sync them, or import/edit them in the app. Each library has one SQLite database; books stay ordinary files.
+- Organize with tags, shelves, collections, inbox, saved searches, reading state and history.
+- Library export, maintenance tools, FB2-to-EPUB conversion, and a local-first design: one Go binary with an embedded web UI, no accounts, telemetry, Docker or separate server stack.
+
+### Supported formats
+
+| Use | Formats |
+|---|---|
+| Library files and in-browser reader | **EPUB, MOBI, AZW3, FB2, PDF, HTML** |
+| AO3 download | **Auto, EPUB, HTML, PDF, MOBI, AZW3** (depends on what AO3 currently offers) |
+| FanFiction.net download | **EPUB, HTML (single file)** |
+| Wattpad download | **EPUB, HTML (single file)** |
+| Ficbook download | **EPUB** (native EPUB when the account permits it, otherwise chapter-built EPUB) |
+| RanobeLIB download | **EPUB** (one file per selected volume) |
+
+EPUB, MOBI, AZW3, FB2 and HTML share the Foliate-based reader: display themes and typography, columns, pagination/scrolling, in-book search, progress, bookmarks, highlights/annotations and table of contents. PDF uses the fixed-page pdf.js reader with its text layer and page navigation.
+
+Read aloud with **Kokoro TTS** (English/Russian) for text formats; PDF also supports read-aloud and **PaddleOCR** OCR. Models are downloaded from Settings, not bundled with the app.
+
+### Themes and interface
+
+- **English and Русский** interface, with a language picker on the first-run greeting page and in Settings.
+- Built-in dark and light base themes plus **Sepia, Meadow, Ocean, AMOLED, AO3, Ficbook light (chocolate/wood)** and **Ficbook dark** presets.
+- Shared centered top bar, bundled Latin/Cyrillic PT Sans, larger consistent typography, comfortable 125% page scale (Settings 150%), and theme + language pickers in the first-run wizard.
+
+### Fanfiction and web-novel downloaders
+
+All downloaders feed the same library: they write an EPUB or HTML file plus a sidecar, and the library watcher adds it with its source link, metadata, cover and tags.
+
+- **AO3** — search, tag, author, series, bookmark and direct-work URLs; optional series expansion; AO3's own downloads in Auto/EPUB/HTML/PDF/MOBI/AZW3 when offered; browser session; queue/history; update checks, redownload and download log; bounded AO3 tag-hierarchy sync with aliases/implications; AO3 fandom, relationship, character and freeform tags.
+- **FanFiction.net** — search, category, author and direct-story URLs; paginated loading and cross-page selection; Cloudflare browser session; sequential chapter downloads into EPUB or single-file HTML; chapter cache/resume; wait countdowns; fandom, genre, character and pairing tags; history and redownload.
+- **Wattpad** — search API/search URL and direct story links; cross-page selection; EPUB or single-file HTML; chapter cache/resume; wait countdowns; category → genre and story tags → general tags; history and redownload.
+- **Ficbook** — search queries and `/search_fanfics?query=…` URLs, fandom/category, author, tag and collection listing URLs, direct works, legacy `/find` links and bare IDs; cross-page selection; Ficbook search-card metadata (author, rating, status, counts, fandoms, tags, summary, date, likes). Search is public; a browser session is optional and needed only where Ficbook's account/native download applies. EPUB is produced from Ficbook's native EPUB link when available, otherwise by downloading chapters and assembling EPUB. Russian tags map to fandom, general, relationship, character and direction; chapter cache/resume, pacing and 429 cooldown, dedupe/update, history and redownload.
+- **RanobeLIB** — novel URL or numeric ID; browser login, translation branches, volume/chapter selection; one EPUB per selected volume; all novel tags; chapter cache/resume; queue/history and forced redownload.
+
+**Shared downloader reliability:** sequential queue with live progress and cancellation, failure list with Retry, retry-wait countdowns for every source, chapter checkpoints for FFN/Wattpad/Ficbook/RanobeLIB, up-to-date skipping and duplicate-queue protection, forced in-place updates that preserve Work/Edition IDs, source history pages, embedded EPUB metadata + sidecar, and source tags imported with categories. The shared contract is documented in [docs/loader-standard.md](docs/loader-standard.md).
 
 ## Download
 
