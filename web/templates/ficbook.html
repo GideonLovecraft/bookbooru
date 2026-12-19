@@ -32,22 +32,24 @@
     <div id="ficbook-results" class="ficbook-results"></div>
   </section>
   <section class="dl-card ficbook-legend" id="ficbook-legend">
-    <h2>Ficbook terms → Bookbooru</h2>
+    <h2>Ficbook terms</h2>
     <details class="dl-more">
-      <summary>Show term mapping</summary>
+      <summary>Show Ficbook jargon glossary</summary>
       <div class="dl-more-body">
-        <p>Ficbook labels are Russian. Tag names are kept in Russian and mapped by category:</p>
-        <div><dt>Фэндом</dt><dd>→ <code>fandom</code> tag</dd></div>
-        <div><dt>Метки</dt><dd>→ <code>general</code> tag</dd></div>
-        <div><dt>Пэйринг</dt><dd>→ <code>relationship</code> tag; its named characters also become <code>character</code> tags</dd></div>
-        <div><dt>Персонажи</dt><dd>→ <code>character</code> tag</dd></div>
-        <div><dt>Направленность</dt><dd>→ <code>direction</code> tag (e.g. Слэш, Джен, Гет)</dd></div>
-        <div><dt>Рейтинг</dt><dd>→ rating metadata instead of an ordinary tag</dd></div>
-        <div><dt>Статус</dt><dd>→ status metadata (Закончен / В процессе)</dd></div>
-        <div><dt>Размер</dt><dd>→ pages, word count and chapter count metadata</dd></div>
-        <div><dt>Серия</dt><dd>→ series metadata</dd></div>
-        <div><dt>Описание</dt><dd>→ summary metadata</dd></div>
-        <div><dt>Название / Автор</dt><dd>→ title / author metadata</dd></div>
+        <p class="dl-hint">Ficbook-specific terms, especially the relationship labels:</p>
+        <dl class="ficbook-glossary">
+          <div><dt>Фэндом</dt><dd>The source universe — the book, series, film, etc. the fanfic is based on. Imported as a <code>fandom</code> tag.</dd></div>
+          <div><dt>Метки</dt><dd>Story tags for genres, themes, warnings and tropes. Imported as <code>general</code> tags.</dd></div>
+          <div><dt>Пэйринг</dt><dd>A romantic pairing, written “A/Б”. Imported as a <code>relationship</code> tag; both names also become <code>character</code> tags.</dd></div>
+          <div><dt>Направленность</dt><dd>The kind of pairing, imported as a <code>direction</code> tag:
+            <ul>
+              <li><strong>Слэш</strong> — male/male relationship.</li>
+              <li><strong>Фемслэш</strong> — female/female relationship.</li>
+              <li><strong>Гет</strong> — male/female relationship.</li>
+              <li><strong>Джен</strong> — no romantic pairing; plot-focused.</li>
+            </ul>
+          </dd></div>
+        </dl>
       </div>
     </details>
   </section>

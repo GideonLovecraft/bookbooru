@@ -214,6 +214,13 @@ select:focus-visible, textarea:focus-visible { outline: none; border-color: var(
 .download-page .ficbook-legend dt { font-weight: 600; display: inline; }
 .download-page .ficbook-legend dd { display: inline; margin: 0 0 0 .35rem; }
 .download-page .ficbook-legend div { margin: .25rem 0; }
+.download-page .ficbook-legend .ficbook-glossary { margin: 0; }
+.download-page .ficbook-legend .ficbook-glossary > div { display: grid; grid-template-columns: minmax(7.5rem, max-content) minmax(0, 1fr); gap: .2rem .75rem; margin: .55rem 0; }
+.download-page .ficbook-legend .ficbook-glossary dt { display: block; color: var(--fg); }
+.download-page .ficbook-legend .ficbook-glossary dd { display: block; margin: 0; color: var(--fg-dim); }
+.download-page .ficbook-legend .ficbook-glossary ul { margin: .35rem 0 0; padding-left: 1.15rem; }
+.download-page .ficbook-legend .ficbook-glossary li { margin: .15rem 0; }
+.download-page .ficbook-legend .ficbook-glossary li strong { color: var(--fg); }
 .download-page .dl-session-status { color: var(--fg); }
 .download-page .dl-session-status.dl-ok { color: var(--success); }
 .download-page .dl-session-status strong { color: inherit; }
