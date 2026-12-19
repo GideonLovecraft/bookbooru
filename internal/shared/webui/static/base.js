@@ -223,6 +223,7 @@ document.addEventListener('DOMContentLoaded', function() {
 function showActionFlash(html, kind) {
   var slot = document.querySelector('[data-action-flash]');
   if (!slot || !html) return;
+  if (window.bbT && typeof html === 'string') html = window.bbT(html);
   var cls = kind === 'err' ? 'flash-err' : kind === 'warn' ? 'flash-warn' : 'flash-ok';
   if (/class\s*=\s*"[^"]*flash\b/.test(html)) {
     slot.innerHTML = html;
@@ -526,6 +527,7 @@ function confirmOpen() {
 function showConfirm(message, onOk, danger, okLabel, alt, focusCancel, note) {
   var dlg = document.getElementById('confirm-dialog');
   if (!dlg) return;
+  if (window.bbT && typeof message === 'string') message = window.bbT(message);
   document.getElementById('confirm-dialog-msg').textContent = message || '';
   var plain = note !== undefined;
   var line = document.getElementById('confirm-dialog-danger');
@@ -535,7 +537,7 @@ function showConfirm(message, onOk, danger, okLabel, alt, focusCancel, note) {
   okBtn.classList.toggle('btn-danger', !plain);
   var cancelBtn = document.getElementById('confirm-dialog-cancel');
   var altBtn = document.getElementById('confirm-dialog-alt');
-  okBtn.textContent = okLabel || 'OK';
+  okBtn.textContent = okLabel || (window.bbT ? window.bbT('OK') : 'OK');
   altBtn.hidden = !alt;
   altBtn.textContent = alt ? alt.label : '';
   var close = function() { dlg.close(); okBtn.onclick = null; cancelBtn.onclick = null; altBtn.onclick = null; };

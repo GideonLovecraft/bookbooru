@@ -15,6 +15,7 @@ import (
 
 	"bookbooru/internal/db"
 	"bookbooru/internal/gallery"
+	"bookbooru/internal/i18n"
 	meta "bookbooru/internal/metadata"
 	"bookbooru/internal/models"
 	"bookbooru/internal/shared/session"
@@ -22,6 +23,7 @@ import (
 
 func setFlashHeader(w http.ResponseWriter, text, kind string, extras map[string]any) {
 	kind = cmp.Or(kind, "ok")
+	text = i18n.T(text)
 	// The client renders this through innerHTML, so the text is escaped here.
 	triggers := map[string]any{
 		"action-flash": map[string]any{"text": html.EscapeString(text), "kind": kind},
@@ -77,6 +79,7 @@ func hxRedirect(w http.ResponseWriter, r *http.Request, dest string) {
 
 func writeInlineFlash(w http.ResponseWriter, kind, text string) {
 	kind = cmp.Or(kind, "ok")
+	text = i18n.T(text)
 	_, _ = w.Write([]byte(`<div class="flash flash-` + kind + `">` + html.EscapeString(text) + `</div>`))
 }
 
@@ -91,6 +94,7 @@ func writeFlashOOB(w http.ResponseWriter, id, kind, text string) {
 	body := ""
 	if text != "" {
 		kind = cmp.Or(kind, "ok")
+		text = i18n.T(text)
 		body = `<div class="flash flash-` + kind + `">` + html.EscapeString(text) + `</div>`
 	}
 	_, _ = w.Write([]byte(`<div id="` + id + `" hx-swap-oob="true">` + body + `</div>`))

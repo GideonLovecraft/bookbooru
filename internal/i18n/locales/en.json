@@ -468,5 +468,6 @@
   "settings.libraries.mergeMode": "Merge: add tags from the uploaded file, and books too when it carries their files (.zip)",
   "settings.libraries.replaceMode": "Replace: wipe this library and restore from the uploaded file",
   "settings.libraries.replaceDanger": "Destructive: replaces the current database. If the uploaded file is a .zip with book files, the source folder is replaced as well.",
-  "settings.libraries.fileLabel": "File (.db, .json, or .zip)"
+  "settings.libraries.fileLabel": "File (.db, .json, or .zip)",
+  "common.ok": "OK"
 }

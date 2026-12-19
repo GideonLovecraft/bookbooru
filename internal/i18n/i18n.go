@@ -58,6 +58,21 @@ func mustLoad() map[string]*catalogue {
 		}
 		out[locale.Code] = &catalogue{code: locale.Code, tag: language.Make(locale.Code), values: values}
 	}
+	// A source-text key (an existing English message) can be translated
+	// without editing the call site. The key itself is the English fallback.
+	for code, c := range out {
+		if code == "en" {
+			continue
+		}
+		for key, value := range c.values {
+			if _, exists := out["en"].values[key]; exists {
+				continue
+			}
+			if _, isText := value.(string); isText {
+				out["en"].values[key] = key
+			}
+		}
+	}
 	return out
 }
 

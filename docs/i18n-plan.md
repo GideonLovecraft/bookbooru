@@ -184,6 +184,13 @@ Implemented in Phase 0–1 so far:
   some inline confirmation strings and model-status JS messages.
 - A client catalogue bridge (`bb-i18n` JSON + `bbT()` in `base.js`) with
   runtime-verified Russian plural forms.
+- Toast groundwork: plain-text server flash helpers (`writeInlineFlash`,
+  `writeFlashOOB`, `setFlashHeader`) translate source-text keys through
+  `i18n.T`; `showActionFlash` and `showConfirm` pass visible text through
+  `bbT`. Cancel/OK default labels are localized, ~69 common toast/confirm
+  messages have Russian translations, and a flash-helper regression test is
+  in place. More server-generated and JS confirmation messages still need
+  catalogue entries.
 
 Remaining: the rest of the chrome/help-sheet strings, library and metadata
 surfaces, reader chrome, downloads/handlers/notifications and complete

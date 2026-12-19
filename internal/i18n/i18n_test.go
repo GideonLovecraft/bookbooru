@@ -74,6 +74,12 @@ func TestLocaleNormalizationAndFallback(t *testing.T) {
 	if got := TFor("ru", "missing.key"); got != "missing.key" {
 		t.Errorf("missing key = %q", got)
 	}
+	if got := TFor("ru", "Saved."); got != "Сохранено." {
+		t.Errorf("source-text toast = %q", got)
+	}
+	if got := TFor("en", "Saved."); got != "Saved." {
+		t.Errorf("source-text English fallback = %q", got)
+	}
 	if body := CatalogJSON("ru"); len(body) < 100 || !regexp.MustCompile(`"nav.books"`).MatchString(body) {
 		t.Errorf("CatalogJSON is not a merged catalogue: %q", body)
 	}
