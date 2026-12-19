@@ -247,6 +247,9 @@ Implemented in Phase 0–1 so far:
 - Tag usage panel: Applied by/Source/Kind/Images column labels, origin kinds
   (implied/user/implication/auto/source/manual) and usage empty states are
   localized. Tag names remain verbatim data.
+- Small partial batch: folder-cleanup confirmation/actions/plural summaries,
+  tag-origin rules heading/hint, reusable batch-dialog labels/placeholders
+  and plugin-button tab/close labels are localized.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
