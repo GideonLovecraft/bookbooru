@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -106,13 +107,14 @@ func (c *Client) fetchAbsolute(ctx context.Context, raw string) ([]byte, string,
 func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return nil, fmt.Errorf("paste a Ficbook find URL or story URL")
+		return nil, fmt.Errorf("paste a Ficbook search URL or story URL")
 	}
 	var u *url.URL
 	if strings.Contains(raw, "://") || strings.HasPrefix(raw, "/") {
 		u, _ = url.Parse(raw)
 	} else {
-		// A find URL is the reliable entry point; also accept a bare work id.
+		// A UUID or numeric work id opens the work directly; everything else
+		// is a search query, including single-word queries.
 		if id := storyIDFromText(raw); id != "" {
 			story, err := c.FetchStory(ctx, id)
 			if err != nil {
@@ -120,7 +122,7 @@ func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error)
 			}
 			return &Listing{URL: story.URL, Total: 1, Works: []Story{*story}}, nil
 		}
-		u = &url.URL{Path: "/find", RawQuery: "find=1&q=" + url.QueryEscape(raw)}
+		u = &url.URL{Path: "/search_fanfics", RawQuery: "query=" + url.QueryEscape(raw)}
 	}
 	if u == nil {
 		return nil, fmt.Errorf("invalid Ficbook URL")
@@ -140,7 +142,18 @@ func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error)
 		}
 		return &Listing{URL: story.URL, Total: 1, Works: []Story{*story}}, nil
 	}
-	if strings.HasPrefix(path, "find") || strings.Contains(path, "find-fanfics") {
+	if path == "search_fanfics" || strings.HasPrefix(path, "find") || strings.Contains(path, "find-fanfics") {
+		if path != "search_fanfics" {
+			// Convert saved/pasted links from the retired /find search URL.
+			q := u.Query().Get("q")
+			if q == "" {
+				q = u.Query().Get("query")
+			}
+			u = &url.URL{Path: "/search_fanfics"}
+			if q != "" {
+				u.RawQuery = "query=" + url.QueryEscape(q)
+			}
+		}
 		u.Scheme = "https"
 		u.Host = "ficbook.net"
 		body, final, _, err := c.fetchAbsolute(ctx, u.String())
@@ -149,7 +162,7 @@ func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error)
 		}
 		return ParseListing(final, body)
 	}
-	return nil, fmt.Errorf("not a Ficbook find or story URL")
+	return nil, fmt.Errorf("not a Ficbook search or story URL")
 }
 
 func storyIDFromText(raw string) string {
@@ -157,18 +170,20 @@ func storyIDFromText(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	if allLettersDigitsHyphen(raw) {
+	if bareStoryIDRE.MatchString(raw) || allDigits(raw) {
 		return raw
 	}
 	return parseID(raw)
 }
 
-func allLettersDigitsHyphen(raw string) bool {
+var bareStoryIDRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+func allDigits(raw string) bool {
 	if raw == "" {
 		return false
 	}
 	for _, r := range raw {
-		if !(r >= 'a' && r <= 'z') && !(r >= 'A' && r <= 'Z') && !(r >= '0' && r <= '9') && r != '-' {
+		if r < '0' || r > '9' {
 			return false
 		}
 	}

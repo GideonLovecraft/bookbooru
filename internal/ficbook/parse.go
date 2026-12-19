@@ -148,7 +148,7 @@ func parseID(href string) string {
 	return ""
 }
 
-// ParseListing reads /find result cards by their /readfic/ links. Ficbook's
+// ParseListing reads search result cards by their /readfic/ links. Ficbook's
 // current markup uses whole-card anchors; older list pages still work.
 func ParseListing(pageURL string, body []byte) (*Listing, error) {
 	doc, err := nethtml.Parse(bytes.NewReader(body))
@@ -179,18 +179,25 @@ func ParseListing(pageURL string, body []byte) (*Listing, error) {
 		page.Works = append(page.Works, Story{ID: id, URL: strings.TrimRight(BaseURL, "/") + "/readfic/" + id, Title: title})
 	}
 	page.Total = len(page.Works)
-	current, _ := strconv.Atoi(queryValue(pageURL, "p"))
+	current := 1
+	if raw := queryValue(pageURL, "p"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			current = n
+		}
+	}
+	pagePath := ""
+	if u, err := url.Parse(pageURL); err == nil {
+		pagePath = strings.TrimRight(u.Path, "/")
+	}
 	for _, a := range findAll(doc, isAnchor) {
 		href := resolve(pageURL, attr(a, "href"))
-		label := strings.ToLower(textOf(a))
-		rel := strings.ToLower(attr(a, "rel"))
-		if rel == "next" || strings.Contains(label, "следующ") || strings.Contains(label, "next") {
-			page.NextURL = href
-			break
+		u, err := url.Parse(href)
+		if err != nil || strings.TrimRight(u.Path, "/") != pagePath || queryValue(href, "p") != strconv.Itoa(current+1) {
+			continue
 		}
-		if current > 0 && queryValue(href, "p") == strconv.Itoa(current+1) {
-			page.NextURL = href
-		}
+		u.Fragment = ""
+		page.NextURL = u.String()
+		break
 	}
 	return page, nil
 }

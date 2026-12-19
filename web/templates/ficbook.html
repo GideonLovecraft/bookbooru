@@ -15,13 +15,13 @@
   <section class="dl-card">
     <h2>Ficbook</h2>
     <div class="dl-row">
-      <input type="text" id="ficbook-url" placeholder="{{t "Paste a Ficbook /find… URL, search query or /readfic/… URL"}}" autocomplete="off">
+      <input type="text" id="ficbook-url" placeholder="{{t "Paste a Ficbook search URL, search query or /readfic/… URL"}}" autocomplete="off">
       <button type="button" id="ficbook-load" class="btn-primary">{{t "Load"}}</button>
     </div>
     <div id="ficbook-flash" class="ficbook-flash" role="status"></div>
     <details class="dl-more">
       <summary>{{t "Search and format help"}}</summary>
-      <p class="ficbook-hint">{{t "Uses the Ficbook browser login for /find and native EPUB download. If the native EPUB is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below."}}</p>
+      <p class="ficbook-hint">{{t "Search works without login. Use the Ficbook browser login for native EPUB download; if it is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below."}}</p>
     </details>
     <div class="dl-row" id="ficbook-controls" hidden style="margin:.55rem 0">
       <button type="button" id="ficbook-next" class="btn-secondary">{{t "Next"}}</button>

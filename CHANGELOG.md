@@ -2,6 +2,11 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [Unreleased]
+
+### Fixed
+- Ficbook search now uses the live `/search_fanfics?query=…` endpoint. Old `/find?q=…` links are converted, single-word queries are treated as searches instead of story IDs, and next-page detection follows only the same page's pagination link.
+
 ## [v1.5.1] - 2026-12-19
 
 ### Added

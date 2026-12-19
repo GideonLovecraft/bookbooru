@@ -1637,5 +1637,7 @@
   "Create tag": "Создать тег",
   "Create alias": "Создать алиас",
   "setup.theme": "Тема",
-  "setup.apply": "Применить"
+  "setup.apply": "Применить",
+  "Paste a Ficbook search URL, search query or /readfic/… URL": "Вставьте ссылку на поиск Ficbook, поисковый запрос или URL /readfic/…",
+  "Search works without login. Use the Ficbook browser login for native EPUB download; if it is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below.": "Поиск работает без входа. Вход в браузер Ficbook нужен для нативной загрузки EPUB; если она недоступна, выбранные произведения загружаются по главам и собираются в EPUB. Русские названия тегов сохраняются; категории сопоставляются так, как показано в легенде ниже."
 }
