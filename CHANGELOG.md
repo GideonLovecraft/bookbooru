@@ -2,7 +2,7 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
-## [Unreleased]
+## [v1.5.3] - 2026-12-19
 
 ### Added
 - The Logs page now has a live log-level selector (Debug, Info, Warning), so debug logging can be enabled or turned off without editing the config.

@@ -141,9 +141,9 @@ Depends: ca-certificates
 Recommends: xdg-utils
 Description: local tag-first booru for books
  Bookbooru keeps tags, aliases, implications and global tags as the
- organizing model for a self-hosted EPUB, FB2, PDF and HTML library.
+ organizing model for a self-hosted EPUB, MOBI, AZW3, FB2, PDF and HTML library.
  It includes in-browser readers, read-aloud and PDF OCR support, and
- downloaders for AO3 and RanobeLIB.
+ downloaders for AO3, FanFiction.net, Wattpad, Ficbook and RanobeLIB.
  .
  The web UI is embedded in a single binary; each library is one SQLite
  database and books remain ordinary files in ordinary folders.
