@@ -10,7 +10,7 @@
   function setMsg(text, kind) {
     if (!msg) return;
     msg.textContent = text || '';
-    msg.className = 'rh-msg' + (kind ? ' ' + kind : '');
+    msg.className = 'download-history-msg rh-msg' + (kind ? ' ' + kind : '');
   }
 
   function post(url, params) {

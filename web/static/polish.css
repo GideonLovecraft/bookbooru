@@ -105,6 +105,9 @@
 .download-history-buttons .btn-secondary { flex: 0 0 auto; min-height: 32px; padding: 0 11px; font-size: 12px; text-decoration: none; }
 .download-history-msg { min-height: 1.2rem; margin: .35rem 0 .25rem; font-size: .88rem; }
 .download-history-msg:empty { display: none; }
+.download-history-msg.busy { opacity: .85; }
+.download-history-msg.error { color: var(--error); }
+.download-history-msg.ok { color: var(--success); }
 
 /* Shared form controls */
 :where(input[type="text"], input[type="search"], input[type="url"], input[type="number"], input[type="password"], select, textarea) { border-radius: 8px; border-color: var(--border-strong); }
