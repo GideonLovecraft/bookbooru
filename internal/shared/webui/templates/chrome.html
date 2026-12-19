@@ -5,4 +5,4 @@
 
 {{define "webui/page_notice"}}<div id="page-notice" class="degraded-banner" data-login-url="/login" hidden></div>{{end}}
 
-{{define "webui/footer_links"}}<span class="footer-wide"><a href="#" id="footer-shortcuts" onclick="openShortcutSheet();return false">shortcuts</a> &middot; </span><a href="{{.}}" target="_blank" rel="noopener">help</a><span class="footer-wide"> &middot; <a href="/api/v1/docs" target="_blank" rel="noopener">API</a></span>{{end}}
+{{define "webui/footer_links"}}<span class="footer-wide"><a href="#" id="footer-shortcuts" onclick="openShortcutSheet();return false">{{t "shortcuts"}}</a> &middot; </span><a href="{{.}}" target="_blank" rel="noopener">{{t "help"}}</a><span class="footer-wide"> &middot; <a href="/api/v1/docs" target="_blank" rel="noopener">API</a></span>{{end}}

@@ -1614,5 +1614,8 @@
   "downloads.noTagNames": "без имён тегов",
   "Download - %s": "Загрузка — %s",
   "Download AO3 - %s": "Загрузка AO3 — %s",
-  "Download queue - %s": "Очередь загрузок — %s"
+  "Download queue - %s": "Очередь загрузок — %s",
+  "shortcuts": "горячие клавиши",
+  "help": "справка",
+  "In the login tab open DevTools → Network → Preserve log before signing in, then paste the /oauth/callback?code=… request URL below (or just its code). A bearer token works too.": "Во вкладке входа откройте DevTools → Network → Preserve log перед тем, как войти, затем вставьте ниже URL запроса /oauth/callback?code=… (или только его code). Bearer-токен тоже подходит."
 }
