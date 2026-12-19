@@ -237,6 +237,9 @@ Implemented in Phase 0–1 so far:
   Small tag dialogs are localized: rename/new-name/keep-alias, make-global
   explanation and actions, implications add/remove wording and PTR lookup
   labels. Technical failure/check toasts stay in their source language.
+- AO3 history page: header actions, sync-state legend/note, per-work action
+  labels/titles, progress/stat labels, tag-group summaries, log heading and
+  empty states are localized. Technical error payloads stay source-language.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
