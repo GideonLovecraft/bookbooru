@@ -174,6 +174,10 @@ Implemented in Phase 0–1 so far:
   controls, pagination, save-search dialog and the merge preview dialog.
   A count-format bug found by the Russian screenshot was fixed and covered by
   a word-only plural regression check.
+- Library cards and empty states are localized: selection/alt labels,
+  favorite/missing/ghost/similarity badges, shelf titles, preview errors,
+  upload drop zone, cluster select/unselect controls and inbox/search/empty-
+  library messages with pluralized page counts.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
