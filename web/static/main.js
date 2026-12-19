@@ -29,8 +29,8 @@ var chordMap = {
   x: {},
   e: {
     s: ['.btn-add-source', '#book-page .book-actions a[href$="/edit"]'],
-    c: ['.btn-add-collection', '.book-shelf-add select[name="collection"]'],
-    n: ['.btn-edit-note', '.review-form textarea[name="body"]'],
+    c: function() { focusFirstSelector(['.book-shelf-add select[name="collection"]']); },
+    n: function() { focusFirstSelector(['.review-form textarea[name="body"]']); },
     a: ['.btn-add-annotation'],
     t: ['#remove-tags-btn'],
     g: ['#transfer-image-btn'],
@@ -1659,7 +1659,7 @@ document.addEventListener('keydown', function(e) {
       e.preventDefault();
       var idx = tagFocusRows().indexOf(focusedTag);
       if (idx >= 0) document.body.dataset.tagFocusIdx = String(idx);
-      var tagBtn = focusedTag.querySelector('.tag-entry-remove');
+      var tagBtn = focusedTag.querySelector('.tag-entry-remove, .sidebar-tag-remove');
       if (tagBtn) tagBtn.click();
       return;
     }
@@ -2497,7 +2497,7 @@ document.addEventListener('click', function(e) {
 });
 
 function sidebarTagRows() {
-  return Array.from(document.querySelectorAll('#tag-groups .tag-entry[data-tag-id]'));
+  return Array.from(document.querySelectorAll('#tag-groups .tag-entry[data-tag-id], #tag-groups .tag-entry[data-name]'));
 }
 
 // Implied tags are skipped: they cannot be removed apart from the tag
