@@ -22,7 +22,7 @@
 .ao3h-stats strong { font-size: 1rem; }
 .ao3h-stats .synced strong { color: var(--success); }
 .ao3h-stats .pending-cached strong { color: var(--warning); }
-.ao3h-stats .pending-fetch strong { color: #ffae5c; }
+.ao3h-stats .pending-fetch strong { color: var(--warning); }
 .ao3h-stats .skipped strong { color: var(--fg-dim); }
 .ao3h-error { color: var(--error); font-size: .82rem; margin-top: .4rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ao3h-tags { margin-top: .45rem; }
@@ -32,14 +32,14 @@
 .ao3h-tag { font-size: .78rem; padding: .1rem .45rem; border: 1px solid var(--border); border-radius: 999px; opacity: .9; overflow-wrap: anywhere; }
 .ao3h-tag.synced { border-color: color-mix(in srgb, var(--success) 55%, var(--border)); background: color-mix(in srgb, var(--success) 13%, transparent); color: var(--success); }
 .ao3h-tag.pending-cached { border-color: color-mix(in srgb, var(--warning) 55%, var(--border)); background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); }
-.ao3h-tag.pending-fetch { border-color: #c36a21; background: rgba(255, 174, 92, .12); color: #ffc08a; }
+.ao3h-tag.pending-fetch { border-color: color-mix(in srgb, var(--warning) 55%, var(--border)); background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); }
 .ao3h-tag.skipped { border-color: var(--border-strong); background: color-mix(in srgb, var(--fg-dim) 10%, transparent); color: var(--fg-dim); }
 .ao3h-tag.failed { border-color: color-mix(in srgb, var(--error) 55%, var(--border)); background: color-mix(in srgb, var(--error) 12%, transparent); color: var(--error); }
 .ao3h-legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .35rem 0 .9rem; font-size: .82rem; opacity: .92; }
 .ao3h-dot { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; margin-right: .28rem; vertical-align: middle; }
 .ao3h-dot.synced { background: var(--success); }
 .ao3h-dot.pending-cached { background: var(--warning); }
-.ao3h-dot.pending-fetch { background: #ffae5c; }
+.ao3h-dot.pending-fetch { background: var(--warning); }
 .ao3h-dot.skipped { background: var(--fg-dim); }
 .ao3h-dot.failed { background: var(--error); }
 .ao3h-download-log { margin-top: 1.4rem; }

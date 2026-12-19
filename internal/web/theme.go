@@ -30,9 +30,17 @@ var themeVars = append(slices.Clone(webui.ThemeVars),
 var builtinThemes = []webui.Theme{
 	{Name: "dark", Builtin: true},
 	{Name: "light", Builtin: true, Path: builtinLightDir + "/theme.css"},
+	{Name: "sepia", Builtin: true, Path: registry.ThemesDir + "/sepia/theme.css"},
+	{Name: "meadow", Builtin: true, Path: registry.ThemesDir + "/meadow/theme.css"},
+	{Name: "ocean", Builtin: true, Path: registry.ThemesDir + "/ocean/theme.css"},
+	{Name: "amoled", Builtin: true, Path: registry.ThemesDir + "/amoled/theme.css"},
 }
 
-var builtinArt = map[string]string{"dark": "/static/", "light": "/static/light/"}
+var builtinArt = map[string]string{
+	"dark": "/static/", "light": "/static/light/",
+	"sepia": "/static/light/", "meadow": "/static/light/",
+	"ocean": "/static/light/", "amoled": "/static/",
+}
 
 var ownScheme = func() string {
 	sheet, _ := fs.ReadFile(webFS.FS, "static/main.css")

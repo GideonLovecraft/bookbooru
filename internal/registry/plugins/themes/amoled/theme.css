@@ -1,0 +1,85 @@
+/* AMOLED: BookLore AMOLED dark reference (pure black paper, white text). */
+
+:root {
+  color-scheme: dark;
+
+  --bg:         #000000;
+  --bg-surface: #080a0f;
+  --bg-input:   #030508;
+  --bg-hover:   #141923;
+  --bg-elevated: #0a0e14;
+  --bg-control: #10141d;
+  --bg-control-hover: #1a2130;
+  --border:     #1d2531;
+  --border-strong: #344153;
+
+  --fg:         #ffffff;
+  --fg-dim:     #a9b4c6;
+
+  --accent:     #8ab4f8;
+  --link:       #a8c7ff;
+  --danger:     #c93042;
+  --on-danger:  #ffffff;
+  --on-accent:  #07111f;
+
+  --success:    #6ed6a5;
+  --warning:    #f0c76b;
+  --error:      #ff8f9b;
+
+  --monloader:  #9fb4ff;
+  --peer:       var(--monloader);
+  --tagger:     #7ad6c5;
+  --plugin:     #c6a8ff;
+
+  --fav:        #ff8fbf;
+  --remove:     #c18a98;
+  --alternate:  #b4a8ff;
+
+  --scrim:      #000000;
+  --backdrop:   color-mix(in srgb, var(--fg) 58%, transparent);
+  --shadow-block: #000000;
+  --media-bg:   #000000;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --wordmark-font: 700 18px var(--font-ui);
+  --wordmark-tracking: -.02em;
+  --wordmark-case: none;
+  --wordmark-accent: var(--accent);
+
+  --nav-images:      #8ab4f8;
+  --nav-inbox:       #e9a970;
+  --nav-categories:  #e8ca6a;
+  --nav-tags:        #82d6a8;
+  --nav-collections: #74d3ca;
+  --nav-relations:   #8ab4f8;
+  --nav-settings:    #c6a8ff;
+
+  --cat-3d90e3: #74b6ff;
+  --cat-00aa00: #65d68a;
+  --cat-cc0000: #ff858d;
+  --cat-aa00aa: #e68ae8;
+  --cat-ffaa00: #ffd166;
+  --cat-996666: #d6a5a5;
+  --cat-7d4fbf: #bd9cff;
+  --cat-b85c9e: #f08fc7;
+  --cat-4a8fa8: #7ac9e3;
+  --cat-ed5d1f: #ff9a62;
+  --cat-5c9e6a: #7dd09b;
+  --cat-6a9ec9: #85c2ee;
+  --cat-9e7b5c: #d3a57a;
+  --cat-8a8a3d: #d7d36a;
+  --cat-2a9d8f: #69d4c5;
+  --cat-d97706: #ffb15c;
+}
+
+:root[data-app="monloader"] {
+  --accent:     #a6b8ff;
+  --link:       #c0ccff;
+  --bookbooru:  #ff8fbf;
+  --heat-0:     #11141a;
+  --heat-1:     #252e4c;
+  --heat-2:     #465a9b;
+  --heat-3:     #8ab4f8;
+  --heat-4:     #d4e0ff;
+}

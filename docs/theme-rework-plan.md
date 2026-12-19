@@ -1,6 +1,6 @@
 # Theme rework plan
 
-Status: **proposed — implementation waits for approval**
+Status: **implemented — awaiting visual review**
 
 Reference: BookLore was the UI/reader reference for Bookbooru
 (`docs/project-brief.md`). We will use its theme families and type direction
@@ -121,8 +121,21 @@ remain in shared components.
 - No remote font/CDN dependency. No unlicensed font or copied upstream code.
 - No broad visual redesign of layout or reader engine behaviour.
 
-## Approval needed
+## Implementation record
 
-1. Approve the proposed first preset set: reworked `light`, `sepia`, `meadow`,
-   `ocean`, `amoled` (plus a refined `dark`).
-2. Confirm BookLore is the palette/type reference to follow.
+- Reworked `light` to a neutral white/cool-paper palette based on BookLore's
+  default light reference, with the BookLore system UI font stack.
+- Added `sepia`, `meadow`, `ocean` and `amoled` built-in presets based on
+  BookLore's reference colors. Each includes the complete shared token set,
+  category/nav colors, font variables and explicit color scheme.
+- Added missing semantic tokens (`--bg-hover`, `--bg-elevated`,
+  `--bg-control`, `--bg-control-hover`, `--border-strong`, `--font-ui`) and
+  converted the shared component CSS plus downloader sidebar, logs and AO3
+  pending states off hard-coded dark colors. Dark preserves its original
+  palette values.
+- Added `internal/web/theme_test.go`: built-in registration, full token
+  coverage, color-scheme declarations and WCAG contrast checks for every
+  light preset.
+- Verified screenshots for `light` plus each new preset on library, detail,
+  tags, downloader and settings; verified the selected theme survives a
+  server restart. Demo was restored to `dark` afterward.

@@ -2,7 +2,7 @@
 [hidden] { display: none !important; }
 .download-page { max-width: 1120px; margin: 0 auto; padding: 1.25rem 0 3.5rem; }
 .download-page .download-header { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin: 0 0 18px; }
-.download-page .download-header h1 { margin: 0 0 5px; font-family: "Inter", "Segoe UI", sans-serif; font-size: 28px; font-weight: 750; line-height: 1.15; letter-spacing: -.035em; color: var(--fg); }
+.download-page .download-header h1 { margin: 0 0 5px; font-family: var(--font-ui); font-size: 28px; font-weight: 750; line-height: 1.15; letter-spacing: -.035em; color: var(--fg); }
 .download-page .download-header-kicker { margin: 0 0 4px; font-size: .84rem; color: var(--fg-dim); }
 .download-page .download-header-kicker a { color: inherit; }
 .download-page .download-header-kicker a:hover { color: var(--link); }

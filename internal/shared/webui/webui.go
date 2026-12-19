@@ -173,10 +173,10 @@ func BrowseURL(route, into, path string) string {
 }
 
 var ThemeVars = []string{
-	"--bg", "--bg-surface", "--bg-input", "--border", "--fg", "--fg-dim",
+	"--bg", "--bg-surface", "--bg-input", "--bg-hover", "--bg-elevated", "--bg-control", "--bg-control-hover", "--border", "--border-strong", "--fg", "--fg-dim",
 	"--accent", "--link", "--success", "--warning", "--error",
 	"--scrim", "--backdrop", "--shadow-block", "--font-mono", "--danger", "--on-danger", "--on-accent", "--peer",
-	"--wordmark-font", "--wordmark-case", "--wordmark-tracking", "--wordmark-accent",
+	"--font-ui", "--wordmark-font", "--wordmark-case", "--wordmark-tracking", "--wordmark-accent",
 }
 
 func mustSub(f fs.FS, dir string) fs.FS {

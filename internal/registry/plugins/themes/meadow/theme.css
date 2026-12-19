@@ -1,0 +1,85 @@
+/* Meadow: BookLore Meadow light reference (#d7dbbd / #232c16 / #177b4d). */
+
+:root {
+  color-scheme: light;
+
+  --bg:         #d9dfc0;
+  --bg-surface: #eef0dc;
+  --bg-input:   #f8f9ec;
+  --bg-hover:   #cbd3ad;
+  --bg-elevated: #f4f5e5;
+  --bg-control: #e3e7ce;
+  --bg-control-hover: #d4dbb9;
+  --border:     #a9b28a;
+  --border-strong: #7d895f;
+
+  --fg:         #232c16;
+  --fg-dim:     #4c5836;
+
+  --accent:     #286b42;
+  --link:       #146d45;
+  --danger:     #a12c38;
+  --on-danger:  #ffffff;
+  --on-accent:  #ffffff;
+
+  --success:    #1f6b45;
+  --warning:    #775400;
+  --error:      #a12c38;
+
+  --monloader:  #2f6f8a;
+  --peer:       var(--monloader);
+  --tagger:     #196a61;
+  --plugin:     #72509a;
+
+  --fav:        #9c2b5e;
+  --remove:     #85434b;
+  --alternate:  #4c4bb0;
+
+  --scrim:      #0c1006;
+  --backdrop:   color-mix(in srgb, var(--fg) 46%, transparent);
+  --shadow-block: color-mix(in srgb, var(--fg) 30%, transparent);
+  --media-bg:   #c8cfab;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --wordmark-font: 700 18px var(--font-ui);
+  --wordmark-tracking: -.02em;
+  --wordmark-case: none;
+  --wordmark-accent: var(--accent);
+
+  --nav-images:      #286b42;
+  --nav-inbox:       #89511e;
+  --nav-categories:  #6f5b00;
+  --nav-tags:        #1f6943;
+  --nav-collections: #136b61;
+  --nav-relations:   #2f6f8a;
+  --nav-settings:    #72509a;
+
+  --cat-3d90e3: #2b5ea4;
+  --cat-00aa00: #1f6636;
+  --cat-cc0000: #a12c38;
+  --cat-aa00aa: #7d3588;
+  --cat-ffaa00: #6b4e0a;
+  --cat-996666: #704c58;
+  --cat-7d4fbf: #5d3aa6;
+  --cat-b85c9e: #88336b;
+  --cat-4a8fa8: #2b657b;
+  --cat-ed5d1f: #8a4420;
+  --cat-5c9e6a: #2e6a42;
+  --cat-6a9ec9: #326594;
+  --cat-9e7b5c: #6e533b;
+  --cat-8a8a3d: #5f5f1b;
+  --cat-2a9d8f: #146c63;
+  --cat-d97706: #815005;
+}
+
+:root[data-app="monloader"] {
+  --accent:     #3f51b5;
+  --link:       #303f9f;
+  --bookbooru:  #a3243b;
+  --heat-0:     #e4e2dc;
+  --heat-1:     #c5cae9;
+  --heat-2:     #7986cb;
+  --heat-3:     #3f51b5;
+  --heat-4:     #283593;
+}

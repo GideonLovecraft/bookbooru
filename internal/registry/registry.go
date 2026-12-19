@@ -2,7 +2,8 @@ package registry
 
 import "embed"
 
-//go:embed plugins/themes/light
+//go:embed plugins/themes
 var FS embed.FS
 
-const LightThemeDir = "plugins/themes/light"
+const ThemesDir = "plugins/themes"
+const LightThemeDir = ThemesDir + "/light"

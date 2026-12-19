@@ -56,8 +56,8 @@ a.book-type {
 }
 
 .book-ghost {
-  color: #c9a227;
-  border: 1px solid #c9a227;
+  color: var(--warning);
+  border: 1px solid var(--warning);
   border-radius: 3px;
   padding: 1px 5px;
   font-size: 10px;
@@ -72,8 +72,8 @@ a.book-type {
 }
 
 .badge-ghost {
-  background: rgba(201, 162, 39, .9);
-  color: #1a1508;
+  background: var(--warning);
+  color: var(--bg);
   font-size: 9px;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -175,7 +175,7 @@ a.book-type {
 
 .book-review-head form { margin: 0; margin-left: auto; }
 .book-review p { margin: 8px 0 0; }
-.book-review-stars { color: #c9a227; font-weight: 600; }
+.book-review-stars { color: var(--warning); font-weight: 600; }
 
 .review-form {
   display: flex;
@@ -217,7 +217,7 @@ a.book-type {
 .book-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--fg-dim); }
 .book-form textarea { resize: vertical; }
 .book-form-actions { display: flex; gap: 10px; align-items: center; }
-.btn-link-danger { border: 0; background: transparent; color: #f87171; cursor: pointer; font-size: 12px; }
+.btn-link-danger { border: 0; background: transparent; color: var(--error); cursor: pointer; font-size: 12px; }
 
 .thumb-caption .book-series {
   color: var(--link);
@@ -328,7 +328,7 @@ a.book-type {
   padding: 10px 18px;
   border-radius: 4px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
   text-decoration: none;
 }

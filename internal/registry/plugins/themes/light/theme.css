@@ -1,46 +1,59 @@
-/* the shipped light theme */
+/* Reworked light theme: neutral white / cool-neutral paper, BookLore Default base. */
 
 :root {
   color-scheme: light;
 
-  --bg:         #f7f5f0;
-  --bg-surface: #eae8e2;
-  --bg-input:   #fefdfa;
-  --border:     #b4afa7;
+  --bg:         #f4f5f7;
+  --bg-surface: #ffffff;
+  --bg-input:   #ffffff;
+  --bg-hover:   #e9ecf1;
+  --bg-elevated: #ffffff;
+  --bg-control: #eef0f4;
+  --bg-control-hover: #e2e6ed;
+  --border:     #d7dce4;
+  --border-strong: #98a4b7;
 
-  --fg:         #1a1916;
-  --fg-dim:     #58524b;
+  --fg:         #111824;
+  --fg-dim:     #566174;
 
-  --accent:     #b12937;
-  --link:       #9d2235;
-  --danger:     #b12937;
-  --on-danger:  var(--bg);
-  --on-accent:  var(--bg);
+  --accent:     #0066cc;
+  --link:       #0058b8;
+  --danger:     #b42332;
+  --on-danger:  #ffffff;
+  --on-accent:  #ffffff;
 
-  --success:    #1d6b40;
-  --warning:    #84540b;
-  --error:      #b12937;
+  --success:    #146c43;
+  --warning:    #7f5500;
+  --error:      #b42332;
 
-  --monloader:  #1e6393;
-  --tagger:     #136a64;
-  --plugin:     #813cb5;
+  --monloader:  #246899;
+  --peer:       var(--monloader);
+  --tagger:     #0f6f66;
+  --plugin:     #7440aa;
 
-  --fav:        #ad2959;
-  --remove:     #8e4953;
-  --alternate:  #5c4dbb;
+  --fav:        #a12558;
+  --remove:     #8f3f49;
+  --alternate:  #5546b3;
 
-  --scrim:      #cfcbc2;
+  --scrim:      #111111;
   --backdrop:   color-mix(in srgb, var(--fg) 45%, transparent);
   --shadow-block: color-mix(in srgb, var(--fg) 30%, transparent);
-  --media-bg:   #e0ddd6;
+  --media-bg:   #e7eaef;
 
-  --nav-images:      #b12937;
-  --nav-inbox:       #8f4c1b;
-  --nav-categories:  #755a0d;
-  --nav-tags:        #226c3a;
-  --nav-collections: #136a64;
-  --nav-relations:   #1e6393;
-  --nav-settings:    #813cb5;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --wordmark-font: 700 18px var(--font-ui);
+  --wordmark-tracking: -.02em;
+  --wordmark-case: none;
+  --wordmark-accent: var(--accent);
+
+  --nav-images:      #0066cc;
+  --nav-inbox:       #92501c;
+  --nav-categories:  #7b5e00;
+  --nav-tags:        #1d6b43;
+  --nav-collections: #0f6f66;
+  --nav-relations:   #246899;
+  --nav-settings:    #7440aa;
 
   --cat-3d90e3: #2b5ea4;
   --cat-00aa00: #226c3a;
@@ -52,12 +65,18 @@
   --cat-b85c9e: #983a7d;
   --cat-4a8fa8: #2b657b;
   --cat-ed5d1f: #944923;
+  --cat-5c9e6a: #326c45;
+  --cat-6a9ec9: #386a9a;
+  --cat-9e7b5c: #7b5c40;
+  --cat-8a8a3d: #68681f;
+  --cat-2a9d8f: #146c63;
+  --cat-d97706: #8a5205;
 }
 
 :root[data-app="monloader"] {
   --accent:     #3f51b5;
   --link:       #303f9f;
-  --bookbooru:   #a3243b;
+  --bookbooru:  #a3243b;
   --heat-0:     #e4e2dc;
   --heat-1:     #c5cae9;
   --heat-2:     #7986cb;
