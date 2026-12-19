@@ -6,9 +6,9 @@
   <div class="sidebar-section"
        hx-boost="true" hx-target="#collections-page" hx-select="#collections-page" hx-swap="outerHTML"
        hx-select-oob="#sidebar-inner" hx-push-url="true">
-    <h3 class="tags-filter-heading">Shelves</h3>
+    <h3 class="tags-filter-heading">{{t "nav.shelves"}}</h3>
     <form action="/collections" method="get" class="tags-filter-row">
-      <input type="text" name="q" id="collections-q-input" value="{{$prefix}}" placeholder="Search shelves…"
+      <input type="text" name="q" id="collections-q-input" value="{{$prefix}}" placeholder="{{t "collections.searchPlaceholder"}}"
              hx-get="/collections"
              hx-trigger="input changed delay:300ms"
              hx-include="closest form"
@@ -16,13 +16,13 @@
              hx-select-oob="unset"
              hx-push-url="true">
       <input type="hidden" name="sort" value="{{$sort}}">
-      <button type="submit">OK</button>
+      <button type="submit">{{t "common.ok"}}</button>
     </form>
 
     <div class="filter-group">
-      <span class="filter-label">Sort</span>
-      <a class="filter-btn{{if eq $sort "size"}} active{{end}}" href="/collections?q={{$prefix}}&sort=size">By books</a>
-      <a class="filter-btn{{if eq $sort "name"}} active{{end}}" href="/collections?q={{$prefix}}&sort=name">By name</a>
+      <span class="filter-label">{{t "collections.sort"}}</span>
+      <a class="filter-btn{{if eq $sort "size"}} active{{end}}" href="/collections?q={{$prefix}}&sort=size">{{t "collections.byBooks"}}</a>
+      <a class="filter-btn{{if eq $sort "name"}} active{{end}}" href="/collections?q={{$prefix}}&sort=name">{{t "collections.byName"}}</a>
     </div>
   </div>
 </div>
@@ -31,12 +31,12 @@
 <div id="collections-page">
   <div class="shelf-page-head">
     <div>
-      <h1>Shelves</h1>
-      <p>{{.Total}} shelf{{if ne .Total 1}}s{{end}} · arrange books without moving files.</p>
+      <h1>{{t "nav.shelves"}}</h1>
+      <p>{{tp "footer.shelves" .Total}} · {{t "collections.tagline"}}</p>
     </div>
     <form class="shelf-create" method="post" action="/collections/create">
-      <input type="text" name="name" placeholder="New shelf name" maxlength="120" required>
-      <button type="submit" class="btn-primary">Create shelf</button>
+      <input type="text" name="name" placeholder="{{t "collections.newName"}}" maxlength="120" required>
+      <button type="submit" class="btn-primary">{{t "collections.create"}}</button>
     </form>
   </div>
 
@@ -46,7 +46,7 @@
     {{$gallery := .ActiveGallery}}
     {{range .Collections}}
     <article class="shelf-card" data-name="{{.Name}}">
-      <a class="shelf-cover" href="{{shelfURL .Name}}" title="Open {{.Name}}">
+      <a class="shelf-cover" href="{{shelfURL .Name}}" title="{{t "collections.openTitle" .Name}}">
         {{if .Samples}}
         <span class="shelf-mosaic">
           {{range .Samples}}<img src="/thumbnails/{{$gallery}}/{{.ID}}.jpg" alt="" loading="lazy">{{end}}
@@ -60,17 +60,17 @@
           <a href="{{shelfURL .Name}}">{{.Name}}</a>
           <span class="shelf-book-count">{{.Count}}</span>
         </div>
-        <p class="shelf-card-meta">{{.Count}} book{{if ne .Count 1}}s{{end}}</p>
+        <p class="shelf-card-meta">{{tp "footer.books" .Count}}</p>
         <div class="shelf-card-actions">
-          <a class="btn-small" href="{{shelfURL .Name}}">Open</a>
-          <button type="button" class="btn-link-accent btn-rename-collection" data-name="{{.Name}}">Rename</button>
-          <button type="button" class="btn-link-accent btn-dissolve-collection" data-name="{{.Name}}">Delete</button>
+          <a class="btn-small" href="{{shelfURL .Name}}">{{t "collections.open"}}</a>
+          <button type="button" class="btn-link-accent btn-rename-collection" data-name="{{.Name}}">{{t "settings.libraries.rename"}}</button>
+          <button type="button" class="btn-link-accent btn-dissolve-collection" data-name="{{.Name}}">{{t "detail.delete"}}</button>
         </div>
       </div>
     </article>
     {{else}}
     <div class="shelf-empty">
-      {{if $prefix}}No shelves match "{{$prefix}}".{{else}}No shelves yet. Create one above, then add books from a book page.{{end}}
+      {{if $prefix}}{{t "collections.noMatch" $prefix}}{{else}}{{t "collections.noneYet"}}{{end}}
     </div>
     {{end}}
   </div>
@@ -84,13 +84,13 @@
 <dialog id="collection-rename-dialog">
   <form id="collection-rename-form">
     <input type="hidden" id="collection-rename-prev" name="prev" value="">
-    <p class="dlg-title">Rename <strong id="collection-rename-src"></strong>{{template "webui/dialog_x"}}</p>
+    <p class="dlg-title">{{t "settings.libraries.rename"}} <strong id="collection-rename-src"></strong>{{template "webui/dialog_x"}}</p>
     <div class="field">
-      <label>New name (renaming onto an existing shelf merges them)</label>
+      <label>{{t "collections.renameLabel"}}</label>
       {{template "suggest_input" dict "Name" "name" "InputID" "collection-rename-input" "Endpoint" "/internal/collection/suggest" "SuggestID" "collection-rename-suggest" "Required" true}}
     </div>
     <div id="collection-rename-error"></div>
-    {{template "webui/dialog_actions" dict "ID" "collection-rename-dialog" "Submit" "Rename"}}
+    {{template "webui/dialog_actions" dict "ID" "collection-rename-dialog" "Submit" (t "settings.libraries.rename")}}
   </form>
 </dialog>
 
@@ -99,9 +99,9 @@
     <div id="collection-order-body"></div>
     <div id="collection-order-error"></div>
     <div class="dialog-actions">
-      <button type="submit">Save order</button>
-      <button type="button" id="collection-order-reset">Reset</button>
-      <button type="button" onclick="document.getElementById('collection-order-dialog').close()">Cancel</button>
+      <button type="submit">{{t "collections.saveOrder"}}</button>
+      <button type="button" id="collection-order-reset">{{t "categories.reset"}}</button>
+      <button type="button" onclick="document.getElementById('collection-order-dialog').close()">{{t "common.cancel"}}</button>
     </div>
   </form>
 </dialog>

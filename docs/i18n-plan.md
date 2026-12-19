@@ -183,6 +183,9 @@ Implemented in Phase 0–1 so far:
   row actions. Its JS cleanup counts, confirmations, order-live label and
   result toasts now use `bbT`; tag/alias/implication counts use Russian plural
   categories.
+- Shelves page: main grid, search/sort, shelf cards, empty state, rename and
+  order dialogs; shelf detail header, book counts, manage-dialog framing and
+  empty-shelf state. Inline shelves JS and manager list rows still pending.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
