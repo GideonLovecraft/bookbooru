@@ -225,6 +225,10 @@ Implemented in Phase 0–1 so far:
   dialog labels. Bulk alias/merge/imply/clean, create tag/alias, reject/delete
   and PTR lookup dialogs are localized too. Tags inline JS messages still
   need a follow-up pass.
+- Tag detail page static sections/actions are localized: aliases/implied
+  relationship headings, no-relations empty states, notes/recent-books
+  sections, relation-row/group action titles, badges and loading/empty text.
+  Dynamic confirm strings and inline JS remain pending.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
