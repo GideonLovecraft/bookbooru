@@ -1,0 +1,151 @@
+# UI localization plan
+
+Status: **proposed — implementation waits for approval**
+
+## Verified starting point
+
+- There is no localization package, message catalogue, language setting or
+  language picker today. `<html lang="en">` is hard-coded in shared page
+  shells.
+- The web UI is server-rendered Go templates plus HTMX: 98 template files,
+  roughly 8,345 lines. User-visible strings also live in Go handlers
+  (flash/notice/error text) and in top-level JavaScript (download status,
+  confirmation dialogs, shortcut help, glossary text, popups).
+- Book titles, authors, series, tags, notes, bookmarks, annotations and
+  downloaded content are user data, not UI strings, and must not be translated.
+- English stays the default. Russian is the first complete second locale.
+  Adding a later language must be catalogue-only, not a code branch.
+
+## Architecture
+
+1. **Catalogues.** Add an embedded catalogue per locale, e.g.
+   `internal/i18n/locales/en.json` and `ru.json`. English is the source and
+   fallback. Keys are stable, dotted, surface-scoped names; values carry only
+   presentation text.
+2. **Translator.** A small `internal/i18n` package loads catalogues at start,
+   resolves a locale, exposes a `T(key, args…)`/plural helper, and reports
+   missing/extra keys. Use the already-present `golang.org/x/text/language`
+   for locale matching and plural categories; no new translation framework.
+3. **Per-request locale.** Resolve locale from the saved language setting
+   before rendering, bind the translator to that request/render, and pass it
+   into templates. Missing keys fall back to English and are recorded by the
+   coverage test; raw key names must never reach the browser.
+4. **Templates.** Replace hard-coded UI text with translator calls, including
+   aria-labels, titles and placeholders. Dynamic sentence fragments are
+   replaced by whole-sentence messages with placeholders where grammar needs
+   it (important for Russian).
+5. **JavaScript.** Expose the active locale's small message table to the page
+   and a `t()`/plural helper for popup notifications, confirmations, shortcut
+   help and other client-generated text. Use `Intl` for locale-aware
+   number/date display where feasible. Never bake English strings back into
+   JS-created DOM.
+6. **Settings.** Add an "Interface language" selector (English, Русский) with
+   native language names. Persist the choice, reload the current page, and
+   expose future compiled catalogues automatically. Default remains English;
+   do not silently switch on browser Accept-Language.
+7. **Validation/error boundary.** Server-side user-facing validation and
+   action notices become keys at the presentation boundary. Internal logs
+   stay English. Underlying service error text is translated where practical
+   or mapped to a UI message rather than leaking raw English.
+
+## Phases and exit gates
+
+### Phase 0 — inventory and catalogue skeleton
+
+- Extract all template/Go/JS UI strings and group them by surface.
+- Define key naming and interpolation/plural rules, including Russian plural
+  forms (one/few/many/other).
+- Add catalogue loader, fallback, coverage tests and a key extraction/report
+  helper. No visible UI change required yet.
+
+Exit gate: a locale can be selected in code and one small template/JS surface
+renders in English or Russian through the shared mechanism.
+
+### Phase 1 — application chrome
+
+- Language selector + persistence.
+- Navigation, sidebar, footer, page titles, global search, selection bar,
+  confirm dialog, popup notifications, help sheet structure.
+- Client `t()` bridge with HTML-safe interpolation.
+
+Exit gate: switching English ↔ Russian changes the chrome without reload
+artifacts or raw keys; setting survives a restart.
+
+### Phase 2 — library and metadata
+
+- Library/gallery cards, filters, sorts, pagination, bulk action dialogs.
+- Book detail: actions, tabs/sections, metadata labels, shelves, notes,
+  related books, editions/files, add-tag form.
+- Tags, tag detail, categories, authors, series, shelves, hidden history,
+  duplicates, imports, settings screens and their dialogs.
+
+Exit gate: no English UI label remains on these core workflows in Russian,
+outside user data and deliberate proper names.
+
+### Phase 3 — reading
+
+- Reader toolbar/ARIA titles, TOC/bookmarks/annotations panels, display
+  settings, TTS/OCR controls, page/percent labels, context menu, reader
+  status messages and reader-generated notices.
+- Keep ebook content, author/book metadata and bibliographic language intact.
+
+Exit gate: reader chrome and feedback switch languages; reading content and
+book metadata do not.
+
+### Phase 4 — downloads and notifications
+
+- All downloader sources, queue, history, auth instructions, source help,
+  Ficbook/AO3 glossaries, queue actions, errors and statuses.
+- Preserve AO3 tag controls and tag/hierarchy meaning; only surrounding UI
+  prose is translated. AO3/Ficbook term names remain recognizable.
+
+Exit gate: every downloader route/history and dialog is localized, including
+JS-generated popup messages.
+
+### Phase 5 — Russian completion and QA
+
+- Complete the Russian catalogue for every discovered UI string.
+- Automated checks: key parity, placeholder parity, plural categories,
+  no raw keys in rendered HTML, English default unchanged.
+- Screenshot smoke pass in both locales on key pages; long-Russian-string
+  layout check (buttons, nav, dialogs, toasts).
+- Document how to add a new locale (copy `en.json`, add `xx.json`, no code
+  changes).
+
+Exit gate: Russian workflow has no mixed English chrome, English is
+unchanged, tests pass, and a new locale would only need a catalogue.
+
+## Translation rules
+
+- Do not translate user content, tag names, source identifiers, file paths,
+  MIME/formats, keyboard key names or code tokens.
+- Translate UI labels, help prose, errors, confirmations, empty states,
+  tooltips and placeholders.
+- Catalogue messages must be complete sentences where Russian case/gender
+  agreement matters; no concatenated English fragments.
+- Preserve placeholders, HTML escaping and `<code>`/`<strong>` semantics.
+- Missing translation: use English fallback and report it; never blank.
+
+## Acceptance criteria
+
+- English default remains unchanged.
+- Language selector offers English and Russian, persists, and updates UI
+  without developer tools or config editing.
+- Russian is complete across navigation, library, metadata, reader chrome,
+  downloads, dialogs, notifications and help panels.
+- No raw translation keys, missing-key blanks or mixed-language primary
+  workflows.
+- Catalogue coverage checks and `go test ./...` pass.
+- Adding another language requires one locale catalogue only.
+
+## Non-goals
+
+- No translation of book contents, downloaded chapter text, tags, notes or
+  other user-authored data.
+- No per-user account language profiles in this pass; one application-level
+  language setting is the initial scope (revisit if multi-user settings
+  become first-class).
+- No runtime machine translation and no external translation service.
+- No forced labels for third-party source branding beyond translating their
+  surrounding instructions.
+
