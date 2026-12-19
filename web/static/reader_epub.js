@@ -231,6 +231,7 @@ let view = null;
 let currentCfi = "";
 let currentIndex = 0;
 let totalLocations = 0;
+let fallbackBaseLocations = 0;
 let currentLocation = 1;
 let lastFraction = 0;
 let turningSection = false;
@@ -277,7 +278,7 @@ const bookCharacters = Number(cfg.characters) || 0;
 function estimatedTotalPages() {
   const base = bookCharacters > 0
     ? Math.ceil(bookCharacters / 1800)
-    : bookWords > 0 ? Math.ceil(bookWords / 300) : totalLocations;
+    : bookWords > 0 ? Math.ceil(bookWords / 300) : fallbackBaseLocations;
   if (base <= 0) return 0;
   const scale = Math.max(0.5, fontPercent / 100);
   return Math.max(1, Math.round(base * scale * scale));
@@ -446,7 +447,15 @@ function updateChrome(detail) {
   const loc = detail.location || {};
   const pct = Math.max(0, Math.min(1, detail.fraction || 0));
   lastFraction = pct;
-  totalLocations = estimatedTotalPages() || loc.total || 0;
+  const estimated = estimatedTotalPages();
+  if (estimated) {
+    totalLocations = estimated;
+  } else if (loc.total) {
+    if (!fallbackBaseLocations) fallbackBaseLocations = loc.total;
+    totalLocations = loc.total;
+  } else {
+    totalLocations = 0;
+  }
   currentLocation = totalLocations
     ? Math.max(1, Math.min(totalLocations, Math.round(pct * totalLocations) + 1))
     : 1;

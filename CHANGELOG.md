@@ -2,6 +2,12 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [Unreleased]
+
+### Fixed
+- Reader text no longer clips at the right edge: the reader is excluded from the app-wide 125% page zoom, which made Foliate's measured columns wider than its viewport. Verified for EPUB and MOBI in single-page and two-page modes.
+- The reader page counter for books without word/character metadata no longer grows on every zoom: its location-count fallback now has a stable base, so repeated font-size changes settle at the normal 180% maximum instead of overflowing to `NaN / Infinity`.
+
 ## [v1.5.3] - 2026-12-19
 
 ### Added
