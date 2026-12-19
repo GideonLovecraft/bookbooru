@@ -2,7 +2,7 @@
   {{if and .SingleFileID (not .HideTagAdd)}}
   <form class="sidebar-tag-add" hx-post="/books/{{.SingleFileID}}/tags" hx-swap="none"
         hx-on:htmx:after-request="location.reload()">
-    <input name="tag" placeholder="Add tag" autocomplete="off" aria-label="Add tag">
+    <input name="tag" placeholder="{{t "Add tag"}}" autocomplete="off" aria-label="Add tag">
     <button type="submit" title="Add tag">+</button>
   </form>
   {{end}}
@@ -10,7 +10,7 @@
   {{if $groups}}
   <div id="tags-section">
     <div class="sidebar-section-header">
-      <span class="sidebar-section-title" title="Tags on this page">Tags</span>
+      <span class="sidebar-section-title" title="Tags on this page">{{t "Tags"}}</span>
       <button id="tags-toggle" class="folder-toggle-btn" data-target="tag-groups" aria-label="Tags" aria-expanded="true">▼</button>
     </div>
     <div id="tag-groups">

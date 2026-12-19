@@ -2,7 +2,7 @@
   {{if .SourceLabelCounts}}
   <div id="source-labels-section">
     <div class="sidebar-section-header">
-      <span class="sidebar-section-title">Sources</span>
+      <span class="sidebar-section-title">{{t "Sources"}}</span>
       <button id="source-labels-toggle" class="folder-toggle-btn" data-target="source-labels-list" aria-label="Sources" aria-expanded="false">▶</button>
     </div>
     <ul id="source-labels-list" class="folder-tree" style="display:none">
@@ -22,7 +22,7 @@
   {{with .Folders}}
   <div id="folder-tree-section">
     <div class="sidebar-section-header">
-      <span class="sidebar-section-title">Folders</span>
+      <span class="sidebar-section-title">{{t "Folders"}}</span>
       <button id="folder-tree-toggle" class="folder-toggle-btn" data-target="folder-tree-list" aria-label="Folders" aria-expanded="false">▶</button>
     </div>
     {{template "folder_list" (dict "Level" . "ID" "folder-tree-list" "Class" "folder-tree")}}
@@ -31,7 +31,7 @@
   {{if .SavedSearches}}
   <div id="saved-searches-section">
     <div class="sidebar-section-header">
-      <span class="sidebar-section-title">Saved Searches</span>
+      <span class="sidebar-section-title">{{t "Saved Searches"}}</span>
     </div>
     <ul class="saved-search-list-sidebar">
       {{range .SavedSearches}}
@@ -75,7 +75,7 @@
   <div class="folder-node-row">
     <span class="folder-spacer"></span>
     <button class="folder-more-btn" hx-get="/internal/folders/children?path={{urlQ .Path}}&offset={{.More}}&q={{urlQ $query}}"
-            hx-target="closest li" hx-swap="outerHTML" title="{{.Left}} more {{plural .Left "folder" "folders"}}">[more]</button>
+            hx-target="closest li" hx-swap="outerHTML" title="{{.Left}} more {{plural .Left "folder" "folders"}}">{{t "[more]"}}</button>
   </div>
 </li>
 {{end}}
