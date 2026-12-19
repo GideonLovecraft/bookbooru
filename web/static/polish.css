@@ -15,7 +15,7 @@
 .download-page .library-hero p { max-width: 86ch; line-height: 1.55; }
 .download-page .dl-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem 1.25rem; margin-bottom: 14px; }
 .download-page .dl-card h2 { margin: 0 0 .8rem; font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }
-.download-page .dl-card > p { margin: .5rem 0 0; }
+.download-page .dl-card > p { margin: .65rem 0 .8rem; }
 .download-page .dl-row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
 .download-page .dl-row + .dl-row { margin-top: .55rem; }
 .download-page .dl-row > label { color: var(--fg-dim); font-size: 12px; }
@@ -201,7 +201,7 @@ select:focus-visible, textarea:focus-visible { outline: none; border-color: var(
 .download-page .dl-row-top { margin-top: .55rem; }
 .download-page .dl-row-top-lg { margin-top: .9rem; }
 .download-page .dl-row-gap { margin: .6rem 0; }
-.download-page .ranobe-auth-lead { max-width: 85ch; margin: .55rem 0 0; }
+.download-page .ranobe-auth-lead { max-width: 85ch; }
 .download-page .dl-more { margin: .55rem 0 .2rem; }
 .download-page .dl-more > summary { cursor: pointer; padding: 5px 0; color: var(--fg); font-size: 12px; font-weight: 600; }
 .download-page .dl-more[open] > summary { margin-bottom: .5rem; }
