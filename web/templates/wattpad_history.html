@@ -11,7 +11,7 @@
       <div class="download-history-row wattpad-history-row">
         <div class="download-history-main wattpad-history-main">
           <h2 class="download-history-title wattpad-history-title"><a href="/books/{{.FileID}}">{{.Title}}</a></h2>
-          <div class="download-history-meta wattpad-history-meta">{{if .Author}}by {{.Author}} · {{end}}{{.Format}} · {{.Chapters}} parts{{if .Downloaded}} · {{.Downloaded}}{{end}}</div>
+          <div class="download-history-meta wattpad-history-meta">{{if .Author}}{{t "by"}} {{.Author}} · {{end}}{{.Format}} · {{.Chapters}} {{t "parts"}}{{if .Downloaded}} · {{.Downloaded}}{{end}}</div>
           <div class="download-history-file wattpad-history-file">{{.FileName}}</div>
         </div>
         <div class="download-history-buttons">

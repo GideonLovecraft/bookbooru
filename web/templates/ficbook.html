@@ -1,5 +1,5 @@
 {{define "ficbook.html"}}
-{{template "download_shell" (dict "Root" . "Kind" "ficbook" "Source" "ficbook" "QueueOnly" false "History" false "HistoryKey" "" "Title" "Download" "Lead" "Ficbook →" "Tail" "library. Search or paste a work URL, then select works to download." "Gallery" true "Class" "ficbook-page" "ID" "ficbook-page")}}
+{{template "download_shell" (dict "Root" . "Kind" "ficbook" "Source" "ficbook" "QueueOnly" false "History" false "HistoryKey" "" "Title" (t "Download") "Lead" "Ficbook →" "Tail" (t "library. Search or paste a work URL, then select works to download.") "Gallery" true "Class" "ficbook-page" "ID" "ficbook-page")}}
 {{end}}
 
 {{define "downloads_ficbook_body"}}
@@ -8,7 +8,7 @@
     <p id="ficbook-auth-status" class="dl-hint dl-session-status{{if .FicbookConnected}} dl-ok{{end}}">{{if .FicbookConnected}}{{t "Connected"}}{{if .FicbookUser}} {{t "as"}} {{.FicbookUser}}{{end}}.{{else}}{{t "Not connected. Ficbook’s native EPUB/FB2/PDF/TXT downloads require a logged-in account; sign in in the small window."}}{{end}}</p>
     <div class="dl-row">
       <button type="button" id="ficbook-connect" class="btn-primary">{{t "Log in to Ficbook"}}</button>
-      <button type="button" id="ficbook-clear" class="btn-secondary">Clear session</button>
+      <button type="button" id="ficbook-clear" class="btn-secondary">{{t "Clear session"}}</button>
     </div>
     <div id="ficbook-auth-msg" class="ficbook-flash" role="status"></div>
   </section>
@@ -16,7 +16,7 @@
     <h2>Ficbook</h2>
     <div class="dl-row">
       <input type="text" id="ficbook-url" placeholder="{{t "Paste a Ficbook /find… URL, search query or /readfic/… URL"}}" autocomplete="off">
-      <button type="button" id="ficbook-load" class="btn-primary">Load</button>
+      <button type="button" id="ficbook-load" class="btn-primary">{{t "Load"}}</button>
     </div>
     <div id="ficbook-flash" class="ficbook-flash" role="status"></div>
     <details class="dl-more">
@@ -24,9 +24,9 @@
       <p class="ficbook-hint">{{t "Uses the Ficbook browser login for /find and native EPUB download. If the native EPUB is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below."}}</p>
     </details>
     <div class="dl-row" id="ficbook-controls" hidden style="margin:.55rem 0">
-      <button type="button" id="ficbook-next" class="btn-secondary">Next</button>
-      <label><input type="checkbox" id="ficbook-all"> Select all on page</label>
-      <button type="button" id="ficbook-queue" class="btn-primary">Queue selected</button>
+      <button type="button" id="ficbook-next" class="btn-secondary">{{t "Next"}}</button>
+      <label><input type="checkbox" id="ficbook-all"> {{t "Select all on page"}}</label>
+      <button type="button" id="ficbook-queue" class="btn-primary">{{t "Queue selected"}}</button>
       <span id="ficbook-count" class="ficbook-hint"></span>
     </div>
     <div id="ficbook-results" class="ficbook-results"></div>
@@ -45,10 +45,10 @@
             <div><dt>Пэйринг</dt><dd>{{t "A romantic pairing, written “A/Б”. Imported as a relationship tag; both names also become character tags."}}</dd></div>
             <div><dt>Направленность</dt><dd>{{t "The kind of pairing, imported as a direction tag:"}}
               <ul>
-                <li><strong>Слэш</strong> — male/male relationship.</li>
-                <li><strong>Фемслэш</strong> — female/female relationship.</li>
-                <li><strong>Гет</strong> — male/female relationship.</li>
-                <li><strong>Джен</strong> — no romantic pairing; plot-focused.</li>
+                <li><strong>Слэш</strong> — {{t "male/male relationship."}}</li>
+                <li><strong>Фемслэш</strong> — {{t "female/female relationship."}}</li>
+                <li><strong>Гет</strong> — {{t "male/female relationship."}}</li>
+                <li><strong>Джен</strong> — {{t "no romantic pairing; plot-focused."}}</li>
               </ul>
             </dd></div>
           </dl>

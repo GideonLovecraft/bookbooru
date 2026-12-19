@@ -17,7 +17,7 @@
         <div class="download-history-main rh-main">
           <h2 class="download-history-title">{{if .BookURL}}<a href="{{.BookURL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
           <div class="download-history-meta rh-meta">
-            {{if .Author}}by {{.Author}} · {{end}}{{if .Volume}}volume {{.Volume}}{{if .Branch}} · {{.Branch}}{{end}} · {{end}}{{if .Chapters}}{{.Chapters}} chapters · {{end}}{{if .Format}}{{.Format}} · {{end}}{{if not .DownloadedAt.IsZero}}downloaded {{.DownloadedAt.Format "2006-01-02"}}{{end}}
+            {{if .Author}}{{t "by"}} {{.Author}} · {{end}}{{if .Volume}}{{t "volume"}} {{.Volume}}{{if .Branch}} · {{.Branch}}{{end}} · {{end}}{{if .Chapters}}{{.Chapters}} {{t "chapters"}} · {{end}}{{if .Format}}{{.Format}} · {{end}}{{if not .DownloadedAt.IsZero}}{{t "downloaded"}} {{.DownloadedAt.Format "2006-01-02"}}{{end}}
           </div>
         </div>
         <div class="download-history-buttons rh-buttons">

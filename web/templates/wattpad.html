@@ -1,5 +1,5 @@
 {{define "wattpad.html"}}
-{{template "download_shell" (dict "Root" . "Kind" "wattpad" "Source" "wattpad" "QueueOnly" false "History" false "HistoryKey" "" "Title" "Download" "Lead" "Wattpad →" "Tail" "library. Search or paste a story URL, then select stories to download." "Gallery" true "Class" "wattpad-page" "ID" "wattpad-page")}}
+{{template "download_shell" (dict "Root" . "Kind" "wattpad" "Source" "wattpad" "QueueOnly" false "History" false "HistoryKey" "" "Title" (t "Download") "Lead" "Wattpad →" "Tail" (t "library. Search or paste a story URL, then select stories to download.") "Gallery" true "Class" "wattpad-page" "ID" "wattpad-page")}}
 {{end}}
 
 {{define "downloads_wattpad_body"}}

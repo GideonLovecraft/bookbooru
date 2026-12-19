@@ -1,5 +1,5 @@
 {{define "ao3_history.html"}}
-{{template "download_shell" (dict "Root" . "Kind" "ao3_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "ao3" "Title" "AO3 downloads and tags" "Lead" "Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names and aliases; relationship tags also imply their listed characters." "Gallery" false "Kicker" "← AO3 download" "KickerHref" "/downloads/ao3" "ShowCount" true "Count" .Total "Class" "ao3-history" "ID" "")}}
+{{template "download_shell" (dict "Root" . "Kind" "ao3_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "ao3" "Title" (t "AO3 downloads and tags") "Lead" (t "Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names and aliases; relationship tags also imply their listed characters.") "Gallery" false "Kicker" (t "← AO3 download") "KickerHref" "/downloads/ao3" "ShowCount" true "Count" .Total "Class" "ao3-history" "ID" "")}}
 {{end}}
 
 {{define "ao3_history_header_actions"}}
@@ -7,7 +7,7 @@
   <button type="button" id="ao3-history-force-all" class="btn-secondary" title="Re-fetch every used AO3 tag page and update old definitions, ignoring the cache">{{t "Force refresh all AO3 tags"}}</button>
   <button type="button" id="ao3-history-resume" class="btn-primary" hidden>{{t "Resume tag sync"}}</button>
   <button type="button" id="ao3-history-cancel" class="btn-secondary" hidden>{{t "Cancel tag sync"}}</button>
-  <button type="button" id="ao3-history-clear" class="btn-secondary">Delete all history</button>
+  <button type="button" id="ao3-history-clear" class="btn-secondary">{{t "Delete all history"}}</button>
   <a class="btn-secondary" href="#ao3-download-log">{{t "Download log"}}</a>
 {{end}}
 
@@ -74,7 +74,7 @@
         <div class="download-history-main ao3h-main">
           <h2 class="download-history-title">{{if .BookURL}}<a href="{{.BookURL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
           <div class="download-history-meta ao3h-meta">
-            {{if .Author}}by {{.Author}} · {{end}}AO3 {{.WorkID}}{{if .Format}} · {{.Format}}{{end}}{{if .Chapters}} · {{.Chapters}} {{t "chapters"}}{{end}} · {{tp "categories.tagCount" .Total}}{{if not .DownloadedAt.IsZero}} · downloaded {{.DownloadedAt.Format "2006-01-02"}}{{end}}
+            {{if .Author}}{{t "by"}} {{.Author}} · {{end}}AO3 {{.WorkID}}{{if .Format}} · {{.Format}}{{end}}{{if .Chapters}} · {{.Chapters}} {{t "chapters"}}{{end}} · {{tp "categories.tagCount" .Total}}{{if not .DownloadedAt.IsZero}} · {{t "downloaded"}} {{.DownloadedAt.Format "2006-01-02"}}{{end}}
           </div>
         </div>
         <div class="download-history-buttons ao3h-buttons">

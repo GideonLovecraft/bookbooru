@@ -1617,5 +1617,12 @@
   "Download queue - %s": "Очередь загрузок — %s",
   "shortcuts": "горячие клавиши",
   "help": "справка",
-  "In the login tab open DevTools → Network → Preserve log before signing in, then paste the /oauth/callback?code=… request URL below (or just its code). A bearer token works too.": "Во вкладке входа откройте DevTools → Network → Preserve log перед тем, как войти, затем вставьте ниже URL запроса /oauth/callback?code=… (или только его code). Bearer-токен тоже подходит."
+  "In the login tab open DevTools → Network → Preserve log before signing in, then paste the /oauth/callback?code=… request URL below (or just its code). A bearer token works too.": "Во вкладке входа откройте DevTools → Network → Preserve log перед тем, как войти, затем вставьте ниже URL запроса /oauth/callback?code=… (или только его code). Bearer-токен тоже подходит.",
+  "library. Search or paste a story URL, then select stories to download.": "библиотеки. Найдите или вставьте URL истории, затем выберите истории для загрузки.",
+  "library. Search by fandom, genre or author, or paste a story URL, then select stories to download.": "библиотеки. Ищите по фэндому, жанру или автору либо вставьте URL истории, затем выберите истории для загрузки.",
+  "library. Search or paste a work URL, then select works to download.": "библиотеки. Найдите или вставьте URL произведения, затем выберите произведения для загрузки.",
+  "AO3 downloads and tags": "Загрузки и теги AO3",
+  "Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names and aliases; relationship tags also imply their listed characters.": "Загруженные работы сохраняют собственные теги. Страницы тегов AO3 дополняют их каноническими именами и алиасами сайта; теги отношений также имплицируют указанных персонажей.",
+  "← AO3 download": "← Загрузка AO3",
+  "by": "от"
 }
