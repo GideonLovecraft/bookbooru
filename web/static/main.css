@@ -2225,7 +2225,7 @@ details[open] > .relations-card-summary::before { content: "▼"; }
 }
 .related-mini-card:hover { border-color: var(--accent); }
 .related-mini-card[hidden] { display: none; }
-.relation-marker, .manga-pill, .series-pill {
+.relation-marker, .manga-pill {
   position: absolute;
   bottom: 4px;
   background: color-mix(in srgb, var(--scrim) 70%, transparent);
@@ -2363,20 +2363,6 @@ dialog:focus-visible { outline: none; }
   color: var(--fg-dim);
   font-size: 11px;
   margin-left: 4px;
-}
-
-.series-pill {
-  left: 4px;
-  max-width: 60%;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.1;
-}
-.series-pill-name {
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 body.reader-body {

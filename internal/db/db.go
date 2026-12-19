@@ -77,7 +77,7 @@ const NormalizeWindowsFolderPathSQL = `UPDATE files SET folder_path = ltrim(repl
 
 // Bump bootstrapSchemaVersion for a new one-shot or an index the planner
 // needs stats for: ANALYZE runs once per bump.
-const bootstrapSchemaVersion = 23
+const bootstrapSchemaVersion = 24
 
 // A library below MinUpgradeUserVersion was last opened outside the
 // two-minor upgrade window; UpgradeVia is a release that still upgrades
@@ -98,6 +98,9 @@ type DB struct {
 	UnturnedThumbs bool
 	// Created is set by Bootstrap on a library it made from nothing.
 	Created bool
+	// BookTypesBackfilled is set when this Bootstrap run applied the one-time
+	// downloader type defaults to existing rows.
+	BookTypesBackfilled bool
 	// Two passes each holding part of one pool would wait on each other
 	// forever.
 	eachConn sync.Mutex

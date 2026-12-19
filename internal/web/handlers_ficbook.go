@@ -382,7 +382,7 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 	}
 	meta := book.Metadata{
 		WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
-		Title: title, Author: author, Language: "ru", Summary: story.Summary,
+		Title: title, Author: author, Type: book.TypeFanfiction, Language: "ru", Summary: story.Summary,
 		Rating: strings.ToLower(strings.TrimSpace(story.Rating)), Status: story.Status,
 		Series: story.Series, SeriesIndex: story.SeriesIndex, Words: story.Words,
 		Chapters: strconv.Itoa(len(story.Chapters)), Published: story.Published, Updated: story.Updated,

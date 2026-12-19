@@ -6,9 +6,10 @@ First public release. Earlier monbooru and pre-release history is not published.
 
 ### Added
 - The Logs page now has a live log-level selector (Debug, Info, Warning), so debug logging can be enabled or turned off without editing the config.
+- Added the `fanfiction` book type. AO3, FanFiction.net, Wattpad and Ficbook downloads default to it; RanobeLIB downloads remain `light_novel`. Existing downloaded books with an empty type get the same default once, and their metadata tags are refreshed.
 
 ### Changed
-- Library cards are wider and use a shared padded card layout across themes. Titles use Material 3's 16/24 title size in a fixed two-line slot, authors use 14/20 body text, metadata uses 12/16 label text, and word counts are removed from the grid. Authors now align and have higher contrast; the choices are documented in [docs/ui-typography.md](docs/ui-typography.md).
+- Library cards use a shared padded card layout across themes with Material 3's 16/24 title, 14/20 author and 12/16 metadata sizes. Titles no longer reserve a second line, the title-to-author gap is larger, word counts are removed, and the year is now a bottom-right cover badge. The series overlay is removed from covers. S/M/L cover presets are compensated for the 125% page zoom (128/176/256 CSS px → 160/220/320px before the flexible grid fills spare width).
 
 ### Fixed
 - Replaced the remaining monbooru cat-girl mascot images with the current Bookbooru character across the empty, search, error and job states, for the dark and light art sets.

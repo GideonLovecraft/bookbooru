@@ -16,6 +16,7 @@ import (
 // go here: schema.sql runs before the ALTERs and the freshness probes.
 func Bootstrap(db *DB) error {
 	b := &bootstrapper{db: db}
+	db.BookTypesBackfilled = false
 	// Each one-shot is pinned to the marker that introduced it, or the one
 	// it was gated under, so a library past it skips the step.
 	marker := b.queryInt("read user_version", `PRAGMA user_version`)
@@ -104,6 +105,17 @@ func Bootstrap(db *DB) error {
 	b.ensureColumn("pdf_ocr_pages", "blocks", `ALTER TABLE pdf_ocr_pages ADD COLUMN blocks TEXT NOT NULL DEFAULT '[]'`)
 	b.exec("backfill book years", `UPDATE book_metadata SET year = substr(published, 1, 4)
 		WHERE year = '' AND length(published) >= 4 AND substr(published, 1, 4) GLOB '[12][0-9][0-9][0-9]'`)
+	if marker < 24 {
+		b.exec("default downloaded book types", `UPDATE book_metadata SET book_type = CASE
+			WHEN extra LIKE '%"ranobelib_id"%' THEN 'light_novel'
+			ELSE 'fanfiction' END
+			WHERE book_type = '' AND (
+				extra LIKE '%"ao3_id"%' OR extra LIKE '%"ffn_id"%' OR
+				extra LIKE '%"wattpad_id"%' OR extra LIKE '%"ficbook_id"%' OR
+				extra LIKE '%"ranobelib_id"%'
+			)`)
+		db.BookTypesBackfilled = b.err == nil
+	}
 	// monbooru used to fabricate an AO3 source URL from the book id when no
 	// source was known. Keep real AO3 sources with a different work id.
 	b.exec("clear fabricated ao3 sources", `UPDATE book_metadata SET source = ''

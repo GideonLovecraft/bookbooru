@@ -95,6 +95,14 @@ func (s *Server) backfillMetadataTags() {
 		if err := gallery.BackfillMetadataImplications(cx.Handle); err != nil {
 			logx.Warnf("metadata implication backfill %q: %v", cx.Name, err)
 		}
+		if cx.DB.BookTypesBackfilled {
+			if n, err := gallery.RefreshDownloadedBookTypeTags(cx.Handle); err != nil {
+				logx.Warnf("downloaded book type tags %q: %v", cx.Name, err)
+			} else if n > 0 {
+				cx.InvalidateCaches()
+				logx.Infof("downloaded book type tags %q: %d work(s)", cx.Name, n)
+			}
+		}
 		if n, err := gallery.BackfillMetaBookTags(cx.Handle); err != nil {
 			logx.Warnf("meta book tag backfill %q: %v", cx.Name, err)
 		} else if n > 0 {

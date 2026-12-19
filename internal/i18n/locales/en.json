@@ -769,5 +769,6 @@
   "downloads.noTagNames": "no tag names",
   "dialog.escClose": "esc  cancel",
   "setup.theme": "Theme",
-  "setup.apply": "Apply"
+  "setup.apply": "Apply",
+  "book.type.fanfiction": "Fanfiction"
 }

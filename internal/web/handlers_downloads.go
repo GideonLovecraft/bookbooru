@@ -1086,7 +1086,7 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 		meta := book.Metadata{
 			WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
 			Translator: translator, Publisher: novel.PublisherName(),
-			Title: title, Author: author, Type: "light_novel",
+			Title: title, Author: author, Type: book.TypeLightNovel,
 			Series: novelTitle, SeriesIndex: vol, Language: lang,
 			Summary: summary, Status: ranobeStatus(novel.StatusLabel()),
 			Chapters: strconv.Itoa(len(ebookChapters)), Year: novel.Year(),

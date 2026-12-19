@@ -464,7 +464,7 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 	}
 	meta := book.Metadata{
 		WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
-		Title: title, Author: author,
+		Title: title, Author: author, Type: book.TypeFanfiction,
 		Series: seriesTitle, SeriesIndex: seriesIndex,
 		Language: ao3LanguageCode(wp.Language), Summary: wp.Summary,
 		Rating: ao3RatingValue(wp.Rating), Warnings: strings.Join(wp.Warnings, ", "),

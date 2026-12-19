@@ -146,3 +146,35 @@ func BackfillMetadataImplications(h Handle) error {
 	}
 	return nil
 }
+
+// RefreshDownloadedBookTypeTags regenerates metadata tags after the one-time
+// migration that filled types for existing downloaded books. It is called
+// once per library open, immediately after startup sync.
+func RefreshDownloadedBookTypeTags(h Handle) (int, error) {
+	rows, err := h.DB.Read.Query(`SELECT DISTINCT w.primary_file_id
+		FROM works w JOIN book_metadata bm ON bm.file_id = w.primary_file_id
+		WHERE bm.extra LIKE '%"ao3_id"%' OR bm.extra LIKE '%"ffn_id"%'
+		   OR bm.extra LIKE '%"wattpad_id"%' OR bm.extra LIKE '%"ficbook_id"%'
+		   OR bm.extra LIKE '%"ranobelib_id"%'`)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for i, id := range ids {
+		if err := GenerateBookMetadataTags(h, id); err != nil {
+			return i, err
+		}
+	}
+	return len(ids), nil
+}

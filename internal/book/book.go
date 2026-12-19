@@ -222,6 +222,7 @@ func mergeTags(base, over []Tag) []Tag {
 const (
 	TypeShortStory  = "short_story"
 	TypeLightNovel  = "light_novel"
+	TypeFanfiction  = "fanfiction"
 	TypeCompilation = "compilation"
 	TypeNovel       = "novel"
 )
@@ -301,6 +302,8 @@ func NormalizeType(s string) string {
 		return TypeShortStory
 	case "light novel", "lightnovel", "ln":
 		return TypeLightNovel
+	case "fanfiction", "fan fiction", "fanfic", "fan fic":
+		return TypeFanfiction
 	case "compilation", "compilation of short stories", "short story collection", "anthology", "collection":
 		return TypeCompilation
 	case "novel", "full length", "book":

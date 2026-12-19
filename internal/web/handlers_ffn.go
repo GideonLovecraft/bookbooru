@@ -492,7 +492,7 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 	}
 	meta := book.Metadata{
 		WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
-		Title: story.Title, Author: author, Language: ao3LanguageCode(story.Language),
+		Title: story.Title, Author: author, Type: book.TypeFanfiction, Language: ao3LanguageCode(story.Language),
 		Summary: story.Summary, Rating: strings.ToLower(strings.TrimSpace(story.Rating)),
 		Status: story.Status, Words: story.Words, Chapters: strconv.Itoa(len(story.Chapters)),
 		Comments: story.Reviews, Kudos: story.Favs, Bookmarks: story.Follows,

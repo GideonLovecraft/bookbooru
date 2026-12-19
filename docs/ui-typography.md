@@ -15,11 +15,16 @@ Bookbooru keeps the bundled PT Sans Regular/Bold as its one UI family
 
 | Card role | Size / line height | Weight | Color |
 |---|---|---|---|
-| Title | 16px / 24px, fixed two-line slot | 700 | `--fg` |
-| Author | 14px / 20px | 400 | 88% `--fg` mixed with 12% `--bg` |
+| Title | 16px / 24px, up to two lines | 700 | `--fg` |
+| Author | 14px / 20px, 8px below the title | 400 | 88% `--fg` mixed with 12% `--bg` |
 | Metadata chips | 12px / 16px | 400 | `--fg-dim` |
 
 Measured against each built-in theme's card surface: the author color is at
 least 7.8:1 and metadata is at least 5.3:1. Titles use the highest-contrast
 foreground; authors are still clearly visible instead of being a tiny dim
-caption.
+caption. The title does not reserve an empty second-line slot: short titles
+stay compact, and authors follow their own title at the same 8px gap.
+
+Cover-size presets are checked against the global 125% page zoom: S/M/L use
+128/176/256 CSS px, giving a 160/220/320px baseline after zoom before the
+flexible grid distributes spare width.

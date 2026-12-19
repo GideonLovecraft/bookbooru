@@ -23,6 +23,7 @@
         <select name="book_type">
           <option value="" {{if eq .Book.BookType ""}}selected{{end}}>{{t "bookform.unknown"}}</option>
           <option value="novel" {{if eq .Book.BookType "novel"}}selected{{end}}>{{t "book.type.novel"}}</option>
+          <option value="fanfiction" {{if eq .Book.BookType "fanfiction"}}selected{{end}}>{{t "book.type.fanfiction"}}</option>
           <option value="light_novel" {{if eq .Book.BookType "light_novel"}}selected{{end}}>{{t "book.type.light_novel"}}</option>
           <option value="short_story" {{if eq .Book.BookType "short_story"}}selected{{end}}>{{t "book.type.short_story"}}</option>
           <option value="compilation" {{if eq .Book.BookType "compilation"}}selected{{end}}>{{t "book.type.compilation"}}</option>

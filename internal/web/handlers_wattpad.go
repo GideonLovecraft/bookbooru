@@ -282,7 +282,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 	title := firstNonEmpty(story.Title, "Untitled Wattpad story")
 	meta := book.Metadata{
 		WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
-		Title: title, Author: author, Language: ao3LanguageCode(story.Language), Summary: story.Summary,
+		Title: title, Author: author, Type: book.TypeFanfiction, Language: ao3LanguageCode(story.Language), Summary: story.Summary,
 		Rating: story.Rating, Status: story.Status, Characters: story.Length,
 		Chapters: strconv.Itoa(len(story.Parts)), Kudos: story.Votes, Hits: story.Reads,
 		Comments: story.Comments, Published: story.Published, Updated: story.Updated,

@@ -80,6 +80,15 @@ func bookMetaFromResult(path string, res book.Result) *models.BookMetadata {
 		_, title, author := book.ParseFilename(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
 		m.Title, m.Author = title, author
 	}
+	bookType := book.NormalizeType(m.Type)
+	if bookType == "" {
+		switch bookTagSource(m.Extra) {
+		case models.TagSourceAO3, models.TagSourceFFN, models.TagSourceWattpad, models.TagSourceFicbook:
+			bookType = book.TypeFanfiction
+		case models.TagSourceRanobeLIB:
+			bookType = book.TypeLightNovel
+		}
+	}
 	extra := ""
 	if len(m.Extra) > 0 {
 		if raw, err := json.Marshal(m.Extra); err == nil {
@@ -89,7 +98,7 @@ func bookMetaFromResult(path string, res book.Result) *models.BookMetadata {
 	return &models.BookMetadata{
 		Title:       m.Title,
 		Author:      m.Author,
-		BookType:    book.NormalizeType(m.Type),
+		BookType:    bookType,
 		Year:        bookYear(m.Year, m.Published),
 		Series:      m.Series,
 		SeriesIndex: m.SeriesIndex,

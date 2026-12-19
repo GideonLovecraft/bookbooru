@@ -7,7 +7,7 @@ import (
 
 func localizedBookType(s string) string {
 	switch s {
-	case "short_story", "light_novel", "compilation", "novel":
+	case "short_story", "light_novel", "fanfiction", "compilation", "novel":
 		return i18n.T("book.type." + s)
 	default:
 		return s

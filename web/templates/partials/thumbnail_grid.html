@@ -76,12 +76,7 @@
         {{end}}
       </div>
       {{template "manga_pill" .}}
-      {{if .Series}}
-        <span class="series-pill" title="{{t "gallery.shelfTitle" .Series}}{{if .SeriesOrder}} #{{deref .SeriesOrder}}{{end}}">
-          {{if .SeriesOrder}}<span class="series-pill-order">#{{deref .SeriesOrder}}</span>{{end}}
-          <span class="series-pill-name">{{.Series}}</span>
-        </span>
-      {{end}}
+      {{if .BookYear}}<span class="thumb-year">{{.BookYear}}</span>{{end}}
     </a>
     {{if .BookTitle}}
     <div class="thumb-caption">
@@ -89,7 +84,6 @@
       <div class="book-author">{{.BookAuthor}}</div>
       <div class="book-meta">
         {{if .BookType}}<span class="book-type">{{bookTypeLabel .BookType}}</span>{{end}}
-        {{if .BookYear}}<span class="book-year">{{.BookYear}}</span>{{end}}
         {{if .BookSeries}}<span class="book-series">{{.BookSeries}}{{if .BookSeriesIndex}} #{{.BookSeriesIndex}}{{end}}</span>{{end}}
       </div>
     </div>
