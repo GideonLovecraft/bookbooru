@@ -8,6 +8,19 @@ Bookbooru is a fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.
 
 [Changelog](CHANGELOG.md) · [Releases](https://github.com/GideonLovecraft/bookbooru/releases)
 
+## Screenshots
+
+Click any screenshot to open the full-size image.
+
+| Library and tags | Reader, themes and local read-aloud |
+|:---:|:---:|
+| [![Bookbooru library grid with cover cards, tag sidebar, and filters](docs/screenshots/library-grid.jpg)](docs/screenshots/library-grid.jpg) | [![Bookbooru two-page reader with chapter sidebar, local Kokoro TTS, and theme picker](docs/screenshots/reader-themes.jpg)](docs/screenshots/reader-themes.jpg) |
+| **Library grid and tag sidebar** | **Reader, theme picker and Kokoro TTS** |
+| [![Bookbooru AO3 download page with queue and AO3 links](docs/screenshots/ao3-download.jpg)](docs/screenshots/ao3-download.jpg) | [![AO3 downloads and tags page showing synced tags and AO3 tag history](docs/screenshots/ao3-tag-sync.jpg)](docs/screenshots/ao3-tag-sync.jpg) |
+| **Search, select and queue AO3 works** | **AO3 tags, aliases and source history** |
+| [![Imported AO3 fanfiction work with tags, metadata and reading options](docs/screenshots/ao3-work.jpg)](docs/screenshots/ao3-work.jpg) | [![Book details page showing EPUB and MOBI editions for The Blade Itself](docs/screenshots/book-details.jpg)](docs/screenshots/book-details.jpg) |
+| **An imported AO3 work in the library** | **Work, editions and formats** |
+
 ## What it does
 
 Bookbooru combines a tag-first book library, a multi-format in-browser reader, and fanfiction/web-novel downloaders in one local app.
