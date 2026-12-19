@@ -100,8 +100,8 @@ func TestFetchRetries429ThenSucceeds(t *testing.T) {
 		}, nil
 	})}
 	body, _, resp, err := c.fetchAbsolute(context.Background(), "https://ficbook.net/test")
-	if err != nil || attempts != 2 || resp.StatusCode != http.StatusOK || string(body) != "ok" {
-		t.Fatalf("attempts=%d status=%v body=%q err=%v", attempts, resp, body, err)
+	if err != nil || attempts != 2 || resp.StatusCode != http.StatusOK || string(body) != "ok" || c.RateLimitHits() != 1 {
+		t.Fatalf("attempts=%d status=%v body=%q hits=%d err=%v", attempts, resp, body, c.RateLimitHits(), err)
 	}
 }
 

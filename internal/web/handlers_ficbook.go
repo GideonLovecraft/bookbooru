@@ -197,11 +197,19 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 			Title: story.Title, Author: story.Author, Language: "ru",
 			Description: story.Summary, SourceURL: story.URL, SourceID: story.ID, CoverURL: story.CoverURL,
 		}
+		pace := 2 * time.Second
 		for i, chapter := range story.Chapters {
 			s.jobs.Update(i, len(story.Chapters), fmt.Sprintf("Downloading Ficbook chapter %d/%d…", i+1, len(story.Chapters)))
+			rateLimitHits := s.ficbook.RateLimitHits()
 			html, err := s.ficbook.FetchChapter(ctx, chapter.URL)
 			if err != nil {
 				return fmt.Errorf("Ficbook chapter %d: %w", chapter.Number, err)
+			}
+			if s.ficbook.RateLimitHits() > rateLimitHits && pace < 15*time.Second {
+				pace *= 2
+				if pace > 15*time.Second {
+					pace = 15 * time.Second
+				}
 			}
 			title := chapter.Title
 			if title == "" {
@@ -209,8 +217,8 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 			}
 			ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
 			if i+1 < len(story.Chapters) {
-				// Ficbook rate-limits short bursts of chapter requests.
-				t := time.NewTimer(750 * time.Millisecond)
+				// Ficbook rate-limits bursts; slow down further after any 429.
+				t := time.NewTimer(pace)
 				select {
 				case <-ctx.Done():
 					t.Stop()

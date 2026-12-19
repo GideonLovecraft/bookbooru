@@ -8,7 +8,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Ficbook search now uses the live `/search_fanfics?query=…` endpoint. Old `/find?q=…` links are converted, single-word queries are treated as searches instead of story IDs, and next-page detection follows only the same page's pagination link.
 - Ficbook downloader now skips native download links when Ficbook marks them disabled (`can-download=false`) and uses the chapter-by-chapter EPUB fallback. UI copy now states that native downloads require an improved Ficbook account.
 - Ficbook search results now keep selected works across Next pages, and the Select all on page checkbox reflects only the current page.
-- Ficbook chapter downloads now pace requests and handle 429/5xx responses with backoff. A 429 starts a shared cooldown (honoring `Retry-After`, otherwise 30 seconds with exponential growth), and Cancel still interrupts the wait.
+- Ficbook chapter downloads now start with a 2-second gap, slow the remaining chapters after any 429, and handle 429/5xx responses with backoff. A 429 starts a shared cooldown (honoring `Retry-After`, otherwise 30 seconds with exponential growth), and Cancel still interrupts the wait.
 
 ## [v1.5.1] - 2026-12-19
 

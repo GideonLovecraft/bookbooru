@@ -16,12 +16,13 @@ import (
 const defaultUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 type Client struct {
-	BaseURL      string
-	HTTP         *http.Client
-	UA           string
-	mu           sync.Mutex
-	cookie       string
-	blockedUntil time.Time
+	BaseURL       string
+	HTTP          *http.Client
+	UA            string
+	mu            sync.Mutex
+	cookie        string
+	blockedUntil  time.Time
+	rateLimitHits uint64
 }
 
 func NewClient() *Client {
@@ -89,6 +90,9 @@ func (c *Client) fetchAbsolute(ctx context.Context, raw string) ([]byte, string,
 		}
 		retryable := resp != nil && (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusRequestTimeout || resp.StatusCode >= 500)
 		if resp != nil && resp.StatusCode == http.StatusTooManyRequests {
+			c.mu.Lock()
+			c.rateLimitHits++
+			c.mu.Unlock()
 			c.noteFicbookCooldown(ficbookRetryDelay(attempt, resp))
 		}
 		if !retryable || attempt >= ficbookMaxFetchAttempts-1 {
@@ -149,6 +153,12 @@ func (c *Client) waitForFicbookCooldown(ctx context.Context) error {
 			return err
 		}
 	}
+}
+
+func (c *Client) RateLimitHits() uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.rateLimitHits
 }
 
 func ficbookRetryAfter(raw string) (time.Duration, bool) {
