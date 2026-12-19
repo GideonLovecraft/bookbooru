@@ -293,3 +293,19 @@ Implemented in Phase 0–1 so far:
 Remaining: the rest of the chrome/help-sheet strings, library and metadata
 surfaces, reader chrome, downloads/handlers/notifications and complete
 Russian coverage/QA from the phases above.
+
+## Final audit note (round 40)
+
+- Full `go test ./...` passes; working tree clean on `main`, 63 commits ahead
+  of `origin/main`.
+- Theme workstream is complete (token themes, built-in presets, token/contrast
+  tests and screenshot verification recorded in the theme plan).
+- Localization is not fully complete: 43 template files still contain no
+  `t`/`tp` calls. Active visible-text candidates include `detail_sidebar`,
+  `detail_danger_zone`, `viewer`, `booru_endpoints`, `job_status`,
+  `collection_order`, `scheduled_lookup` and `tag_list`. PTR/image-era
+  surfaces are intentionally excluded.
+- Remaining work also includes some visible inline JS strings, settings
+  import-progress text, and final Russian QA. Technical toast diagnostics,
+  tooltips/aria-only labels and settings-only internals are intentionally not
+  bulk-translated.
