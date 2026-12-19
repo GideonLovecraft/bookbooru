@@ -64,7 +64,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 ## Build
 
 Go 1.27.4 or newer, with `CGO_ENABLED=0`. The repo is one Go module; the web UI
-is embedded. Installer and Linux package scripts live in [packaging](packaging).
+is embedded. Installer files and the Go Debian-package builder live in [packaging](packaging).
 Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
@@ -79,6 +79,12 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
 
 Run `go test ./...` before sending a patch. Project identity, bases and history
 are in [docs/project-brief.md](docs/project-brief.md).
+
+After building the Linux binary, create the `.deb` with:
+
+```sh
+go run ./packaging/build-deb
+```
 
 ## License
 

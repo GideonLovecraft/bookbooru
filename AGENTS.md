@@ -43,7 +43,7 @@ The booru layer is the base of the project, not leftover monbooru code.
 - Release binaries come from `VERSION.md`; build the Windows GUI intermediate
   as `dist/v<version>/bookbooru-windows.exe` so the installer's `[Files]`
   source exists, run the existing ISCC, then remove the intermediate.
-  `packaging/build-deb.py` builds the Linux package from the Linux binary.
+  `go run ./packaging/build-deb` builds the Linux package from the Linux binary.
 
 This brief wins over earlier fork and cleanup plans.
 
