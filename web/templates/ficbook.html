@@ -19,7 +19,10 @@
       <button type="button" id="ficbook-load" class="btn-primary">Load</button>
     </div>
     <div id="ficbook-flash" class="ficbook-flash" role="status"></div>
-    <p class="ficbook-hint">Uses the Ficbook browser login for /find and native EPUB download. If the native EPUB is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below.</p>
+    <details class="dl-more">
+      <summary>Search and format help</summary>
+      <p class="ficbook-hint">Uses the Ficbook browser login for /find and native EPUB download. If the native EPUB is unavailable, selected works are fetched chapter by chapter and assembled as EPUB. Russian tag names stay as-is; categories are mapped as shown in the legend below.</p>
+    </details>
     <div class="dl-row" id="ficbook-controls" hidden style="margin:.55rem 0">
       <button type="button" id="ficbook-next" class="btn-secondary">Next</button>
       <label><input type="checkbox" id="ficbook-all"> Select all on page</label>
@@ -30,18 +33,23 @@
   </section>
   <section class="dl-card ficbook-legend" id="ficbook-legend">
     <h2>Ficbook terms → Bookbooru</h2>
-    <p>Ficbook labels are Russian. Tag names are kept in Russian and mapped by category:</p>
-    <div><dt>Фэндом</dt><dd>→ <code>fandom</code> tag</dd></div>
-    <div><dt>Метки</dt><dd>→ <code>general</code> tag</dd></div>
-    <div><dt>Пэйринг</dt><dd>→ <code>relationship</code> tag; its named characters also become <code>character</code> tags</dd></div>
-    <div><dt>Персонажи</dt><dd>→ <code>character</code> tag</dd></div>
-    <div><dt>Направленность</dt><dd>→ <code>direction</code> tag (e.g. Слэш, Джен, Гет)</dd></div>
-    <div><dt>Рейтинг</dt><dd>→ rating metadata instead of an ordinary tag</dd></div>
-    <div><dt>Статус</dt><dd>→ status metadata (Закончен / В процессе)</dd></div>
-    <div><dt>Размер</dt><dd>→ pages, word count and chapter count metadata</dd></div>
-    <div><dt>Серия</dt><dd>→ series metadata</dd></div>
-    <div><dt>Описание</dt><dd>→ summary metadata</dd></div>
-    <div><dt>Название / Автор</dt><dd>→ title / author metadata</dd></div>
+    <details class="dl-more">
+      <summary>Show term mapping</summary>
+      <div class="dl-more-body">
+        <p>Ficbook labels are Russian. Tag names are kept in Russian and mapped by category:</p>
+        <div><dt>Фэндом</dt><dd>→ <code>fandom</code> tag</dd></div>
+        <div><dt>Метки</dt><dd>→ <code>general</code> tag</dd></div>
+        <div><dt>Пэйринг</dt><dd>→ <code>relationship</code> tag; its named characters also become <code>character</code> tags</dd></div>
+        <div><dt>Персонажи</dt><dd>→ <code>character</code> tag</dd></div>
+        <div><dt>Направленность</dt><dd>→ <code>direction</code> tag (e.g. Слэш, Джен, Гет)</dd></div>
+        <div><dt>Рейтинг</dt><dd>→ rating metadata instead of an ordinary tag</dd></div>
+        <div><dt>Статус</dt><dd>→ status metadata (Закончен / В процессе)</dd></div>
+        <div><dt>Размер</dt><dd>→ pages, word count and chapter count metadata</dd></div>
+        <div><dt>Серия</dt><dd>→ series metadata</dd></div>
+        <div><dt>Описание</dt><dd>→ summary metadata</dd></div>
+        <div><dt>Название / Автор</dt><dd>→ title / author metadata</dd></div>
+      </div>
+    </details>
   </section>
 <script src="/static/ficbook.js"></script>
 {{end}}

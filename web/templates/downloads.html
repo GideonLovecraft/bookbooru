@@ -96,7 +96,7 @@
           <button type="button" id="ao3-auth-login" class="btn-secondary">Sign in (optional)</button>
           <button type="button" id="ao3-auth-clear" class="btn-secondary"{{if not .AO3Connected}} hidden{{end}}>Forget session</button>
         </div>
-        <p class="dl-hint">Connect opens AO3 in a small Chrome/Edge window — no AO3 account needed. It captures the guest/Cloudflare session once the page loads and closes itself. Use Sign in only if you need restricted works.</p>
+        <p class="dl-hint">Connect opens a small browser window and captures the AO3 guest/Cloudflare session. Sign in only if you need restricted works.</p>
         <div id="ao3-auth-window-msg" class="dl-hint"></div>
       </section>
 
@@ -108,7 +108,11 @@
 <button type="button" id="ao3-tags-cancel" class="btn-secondary" hidden>Cancel tag sync</button>
 <a class="btn-secondary" href="/downloads/ao3/history">Download history</a>
 </div>
-<p class="dl-hint">Only runs when you press this button. It reads AO3 tag pages for tags already on downloaded AO3 works and their parent chain, then applies AO3 canonical names, aliases and parent implications. Existing book-created tag rows are adopted into AO3-origin tags. It runs in the background, sequentially, with randomized AO3 request spacing and rate-limit waits; only tags used in this library, no fandom children. It no longer auto-resumes after a restart.</p>
+<p class="dl-hint">Fetches AO3 tag pages for tags already used by downloaded works, then applies canonical names, aliases and parent implications.</p>
+<details class="dl-more">
+  <summary>How AO3 tag sync works</summary>
+  <p class="dl-hint">Only runs when you press the button above. It reads AO3 tag pages for tags already on downloaded AO3 works and their parent chain. Existing book-created tag rows are adopted into AO3-origin tags. It runs in the background, sequentially, with randomized AO3 request spacing and rate-limit waits; only tags used in this library are visited, not fandom children. It does not auto-resume after a restart.</p>
+</details>
 {{if .AO3CurrentTags}}
 <details class="ao3-current-tags">
   <summary>Current book tags — {{.AO3CurrentWorkCount}} work{{if ne .AO3CurrentWorkCount 1}}s{{end}}, {{len .AO3CurrentTags}} tag name{{if ne (len .AO3CurrentTags) 1}}s{{end}} (no AO3 requests)</summary>
@@ -147,7 +151,10 @@
         <div id="ao3-flash" class="dl-hint"></div>
         <div id="ao3-summary" class="dl-hint"></div>
         <div id="ao3-wait" class="dl-hint" role="status"></div>
-        <p class="dl-hint">Works with search, tag, author, series, bookmark and direct work links. AO3 returns 20 works per listing page; <strong>Include series</strong> follows series linked from the loaded works. Loaded pages stay as buttons above the results; <strong>Load all pages</strong> scans them without queueing, and <strong>Download all pages</strong> queues every page. After an interruption, run <strong>Download all pages</strong> again: works already in the library are skipped, and missing ones are queued again.</p>
+        <details class="dl-more">
+          <summary>Search and pagination help</summary>
+          <p class="dl-hint">Works with search, tag, author, series, bookmark and direct work links. AO3 returns 20 works per listing page; <strong>Include series</strong> follows series linked from the loaded works. Loaded pages stay as buttons above the results; <strong>Load all pages</strong> scans them without queueing, and <strong>Download all pages</strong> queues every page. After an interruption, run <strong>Download all pages</strong> again: works already in the library are skipped, and missing ones are queued again.</p>
+        </details>
         <div class="dl-row dl-row-gap" id="ao3-controls" hidden>
           <button type="button" id="ao3-prev" class="btn-secondary">Previous</button>
           <button type="button" id="ao3-next" class="btn-secondary">Next</button>
