@@ -133,6 +133,9 @@ unchanged, tests pass, and a new locale would only need a catalogue.
   failures, backend errors, HTTP/status details, model/download diagnostics)
   stay in their original source form; translate only user-facing labels,
   confirmations and short success messages where it clearly helps.
+- Focus remaining effort on text visible on screen. Do not spend passes on
+  tooltips, aria-only labels, settings-only internals or hidden dialogs
+  unless the user asks for them.
 
 ## Acceptance criteria
 
@@ -258,6 +261,8 @@ Implemented in Phase 0–1 so far:
   enable/disable, pause/resume/remove actions, connection guidance, fields
   and helper labels are localized. Worker names/addresses/states and model
   outputs remain verbatim.
+- Visible library sidebar text: Sources, Folders, Saved Searches, [more],
+  Tags heading and the Add tag placeholder (no tooltip/aria-only changes).
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.
