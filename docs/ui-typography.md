@@ -25,6 +25,9 @@ foreground; authors are still clearly visible instead of being a tiny dim
 caption. The title does not reserve an empty second-line slot: short titles
 stay compact, and authors follow their own title at the same 8px gap.
 
+The grid caption is title + author only. Book type, series and word count
+remain in the book's metadata/details instead of appearing as extra rows.
+
 Cover-size presets are checked against the global 125% page zoom: S/M/L use
 128/176/256 CSS px, giving a 160/220/320px baseline after zoom before the
 flexible grid distributes spare width.

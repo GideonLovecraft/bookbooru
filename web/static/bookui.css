@@ -411,7 +411,7 @@ a { color: var(--link); }
   object-fit: cover;
   display: block;
 }
-.thumb-caption { padding: 7px 12px 12px; min-width: 0; }
+.thumb-caption { padding: 2px 12px 10px; min-width: 0; }
 .thumb-caption .book-title {
   display: block;
   color: var(--fg);

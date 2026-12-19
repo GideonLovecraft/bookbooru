@@ -1,7 +1,7 @@
 /* Book cards on the library grid. */
 .thumb-card.book-card .thumb-img,
 .thumb-card.book-card .thumb-placeholder {
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
 }
 
 .thumb-caption {

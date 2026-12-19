@@ -82,10 +82,6 @@
     <div class="thumb-caption">
       <a class="book-title" href="/books/{{.ID}}">{{.BookTitle}}</a>
       <div class="book-author">{{.BookAuthor}}</div>
-      <div class="book-meta">
-        {{if .BookType}}<span class="book-type">{{bookTypeLabel .BookType}}</span>{{end}}
-        {{if .BookSeries}}<span class="book-series">{{.BookSeries}}{{if .BookSeriesIndex}} #{{.BookSeriesIndex}}{{end}}</span>{{end}}
-      </div>
     </div>
     {{end}}
   </div>
