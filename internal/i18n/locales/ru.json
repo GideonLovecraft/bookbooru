@@ -1,0 +1,31 @@
+{
+  "nav.books": "Книги",
+  "nav.inbox": "Входящие",
+  "nav.authors": "Авторы",
+  "nav.series": "Серии",
+  "nav.categories": "Категории",
+  "nav.tags": "Теги",
+  "nav.history": "История",
+  "nav.download": "Загрузки",
+  "nav.logs": "Логи",
+  "nav.shelves": "Полки",
+  "nav.settings": "Настройки",
+  "nav.toggleSidebar": "Переключить боковую панель",
+  "nav.syncTitle": "Искать файлы, добавленные, перемещённые или удалённые в папке библиотеки (Y)",
+  "nav.syncing": "синхронизация…",
+  "nav.degraded": "Путь к библиотеке недоступен — синхронизация и отслеживание отключены. Проверьте конфигурацию.",
+
+  "footer.books": {"one": "%d книга", "few": "%d книги", "many": "%d книг", "other": "%d книги"},
+  "footer.tags": {"one": "%d тег", "few": "%d тега", "many": "%d тегов", "other": "%d тега"},
+  "footer.shelves": {"one": "%d полка", "few": "%d полки", "many": "%d полок", "other": "%d полки"},
+  "footer.degraded": "ограничено",
+  "footer.switchLibrary": "Переключить библиотеку",
+
+  "help.title": "Горячие клавиши",
+
+  "settings.language.title": "Язык интерфейса",
+  "settings.language.label": "Язык",
+  "settings.language.apply": "Применить язык",
+  "settings.language.hint": "Меняет язык интерфейса Bookbooru. Названия книг, теги, заметки и содержимое книг остаются без изменений.",
+  "settings.language.refused": "Не удалось сохранить язык: %s"
+}

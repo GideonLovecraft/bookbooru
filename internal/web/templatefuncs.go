@@ -14,6 +14,7 @@ import (
 	"bookbooru/internal/book"
 	"bookbooru/internal/config"
 	"bookbooru/internal/gallery"
+	"bookbooru/internal/i18n"
 	"bookbooru/internal/models"
 	"bookbooru/internal/peer"
 	"bookbooru/internal/search"
@@ -54,6 +55,8 @@ func templateFuncs() template.FuncMap {
 			return m
 		},
 		"catDefault":        tags.DefaultCategoryColor,
+		"t":                 i18n.T,
+		"tp":                i18n.TP,
 		"isVideo":           gallery.IsVideoType,
 		"bookStatusLabel":   book.StatusLabel,
 		"bookRatingLabel":   book.RatingLabel,

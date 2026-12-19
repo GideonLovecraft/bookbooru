@@ -18,6 +18,7 @@ import (
 	"bookbooru/internal/api"
 	"bookbooru/internal/config"
 	"bookbooru/internal/gallery"
+	"bookbooru/internal/i18n"
 	"bookbooru/internal/models"
 	"bookbooru/internal/peer"
 	"bookbooru/internal/schedule"
@@ -56,6 +57,7 @@ type settingsData struct {
 	PluginsDir         string
 	Themes             webui.ThemeCluster
 	ThemesDir          string
+	Languages          []i18n.Locale
 	DesktopProfile     bool
 	DesktopFolders     []desktopFolderView
 	Desktop            desktop.Integration
@@ -137,6 +139,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		PluginsDir:         s.pluginsDir(),
 		Themes:             s.themes.Cluster(),
 		ThemesDir:          s.themesDir(),
+		Languages:          i18n.Locales,
 		DesktopProfile:     s.desktopLocal(r),
 		DesktopFolders:     s.availableFolders(),
 		Desktop:            s.desktopIntegration(),

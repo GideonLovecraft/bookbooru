@@ -1,31 +1,32 @@
 {{define "layout_head"}}
 <!DOCTYPE html>
-<html lang="en" data-app="bookbooru">
+<html lang="{{.Lang}}" data-app="bookbooru">
 <head>
 {{template "partials/head.html" .}}
+  <script id="bb-i18n" type="application/json">{{.JSMessages}}</script>
   <script src="{{static "/static/shared/htmx.min.js"}}" defer></script>
   <script src="{{static "/static/shared/base.js"}}" defer></script>
   <script src="{{static "/static/main.js"}}" defer></script>
 </head>
 <body data-gallery="{{.ActiveGallery}}">
   <div id="topbar">
-    <button id="sidebar-toggle" aria-label="Toggle sidebar">☰</button>
+    <button id="sidebar-toggle" aria-label="{{t "nav.toggleSidebar"}}">☰</button>
     <a href="/" id="logo">
       <img class="topbar-logo" src="{{.BooruLogo}}" alt="">
       <span>{{wordmark .BooruName}}</span>
     </a>
     <nav id="nav">
-      <a href="/" class="nav-images{{if and (eq .ActiveNav "gallery") (not .InboxNavActive)}} active{{end}}">Books</a>
-      <a id="inbox-nav" href="/?q=inbox:true" class="nav-inbox{{if .InboxNavActive}} active{{end}}">Inbox<span id="inbox-nav-count">{{if gt .InboxCount 0}} ({{.InboxCount}}){{end}}</span></a>
-      <a href="/authors" class="nav-authors{{if eq .ActiveNav "authors"}} active{{end}}">Authors</a>
-      <a href="/series" class="nav-series{{if eq .ActiveNav "series"}} active{{end}}">Series</a>
-      <a href="/categories" class="nav-categories{{if eq .ActiveNav "categories"}} active{{end}}">Categories</a>
-      <a href="/tags" class="nav-tags{{if eq .ActiveNav "tags"}} active{{end}}">Tags</a>
-<a href="/history" class="nav-history{{if eq .ActiveNav "history"}} active{{end}}">History</a>
-<a href="/downloads" class="nav-downloads{{if eq .ActiveNav "downloads"}} active{{end}}">Download</a>
-<a href="/logs" class="nav-logs{{if eq .ActiveNav "logs"}} active{{end}}">Logs</a>
-<a href="/collections" class="nav-collections{{if eq .ActiveNav "collections"}} active{{end}}">Shelves</a>
-      <a href="/settings" class="nav-settings{{if eq .ActiveNav "settings"}} active{{end}}">Settings</a>
+      <a href="/" class="nav-images{{if and (eq .ActiveNav "gallery") (not .InboxNavActive)}} active{{end}}">{{t "nav.books"}}</a>
+      <a id="inbox-nav" href="/?q=inbox:true" class="nav-inbox{{if .InboxNavActive}} active{{end}}">{{t "nav.inbox"}}<span id="inbox-nav-count">{{if gt .InboxCount 0}} ({{.InboxCount}}){{end}}</span></a>
+      <a href="/authors" class="nav-authors{{if eq .ActiveNav "authors"}} active{{end}}">{{t "nav.authors"}}</a>
+      <a href="/series" class="nav-series{{if eq .ActiveNav "series"}} active{{end}}">{{t "nav.series"}}</a>
+      <a href="/categories" class="nav-categories{{if eq .ActiveNav "categories"}} active{{end}}">{{t "nav.categories"}}</a>
+      <a href="/tags" class="nav-tags{{if eq .ActiveNav "tags"}} active{{end}}">{{t "nav.tags"}}</a>
+<a href="/history" class="nav-history{{if eq .ActiveNav "history"}} active{{end}}">{{t "nav.history"}}</a>
+<a href="/downloads" class="nav-downloads{{if eq .ActiveNav "downloads"}} active{{end}}">{{t "nav.download"}}</a>
+<a href="/logs" class="nav-logs{{if eq .ActiveNav "logs"}} active{{end}}">{{t "nav.logs"}}</a>
+<a href="/collections" class="nav-collections{{if eq .ActiveNav "collections"}} active{{end}}">{{t "nav.shelves"}}</a>
+      <a href="/settings" class="nav-settings{{if eq .ActiveNav "settings"}} active{{end}}">{{t "nav.settings"}}</a>
       {{template "webui/pair_notice" .PairNotice}}
       {{template "partials/auto_pair_notice.html" .AutoPairNotice}}
     </nav>
@@ -38,11 +39,11 @@
       {{if not .Degraded}}
       <span id="sync-flash"></span>
       <form id="sync-form" hx-post="/internal/sync" hx-swap="none"
-            hx-on:htmx:before-request="document.getElementById('job-status').innerHTML='<span class=&quot;st-running&quot;>syncing…</span>'"
+            hx-on:htmx:before-request="document.getElementById('job-status').innerHTML='<span class=&quot;st-running&quot;>{{t "nav.syncing"}}</span>'"
             hx-on:sync-started="document.getElementById('job-status').setAttribute('hx-trigger','every 1s');htmx.process('#job-status')"
             hx-on:htmx:response-error="event.preventDefault();document.getElementById('sync-flash').innerHTML=event.detail.xhr.responseText;refreshJobStatus();setTimeout(function(){var el=document.getElementById('sync-flash');if(el)el.innerHTML='';},5000)"
             style="display:inline">
-        <button type="submit" class="topbar-action" title="Look for files added, moved or deleted in the library folder (Y)">[⟳ sync]</button>
+        <button type="submit" class="topbar-action" title="{{t "nav.syncTitle"}}">[⟳ sync]</button>
       </form>
       {{end}}
       {{if .AuthEnabled}}
@@ -52,7 +53,7 @@
   </div>
   {{if .Degraded}}
   <div id="degraded-banner" class="degraded-banner">
-    ⚠ Library path is unreadable - sync and watch are disabled. Check your configuration.
+    ⚠ {{t "nav.degraded"}}
   </div>
   {{end}}
   {{template "webui/page_notice"}}
@@ -68,7 +69,7 @@
 
 {{define "layout_mid"}}
     </aside>
-    <button id="sidebar-rail" type="button" aria-label="Toggle sidebar"></button>
+    <button id="sidebar-rail" type="button" aria-label="{{t "nav.toggleSidebar"}}"></button>
     <main id="content">
 {{end}}
 
@@ -76,9 +77,9 @@
 
 {{define "footer_hidden"}}<span id="footer-hidden" class="footer-hidden"{{if .OOB}} hx-swap-oob="true"{{end}}>{{with .N}}<span class="footer-sep-strong">::</span><span class="footer-hidden-n">{{.}} hidden<span class="footer-wide"> {{plural . "image" "images"}} in the current search</span></span>{{end}}</span>{{end}}
 
-{{define "footer_counts"}}<span id="footer-count-images" hx-swap-oob="true">{{.VisibleCount}} books</span>
-<span id="footer-count-tags" hx-swap-oob="true">{{.TagCount}} tags</span>
-<span id="footer-count-collections" hx-swap-oob="true">{{.CollectionsCount}} shelf{{if ne .CollectionsCount 1}}s{{end}}</span>{{end}}
+{{define "footer_counts"}}<span id="footer-count-images" hx-swap-oob="true">{{tp "footer.books" .VisibleCount}}</span>
+<span id="footer-count-tags" hx-swap-oob="true">{{tp "footer.tags" .TagCount}}</span>
+<span id="footer-count-collections" hx-swap-oob="true">{{tp "footer.shelves" .CollectionsCount}}</span>{{end}}
 
 {{define "layout_end"}}
     </main>
@@ -86,20 +87,20 @@
   <footer id="footer">
     <div id="footer-left">
       {{with .Galleries}}{{if gt (len .) 1}}
-      <button id="gallery-switch-btn" class="footer-gallery" type="button" title="Switch library"
+      <button id="gallery-switch-btn" class="footer-gallery" type="button" title="{{t "footer.switchLibrary"}}"
               onclick="document.getElementById('gallery-switch-dialog').showModal()">[{{$.ActiveGallery}}]</button>
       {{else}}
       <span class="footer-gallery">[{{$.ActiveGallery}}]</span>
       {{end}}{{end}}
       <span class="footer-wide">
       <span class="footer-sep">·</span>
-      <span id="footer-count-images">{{.VisibleCount}} books</span>
+      <span id="footer-count-images">{{tp "footer.books" .VisibleCount}}</span>
       <span class="footer-sep">·</span>
-      <span id="footer-count-tags">{{.TagCount}} tags</span>
+      <span id="footer-count-tags">{{tp "footer.tags" .TagCount}}</span>
       <span class="footer-sep">·</span>
-      <span id="footer-count-collections">{{.CollectionsCount}} shelf{{if ne .CollectionsCount 1}}s{{end}}</span>
+      <span id="footer-count-collections">{{tp "footer.shelves" .CollectionsCount}}</span>
       </span>
-      {{if .Degraded}}<span class="footer-sep">·</span><span class="footer-degraded">degraded</span>{{end}}
+      {{if .Degraded}}<span class="footer-sep">·</span><span class="footer-degraded">{{t "footer.degraded"}}</span>{{end}}
     </div>
     <div id="footer-right">
       {{template "webui/peer_light" .MonloaderLight}}<span class="footer-peer-sep"> · </span><span class="footer-wide">{{template "footer_version" dict "D" .}} · </span>{{template "webui/footer_links" .DocURL}}
@@ -107,7 +108,7 @@
   </footer>
   {{template "webui/confirm_dialog"}}
   <dialog id="shortcuts-help">
-    <h3 class="dlg-title">Keyboard Shortcuts{{template "webui/dialog_x"}}</h3>
+    <h3 class="dlg-title">{{t "help.title"}}{{template "webui/dialog_x"}}</h3>
     <div class="shortcuts-help-grid">
       <section data-surface="anywhere">
         <h4>Anywhere</h4>

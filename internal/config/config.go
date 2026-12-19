@@ -16,6 +16,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"bookbooru/internal/i18n"
 	"bookbooru/internal/models"
 	"bookbooru/internal/shared/apitoken"
 	"bookbooru/internal/shared/contract"
@@ -69,6 +70,7 @@ type ServerConfig struct {
 	BooruName   string   `toml:"name"`
 	Theme       string   `toml:"theme,omitempty"`
 	ThemeColor  string   `toml:"theme_color"`
+	Language    string   `toml:"language,omitempty"`
 	// The browser-facing address; blank renders no link, since
 	// [monloader].api_url may be one a browser cannot resolve.
 	MonloaderURL string `toml:"monloader_url"`
@@ -516,6 +518,7 @@ func Default() *Config {
 		Server: ServerConfig{
 			BindAddress: "127.0.0.1:" + contract.PortBookbooru,
 			BaseURL:     "http://localhost:" + contract.PortBookbooru,
+			Language:    "en",
 		},
 		Paths: PathsConfig{
 			DataPath:  "/data",
@@ -922,6 +925,12 @@ const (
 )
 
 func validate(cfg *Config) error {
+	if cfg.Server.Language == "" {
+		cfg.Server.Language = "en"
+	} else if !i18n.Supported(cfg.Server.Language) {
+		logx.Warnf("config: server.language %q is not installed; using en", cfg.Server.Language)
+		cfg.Server.Language = "en"
+	}
 	if cfg.Server.BindAddress == "" {
 		return fmt.Errorf("server.bind_address must not be empty")
 	}

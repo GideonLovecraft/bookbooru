@@ -33,6 +33,7 @@ import (
 	"bookbooru/internal/ficbook"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/globaltags"
+	"bookbooru/internal/i18n"
 	"bookbooru/internal/jobs"
 	"bookbooru/internal/library"
 	"bookbooru/internal/metadata"
@@ -155,6 +156,7 @@ type Desktop struct {
 }
 
 func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, dk Desktop) (*Server, error) {
+	i18n.SetLanguage(cfg.Server.Language)
 	sessions := session.New()
 	if configPath != "" {
 		metadata.SetNodeOverlay(filepath.Join(filepath.Dir(configPath), "comfyui_nodes.json"))
@@ -789,6 +791,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.free("POST /settings/plugins/{name}/start", s.pluginStart)
 	rt.free("POST /settings/plugins/{name}/stop", s.pluginStop)
 	rt.free("POST /settings/plugins/theme", s.settingsThemePost)
+	rt.free("POST /settings/language", s.settingsLanguagePost)
 	rt.free("POST /internal/monloader/disconnect", s.monloaderLightDisconnect)
 	rt.free("POST /internal/monloader/reconnect", s.monloaderLightReconnect)
 	rt.free("POST /internal/plugin/relay", s.pluginRelay)
@@ -908,6 +911,8 @@ func BuildLabel() string {
 
 type baseData struct {
 	Title       string
+	Lang        string
+	JSMessages  template.JS
 	ActiveNav   string
 	CSRFToken   string
 	AuthEnabled bool
@@ -1006,6 +1011,8 @@ func (s *Server) base(r *http.Request, nav, title string) baseData {
 	theme := s.themes.Active()
 	return baseData{
 		Title:               title,
+		Lang:                i18n.Current(),
+		JSMessages:          template.JS(i18n.CatalogJSON(i18n.Current())),
 		ActiveNav:           nav,
 		CSRFToken:           s.sessions.CSRFToken(sessID),
 		AuthEnabled:         s.authEnabled(),

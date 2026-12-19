@@ -3,6 +3,28 @@ function getCSRFToken() {
   return meta ? meta.content : '';
 }
 
+// Client-generated notices share the Go catalogues. Plain messages and
+// CLDR-style plural maps both work: bbT("key", countOrArg, ...).
+window.BB_LANG = document.documentElement.lang || 'en';
+window.BB_I18N = {};
+(function() {
+  var source = document.getElementById('bb-i18n');
+  if (!source) return;
+  try { window.BB_I18N = JSON.parse(source.textContent); } catch (ignore) {}
+})();
+window.bbT = function(key) {
+  var value = window.BB_I18N[key];
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (value && typeof value === 'object') {
+    var form = 'other';
+    try { form = new Intl.PluralRules(window.BB_LANG).select(Number(args[0])); } catch (ignore) {}
+    value = value[form] || value.other;
+  }
+  if (typeof value !== 'string') return key;
+  var arg = 0;
+  return value.replace(/%[sd]/g, function() { return arg < args.length ? String(args[arg++]) : ''; });
+};
+
 document.body.addEventListener('htmx:configRequest', function(e) {
   e.detail.headers['X-CSRF-Token'] = getCSRFToken();
 });

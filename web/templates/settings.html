@@ -711,6 +711,18 @@
       {{template "webui/theme_cluster" (dict "Names" $themes.Names "Active" $themes.Active "PostURL" "/settings/plugins/theme")}}
       <p class="field-hint">To add a theme, put its folder in <code>{{.ThemesDir}}</code>.</p>
     </div>
+    <div class="settings-sub">
+      <h4>{{t "settings.language.title"}}</h4>
+      <div id="flash-language"></div>
+      <form hx-post="/settings/language" hx-target="#flash-language" hx-swap="innerHTML" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label for="ui-language">{{t "settings.language.label"}}</label>
+        <select id="ui-language" name="language">
+          {{range .Languages}}<option value="{{.Code}}"{{if eq .Code $.Lang}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        <button type="submit" class="btn-secondary">{{t "settings.language.apply"}}</button>
+      </form>
+      <p class="field-hint">{{t "settings.language.hint"}}</p>
+    </div>
   </section>
   <script>
   // Counted from the seconds the server sent, not its clock, which the

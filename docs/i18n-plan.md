@@ -1,6 +1,6 @@
 # UI localization plan
 
-Status: **proposed — implementation waits for approval**
+Status: **in progress — localization core and language selector are implemented**
 
 ## Verified starting point
 
@@ -149,3 +149,21 @@ unchanged, tests pass, and a new locale would only need a catalogue.
 - No forced labels for third-party source branding beyond translating their
   surrounding instructions.
 
+## Progress record
+
+Implemented in Phase 0–1 so far:
+
+- `internal/i18n`: embedded English/Russian catalogues, `T`/`TP` template
+  helpers, CLDR plural selection through `golang.org/x/text/feature/plural`,
+  English fallback, locale normalization and catalogue parity tests.
+- `server.language` config setting (English default) and
+  `POST /settings/language`; the settings picker lists compiled locales and
+  reloads the page on change. The setting survives a restart.
+- Root page `lang`, translated navigation/footer labels and pluralized footer
+  counts, translated shortcut-sheet title and the new language selector.
+- A client catalogue bridge (`bb-i18n` JSON + `bbT()` in `base.js`) with
+  runtime-verified Russian plural forms.
+
+Remaining: the rest of the chrome/help-sheet strings, library and metadata
+surfaces, reader chrome, downloads/handlers/notifications and complete
+Russian coverage/QA from the phases above.

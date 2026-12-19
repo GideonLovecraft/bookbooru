@@ -1,0 +1,31 @@
+{
+  "nav.books": "Books",
+  "nav.inbox": "Inbox",
+  "nav.authors": "Authors",
+  "nav.series": "Series",
+  "nav.categories": "Categories",
+  "nav.tags": "Tags",
+  "nav.history": "History",
+  "nav.download": "Download",
+  "nav.logs": "Logs",
+  "nav.shelves": "Shelves",
+  "nav.settings": "Settings",
+  "nav.toggleSidebar": "Toggle sidebar",
+  "nav.syncTitle": "Look for files added, moved or deleted in the library folder (Y)",
+  "nav.syncing": "syncing…",
+  "nav.degraded": "Library path is unreadable - sync and watch are disabled. Check your configuration.",
+
+  "footer.books": {"one": "%d book", "other": "%d books"},
+  "footer.tags": {"one": "%d tag", "other": "%d tags"},
+  "footer.shelves": {"one": "%d shelf", "other": "%d shelves"},
+  "footer.degraded": "degraded",
+  "footer.switchLibrary": "Switch library",
+
+  "help.title": "Keyboard Shortcuts",
+
+  "settings.language.title": "Interface language",
+  "settings.language.label": "Language",
+  "settings.language.apply": "Apply language",
+  "settings.language.hint": "Changes the language of Bookbooru's interface. Book titles, tags, notes and reading content stay as they are.",
+  "settings.language.refused": "Could not save the language: %s"
+}
