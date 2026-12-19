@@ -46,6 +46,9 @@ func extraInt64Value(extra map[string]any, key string) int64 {
 // findRanobeExisting returns the downloaded volume even after the watcher has
 // marked its file missing. A non-missing copy wins when both exist.
 func (s *Server) findRanobeExisting(id int64, volume string) (ranobeExisting, bool) {
+	if s.set == nil {
+		return ranobeExisting{}, false
+	}
 	cx := s.active()
 	if cx == nil {
 		return ranobeExisting{}, false

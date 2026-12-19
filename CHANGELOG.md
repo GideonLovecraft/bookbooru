@@ -14,6 +14,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Added the Ficbook download-history page with downloaded-file list, source links and explicit redownload.
 - Ficbook search cards now populate author, rating, status, word/page/chapter counts, fandoms, tags, summary, updated date and likes when the card provides them.
 - Ficbook now accepts fandom/category, author, tag and collection listing URLs as input, using the existing listing parser and preserving filters/pagination.
+- RanobeLIB now checkpoints each parsed chapter by novel, volume, branch and chapter ID. Retry/app restart reuses cached chapters without refetching; forced redownload clears the volume cache, and successful output removes it.
 
 ## [v1.5.1] - 2026-12-19
 

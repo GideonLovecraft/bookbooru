@@ -157,6 +157,9 @@ func (s *Server) ranobeAuthOrFail() *ranobelib.Auth {
 }
 
 func (s *Server) newRanobeClient(ctx context.Context) *ranobelib.Client {
+	if s.ranobeClientOverride != nil {
+		return s.ranobeClientOverride
+	}
 	c := ranobelib.NewClient()
 	c.BaseURL = ranobelib.ResolveAPIBase(ctx, s.cfgSnapshot().Paths.DataPath)
 	if s.ranobeAuth != nil {
@@ -963,6 +966,10 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 			logx.Infof("RanobeLIB download skipped (already in library): %s volume %s", novel.SlugURL, vol)
 			continue
 		}
+		volumeCheckpointDir := ranobeCheckpointVolumeDir(s.dataPath(), novel.ID, vol)
+		if req.Force {
+			_ = os.RemoveAll(volumeCheckpointDir)
+		}
 		var ebookChapters []ranobelib.EbookChapter
 		var teamNames []string
 		teamSeen := map[string]bool{}
@@ -985,18 +992,42 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 					}
 				}
 			}
-			content, err := c.GetChapterContent(ctx, req.Slug, ch.Volume, ch.Number, branch.BranchID)
-			if err != nil && ranobelib.IsUnauthorized(err) && s.refreshRanobe(ctx, c) {
-				content, err = c.GetChapterContent(ctx, req.Slug, ch.Volume, ch.Number, branch.BranchID)
-			}
-			if err != nil {
-				return fmt.Errorf("chapter %s.%s: %w", ch.Volume, ch.Number, err)
-			}
-			htmlBody := ranobelib.RenderDoc(content.Content, content.Attachments, ranobeResolveImage)
 			chapterTitle := ranobeChapterTitle(ch)
+			branchDir := ranobeCheckpointBranchDir(volumeCheckpointDir, branch.BranchID)
+			chapterKey, cacheable := ranobeCheckpointChapterKey(ch.ID)
+			var htmlBody string
+			cached := false
+			if cacheable {
+				cachedHTML, checkpointErr := readChapterCheckpoint(branchDir, chapterKey)
+				if checkpointErr == nil && cachedHTML != "" {
+					htmlBody = cachedHTML
+					cached = true
+				} else if !isChapterCheckpointMissing(checkpointErr) {
+					return fmt.Errorf("read RanobeLIB chapter %s.%s checkpoint: %w", ch.Volume, ch.Number, checkpointErr)
+				}
+			}
+			if !cached {
+				content, err := c.GetChapterContent(ctx, req.Slug, ch.Volume, ch.Number, branch.BranchID)
+				if err != nil && ranobelib.IsUnauthorized(err) && s.refreshRanobe(ctx, c) {
+					content, err = c.GetChapterContent(ctx, req.Slug, ch.Volume, ch.Number, branch.BranchID)
+				}
+				if err != nil {
+					return fmt.Errorf("chapter %s.%s: %w", ch.Volume, ch.Number, err)
+				}
+				htmlBody = ranobelib.RenderDoc(content.Content, content.Attachments, ranobeResolveImage)
+				if cacheable {
+					if err := writeChapterCheckpoint(branchDir, chapterKey, htmlBody); err != nil {
+						return fmt.Errorf("save RanobeLIB chapter %s.%s checkpoint: %w", ch.Volume, ch.Number, err)
+					}
+				}
+			}
 			ebookChapters = append(ebookChapters, ranobelib.EbookChapter{Title: chapterTitle, HTML: htmlBody})
 			processed++
-			s.jobs.Update(processed, totalChapters, fmt.Sprintf("Volume %s: chapter %s (%d/%d)", vol, ch.Number, processed, totalChapters))
+			if cached {
+				s.jobs.Update(processed, totalChapters, fmt.Sprintf("Volume %s: cached chapter %s (%d/%d)", vol, ch.Number, processed, totalChapters))
+			} else {
+				s.jobs.Update(processed, totalChapters, fmt.Sprintf("Volume %s: chapter %s (%d/%d)", vol, ch.Number, processed, totalChapters))
+			}
 		}
 		translator := strings.Join(teamNames, ", ")
 		ebook := ranobelib.Ebook{
@@ -1077,6 +1108,9 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 			_ = os.Remove(sidecarPath)
 			return fmt.Errorf("write EPUB: %w", err)
 		}
+		if err := os.RemoveAll(volumeCheckpointDir); err != nil {
+			logx.Warnf("RanobeLIB checkpoint cleanup %d volume %s: %v", novel.ID, vol, err)
+		}
 		written++
 		logx.Infof("RanobeLIB downloaded %s volume %s: %s", novel.SlugURL, vol, filepath.Base(epubPath))
 	}
@@ -1103,6 +1137,9 @@ func firstNonEmpty(v ...string) string {
 
 // hasRanobeDownload checks the metadata ledger for the same source id+volume.
 func (s *Server) hasRanobeDownload(id int64, volume string) bool {
+	if s.set == nil {
+		return false
+	}
 	cx := s.active()
 	if cx == nil {
 		return false

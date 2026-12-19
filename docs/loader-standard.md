@@ -206,7 +206,7 @@ Acceptance cases:
 
 | Capability | RanobeLIB | AO3 | FFN | Wattpad | Ficbook |
 |---|---|---|---|---|---|
-| Durable page cache / resume | not found | native file download (no chapter cache needed for normal EPUB) | **yes** (`chapterCheckpoint*`) | **yes** (same helpers) | **yes** — chapter checkpoints by part ID |
+| Durable page cache / resume | **yes** — per-volume/branch chapter checkpoints | native file download (no chapter cache needed for normal EPUB) | **yes** (`chapterCheckpoint*`) | **yes** (same helpers) | **yes** — chapter checkpoints by part ID |
 | Visible rate-limit wait | WaitInfo in limiters | WaitInfo/pacing | pacing helpers | pacing test/helpers | **yes** — WaitInfo exposed in shared status |
 | Existing-work skip/update | `findRanobeExisting` | `findAO3Existing*` | `findFFNExisting` | `findWattpadExisting` | **yes** — lookup, skip, forced in-place update |
 | Per-source history page | yes | yes | yes | yes | **yes** |
@@ -254,5 +254,10 @@ standard; Ficbook is the active work item.
   was verified live: 31 works, first result "Как второстепенный герой приручает
   одержимого герцога…", next URL with `p=2`. Search URLs must never be rejected
   as non-search inputs.
+- RanobeLIB now reads/writes the shared chapter checkpoint helpers via
+  `ranobeCheckpointVolumeDir` / `ranobeCheckpointBranchDir`; the key is the
+  stable chapter ID inside a volume/branch directory. The offline fake-API test
+  cached chapter 1, failed on chapter 2, and a fresh client retry requested only
+  chapter 2 before cleaning the cache after EPUB success.
 - This standard will be applied to every future loader before its first
   release; deviations need an explicit reason and a test.

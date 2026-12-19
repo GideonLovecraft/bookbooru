@@ -125,6 +125,7 @@ type Server struct {
 
 	downloads              downloadList
 	ranobeAuth             *ranobelib.Auth
+	ranobeClientOverride   *ranobelib.Client
 	ao3                    *ao3.Client
 	ffn                    *ffn.Client
 	ao3Auth                *ao3.Auth
