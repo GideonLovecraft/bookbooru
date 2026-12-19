@@ -13,6 +13,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Ficbook presets now carry component styling as well as colours: serif headings/book titles, Arial-like UI text, a larger text scale and compact flat amber buttons. The light preset adds Ficbook's dark-brown top bar/sidebar framing around deeper cream paper.
 - The AO3 preset now follows its reference screenshots beyond color: deep-red navigation bar with white links, grey controls and filter sidebar, Georgia headings and a larger text scale.
 - Shared top bar across all themes and languages: vertically centered logo/title and navigation, a larger 46px logo and 22px Bookbooru title, 16px navigation labels, and bundled Latin/Cyrillic PT Sans for the top bar.
+- Unified English/Russian interface typography on the bundled PT Sans family across all themes. Tags table rows use larger text, the Action column has room for translated buttons, Rename no longer forces a fixed 6em width, and the Implies Edit control is a centered readable button.
 - Default UI scale is now 125% across pages; the Settings content and navigation are scaled to 150% while the shared top bar stays at 125%.
 
 ## [v1.5.0] - 2026-12-19

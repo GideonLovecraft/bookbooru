@@ -23,7 +23,7 @@
   --on-danger: #fff;
   --danger: #d95361;
   --media-bg: #0a0c11;
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-ui: 'Bookbooru UI', 'PT Sans', 'Segoe UI', sans-serif;
   --font-mono: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --wordmark-font: 700 18px "Inter", "Segoe UI", system-ui, sans-serif;
   --wordmark-tracking: -.02em;
@@ -1624,3 +1624,17 @@ dialog { color: var(--fg); }
 .merge-actions { margin: 8px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.55; }
 .book-meta-tag { font-size: .78em; color: var(--fg-dim); text-decoration: none; border: 1px solid currentColor; border-radius: 999px; padding: 0 .45em; margin-left: .35em; white-space: nowrap; }
 .book-meta-tag:hover { color: var(--accent, #6ea8fe); }
+
+
+/* ---------- Tags table readability ---------- */
+.tag-table { font-size: 14px; }
+.tag-table .tag-implied-cell { font-size: 13px; }
+.tag-table .tag-date { font-size: 13px; }
+.tag-table .cat-select { font-size: 13px; line-height: 1.25; padding: 3px 6px; }
+.tag-table .tag-overflow { align-items: center; gap: 8px; }
+.tag-implied-cell .tag-implied-edit { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 9px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-control); color: var(--fg); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.tag-implied-cell .tag-implied-edit:hover { background: var(--bg-control-hover); border-color: var(--border-strong); color: var(--fg); text-decoration: none; }
+.tag-actions { gap: 6px; }
+.tag-actions .btn-sm { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 9px; font-size: 13px; line-height: 1; white-space: nowrap; }
+.tag-actions .btn-rename-trigger, .tag-actions .tag-action-spacer { width: auto; min-width: 6em; }
+.tag-table th:last-child, .tag-table td:last-child { width: 1%; min-width: 240px; white-space: nowrap; }
