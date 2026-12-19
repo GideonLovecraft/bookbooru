@@ -16,10 +16,6 @@ function escapeHTML(s) {
 // textContent, so a name in the text cannot inject markup.
 function setFlashText(slot, kind, text) {
   if (!slot) return;
-  if (slot.closest && slot.closest('[data-action-flash]')) {
-    showActionFlash(escapeHTML(text), kind);
-    return;
-  }
   var d = document.createElement('div');
   d.className = 'flash flash-' + kind;
   d.textContent = text;
@@ -202,79 +198,21 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 });
 
-function flashDismissTimeout(node) {
-  if (node.classList.contains('flash-err')) return 10000;
-  if (node.classList.contains('flash-warn')) return 8000;
-  return 5000;
-}
-
-function armFlashTimer(node) {
-  var state = node._bookbooruFlash;
-  if (!state) {
-    state = node._bookbooruFlash = { timer: null, remaining: 0, started: 0 };
-  }
-  state.started = Date.now();
-  state.timer = setTimeout(function () { dismissActionFlash(node); }, state.remaining);
-}
-
-function pauseActionFlash(node) {
-  var state = node._bookbooruFlash;
-  if (!state || !state.timer) return;
-  clearTimeout(state.timer);
-  state.timer = null;
-  state.remaining = Math.max(0, state.remaining - (Date.now() - state.started));
-}
-
-function resumeActionFlash(node) {
-  var state = node._bookbooruFlash;
-  if (!state || state.timer || node.classList.contains('flash-leaving')) return;
-  if (state.remaining <= 0) {
-    dismissActionFlash(node);
-    return;
-  }
-  armFlashTimer(node);
-}
-
-function dismissActionFlash(node) {
-  if (!node || !node.isConnected || node.classList.contains('flash-leaving')) return;
-  var state = node._bookbooruFlash;
-  if (state) {
-    if (state.timer) clearTimeout(state.timer);
-    state.timer = null;
-    state.remaining = 0;
-  }
-  node.classList.add('flash-leaving');
-  setTimeout(function () { node.remove(); }, 160);
-}
-
 function showActionFlash(html, kind) {
   var slot = document.querySelector('[data-action-flash]');
   if (!slot || !html) return;
   var cls = kind === 'err' ? 'flash-err' : kind === 'warn' ? 'flash-warn' : 'flash-ok';
-  var node = null;
   if (/class\s*=\s*"[^"]*flash\b/.test(html)) {
-    var holder = document.createElement('div');
-    holder.innerHTML = html;
-    node = holder.firstElementChild;
-    if (node && !node.classList.contains('flash')) node = null;
+    slot.innerHTML = html;
+  } else {
+    slot.innerHTML = '<div class="flash ' + cls + '">' + html + '</div>';
   }
-  if (!node) {
-    node = document.createElement('div');
-    node.className = 'flash ' + cls;
-    node.innerHTML = html;
-  }
-  node.removeAttribute('hidden');
-  node.classList.remove('flash-inline-hidden', 'flash-leaving');
-  slot.appendChild(node);
-  while (slot.children.length > 3) slot.firstElementChild.remove();
-  var state = node._bookbooruFlash = {
-    timer: null, remaining: flashDismissTimeout(node), started: 0
-  };
-  node.addEventListener('mouseenter', function () { pauseActionFlash(node); });
-  node.addEventListener('mouseleave', function () { resumeActionFlash(node); });
-  node.addEventListener('focusin', function () { pauseActionFlash(node); });
-  node.addEventListener('focusout', function () { resumeActionFlash(node); });
-  armFlashTimer(node);
+  var token = String(Date.now()) + Math.random();
+  slot.dataset.token = token;
+  if (kind === 'err' || /flash-(err|warn)/.test(slot.innerHTML)) return;
+  setTimeout(function() {
+    if (slot.dataset.token === token) slot.innerHTML = '';
+  }, 5000);
 }
 
 // Every legacy inline flash is still written by server HTML and by pages that
@@ -663,8 +601,7 @@ function copyToClipboardLegacy(text, done) {
 
 document.addEventListener('click', function (e) {
   if (e.target.closest('a, button')) return;
-  var flash = e.target.closest('[data-action-flash] .flash');
-  if (flash) dismissActionFlash(flash);
+  if (e.target.closest('[data-action-flash] .flash')) e.target.closest('[data-action-flash]').innerHTML = '';
 });
 
 document.addEventListener('click', function (e) {

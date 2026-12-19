@@ -88,6 +88,8 @@
 .download-history-kicker a { color: inherit; }
 .download-history-kicker a:hover { color: var(--link); }
 .download-history-sub { margin: 0; font-size: .86rem; line-height: 1.5; color: var(--fg-dim); max-width: 78ch; }
+.download-history-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.download-history-actions .btn-primary, .download-history-actions .btn-secondary { min-height: 34px; padding: 0 12px; font-size: 12px; }
 .download-history-count { display: inline-flex; align-items: center; min-height: 30px; padding: 0 11px; border: 1px solid var(--border); border-radius: 999px; color: var(--fg-dim); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .download-history-list { display: flex; flex-direction: column; gap: .8rem; margin-top: .65rem; }
 .download-history-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: .9rem 1rem; }
@@ -177,19 +179,6 @@ select:focus-visible, textarea:focus-visible { outline: none; border-color: var(
 .book-hero .book-progress-track span { background: linear-gradient(90deg, var(--accent), var(--link)); }
 .book-hero .book-progress-label { color: var(--fg-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
 .book-hero .book-actions { margin-top: 18px; gap: 8px 10px; }
-
-/* Bottom popup notifications: stack, motion and readable spacing */
-[data-action-flash] { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-[data-action-flash] .flash { max-width: 100%; width: fit-content; margin: 0; padding: 9px 14px; border-left-width: 3px; border-radius: 8px; line-height: 1.45; overflow-wrap: anywhere; animation: bbp-flash-in .16s ease-out both; transition: opacity .16s ease, transform .16s ease; }
-[data-action-flash] .flash-ok, [data-action-flash] .flash-warn, [data-action-flash] .flash-err { color: var(--fg); }
-[data-action-flash] .flash-ok::before { color: var(--success); }
-[data-action-flash] .flash-warn::before { color: var(--warning); }
-[data-action-flash] .flash-err::before { color: var(--error); }
-[data-action-flash] .flash.flash-leaving { opacity: 0; transform: translateY(4px); pointer-events: none; }
-@keyframes bbp-flash-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) {
-  [data-action-flash] .flash { animation: none; transition: none; }
-}
 
 /* Empty result panels and wrapping */
 .download-page :is(.ffn-results, .wattpad-results, .ao3-results) > .dl-hint:only-child,

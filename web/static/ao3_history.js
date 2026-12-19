@@ -21,7 +21,7 @@
   function setMsg(text, kind) {
     if (!msg) return;
     msg.textContent = text || '';
-    msg.className = 'ao3h-msg' + (kind ? ' ' + kind : '');
+    msg.className = 'download-history-msg ao3h-msg' + (kind ? ' ' + kind : '');
   }
 
   function flash(text, kind) {

@@ -4,12 +4,6 @@
 {{template "layout_mid" .}}
 <style>
 [hidden] { display: none !important; }
-#sidebar .dl-source-group { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0 8px; margin: 8px 0; }
-#sidebar .dl-source-group .filter-label { margin: 0 0 1px; font-size: 11px; color: var(--fg-dim); }
-#sidebar .dl-source-group .filter-btn { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 40px; padding: 10px 12px; font-size: 14px; font-weight: 600; line-height: 1.2; border: 1px solid var(--border, #333); border-radius: 8px; background: var(--panel, #1d1d1f); color: var(--fg, #e8e8ea); text-decoration: none; box-sizing: border-box; }
-#sidebar .dl-source-group .filter-btn:hover { background: #262a33; border-color: #4a5365; color: var(--fg); }
-#sidebar .dl-source-group .filter-btn.active { background: var(--accent, #6aa7ff); border-color: var(--accent, #6aa7ff); color: var(--on-accent, #0b0e14); }
-.ao3-history { max-width: 1120px; margin: 0 auto; padding: 1rem 0 3rem; }
 .ao3h-head { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: .8rem; }
 .ao3h-head h1 { margin: .1rem 0 .25rem; }
 .ao3h-kicker { margin: 0 0 .25rem; font-size: .84rem; opacity: .75; }
@@ -72,14 +66,14 @@
 .ao3h-log-main a { color: inherit; }
 .ao3h-log-detail { opacity: .8; margin-top: .2rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 </style>
-<div class="ao3-history" data-csrf="{{.CSRFToken}}" data-page="{{.Page}}">
-  <div class="ao3h-head">
+<div class="download-page download-history ao3-history" data-csrf="{{.CSRFToken}}" data-page="{{.Page}}">
+  <div class="download-history-head ao3h-head">
     <div>
-      <p class="ao3h-kicker"><a href="/downloads/ao3">← AO3 download</a></p>
+      <p class="download-history-kicker ao3h-kicker"><a href="/downloads/ao3">← AO3 download</a></p>
       <h1>AO3 downloads and tags</h1>
-      <p class="ao3h-sub">Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names and aliases; relationship tags also imply their listed characters.</p>
+      <p class="download-history-sub ao3h-sub">Downloaded works keep their own tags. AO3 tag pages complete those tags with the site's canonical names and aliases; relationship tags also imply their listed characters.</p>
     </div>
-    <div class="ao3h-actions">
+    <div class="download-history-actions ao3h-actions">
       <button type="button" id="ao3-history-sync-all" class="btn-primary">Sync missing AO3 tags</button>
       <button type="button" id="ao3-history-force-all" class="btn-secondary" title="Re-fetch every used AO3 tag page and update old definitions, ignoring the cache">Force refresh all AO3 tags</button>
       <button type="button" id="ao3-history-resume" class="btn-primary" hidden>Resume tag sync</button>
@@ -88,7 +82,7 @@
       <a class="btn-secondary" href="#ao3-download-log">Download log</a>
     </div>
   </div>
-  <div id="ao3-history-msg" class="ao3h-msg" role="status"></div>
+  <div id="ao3-history-msg" class="download-history-msg ao3h-msg" role="status"></div>
   <div id="ao3-history-wait" class="ao3h-wait"></div>
   <div id="ao3-history-usage" class="ao3h-usage"></div>
   {{if .Rows}}
@@ -101,17 +95,17 @@
   </div>
   <p class="ao3h-note">The bar is the share of this work’s tags added in the last request. Last-pass counts are fetched / already cached / skipped. The top job counter also includes parent tag pages.</p>
   {{template "partials/pagination.html" (dict "Base" .Base "Page" .Page "Total" .TotalPages)}}
-  <div class="ao3h-list">
+  <div class="download-history-list ao3h-list">
     {{range .Rows}}
-    <section class="ao3h-card" data-ao3-work="{{.WorkID}}">
-      <div class="ao3h-row">
-        <div class="ao3h-main">
-          <h2>{{if .BookURL}}<a href="{{.BookURL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
-          <div class="ao3h-meta">
+    <section class="download-history-card ao3h-card" data-ao3-work="{{.WorkID}}">
+      <div class="download-history-row ao3h-row">
+        <div class="download-history-main ao3h-main">
+          <h2 class="download-history-title">{{if .BookURL}}<a href="{{.BookURL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
+          <div class="download-history-meta ao3h-meta">
             {{if .Author}}by {{.Author}} · {{end}}AO3 {{.WorkID}}{{if .Format}} · {{.Format}}{{end}}{{if .Chapters}} · {{.Chapters}} chapters{{end}} · {{.Total}} book {{plural .Total "tag" "tags"}}{{if not .DownloadedAt.IsZero}} · downloaded {{.DownloadedAt.Format "2006-01-02"}}{{end}}
           </div>
         </div>
-        <div class="ao3h-buttons">
+        <div class="download-history-buttons ao3h-buttons">
           {{if .Total}}<button type="button" class="btn-secondary" data-retry-work="{{.WorkID}}" title="Fetch missing AO3 tag pages and apply cached ones">Sync tags</button>{{end}}
 <button type="button" class="btn-secondary" data-force-work="{{.WorkID}}" title="Re-fetch every tag page for this work, ignoring the cache">Force tags</button>
 <button type="button" class="btn-secondary" data-update-ao3 data-work-id="{{.WorkID}}" title="Check AO3 for new chapters and queue an update only if there are more">Check for updates</button>
@@ -154,7 +148,7 @@
   </div>
   {{template "partials/pagination.html" (dict "Base" .Base "Page" .Page "Total" .TotalPages)}}
   {{else}}
-  <div class="ao3h-empty">No AO3 downloads in history.</div>
+  <div class="download-history-sub ao3h-empty">No AO3 downloads in history.</div>
   {{end}}
   <section class="ao3h-download-log" id="ao3-download-log">
     <details{{if .DownloadLog}} open{{end}}>
