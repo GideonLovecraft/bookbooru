@@ -3,8 +3,8 @@
   <div class="settings-sub-head">
     <h4>{{t "settings.plugins.pairingRequests"}}</h4>
     {{if .WindowLeft}}
-    <span class="status-badge status-warn">open</span>
-    <p class="field-hint" data-left="{{.WindowSecs}}">Closes in {{.WindowLeft}}</p>
+    <span class="status-badge status-warn">{{t "open"}}</span>
+    <p class="field-hint" data-left="{{.WindowSecs}}">{{t "Closes in %s" .WindowLeft}}</p>
     <form class="pair-window-toggle" hx-post="/settings/plugins/pair/window" hx-target="#plugin-pairing" hx-swap="outerHTML">
       <input type="hidden" name="open" value="0">
       <button type="submit" class="btn-sm">{{t "settings.plugins.close"}}</button>

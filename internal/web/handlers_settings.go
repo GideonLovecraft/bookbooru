@@ -413,10 +413,10 @@ type scheduleModeRow struct {
 
 func scheduleModeRows() []scheduleModeRow {
 	return []scheduleModeRow{
-		{config.ScheduleAtTime, "Every day at the time above"},
-		{config.ScheduleAtTimeCatchup, "Every day at the time above, and later if that run was missed"},
-		{config.ScheduleOnStart, "At startup only, at most once a day"},
-		{config.ScheduleOff, "Never"},
+		{config.ScheduleAtTime, i18n.T("Every day at the time above")},
+		{config.ScheduleAtTimeCatchup, i18n.T("Every day at the time above, and later if that run was missed")},
+		{config.ScheduleOnStart, i18n.T("At startup only, at most once a day")},
+		{config.ScheduleOff, i18n.T("Never")},
 	}
 }
 

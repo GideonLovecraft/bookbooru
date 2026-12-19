@@ -187,8 +187,10 @@ Implemented in Phase 0–1 so far:
   Schedule labels/actions and Stats headings/table labels are localized too.
   Plugin/companion row badges, state labels, API/Web URL fields, pairing hints
   and enable/pause/remove actions are localized.
-  Still pending in Settings: a few inline confirmation/JS strings, schedule
-  mode descriptions and model-status JS messages.
+  Schedule mode descriptions/status lines, pairing countdown and the model
+  manager's status/download/remove JS messages now use `t`/`bbT` too.
+  Still pending in Settings: import-progress JS text and a few inline
+  confirmation strings.
 - A client catalogue bridge (`bb-i18n` JSON + `bbT()` in `base.js`) with
   runtime-verified Russian plural forms.
 - Toast groundwork: plain-text server flash helpers (`writeInlineFlash`,

@@ -205,28 +205,28 @@
       function row(m) {
         const tr = document.createElement("tr");
         const name = document.createElement("td"); name.className = "stack-head"; name.textContent = m.name;
-        const lang = document.createElement("td"); lang.textContent = m.lang === "any" ? "All" : m.lang.toUpperCase();
+        const lang = document.createElement("td"); lang.textContent = m.lang === "any" ? bbT("All") : m.lang.toUpperCase();
         const size = document.createElement("td"); size.textContent = human(m.bytes) + " / " + human(m.total);
         const st = document.createElement("td");
-        if (m.job && m.job.status === "running") st.textContent = "Downloading " + human(m.job.downloaded) + "…";
-        else if (m.job && m.job.status === "error") st.textContent = "Error: " + m.job.error;
-        else if (m.installed) st.textContent = "Installed";
-        else if (m.bytes > 0) st.textContent = "Partial";
-        else st.textContent = "Missing";
+        if (m.job && m.job.status === "running") st.textContent = bbT("Downloading %s…", human(m.job.downloaded));
+        else if (m.job && m.job.status === "error") st.textContent = bbT("Error: %s", m.job.error);
+        else if (m.installed) st.textContent = bbT("Installed");
+        else if (m.bytes > 0) st.textContent = bbT("Partial");
+        else st.textContent = bbT("Missing");
         const act = document.createElement("td");
         if (!m.installed) {
-          const b = document.createElement("button"); b.type = "button"; b.className = "btn-secondary"; b.textContent = "Download";
+          const b = document.createElement("button"); b.type = "button"; b.className = "btn-secondary"; b.textContent = bbT("Download");
           b.disabled = !!(m.job && m.job.status === "running");
           b.addEventListener("click", async () => {
-            flash.textContent = "Starting " + m.name + "…";
+            flash.textContent = bbT("Starting %s…", m.name);
             await fetch("/settings/models/download", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: m.id})});
             load();
           });
           act.append(b);
         } else {
-          const b = document.createElement("button"); b.type = "button"; b.className = "btn-secondary"; b.textContent = "Remove";
+          const b = document.createElement("button"); b.type = "button"; b.className = "btn-secondary"; b.textContent = bbT("Remove");
           b.addEventListener("click", () => {
-            showConfirm("Remove " + m.name + " files?", async () => {
+            showConfirm(bbT("Remove %s files?", m.name), async () => {
               await fetch("/settings/models/remove", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: m.id})});
               load();
             }, true);
@@ -242,12 +242,12 @@
           body.replaceChildren(...rows.map(row));
           const busy = rows.some((m) => m.job && m.job.status === "running");
           if (busy) setTimeout(load, 1500);
-        } catch (e) { body.textContent = "Could not load model status."; }
+        } catch (e) { body.textContent = bbT("Could not load model status."); }
       }
       load();
     })();
     </script>
-    <p class="field-hint">Models stay in the folder above. Downloaded OCR/layout files are used locally when present.</p>
+    <p class="field-hint">{{t "Models stay in the folder above. Downloaded OCR/layout files are used locally when present."}}</p>
   </section>
 
   <section id="galleries" class="settings-section">
@@ -731,7 +731,7 @@
     document.querySelectorAll('#plugin-pairing [data-left]').forEach(function(el) {
       if (!el.closesAt) el.closesAt = Date.now() + Number(el.dataset.left) * 1000;
       var left = Math.max(0, Math.round((el.closesAt - Date.now()) / 1000));
-      el.textContent = 'Closes in ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      el.textContent = bbT('Closes in %s', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
     });
   }, 1000);
   </script>
