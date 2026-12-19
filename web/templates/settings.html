@@ -765,30 +765,30 @@
     <div class="settings-cols">
       <div class="settings-col">
         <div class="settings-sub">
-          <h4>Disk</h4>
+          <h4>{{t "Disk"}}</h4>
           <div class="table-scroll">
           <table class="maintenance-table">
             <tbody>
-              {{template "maintenance_row" dict "Title" "Missing books" "Desc" "Forget books whose file is gone from disk, with their tags and notes" "View" "/?q=missing:true" "URL" "/settings/maintenance/prune-missing" "Verb" "Remove" "Danger" true "Confirm" "Remove the books marked missing whose file is gone from disk?" "ConfirmDanger" "Tags on those books are removed too. A book whose file is still on disk is kept." "ConfirmOK" "Remove"}}
-              {{template "maintenance_row" dict "Title" "Orphaned covers" "Desc" "Remove cover files with no matching book" "URL" "/settings/maintenance/prune-orphaned-thumbnails" "Verb" "Remove" "Confirm" "Remove every cover file with no matching book?" "ConfirmOK" "Remove"}}
-              {{template "maintenance_row" dict "Title" "Empty folders" "Desc" "List empty folders in the gallery, then remove the ones you pick" "URL" "/settings/maintenance/empty-folders" "Verb" "Scan" "Mark" "report"}}
-              {{template "maintenance_row" dict "Title" "Apply destination" "Desc" "Rename and file the books already in the library the way Where received files go names new ones" "Dialog" "apply-dest-dialog" "Verb" "Preview" "Mark" "long job"}}
-              {{template "maintenance_row" dict "Title" "Rebuild covers" "Desc" "Regenerate cover files for every book" "URL" "/settings/maintenance/rebuild-thumbnails" "Verb" "Rebuild" "Mark" "long job" "JobKick" true "Confirm" "Rebuild covers for every book in this library?" "ConfirmNote" "Other jobs wait until it finishes." "ConfirmOK" "Rebuild"}}
+              {{template "maintenance_row" dict "Title" (t "Missing books") "Desc" (t "Forget books whose file is gone from disk, with their tags and notes") "View" "/?q=missing:true" "URL" "/settings/maintenance/prune-missing" "Verb" (t "Remove") "Danger" true "Confirm" (t "Remove the books marked missing whose file is gone from disk?") "ConfirmDanger" (t "Tags on those books are removed too. A book whose file is still on disk is kept.") "ConfirmOK" (t "Remove")}}
+              {{template "maintenance_row" dict "Title" (t "Orphaned covers") "Desc" (t "Remove cover files with no matching book") "URL" "/settings/maintenance/prune-orphaned-thumbnails" "Verb" (t "Remove") "Confirm" (t "Remove every cover file with no matching book?") "ConfirmOK" (t "Remove")}}
+              {{template "maintenance_row" dict "Title" (t "Empty folders") "Desc" (t "List empty folders in the gallery, then remove the ones you pick") "URL" "/settings/maintenance/empty-folders" "Verb" (t "Scan") "Mark" (t "report")}}
+              {{template "maintenance_row" dict "Title" (t "Apply destination") "Desc" (t "Rename and file the books already in the library the way Where received files go names new ones") "Dialog" "apply-dest-dialog" "Verb" (t "Preview") "Mark" (t "long job")}}
+              {{template "maintenance_row" dict "Title" (t "Rebuild covers") "Desc" (t "Regenerate cover files for every book") "URL" "/settings/maintenance/rebuild-thumbnails" "Verb" (t "Rebuild") "Mark" (t "long job") "JobKick" true "Confirm" (t "Rebuild covers for every book in this library?") "ConfirmNote" (t "Other jobs wait until it finishes.") "ConfirmOK" (t "Rebuild")}}
             </tbody>
           </table>
           </div>
         </div>
 
         <div class="settings-sub">
-          <h4>Tags</h4>
+          <h4>{{t "nav.tags"}}</h4>
           <div class="table-scroll">
           <table class="maintenance-table">
             <tbody>
-              {{template "maintenance_row" dict "Title" "Tag counts" "Desc" "Fix the book counts shown next to tags" "URL" "/settings/maintenance/recalc-tags" "Verb" "Recalculate"}}
-              {{template "maintenance_row" dict "Title" "Category conflicts" "Desc" "List tag names used in more than one category" "URL" "/settings/maintenance/tag-conflicts" "Verb" "List" "Mark" "report"}}
-              {{template "maintenance_row" dict "Title" "Find old tag spellings" "Desc" "Find tags an older version saved simplified, then merge them on the Tags page (Old spellings filter)" "URL" "/settings/maintenance/find-folded-duplicates" "Verb" "Scan" "Mark" "report" "JobKick" true}}
-              {{template "maintenance_row" dict "Title" "Unused tags" "Desc" "Delete the tags no book carries; ones with aliases, implications or a note are kept unless you say so" "Verb" "Remove…" "Dialog" "unused-tags-dialog"}}
-              {{template "maintenance_row" dict "Title" "Reset tags" "Desc" "Delete every tag, alias and implication in the gallery" "Verb" "Reset…" "Dialog" "reset-tags-dialog" "Mark" "long job"}}
+              {{template "maintenance_row" dict "Title" (t "Tag counts") "Desc" (t "Fix the book counts shown next to tags") "URL" "/settings/maintenance/recalc-tags" "Verb" (t "Recalculate")}}
+              {{template "maintenance_row" dict "Title" (t "Category conflicts") "Desc" (t "List tag names used in more than one category") "URL" "/settings/maintenance/tag-conflicts" "Verb" (t "List") "Mark" (t "report")}}
+              {{template "maintenance_row" dict "Title" (t "Find old tag spellings") "Desc" (t "Find tags an older version saved simplified, then merge them on the Tags page (Old spellings filter)") "URL" "/settings/maintenance/find-folded-duplicates" "Verb" (t "Scan") "Mark" (t "report") "JobKick" true}}
+              {{template "maintenance_row" dict "Title" (t "Unused tags") "Desc" (t "Delete the tags no book carries; ones with aliases, implications or a note are kept unless you say so") "Verb" (t "Remove…") "Dialog" "unused-tags-dialog"}}
+              {{template "maintenance_row" dict "Title" (t "Reset tags") "Desc" (t "Delete every tag, alias and implication in the gallery") "Verb" (t "Reset…") "Dialog" "reset-tags-dialog" "Mark" (t "long job")}}
             </tbody>
           </table>
           </div>
@@ -797,12 +797,12 @@
 
       <div class="settings-col">
         <div class="settings-sub">
-          <h4>Database</h4>
+          <h4>{{t "Database"}}</h4>
           <div class="table-scroll">
           <table class="maintenance-table">
             <tbody>
-              {{template "maintenance_row" dict "Title" "Vacuum database" "Desc" "Shrink the database file after deleting many books" "URL" "/settings/maintenance/vacuum-db" "Verb" "Vacuum" "Mark" "long job" "Confirm" "Compact the SQLite database now?" "ConfirmNote" "Edits and other jobs wait until it finishes." "ConfirmOK" "Vacuum"}}
-              {{template "maintenance_row" dict "Title" "Free memory" "Desc" "Release memory bookbooru is holding" "URL" "/settings/maintenance/free-memory" "Verb" "Free"}}
+              {{template "maintenance_row" dict "Title" (t "Vacuum database") "Desc" (t "Shrink the database file after deleting many books") "URL" "/settings/maintenance/vacuum-db" "Verb" (t "Vacuum") "Mark" (t "long job") "Confirm" (t "Compact the SQLite database now?") "ConfirmNote" (t "Edits and other jobs wait until it finishes.") "ConfirmOK" (t "Vacuum")}}
+              {{template "maintenance_row" dict "Title" (t "Free memory") "Desc" (t "Release memory bookbooru is holding") "URL" "/settings/maintenance/free-memory" "Verb" (t "settings.maintenance.freeAction")}}
             </tbody>
           </table>
           </div>
@@ -912,7 +912,7 @@
   {{$sched := $cfg.Schedule}}
   {{$schedSt := .ScheduleStatus}}
   <section id="schedule" class="settings-section">
-    {{template "webui/settings_section_header" dict "Title" "Schedule" "Hint" "Runs the selected actions once per day, one library after another."}}
+    {{template "webui/settings_section_header" dict "Title" (t "settings.nav.schedule") "Hint" (t "Runs the selected actions once per day, one library after another.")}}
     <div id="flash-schedule"></div>
     {{template "partials/schedule_status.html" (dict "Status" $schedSt)}}
     {{if $schedSt.LookupInfo}}
@@ -923,17 +923,17 @@
     <form hx-post="/settings/schedule" hx-target="#flash-schedule" hx-swap="innerHTML">
       <div class="schedule-grid">
         <div class="field">
-          <label><input type="checkbox" name="sync_gallery"{{if $sched.SyncGallery}} checked{{end}}> Sync library</label>
+          <label><input type="checkbox" name="sync_gallery"{{if $sched.SyncGallery}} checked{{end}}> {{t "Sync library"}}</label>
         </div>
         <div class="field">
-          <label><input type="checkbox" name="remove_orphans"{{if $sched.RemoveOrphans}} checked{{end}}> Remove orphaned covers</label>
+          <label><input type="checkbox" name="remove_orphans"{{if $sched.RemoveOrphans}} checked{{end}}> {{t "Remove orphaned covers"}}</label>
         </div>
       </div>
       {{$scope := .ScheduleScope}}
       <div class="settings-cols">
         <div class="field">
-          <label>Run time</label>
-          <label class="schedule-time">Time of day (24h, HH:MM) <input type="text" name="time" value="{{$sched.Time}}"
+          <label>{{t "Run time"}}</label>
+          <label class="schedule-time">{{t "Time of day (24h, HH:MM)"}} <input type="text" name="time" value="{{$sched.Time}}"
                  pattern="^([01]\d|2[0-3]):[0-5]\d$" placeholder="HH:MM" maxlength="5"
                  class="schedule-time-input" required></label>
           {{$mode := $sched.EffectiveMode}}
@@ -945,19 +945,19 @@
         </div>
         {{if $scope.Show}}
         <div class="field">
-          <label>Libraries</label>
+          <label>{{t "Libraries"}}</label>
           <div class="table-scroll">
             <table class="schedule-scope-table">
               <thead><tr><th></th>
                 {{range $scope.Columns}}<th scope="col" class="{{.Accent}}{{if not .On}} scope-off{{end}}" data-scope-col="{{.Action}}" title="{{.Title}}">{{.Label}}<input type="hidden" name="scope_action" value="{{.Action}}"></th>{{end}}
               </tr></thead>
               <tbody>
-                <tr class="schedule-scope-every"><th scope="row">All libraries</th>
+                <tr class="schedule-scope-every"><th scope="row">{{t "All libraries"}}</th>
                   {{range $scope.Columns}}<td data-scope-col="{{.Action}}"{{if not .On}} class="scope-off"{{end}}><input type="checkbox" name="every_{{.Action}}" value="on" data-scope-every="{{.Action}}" aria-label="{{.Title}}: all libraries"{{if .Every}} checked{{end}}></td>{{end}}
                 </tr>
                 {{range $g := $scope.Galleries}}
                 <tr><th scope="row">{{$g}}</th>
-                  {{range $scope.Columns}}{{$idle := index .Idle $g}}<td data-scope-col="{{.Action}}" class="{{if not .On}}scope-off{{end}}{{if $idle}} scope-idle{{end}}"{{if $idle}} title="not scheduled for this library"{{end}}><input type="checkbox" name="on_{{.Action}}" value="{{$g}}" aria-label="{{.Title}}: {{$g}}"{{if .Every}} checked disabled{{else if index .Picked $g}} checked{{end}}></td>{{end}}
+                  {{range $scope.Columns}}{{$idle := index .Idle $g}}<td data-scope-col="{{.Action}}" class="{{if not .On}}scope-off{{end}}{{if $idle}} scope-idle{{end}}"{{if $idle}} title="{{t "not scheduled for this library"}}"{{end}}><input type="checkbox" name="on_{{.Action}}" value="{{$g}}" aria-label="{{.Title}}: {{$g}}"{{if .Every}} checked disabled{{else if index .Picked $g}} checked{{end}}></td>{{end}}
                 </tr>
                 {{end}}
               </tbody>
@@ -968,8 +968,8 @@
       </div>
       <div class="settings-actions">
         <button type="button" hx-post="/settings/schedule/run"
-                hx-target="#flash-schedule" hx-swap="innerHTML">Run now</button>
-        <button type="submit">Save</button>
+                hx-target="#flash-schedule" hx-swap="innerHTML">{{t "Run now"}}</button>
+        <button type="submit">{{t "settings.save"}}</button>
       </div>
     </form>
   <script>
@@ -996,20 +996,20 @@
 
   {{$stats := .Stats}}
   <section id="stats" class="settings-section">
-    {{template "webui/settings_section_header" dict "Title" "Stats"}}
+    {{template "webui/settings_section_header" dict "Title" (t "settings.nav.stats")}}
     <div class="stats-cols">
     {{template "webui/memory_table" $stats.Mem}}
     <div class="settings-sub">
-      <h4>Database size per library</h4>
+      <h4>{{t "Database size per library"}}</h4>
       <div class="table-scroll">
       <table class="stats-table stack-table">
-        <thead><tr><th>Library</th><th>DB path</th><th>Size</th></tr></thead>
+        <thead><tr><th>{{t "Library"}}</th><th>{{t "DB path"}}</th><th>{{t "Size"}}</th></tr></thead>
         <tbody>
           {{range $stats.Galleries}}
           <tr>
             <td class="stack-head"><strong>{{.Name}}</strong></td>
-            <td class="stats-path" data-label="DB path"><code>{{.DBPath}}</code></td>
-            <td data-label="Size">{{humanBytes .DBSize}}</td>
+            <td class="stats-path" data-label="{{t "DB path"}}"><code>{{.DBPath}}</code></td>
+            <td data-label="{{t "Size"}}">{{humanBytes .DBSize}}</td>
           </tr>
           {{end}}
         </tbody>
@@ -1017,19 +1017,19 @@
       </div>
     </div>
     <div class="settings-sub">
-      <h4>Filesystem free space</h4>
+      <h4>{{t "Filesystem free space"}}</h4>
       {{if $stats.Mounts}}
       <div class="table-scroll">
       <table class="stats-table stack-table">
-        <thead><tr><th>Mount</th><th>Used</th><th>Free</th><th>Total</th><th>Used %</th></tr></thead>
+        <thead><tr><th>{{t "Mount"}}</th><th>{{t "Used"}}</th><th>{{t "Free"}}</th><th>{{t "Total"}}</th><th>{{t "Used %"}}</th></tr></thead>
         <tbody>
           {{range $stats.Mounts}}
           <tr>
             <td class="stack-head">{{range $i, $l := .Labels}}{{if $i}}, {{end}}{{$l}}{{end}}</td>
-            <td data-label="Used">{{humanBytes .UsedSize}}</td>
-            <td data-label="Free">{{humanBytes .FreeSize}}</td>
-            <td data-label="Total">{{humanBytes .TotalSize}}</td>
-            <td data-label="Used %">{{.UsedPct}}%</td>
+            <td data-label="{{t "Used"}}">{{humanBytes .UsedSize}}</td>
+            <td data-label="{{t "Free"}}">{{humanBytes .FreeSize}}</td>
+            <td data-label="{{t "Total"}}">{{humanBytes .TotalSize}}</td>
+            <td data-label="{{t "Used %"}}">{{.UsedPct}}%</td>
           </tr>
           {{end}}
         </tbody>

@@ -182,9 +182,12 @@ Implemented in Phase 0–1 so far:
   localized and visually verified in Russian.
   Plugins/Authentication headings, token table, password section and pairing
   request framing are localized.
-  Still pending in Settings: plugin/companion row text, maintenance row
-  details, schedule/stats content, inline confirmation/JS strings and
-  model-status JS messages.
+  Maintenance rows now use source-text translations for titles, descriptions,
+  verbs, badges, confirmations and confirmation notes; Maintenance subheads,
+  Schedule labels/actions and Stats headings/table labels are localized too.
+  Still pending in Settings: deep plugin/companion row text, some inline
+  confirmation/JS strings, schedule mode descriptions and model-status JS
+  messages.
 - A client catalogue bridge (`bb-i18n` JSON + `bbT()` in `base.js`) with
   runtime-verified Russian plural forms.
 - Toast groundwork: plain-text server flash helpers (`writeInlineFlash`,

@@ -517,5 +517,6 @@
   "settings.auth.paired": "paired",
   "settings.auth.revokeConfirm": "Revoke token %s?",
   "settings.auth.revokeDanger": "Any integration using this token stops working immediately.",
-  "settings.maintenance.hint": "Cleanup and rebuild tasks for the current library."
+  "settings.maintenance.hint": "Cleanup and rebuild tasks for the current library.",
+  "settings.maintenance.freeAction": "Free"
 }
