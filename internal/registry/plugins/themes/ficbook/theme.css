@@ -1,4 +1,4 @@
-/* Ficbook light: cream reading surfaces, dark brown frame tones and warm gold accents. */
+/* Ficbook light: cream reading surfaces, dark chocolate/wood frame tones and walnut accents. */
 
 :root {
   color-scheme: light;
@@ -6,24 +6,24 @@
   --bg:         #f6ecda;
   --bg-surface: #faf5ea;
   --bg-input:   #fffaf0;
-  --bg-hover:   #efe2cc;
+  --bg-hover:   #efe0c8;
   --bg-elevated: #fffcf6;
-  --bg-control: #efe3d0;
-  --bg-control-hover: #e5d4bd;
-  --border:     #d1bea3;
-  --border-strong: #9b8164;
+  --bg-control: #eddcc2;
+  --bg-control-hover: #e1cba9;
+  --border:     #cfb594;
+  --border-strong: #977452;
 
   --fg:         #2b1d18;
-  --fg-dim:     #6a5544;
+  --fg-dim:     #66503d;
 
-  --accent:     #d49600;
-  --link:       #7a5500;
+  --accent:     #6f472c;
+  --link:       #6f472c;
   --danger:     #a33a2c;
   --on-danger:  #ffffff;
-  --on-accent:  #2b1d18;
+  --on-accent:  #fff7e8;
 
   --success:    #2c6b45;
-  --warning:    #7a5500;
+  --warning:    #7a4a1a;
   --error:      #a33a2c;
 
   --monloader:  #2e5f8f;
@@ -45,11 +45,11 @@
   --wordmark-font: 700 18px var(--font-ui);
   --wordmark-tracking: -.02em;
   --wordmark-case: none;
-  --wordmark-accent: #7a5500;
+  --wordmark-accent: #7b4a2c;
 
-  --nav-images:      #7a5500;
-  --nav-inbox:       #8a4a1c;
-  --nav-categories:  #725800;
+  --nav-images:      #6f472c;
+  --nav-inbox:       #824a1e;
+  --nav-categories:  #6e4a1a;
   --nav-tags:        #2c6b45;
   --nav-collections: #146a78;
   --nav-relations:   #2e5f8f;
@@ -118,6 +118,8 @@
 :root[data-app="bookbooru"] .thumb-caption .book-meta { font-size: 11.5px; }
 
 
+:root[data-app="bookbooru"] ::selection { background: var(--accent); color: var(--on-accent); }
+
 /* Ficbook light: dark-brown frame around cream paper content. */
 :root[data-app="bookbooru"] #topbar,
 :root[data-app="bookbooru"] #sidebar {
@@ -132,14 +134,14 @@
   --border-strong: #876446;
   --fg: #f8efdf;
   --fg-dim: #d0bba3;
-  --accent: #e0a62b;
-  --link: #f0c874;
+  --accent: #b68055;
+  --link: #e0b893;
   --success: #83d4a6;
   --warning: #f2c96f;
   --error: #ff9f9f;
   --danger: #c15252;
   --on-danger: #ffffff;
-  --on-accent: #21160e;
+  --on-accent: #24150d;
   --monloader: #97bdf7;
   --peer: var(--monloader);
   --tagger: #84d5c6;
@@ -149,14 +151,14 @@
   --alternate: #b9afff;
   --scrim: #1c130f;
   --media-bg: #2a1d17;
-  --wordmark-accent: #f0c874;
-  --nav-images: #e3ad4d;
-  --nav-inbox: #e8a36c;
-  --nav-categories: #e4ca75;
-  --nav-tags: #8bd4a5;
-  --nav-collections: #7ed2cb;
-  --nav-relations: #91b9f0;
-  --nav-settings: #c5a8ff;
+  --wordmark-accent: #d3a378;
+  --nav-images: #d9a878;
+  --nav-inbox: #d1a078;
+  --nav-categories: #d2b98f;
+  --nav-tags: #91c9a7;
+  --nav-collections: #86c9c2;
+  --nav-relations: #9bb9dc;
+  --nav-settings: #c4b0d8;
   --cat-3d90e3: #74b6ff; --cat-00aa00: #65d68a; --cat-cc0000: #ff858d; --cat-aa00aa: #e68ae8;
   --cat-ffaa00: #ffd166; --cat-996666: #d6a5a5; --cat-7d4fbf: #bd9cff; --cat-b85c9e: #f08fc7;
   --cat-4a8fa8: #7ac9e3; --cat-ed5d1f: #ff9a62; --cat-5c9e6a: #7dd09b; --cat-6a9ec9: #85c2ee;

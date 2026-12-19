@@ -2,22 +2,23 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
-## [Unreleased]
+## [v1.5.1] - 2026-12-19
 
 ### Added
-- `ao3` built-in theme: white content, deep-red toolbar and links, light-grey filter sidebar and buttons, serif headings.
-- `ficbook` built-in theme: cream and brown reading surfaces with warm gold accents, matching Ficbook's light interface.
+- `ao3` built-in theme: white content, deep-red toolbar and links, light-grey filter sidebar and controls.
+- `ficbook` built-in theme: cream reading surfaces with a chocolate/wood frame, walnut controls and walnut text selection.
 - `ficbook-dark` built-in theme: dark charcoal surfaces with warm gold accents, matching Ficbook's dark interface.
 
 ### Changed
-- Ficbook presets now carry component styling as well as colours: serif headings/book titles, Arial-like UI text, a larger text scale and compact flat amber buttons. The light preset adds Ficbook's dark-brown top bar/sidebar framing around deeper cream paper.
-- The AO3 preset now follows its reference screenshots beyond color: deep-red navigation bar with white links, grey controls and filter sidebar, Georgia headings and a larger text scale.
-- Shared top bar across all themes and languages: vertically centered logo/title and navigation, a larger 46px logo and 22px Bookbooru title, 16px navigation labels, and bundled Latin/Cyrillic PT Sans for the top bar.
+- Ficbook presets now carry component styling as well as colours: larger text and compact flat buttons. The light preset uses chocolate/wood framing, a dark-brown top bar/sidebar and walnut controls around cream paper; the dark preset keeps its amber accent.
+- The AO3 preset follows its reference screenshots beyond color: deep-red navigation bar with white links, grey controls and filter sidebar, and a larger text scale.
+- Shared top bar across all themes and languages: vertically centered logo/title and navigation, a larger 46px logo and 22px Bookbooru title, 16px navigation labels, compact spacing on narrower desktops, and bundled Latin/Cyrillic PT Sans.
 - Unified English/Russian interface typography on the bundled PT Sans family across all themes. Tags table rows use larger text, the Action column has room for translated buttons, Rename no longer forces a fixed 6em width, and the Implies Edit control is a centered readable button.
 - Preload PT Sans regular and bold before stylesheets and block the fallback paint for UI/tag text, removing the brief bold flash on page refresh.
 - Default UI scale is now 125% across pages; the Settings content and navigation are scaled to 150% while the shared top bar stays at 125%.
 - Tags header actions are larger, padded, square-cornered and aligned with the Tags title/count, with the ellipsis removed from the labels. The delete-tag confirmation title, warning, primary/alternate labels and `esc` hint are localized.
 - First-run greeting page now has a theme picker alongside the language picker; choosing a theme saves it and reloads setup in that theme.
+- Debian packaging is now a Go tool (`go run ./packaging/build-deb`) instead of Python; the `.deb` uses gzip-compressed package members.
 
 ## [v1.5.0] - 2026-12-19
 

@@ -28,7 +28,7 @@ A booru for my books, for me.
 - Work / Edition / File model with formats, copies, merge, related books and reading progress.
 - Readers for EPUB, MOBI, AZW3, FB2, PDF and HTML, with bookmarks, annotations, themes and typography.
 - Read aloud with Kokoro (English/Russian, WebGPU) and PDF OCR with PaddleOCR.
-- **Theme presets:** token-driven dark and light themes, plus built-in Sepia, Meadow, Ocean, AMOLED, AO3 (white page, deep-red toolbar, grey controls), Ficbook light (dark-brown frame, cream paper, gold accents) and Ficbook dark (charcoal and gold) presets. The AO3 and Ficbook themes also carry their own typography and control styling. Existing custom themes keep working.
+- **Theme presets:** token-driven dark and light themes, plus built-in Sepia, Meadow, Ocean, AMOLED, AO3 (white page, deep-red toolbar, grey controls), Ficbook light (chocolate/wood frame, cream paper, walnut controls) and Ficbook dark (charcoal and amber) presets. The AO3 and Ficbook themes also carry their own control styling. Existing custom themes keep working.
 - **Shared top bar:** every theme and both interface languages use the same centered header, with a larger logo and Bookbooru title and 16px navigation labels. Interface text uses the bundled Latin/Cyrillic PT Sans typeface for consistent English/Russian typography.
 - **Tags table:** action buttons auto-size to their labels, Edit is a centered button, and rows use larger, consistent typography. The Tags header actions are larger, padded and square-cornered.
 - **Comfortable scale:** pages render at 125% by default; the Settings page and its navigation render at 150%.
@@ -46,7 +46,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 [releases page](https://github.com/GideonLovecraft/bookbooru/releases).
 
 - **Windows:** run the installer. It asks for administrator rights and installs under `C:\Program Files\Bookbooru`. The portable ZIP keeps its data in its own folder.
-- **Linux:** `sudo apt install ./bookbooru-v1.5.0-linux-amd64.deb`, then launch **Bookbooru**.
+- **Linux:** `sudo apt install ./bookbooru-v1.5.1-linux-amd64.deb`, then launch **Bookbooru**.
 - First run opens a browser wizard with language and theme pickers.
 
 ## Inspirations
@@ -71,12 +71,12 @@ is embedded. Installer files and the Go Debian-package builder live in [packagin
 Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.5.0" -o bookbooru.exe ./cmd/bookbooru
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.5.1" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.5.0" \
+  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.5.1" \
   -o bookbooru ./cmd/bookbooru
 ```
 
