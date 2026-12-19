@@ -30,6 +30,17 @@
     if (e.key === "f" || e.key === "F") {
       e.preventDefault();
       toggleFullscreen();
+      return;
+    }
+    if (e.key === "p" || e.key === "P") {
+      var popover = document.getElementById("location-popover");
+      var progress = document.getElementById("reader-progress");
+      if (popover && progress) {
+        e.preventDefault();
+        if (popover.hidden) progress.click();
+        var jump = document.getElementById("jump-page");
+        if (jump) { jump.focus(); jump.select(); }
+      }
     }
   });
 

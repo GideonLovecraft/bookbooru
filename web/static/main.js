@@ -28,9 +28,9 @@ var chordMap = {
   // the bar that is up.
   x: {},
   e: {
-    s: ['.btn-add-source'],
-    c: ['.btn-add-collection'],
-    n: ['.btn-edit-note'],
+    s: ['.btn-add-source', '#book-page .book-actions a[href$="/edit"]'],
+    c: ['.btn-add-collection', '.book-shelf-add select[name="collection"]'],
+    n: ['.btn-edit-note', '.review-form textarea[name="body"]'],
     a: ['.btn-add-annotation'],
     t: ['#remove-tags-btn'],
     g: ['#transfer-image-btn'],
@@ -157,7 +157,7 @@ function handlePaginationKey(e) {
 // A data-ref page was opened from another image's similar list, so back
 // unwinds that chain one step at a time.
 function detailRefBack() {
-  var detailPage = document.getElementById('detail-page');
+  var detailPage = document.getElementById('book-page') || document.getElementById('detail-page');
   if (detailPage && detailPage.dataset.ref && history.length > 1) { history.back(); return true; }
   return false;
 }
@@ -361,7 +361,7 @@ function focusFirstSelector(selectors) {
 }
 
 function isGalleryPage()    { return !!document.querySelector('.thumb-grid, #gallery-grid'); }
-function isDetailPage()     { return !!document.getElementById('detail-page'); }
+function isDetailPage()     { return !!document.getElementById('book-page'); }
 function isTagDetailPage()  { return !!document.getElementById('tag-detail-page'); }
 function isTagsPage()       { return !!document.getElementById('tags-page'); }
 function isCategoriesPage() { return !!document.getElementById('categories-page'); }
@@ -1443,7 +1443,7 @@ document.addEventListener('keydown', function(e) {
 
   if (e.key === 'a') {
     if (batchBarVisible()) { e.preventDefault(); openTagDialog('selection'); return; }
-    var tagInput = document.getElementById('tag-input');
+    var tagInput = document.getElementById('tag-input') || document.getElementById('book-tag-input');
     if (tagInput) { e.preventDefault(); tagInput.focus(); return; }
   }
 
@@ -1453,7 +1453,7 @@ document.addEventListener('keydown', function(e) {
   }
 
   if (e.key === 'R') {
-    var readBtn = document.querySelector('.btn-manga-action.btn-read');
+    var readBtn = document.querySelector('#book-page .book-actions a[href^="/read/"], .btn-manga-action.btn-read');
     if (readBtn) { e.preventDefault(); window.location.href = readBtn.href; return; }
     var firstPage = document.querySelector('#pages-grid-page #page-1 a');
     if (firstPage) { e.preventDefault(); window.location.href = firstPage.href; return; }
@@ -1485,14 +1485,18 @@ document.addEventListener('keydown', function(e) {
       e.preventDefault(); openBatchAutotagDialog('selection'); return;
     }
     if (isDetailPage()) {
-      if (clickFirstSelector(['.btn-autotag:not([disabled])'])) { e.preventDefault(); return; }
+      if (clickFirstSelector([
+        '.btn-autotag:not([disabled])',
+        '#book-page .book-actions form[action$="/generate-tags"] button:not([disabled])',
+      ])) { e.preventDefault(); return; }
     }
   }
 
   if (e.key === 'm') {
     if (batchBarVisible()) { e.preventDefault(); openBatchPlaceDialog('selection'); return; }
-    if (isDetailPage() && document.getElementById('place-image-dialog')) {
-      e.preventDefault(); openPlaceImageDialog(); return;
+    if (isDetailPage()) {
+      if (document.getElementById('place-image-dialog')) { e.preventDefault(); openPlaceImageDialog(); return; }
+      if (clickFirstSelector(['#book-page .book-actions button[onclick^="openBookPlace"]'])) { e.preventDefault(); return; }
     }
   }
 
@@ -1562,6 +1566,7 @@ document.addEventListener('keydown', function(e) {
       '#delete-image-btn',
       '#tag-batch-bar:not([hidden]) #btn-batch-delete',
       '#btn-detail-delete',
+      '#book-page .book-delete-btn',
     ])) { e.preventDefault(); return; }
   }
 
@@ -1609,6 +1614,8 @@ document.addEventListener('keydown', function(e) {
     if (isDetailPage()) {
       var openA = document.getElementById('detail-open');
       if (openA) { e.preventDefault(); openA.click(); return; }
+      var readLink = document.querySelector('#book-page .book-actions a[href^="/read/"]');
+      if (readLink) { e.preventDefault(); window.open(readLink.href, '_blank', 'noopener'); return; }
     } else {
       var foc = document.querySelector('.thumb-card.focused a');
       if (foc) { e.preventDefault(); window.location.href = foc.href; return; }
@@ -1628,7 +1635,7 @@ document.addEventListener('keydown', function(e) {
       cycleTagFocus(forward ? 1 : -1);
       return;
     }
-    var kind = isDetailPage() ? 'image' : isTagDetailPage() ? 'tag' : '';
+    var kind = isTagDetailPage() ? 'tag' : '';
     if (kind) {
       // Up and Down arrows keep their native scroll; j and k step
       // prev/next like h and l.

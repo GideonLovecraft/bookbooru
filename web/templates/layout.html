@@ -156,6 +156,7 @@
         <ul>
           <li data-when="#batch-bar.visible"><kbd>a</kbd><span>Add tags</span></li>
           <li data-when="#batch-bar.visible"><kbd>r</kbd><span>Remove tags</span></li>
+          <li data-when="#batch-bar.visible .btn-autotag:not([disabled])"><kbd>t</kbd><span>Auto-tag</span></li>
           <li data-when="#batch-bar.visible"><kbd>m</kbd><span>Rename / move</span></li>
           <li data-when="#batch-bar.visible"><kbd>i</kbd><span>Toggle archive</span></li>
           <li data-when="#batch-bar.visible"><kbd>f</kbd><span>Toggle favorite</span></li>
@@ -173,31 +174,20 @@
       <section data-surface="detail">
         <h4>Book detail</h4>
         <ul>
-          <li><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>h</kbd><kbd>l</kbd><kbd>j</kbd><kbd>k</kbd><span>Previous / next</span></li>
-          <li data-when=".coll-nav-keyed .coll-step"><kbd>[</kbd><kbd>]</kbd><span>Previous / next in shelf</span></li>
           <li><kbd>Esc</kbd><kbd>Backspace</kbd><span>Back to library</span></li>
-          <li data-when="#detail-open"><kbd>o</kbd><span>Open in a new tab</span></li>
-          <li data-when=".detail-actions a[download]"><kbd>d</kbd><span>Download</span></li>
           <li data-when=".tag-mode-toggle"><kbd>B</kbd><span>Group tags by...</span></li>
           <li><kbd>a</kbd><span>Focus tag input</span></li>
           <li><kbd>r</kbd><span>Tag-focus mode</span></li>
           <li><kbd>f</kbd><kbd>i</kbd><span>Toggle fav / inbox</span></li>
+          <li><kbd>t</kbd><span>Generate tags from metadata</span></li>
           <li><kbd>m</kbd><span>Rename / move dialog</span></li>
-          <li><kbd>Delete</kbd><span>Delete image</span></li>
-          <li data-when=".detail-video"><kbd>Space</kbd><span>Play / pause</span></li>
-          <li><kbd>e</kbd><kbd>s</kbd><span>Edit Source</span></li>
+          <li><kbd>Delete</kbd><span>Delete book</span></li>
+          <li data-when="#book-page .book-actions a[href^='/read/']"><kbd>R</kbd><span>Open reader</span></li>
+          <li data-when="#book-page .book-actions a[href^='/read/']"><kbd>o</kbd><span>Open reader in a new tab</span></li>
+          <li><kbd>e</kbd><kbd>s</kbd><span>Edit metadata</span></li>
           <li><kbd>e</kbd><kbd>c</kbd><span>Add to shelf</span></li>
-          <li><kbd>e</kbd><kbd>n</kbd><span>Edit Note</span></li>
-          <li data-when=".btn-add-annotation"><kbd>e</kbd><kbd>a</kbd><span>Add annotation</span></li>
-          <li data-when="#remove-tags-btn"><kbd>e</kbd><kbd>t</kbd><span>Remove tags</span></li>
-          <li data-when="#transfer-image-btn"><kbd>e</kbd><kbd>g</kbd><span>Transfer library</span></li>
-          <li data-when=".btn-edit-collection"><kbd>e</kbd><kbd>1-9</kbd><span>Edit Nth collection</span></li>
-          <li data-when=".add-tag-form .btn-hash-lookup:not([disabled])"><kbd>L</kbd><span>Lookup online boorus</span></li>
-          <li data-when=".btn-manga-action.btn-read"><kbd>R</kbd><span>Open in reader</span></li>
-          <li data-when=".btn-manga-action.btn-pages"><kbd>P</kbd><span>See all pages</span></li>
-          <li data-when=".btn-manga-action.btn-generate-collection"><kbd>C</kbd><span>Generate shelf</span></li>
+          <li><kbd>e</kbd><kbd>n</kbd><span>Edit note</span></li>
           <li data-when=".plugin-card .plugin-btn, #plugin-batch-bar.visible .plugin-btn"><kbd>x</kbd><kbd>1-9</kbd><span>Run Nth plugin</span></li>
-          <li data-when="#viewer-btn"><kbd>v</kbd><span>View, play the search from here</span></li>
         </ul>
       </section>
       <section data-surface="viewer">
@@ -266,29 +256,15 @@
         </ul>
       </section>
       <section data-surface="reader">
-        <h4>Manga reader</h4>
+        <h4>Book reader</h4>
         <ul>
-          <li><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>h</kbd><kbd>l</kbd><kbd>Space</kbd><span>Previous / next page</span></li>
-          <li><kbd>Home</kbd><kbd>End</kbd><span>First / last page</span></li>
-          <li><kbd>p</kbd><span>Jump to page</span></li>
-          <li><kbd>P</kbd><span>See all pages</span></li>
-          <li><kbd>o</kbd><span>Open page in new tab</span></li>
-          <li><kbd>e</kbd><span>Extract page as image</span></li>
-          <li><kbd>Wheel</kbd><kbd>+</kbd><kbd>-</kbd><span>Zoom</span></li>
-          <li><kbd>Drag</kbd><span>Pan</span></li>
-          <li><kbd>0</kbd><kbd>1</kbd><kbd>Double click</kbd><span>Fit / 1:1</span></li>
-          <li><kbd>b</kbd><span>Show / hide the bar</span></li>
-          <li><kbd>Esc</kbd><kbd>Backspace</kbd><span>Back</span></li>
-        </ul>
-      </section>
-      <section data-surface="pages">
-        <h4>Archive pages grid</h4>
-        <ul>
-          <li><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&larr;</kbd><kbd>&rarr;</kbd><span>Move grid cursor</span></li>
-          <li><kbd>Enter</kbd><kbd>o</kbd><span>Open in the reader</span></li>
-          <li><kbd>R</kbd><span>Read from page 1</span></li>
-          <li><kbd>Home</kbd><kbd>End</kbd><span>First / last cell</span></li>
-          <li><kbd>Esc</kbd><kbd>Backspace</kbd><span>Back to detail</span></li>
+          <li><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>PageUp</kbd><kbd>PageDown</kbd><span>Previous / next page</span></li>
+          <li><kbd>Space</kbd><span>Next page</span></li>
+          <li><kbd>Home</kbd><kbd>End</kbd><span>First / last page (PDF)</span></li>
+          <li><kbd>p</kbd><span>Jump to page / location</span></li>
+          <li><kbd>f</kbd><span>Fullscreen</span></li>
+          <li><kbd>Ctrl</kbd>+<kbd>F</kbd><span>Find in book</span></li>
+          <li><kbd>Esc</kbd><kbd>Backspace</kbd><span>Close panel or back to book</span></li>
         </ul>
       </section>
 
