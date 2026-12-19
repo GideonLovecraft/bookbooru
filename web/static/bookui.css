@@ -32,6 +32,10 @@
 }
 
 html { background: var(--bg); }
+/* Comfortable base scale: 125% everywhere, with Settings content at 150%. */
+html { zoom: 1.25; }
+#settings-page { zoom: 1.2; }
+body:has(#settings-page) #sidebar-inner { zoom: 1.2; }
 body {
   margin: 0;
   font-family: var(--font-ui);
