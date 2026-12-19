@@ -190,6 +190,9 @@ Implemented in Phase 0–1 so far:
 - History page (stats, rows, empty state) and Logs page (description, follow
   toggle, missing-file note, log-reader status and pluralized byte count) are
   localized.
+- Book edit/create form (all field labels, book type/status/rating options,
+  hints, save/create/cancel), attach-file page and FB2→EPUB conversion page
+  are localized.
 - Settings top is localized: sidebar tabs, page heading, General form and
   ignore dialog, Downloads cache/history maintenance rows, Models header,
   folder hint and table headers, plus the shared environment-pinned hint.

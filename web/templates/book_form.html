@@ -1,67 +1,67 @@
 {{define "book_form.html"}}
 {{template "layout_head" .}}
 <div id="sidebar-inner" class="detail-sidebar-inner">
-  <a href="/" class="back-link">‹ Library</a>
+  <a href="/" class="back-link">‹ {{t "nav.books"}}</a>
 </div>
 {{template "layout_mid" .}}
 
 <div class="book-form-page">
   <div class="book-topbar">
-    <a href="{{if .Editing}}/books/{{.FileID}}{{else}}/{{end}}" class="back-link">‹ {{if .Editing}}Book{{else}}Library{{end}}</a>
+    <a href="{{if .Editing}}/books/{{.FileID}}{{else}}/{{end}}" class="back-link">‹ {{if .Editing}}{{t "bookform.book"}}{{else}}{{t "nav.books"}}{{end}}</a>
   </div>
 
-  <h1 class="book-form-title">{{if .Editing}}Edit book{{else}}Add a missing book{{end}}</h1>
-  <p class="field-hint">{{if .Editing}}Changes apply to this catalog entry only.{{else}}A ghost book is a catalog entry — metadata, tags, status and reviews, with no file attached. It can be given a file later.{{end}}</p>
+  <h1 class="book-form-title">{{if .Editing}}{{t "bookform.edit"}}{{else}}{{t "bookform.add"}}{{end}}</h1>
+  <p class="field-hint">{{if .Editing}}{{t "bookform.editHint"}}{{else}}{{t "bookform.addHint"}}{{end}}</p>
 
   {{if .Error}}<div class="flash flash-err">{{.Error}}</div>{{end}}
 
   <form method="post" action="{{if .Editing}}/books/{{.FileID}}/edit{{else}}/books{{end}}" class="book-form">
     <div class="book-form-grid">
-      <label>Title<input name="title" value="{{.Book.Title}}" required autofocus></label>
-      <label>Author<input name="author" value="{{.Book.Author}}"></label>
-      <label>Type
+      <label>{{t "bookform.title"}}<input name="title" value="{{.Book.Title}}" required autofocus></label>
+      <label>{{t "bookform.author"}}<input name="author" value="{{.Book.Author}}"></label>
+      <label>{{t "bookform.type"}}
         <select name="book_type">
-          <option value="" {{if eq .Book.BookType ""}}selected{{end}}>Unknown</option>
-          <option value="novel" {{if eq .Book.BookType "novel"}}selected{{end}}>Novel</option>
-          <option value="light_novel" {{if eq .Book.BookType "light_novel"}}selected{{end}}>Light novel</option>
-          <option value="short_story" {{if eq .Book.BookType "short_story"}}selected{{end}}>Short story</option>
-          <option value="compilation" {{if eq .Book.BookType "compilation"}}selected{{end}}>Compilation</option>
+          <option value="" {{if eq .Book.BookType ""}}selected{{end}}>{{t "bookform.unknown"}}</option>
+          <option value="novel" {{if eq .Book.BookType "novel"}}selected{{end}}>{{t "book.type.novel"}}</option>
+          <option value="light_novel" {{if eq .Book.BookType "light_novel"}}selected{{end}}>{{t "book.type.light_novel"}}</option>
+          <option value="short_story" {{if eq .Book.BookType "short_story"}}selected{{end}}>{{t "book.type.short_story"}}</option>
+          <option value="compilation" {{if eq .Book.BookType "compilation"}}selected{{end}}>{{t "book.type.compilation"}}</option>
         </select>
       </label>
-      <label>Year<input name="year" value="{{.Book.Year}}" inputmode="numeric" placeholder="1920"></label>
-      <label>Status
+      <label>{{t "bookform.year"}}<input name="year" value="{{.Book.Year}}" inputmode="numeric" placeholder="1920"></label>
+      <label>{{t "bookform.status"}}
         <select name="status">
-          <option value="" {{if eq .Book.Status ""}}selected{{end}}>Unknown</option>
-          <option value="in_progress" {{if eq .Book.Status "in_progress"}}selected{{end}}>In progress</option>
-          <option value="complete" {{if eq .Book.Status "complete"}}selected{{end}}>Complete</option>
-          <option value="hiatus" {{if eq .Book.Status "hiatus"}}selected{{end}}>On hold</option>
-          <option value="abandoned" {{if eq .Book.Status "abandoned"}}selected{{end}}>Abandoned</option>
+          <option value="" {{if eq .Book.Status ""}}selected{{end}}>{{t "bookform.unknown"}}</option>
+          <option value="in_progress" {{if eq .Book.Status "in_progress"}}selected{{end}}>{{t "book.status.in_progress"}}</option>
+          <option value="complete" {{if eq .Book.Status "complete"}}selected{{end}}>{{t "book.status.complete"}}</option>
+          <option value="hiatus" {{if eq .Book.Status "hiatus"}}selected{{end}}>{{t "book.status.hiatus"}}</option>
+          <option value="abandoned" {{if eq .Book.Status "abandoned"}}selected{{end}}>{{t "book.status.abandoned"}}</option>
         </select>
       </label>
-      <label>Series<input name="series" value="{{.Book.Series}}"></label>
-      <label>Series index<input name="series_index" value="{{.Book.SeriesIndex}}"></label>
-      <label>Language
+      <label>{{t "bookform.series"}}<input name="series" value="{{.Book.Series}}"></label>
+      <label>{{t "bookform.seriesIndex"}}<input name="series_index" value="{{.Book.SeriesIndex}}"></label>
+      <label>{{t "bookform.language"}}
         <select name="language">
           {{range .Languages}}<option value="{{.Code}}" {{if eq $.Book.Language .Code}}selected{{end}}>{{.Label}}</option>{{end}}
         </select>
       </label>
-      <label>Rating
+      <label>{{t "bookform.rating"}}
         <select name="rating">
-          <option value="" {{if eq .Book.Rating ""}}selected{{end}}>Not rated</option>
-          <option value="general" {{if eq .Book.Rating "general"}}selected{{end}}>General</option>
-          <option value="teen" {{if eq .Book.Rating "teen"}}selected{{end}}>Teen</option>
-          <option value="mature" {{if eq .Book.Rating "mature"}}selected{{end}}>Mature</option>
-          <option value="explicit" {{if eq .Book.Rating "explicit"}}selected{{end}}>Explicit</option>
+          <option value="" {{if eq .Book.Rating ""}}selected{{end}}>{{t "book.rating.unrated"}}</option>
+          <option value="general" {{if eq .Book.Rating "general"}}selected{{end}}>{{t "book.rating.general"}}</option>
+          <option value="teen" {{if eq .Book.Rating "teen"}}selected{{end}}>{{t "book.rating.teen"}}</option>
+          <option value="mature" {{if eq .Book.Rating "mature"}}selected{{end}}>{{t "book.rating.mature"}}</option>
+          <option value="explicit" {{if eq .Book.Rating "explicit"}}selected{{end}}>{{t "book.rating.explicit"}}</option>
         </select>
       </label>
     </div>
 
-    <label>Summary<textarea name="summary" rows="5">{{.Book.Summary}}</textarea></label>
-    <label>Tags<input name="tags" value="{{.Tags}}" placeholder="comma separated, e.g. harry potter, angst"></label>
+    <label>{{t "bookform.summary"}}<textarea name="summary" rows="5">{{.Book.Summary}}</textarea></label>
+    <label>{{t "bookform.tags"}}<input name="tags" value="{{.Tags}}" placeholder="{{t "bookform.tagsPlaceholder"}}"></label>
 
     <div class="book-form-actions">
-      <button type="submit" class="btn-primary">{{if .Editing}}Save changes{{else}}Create book{{end}}</button>
-      <a class="btn-secondary" href="{{if .Editing}}/books/{{.FileID}}{{else}}/{{end}}">Cancel</a>
+      <button type="submit" class="btn-primary">{{if .Editing}}{{t "bookform.save"}}{{else}}{{t "bookform.create"}}{{end}}</button>
+      <a class="btn-secondary" href="{{if .Editing}}/books/{{.FileID}}{{else}}/{{end}}">{{t "common.cancel"}}</a>
     </div>
   </form>
 </div>

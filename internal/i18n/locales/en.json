@@ -669,5 +669,32 @@
   "logs.bytes": {
     "one": "%d byte",
     "other": "%d bytes"
-  }
+  },
+  "bookform.book": "Book",
+  "bookform.edit": "Edit book",
+  "bookform.add": "Add a missing book",
+  "bookform.editHint": "Changes apply to this catalog entry only.",
+  "bookform.addHint": "A ghost book is a catalog entry — metadata, tags, status and reviews, with no file attached. It can be given a file later.",
+  "bookform.title": "Title",
+  "bookform.author": "Author",
+  "bookform.type": "Type",
+  "bookform.unknown": "Unknown",
+  "bookform.year": "Year",
+  "bookform.status": "Status",
+  "bookform.series": "Series",
+  "bookform.seriesIndex": "Series index",
+  "bookform.language": "Language",
+  "bookform.rating": "Rating",
+  "bookform.summary": "Summary",
+  "bookform.tags": "Tags",
+  "bookform.tagsPlaceholder": "comma separated, e.g. harry potter, angst",
+  "bookform.save": "Save changes",
+  "bookform.create": "Create book",
+  "bookform.attachTitle": "Attach a file",
+  "bookform.attachHint": "Attach an EPUB, PDF, FB2, HTML, MOBI or AZW3 file to this ghost book. Its title, tags, reviews and status stay on the same book.",
+  "bookform.file": "File",
+  "bookform.convertTitle": "Convert to EPUB 3",
+  "bookform.convertedFile": "Converted file:",
+  "bookform.convertHint": "On confirm, the EPUB is written next to the original file, the original FB2 is deleted, and the book row points at the new file with fresh hashes.",
+  "bookform.confirmConversion": "Confirm conversion"
 }
