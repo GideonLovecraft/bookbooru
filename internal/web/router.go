@@ -936,6 +936,7 @@ type baseData struct {
 	// Server-rendered so a navigation does not flash the column before
 	// main.js runs.
 	SidebarCollapsed    bool
+	BooksURL            string
 	BooruName           string
 	BooruLogo           string
 	BooruFavicon        string
@@ -1034,6 +1035,7 @@ func (s *Server) base(r *http.Request, nav, title string) baseData {
 		Theme:               theme.Path != "",
 		ColorScheme:         s.themes.Scheme(theme),
 		SidebarCollapsed:    sidebarCollapsed(r),
+		BooksURL:            "/",
 		BooruName:           s.booruName(),
 		BooruLogo:           s.themes.LogoURL(theme),
 		BooruFavicon:        s.themes.FaviconURL(theme),

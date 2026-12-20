@@ -786,5 +786,6 @@
   "book.type.article": "Article",
   "book.type.textbook": "Textbook",
   "book.type.non_fiction": "Non-fiction",
-  "book.type.academic_work": "Academic work"
+  "book.type.academic_work": "Academic work",
+  "last pass: %d fetched · %d already cached · %d skipped": "last pass: %d fetched · %d already cached · %d skipped"
 }

@@ -2,6 +2,16 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.5.5.1] - 2026-12-20
+
+### Added
+- The Path in Book Details is now clickable: it copies the full file path and shows a `copied` confirmation.
+
+### Fixed
+- Collapsed tag categories stay collapsed after a refresh or sidebar update.
+- A book's `‹ Books` and top-bar Books links return to its original search, while Books on other pages opens the unfiltered library. The logo still clears the search.
+- AO3 tag-sync pass counts are now formatted instead of showing literal `%d` placeholders.
+
 ## [v1.5.5] - 2026-12-20
 
 ### Added

@@ -1,5 +1,5 @@
 #define MyAppName "Bookbooru"
-#define MyAppVersion "1.5.5"
+#define MyAppVersion "1.5.5.1"
 #define MyAppPublisher "GideonLovecraft"
 #define MyAppURL "https://github.com/GideonLovecraft/bookbooru"
 #define MyAppExeName "bookbooru.exe"
@@ -32,7 +32,7 @@ WizardImageFile=bookbooru-wizard.bmp
 WizardSmallImageFile=bookbooru-small.bmp
 UninstallDisplayIcon={app}\bookbooru.ico
 LicenseFile=..\..\LICENSE
-VersionInfoVersion={#MyAppVersion}.0
+VersionInfoVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} installer
 VersionInfoProductName={#MyAppName}

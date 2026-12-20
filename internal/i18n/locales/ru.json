@@ -1447,6 +1447,7 @@
   "look up": "найти",
   "cancel": "отмена",
   "Sync missing AO3 tags": "Синхронизировать недостающие теги AO3",
+  "last pass: %d fetched · %d already cached · %d skipped": "последний проход: %d загружено · %d уже в кэше · %d пропущено",
   "Force refresh all AO3 tags": "Принудительно обновить все теги AO3",
   "Resume tag sync": "Возобновить синхронизацию тегов",
   "Download log": "Журнал загрузок",

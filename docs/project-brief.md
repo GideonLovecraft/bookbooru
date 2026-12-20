@@ -263,7 +263,7 @@ Use these rules before proposing or applying cleanup:
 ## Current code state
 
 - The audit cleanup was rolled back to `7065e40`.
-- The current release is **v1.5.5**.
+- The current release is **v1.5.5.1**.
 - The cleanup changes from the audit are not applied.
 - Tags, global tags, tag UI and the Booru-compatible API source are restored.
 - The Booru-compatible API still has its pre-existing mount/wiring gap.

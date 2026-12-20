@@ -14,11 +14,11 @@ Click any screenshot to open the full-size image.
 
 | Library and tags | Reader, themes and local read-aloud |
 |:---:|:---:|
-| [![Bookbooru library grid with cover cards, tag sidebar, and filters](docs/screenshots/library-grid.webp)](docs/screenshots/library-grid.webp) | [![Bookbooru two-page reader with chapter sidebar, local Kokoro TTS, and theme picker](docs/screenshots/reader-themes.webp)](docs/screenshots/reader-themes.webp) |
-| **Library grid and tag sidebar** | **Reader, theme picker and Kokoro TTS** |
+| [![Bookbooru Inbox view with cover cards, tag sidebar, search, and filters](docs/screenshots/library-grid.webp)](docs/screenshots/library-grid.webp) | [![Bookbooru two-page reader with chapter sidebar, local Kokoro TTS, and theme picker](docs/screenshots/reader-themes.webp)](docs/screenshots/reader-themes.webp) |
+| **Inbox and tag sidebar** | **Reader, theme picker and Kokoro TTS** |
 | [![Bookbooru AO3 download page with queue and AO3 links](docs/screenshots/ao3-download.webp)](docs/screenshots/ao3-download.webp) | [![AO3 downloads and tags page showing synced tags and AO3 tag history](docs/screenshots/ao3-tag-sync.webp)](docs/screenshots/ao3-tag-sync.webp) |
 | **Search, select and queue AO3 works** | **AO3 tags, aliases and source history** |
-| [![Imported AO3 fanfiction work with tags, metadata and reading options](docs/screenshots/ao3-work.webp)](docs/screenshots/ao3-work.webp) | [![Book details page showing EPUB and MOBI editions for The Blade Itself](docs/screenshots/book-details.webp)](docs/screenshots/book-details.webp) |
+| [![Imported AO3 fanfiction work with tags, metadata and reading options](docs/screenshots/ao3-work.webp)](docs/screenshots/ao3-work.webp) | [![Book details page for 5 - The Heroes showing metadata, formats and related books](docs/screenshots/book-details.webp)](docs/screenshots/book-details.webp) |
 | **An imported AO3 work in the library** | **Work, editions and formats** |
 
 ## What it does
@@ -32,6 +32,7 @@ Bookbooru combines a tag-first book library, a multi-format in-browser reader, a
 - Drop files into ordinary folders and let the watcher sync them, or import/edit them in the app. Each library has one SQLite database; books stay ordinary files.
 - Organize with tags, shelves, collections, inbox, saved searches, reading state and history.
 - Download a book's metadata and review as an Obsidian Markdown note; tag categories are exported as metadata, with Bookbooru ID, page URL, source and date added.
+- Click a book's Path in Details to copy its full file path. Collapsed tag categories and a book page's originating search persist across navigation.
 - Library export, maintenance tools, FB2-to-EPUB conversion, and a local-first design: one Go binary with an embedded web UI, no accounts, telemetry, Docker or separate server stack.
 
 ### Supported formats

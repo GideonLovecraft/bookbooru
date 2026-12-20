@@ -16,7 +16,7 @@
       <span>{{wordmark .BooruName}}</span>
     </a>
     <nav id="nav">
-      <a href="/" class="nav-images{{if and (eq .ActiveNav "gallery") (not .InboxNavActive)}} active{{end}}">{{t "nav.books"}}</a>
+      <a id="nav-books" href="{{.BooksURL}}" class="nav-images{{if and (eq .ActiveNav "gallery") (not .InboxNavActive)}} active{{end}}">{{t "nav.books"}}</a>
       <a id="inbox-nav" href="/?q=inbox:true" class="nav-inbox{{if .InboxNavActive}} active{{end}}">{{t "nav.inbox"}}<span id="inbox-nav-count">{{if gt .InboxCount 0}} ({{.InboxCount}}){{end}}</span></a>
       <a href="/authors" class="nav-authors{{if eq .ActiveNav "authors"}} active{{end}}">{{t "nav.authors"}}</a>
       <a href="/series" class="nav-series{{if eq .ActiveNav "series"}} active{{end}}">{{t "nav.series"}}</a>

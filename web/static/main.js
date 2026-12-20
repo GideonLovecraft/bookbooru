@@ -1984,6 +1984,21 @@ document.addEventListener('click', function(e) {
   submitSearch();
 });
 
+function applyCategoryCollapsed(group, collapsed) {
+  const list = group.querySelector('.tag-list-sidebar');
+  if (!list) return;
+  list.style.display = collapsed ? 'none' : '';
+  const indicator = group.querySelector('.cat-collapse');
+  if (indicator) {
+    indicator.textContent = collapsed ? '▸' : '▾';
+    indicator.title = collapsed ? 'Expand' : 'Collapse';
+  }
+}
+
+function categoryCookieKey(name) {
+  return '__cat__:' + asciiLower(name || '');
+}
+
 document.addEventListener('click', function(e) {
   const header = e.target.closest('.tag-group-header');
   if (!header) return;
@@ -1991,10 +2006,13 @@ document.addEventListener('click', function(e) {
   if (!group) return;
   const list = group.querySelector('.tag-list-sidebar');
   if (!list) return;
-  const indicator = group.querySelector('.cat-collapse');
   const collapsed = list.style.display === 'none';
-  list.style.display = collapsed ? '' : 'none';
-  if (indicator) indicator.textContent = collapsed ? '▾' : '▸';
+  applyCategoryCollapsed(group, !collapsed);
+  const state = getFolderCookie();
+  const key = categoryCookieKey(group.dataset.cat);
+  if (collapsed) state.delete(key);
+  else state.add(key);
+  setFolderCookie(state);
 });
 
 // Blurred so the keydown router, which ignores keys while an input has
@@ -2797,6 +2815,9 @@ function initFolderTree() {
   }
 
   initSectionToggle('tags-toggle', 'tag-groups', '__tags__', false, true);
+  document.querySelectorAll('.tag-group').forEach(function(group) {
+    applyCategoryCollapsed(group, expanded.has(categoryCookieKey(group.dataset.cat)));
+  });
   initSectionToggle('folder-tree-toggle', 'folder-tree-list', '__tree__', false);
   var sourceLabelMatch = q.match(/(?:^|\s)source:(?:"([^"]+)"|([^\s]+))/);
   var sourceLabelOpen = urlChanged && !!sourceLabelMatch;

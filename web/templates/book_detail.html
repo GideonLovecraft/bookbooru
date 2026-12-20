@@ -1,7 +1,7 @@
 {{define "book_detail.html"}}
 {{template "layout_head" .}}
 <div class="detail-sidebar-back">
-  <a href="/" class="back-link">‹ {{t "nav.books"}}</a>
+  <a href="{{.BackURL}}" class="back-link">‹ {{t "nav.books"}}</a>
   <div class="sidebar-path" title="{{.Image.CanonicalPath}}">{{if .Image.FolderPath}}/{{.Image.FolderPath}}{{else}}/{{end}}</div>
 </div>
 {{template "partials/tag_sidebar.html" .}}
@@ -9,7 +9,7 @@
 
 <div id="book-page">
   <div class="book-topbar">
-    <a href="/" class="back-link">‹ {{t "nav.books"}}</a>
+    <a href="{{.BackURL}}" class="back-link">‹ {{t "nav.books"}}</a>
   </div>
   {{if .Notice}}<script>
     document.addEventListener("DOMContentLoaded", function () {
@@ -266,7 +266,10 @@
       <dl>
         <dt>{{t "detail.bookID"}}</dt><dd>{{.Image.ID}}</dd>
         <dt>{{t "detail.path"}}</dt><dd class="book-path-row">
-          <span class="book-path" title="{{.Image.CanonicalPath}}">{{.Image.CanonicalPath}}</span>
+          <button type="button" class="book-path sha-copyable"
+                  data-copy="{{.Image.CanonicalPath}}"
+                  title="{{.Image.CanonicalPath}} (click to copy)">{{.Image.CanonicalPath}}</button>
+          <span class="copy-flash" hidden>{{t "copied"}}</span>
           {{if .Work}}{{if not .Image.IsGhost}}
           <button type="button" class="btn-tiny" onclick="openBookPlace(this)"
                   data-file-id="{{.Image.ID}}" data-folder="{{.Image.FolderPath}}" data-name="{{.FileStem}}" data-title="{{.Filename}}"
