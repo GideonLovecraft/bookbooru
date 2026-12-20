@@ -6,21 +6,100 @@
   <div>
     <h1>{{.Heading}}</h1>
     <p>{{if eq .Kind "authors"}}{{tp "taxonomy.authorsCount" (len .Entries)}}{{else if eq .Kind "series"}}{{tp "taxonomy.seriesCount" (len .Entries)}}{{else}}{{len .Entries}} {{.Kind}}{{end}}</p>
+    {{if eq .Kind "authors"}}
+    <div class="taxonomy-filter" role="group" aria-label="{{t "taxonomy.filterLabel"}}">
+      <button type="button" class="btn-sm active" data-taxonomy-filter="all" aria-pressed="true">{{t "taxonomy.filterAll"}}</button>
+      <button type="button" class="btn-sm" data-taxonomy-filter="with" aria-pressed="false">{{t "taxonomy.withSeries"}}</button>
+      <button type="button" class="btn-sm" data-taxonomy-filter="without" aria-pressed="false">{{t "taxonomy.withoutSeries"}}</button>
+    </div>
+    {{else if eq .Kind "series"}}
+    <div class="taxonomy-filter" role="group" aria-label="{{t "taxonomy.filterLabel"}}">
+      <button type="button" class="btn-sm active" data-taxonomy-filter="all" aria-pressed="true">{{t "taxonomy.filterAll"}}</button>
+      <button type="button" class="btn-sm" data-taxonomy-filter="with" aria-pressed="false">{{t "taxonomy.withAuthor"}}</button>
+      <button type="button" class="btn-sm" data-taxonomy-filter="without" aria-pressed="false">{{t "taxonomy.withoutAuthor"}}</button>
+    </div>
+    {{end}}
   </div>
 </div>
 
 {{if .Entries}}
-<div class="taxonomy-list">
+<div class="taxonomy-list{{if eq .Kind "authors"}} taxonomy-list-authors{{end}}">
   {{range .Entries}}
-  <a class="taxonomy-row" href="{{.URL}}">
-    <span class="taxonomy-name">{{.Name}}</span>
-    <span class="taxonomy-count">{{.Count}}</span>
-  </a>
+  <div class="taxonomy-entry" data-has-related="{{if eq $.Kind "authors"}}{{if .Series}}1{{else}}0{{end}}{{else}}{{if .HasAuthor}}1{{else}}0{{end}}{{end}}">
+    <a class="taxonomy-row" href="{{.URL}}">
+      <span class="taxonomy-name">{{.Name}}</span>
+      {{if eq $.Kind "authors"}}{{if not .Series}}<span class="taxonomy-missing">{{t "taxonomy.noSeriesBadge"}}</span>{{end}}{{else}}{{if not .HasAuthor}}<span class="taxonomy-missing">{{t "taxonomy.noAuthorBadge"}}</span>{{end}}{{end}}
+      <span class="taxonomy-count">{{.Count}}</span>
+    </a>
+    {{if .Series}}
+    <aside class="taxonomy-series-pop" aria-label="{{t "nav.series"}}">
+      <div class="taxonomy-series-title">{{t "nav.series"}}</div>
+      {{range .Series}}<a class="taxonomy-series-link" href="{{.URL}}">{{.Name}}</a>{{end}}
+    </aside>
+    {{end}}
+  </div>
   {{end}}
 </div>
 {{else}}
 <p class="field-hint">{{if eq .Kind "authors"}}{{t "taxonomy.noAuthors"}}{{else if eq .Kind "series"}}{{t "taxonomy.noSeries"}}{{else}}{{.Kind}}{{end}}</p>
 {{end}}
+
+<script>
+(function () {
+  var entries = Array.from(document.querySelectorAll('.taxonomy-entry'));
+  var buttons = Array.from(document.querySelectorAll('.taxonomy-filter [data-taxonomy-filter]'));
+  if (!entries.length || !buttons.length) return;
+  var closeTimer = null;
+
+  function clearTimer() {
+    if (closeTimer !== null) { clearTimeout(closeTimer); closeTimer = null; }
+  }
+  function openEntry(entry) {
+    clearTimer();
+    entries.forEach(function (e) {
+      if (e !== entry) {
+        e.classList.remove('series-open');
+        e.classList.add('series-instant-close');
+      }
+    });
+    if (!entry.querySelector('.taxonomy-series-pop')) return;
+    entry.classList.remove('series-instant-close');
+    entry.classList.add('series-open');
+  }
+  function scheduleClose(entry) {
+    clearTimer();
+    closeTimer = setTimeout(function () {
+      entry.classList.remove('series-open');
+      closeTimer = null;
+    }, 900);
+  }
+  entries.forEach(function (entry) {
+    entry.addEventListener('pointerenter', function () { openEntry(entry); });
+    entry.addEventListener('focusin', function () { openEntry(entry); });
+    if (!entry.querySelector('.taxonomy-series-pop')) return;
+    entry.addEventListener('pointerleave', function () { scheduleClose(entry); });
+    entry.addEventListener('focusout', function (e) {
+      if (!entry.contains(e.relatedTarget)) scheduleClose(entry);
+    });
+  });
+  buttons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      var mode = button.getAttribute('data-taxonomy-filter');
+      buttons.forEach(function (b) {
+        var on = b === button;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      entries.forEach(function (entry) {
+        var has = entry.getAttribute('data-has-related') === '1';
+        entry.hidden = !(mode === 'all' || (mode === 'with' && has) || (mode === 'without' && !has));
+        if (entry.hidden) entry.classList.remove('series-open');
+      });
+      clearTimer();
+    });
+  });
+})();
+</script>
 
 {{template "layout_end" .}}
 {{end}}

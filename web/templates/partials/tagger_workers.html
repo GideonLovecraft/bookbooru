@@ -95,7 +95,7 @@
     <pre class="code-block"><code id="worker-add-pair-cmd">MONWORKER_BOOKBOORU_URL={{or .BookbooruURL "<bookbooru's address on your network>"}} monworker</code></pre>
     {{with .LoopbackBind}}<p class="flash flash-warn">{{t "bookbooru listens on %s only." .}}</p>{{end}}
     <div class="dialog-actions">
-      <button type="button" onclick="document.getElementById('worker-add-dialog').close()">Close</button>
+      <button class="btn-sm" type="button" onclick="document.getElementById('worker-add-dialog').close()">Close</button>
     </div>
   </div>
   <form data-worker-way="add" hidden hx-post="/settings/workers/add" hx-target="#worker-add-flash" hx-swap="innerHTML" hx-disabled-elt="find button[type=submit]">

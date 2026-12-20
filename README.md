@@ -31,6 +31,7 @@ Bookbooru combines a tag-first book library, a multi-format in-browser reader, a
 - Work / Edition / File model: multiple formats and copies, series, related books, merging, covers, metadata and reading progress.
 - Drop files into ordinary folders and let the watcher sync them, or import/edit them in the app. Each library has one SQLite database; books stay ordinary files.
 - Organize with tags, shelves, collections, inbox, saved searches, reading state and history.
+- Download a book's metadata and review as an Obsidian Markdown note; tag categories are exported as metadata, with Bookbooru ID, page URL, source and date added.
 - Library export, maintenance tools, FB2-to-EPUB conversion, and a local-first design: one Go binary with an embedded web UI, no accounts, telemetry, Docker or separate server stack.
 
 ### Supported formats
@@ -72,7 +73,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 [releases page](https://github.com/GideonLovecraft/bookbooru/releases).
 
 - **Windows:** run the installer. It asks for administrator rights and installs under `C:\Program Files\Bookbooru`. The portable ZIP keeps its data in its own folder.
-- **Linux:** `sudo apt install ./bookbooru-v1.5.4-linux-amd64.deb`, then launch **Bookbooru**.
+- **Linux:** `sudo apt install ./bookbooru-v1.5.5-linux-amd64.deb`, then launch **Bookbooru**.
 - First run opens a browser wizard with language and theme pickers.
 
 ## Inspirations
@@ -108,12 +109,12 @@ is embedded. Installer files and the Go Debian-package builder live in [packagin
 Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.5.4" -o bookbooru.exe ./cmd/bookbooru
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.5.5" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.5.4" \
+  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.5.5" \
   -o bookbooru ./cmd/bookbooru
 ```
 

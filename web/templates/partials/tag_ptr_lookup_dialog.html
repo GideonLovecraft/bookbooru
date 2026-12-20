@@ -34,7 +34,7 @@
   </form>
   <div id="ptr-lookup-result" hx-get="/tags/{{.TagID}}/ptr-lookup-search" hx-trigger="load" hx-swap="innerHTML">
     <div class="dialog-actions">
-      <button type="button" onclick="document.getElementById('ptr-lookup-dialog').close()">{{t "cancel"}}</button>
+      <button class="btn-sm" type="button" onclick="document.getElementById('ptr-lookup-dialog').close()">{{t "cancel"}}</button>
     </div>
   </div>
 </dialog>

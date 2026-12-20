@@ -10,8 +10,8 @@
   <p style="color:var(--fg-dim);font-size:12px">{{.Hint}}</p>
   <div id="{{.Prefix}}-flash"></div>
   <div class="dialog-actions">
-    <button type="button" onclick="confirmBatchSimple('{{.Prefix}}', '{{.Endpoint}}', null, '{{.FailMsg}}')">{{t "Apply"}}</button>
-    <button type="button" onclick="document.getElementById('{{.Prefix}}-dialog').close()">Cancel</button>
+    <button class="btn-sm" type="button" onclick="confirmBatchSimple('{{.Prefix}}', '{{.Endpoint}}', null, '{{.FailMsg}}')">{{t "Apply"}}</button>
+    <button class="btn-sm" type="button" onclick="document.getElementById('{{.Prefix}}-dialog').close()">Cancel</button>
   </div>
 </dialog>
 {{end}}

@@ -40,6 +40,6 @@
     </form>
     <div class="desktop-actions">
       {{template "webui/desktop_power" .Power}}
-      {{if or $dk.Supported $dk.TraySupported}}<button type="submit" form="desktop-switches">{{t "settings.save"}}</button>{{end}}
+      {{if or $dk.Supported $dk.TraySupported}}<button class="btn-sm" type="submit" form="desktop-switches">{{t "settings.save"}}</button>{{end}}
     </div>
   </section>{{end}}

@@ -28,8 +28,8 @@
              list="cat-palette" pattern="#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})" maxlength="7" required
              spellcheck="false" autocomplete="off" aria-label="{{t "categories.newHexAria"}}">
     </span>
-    <button type="submit">{{t "categories.add"}}</button>
-    <button type="button" id="cat-order-reset" hidden
+    <button class="btn-sm" type="submit">{{t "categories.add"}}</button>
+    <button class="btn-sm" type="button" id="cat-order-reset" hidden
             title="{{t "categories.resetOrderTitle"}}">{{t "categories.resetOrder"}}</button>
   </form>
 
@@ -63,7 +63,7 @@
   <div class="dialog-actions" id="del-cat-actions">
     <button type="button" id="del-cat-move-btn" class="btn-sm">{{t "categories.moveDelete"}}</button>
     <button type="button" id="del-cat-delete-all-btn" class="btn-danger btn-sm">{{t "categories.deleteAll"}}</button>
-    <button type="button" onclick="document.getElementById('delete-cat-dialog').close()">{{t "common.cancel"}}</button>
+    <button class="btn-sm" type="button" onclick="document.getElementById('delete-cat-dialog').close()">{{t "common.cancel"}}</button>
   </div>
 </dialog>
 
@@ -81,7 +81,7 @@
   </table>
   <div id="cat-cleanup-flash"></div>
   <div class="dialog-actions">
-    <button type="button" onclick="document.getElementById('cat-cleanup-dialog').close()">{{t "common.close"}}</button>
+    <button class="btn-sm" type="button" onclick="document.getElementById('cat-cleanup-dialog').close()">{{t "common.close"}}</button>
   </div>
 </dialog>
 

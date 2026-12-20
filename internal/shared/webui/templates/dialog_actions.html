@@ -2,6 +2,6 @@
 <div class="dialog-actions">
   {{with .Side}}<button type="submit" form="{{.Form}}" class="btn-danger btn-side"{{with .Title}} title="{{.}}"{{end}}>{{.Label}}</button>{{end}}
   <button type="submit"{{with .Class}} class="{{.}}"{{end}}>{{.Submit}}</button>
-  <button type="button" onclick="document.getElementById('{{.ID}}').close()">{{t "common.cancel"}}</button>
+  <button class="btn-sm" type="button" onclick="document.getElementById('{{.ID}}').close()">{{t "common.cancel"}}</button>
 </div>
 {{- end}}

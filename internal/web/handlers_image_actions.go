@@ -87,8 +87,8 @@ func (s *Server) toggleFavorite(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) toggleInbox(w http.ResponseWriter, r *http.Request) {
 	s.toggleBoolColumn(w, r, gallery.FlagInbox,
-		`<button type="submit" id="inbox-btn" class="btn-inbox active" title="Archive (i)">Archive</button>`,
-		`<button type="submit" id="inbox-btn" class="btn-inbox" title="Send to inbox (i)">Back to inbox</button>`,
+		`<button type="submit" id="book-inbox" class="btn-inbox active" title="Archive (i)">Archive</button>`,
+		`<button type="submit" id="book-inbox" class="btn-inbox" title="Send to inbox (i)">Back to inbox</button>`,
 		inboxNavOOB,
 	)
 }

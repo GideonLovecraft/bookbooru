@@ -595,6 +595,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /books/{id}/inbox", s.toggleInbox)
 	rt.read("POST /books/{id}/reviews", s.workReviewPost)
 	rt.read("POST /books/{id}/reviews/{reviewID}/delete", s.workReviewDelete)
+	rt.read("POST /books/{id}/export-obsidian", s.bookExportObsidian)
 	rt.free("GET /images/{id}/file", s.serveImageFile)
 	rt.free("GET /images/{id}/view", s.serveImageView)
 	rt.read("GET /read/{id}", s.bookReaderHandler)

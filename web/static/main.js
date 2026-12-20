@@ -3046,6 +3046,7 @@ document.body.addEventListener('htmx:afterSettle', function(e) {
     pruneSelection();
     restoreGalleryFocusFromHash();
     initInboxUpload();
+    scrollToTop(el);
     return;
   }
 

@@ -121,6 +121,13 @@ CREATE TABLE IF NOT EXISTS shelves (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
+CREATE TRIGGER IF NOT EXISTS trg_shelf_cleanup_after_membership_delete
+AFTER DELETE ON work_shelves
+WHEN NOT EXISTS (SELECT 1 FROM work_shelves WHERE name = OLD.name)
+BEGIN
+    DELETE FROM shelves WHERE name = OLD.name;
+END;
+
 -- files.source / url mirror each image's first origin.
 CREATE TABLE IF NOT EXISTS file_sources (
     file_id   INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,

@@ -12,9 +12,12 @@ import (
 )
 
 type taxonomyEntry struct {
-	Name  string
-	URL   string
-	Count int
+	Name      string
+	URL       string
+	Count     int
+	TagID     int64
+	Series    []taxonomyEntry
+	HasAuthor bool
 }
 
 type taxonomyPageData struct {
@@ -74,8 +77,10 @@ func (s *Server) taxonomyPage(field, kind, heading, active string) (taxonomyPage
 		// The list shows the human spelling (most common raw metadata value)
 		// while the URL targets the canonical tag, so aliases still merge.
 		key, urlName := "raw:"+strings.ToLower(name), name
+		var tagID int64
 		if tag, ok := s.canonicalMetadataTag(field, name); ok {
 			key, urlName = "tag:"+tag.Name, tag.Name
+			tagID = tag.ID
 		}
 		if a := agg[key]; a != nil {
 			a.entry.Count += count
@@ -88,14 +93,54 @@ func (s *Server) taxonomyPage(field, kind, heading, active string) (taxonomyPage
 		agg[key] = &aggregate{
 			entry: &taxonomyEntry{
 				Name:  name,
-				URL:   "/" + kind + "/" + url.PathEscape(urlName),
+				URL:   "/?q=" + url.QueryEscape(field+":"+urlName),
 				Count: count,
+				TagID: tagID,
 			},
 			best: count,
 		}
 	}
 	for _, a := range agg {
 		data.Entries = append(data.Entries, *a.entry)
+	}
+	if field == "author" {
+		for i := range data.Entries {
+			entry := &data.Entries[i]
+			if entry.TagID == 0 {
+				continue
+			}
+			implied, err := s.tagSvc().ImpliedBy(entry.TagID)
+			if err != nil {
+				continue
+			}
+			for _, im := range implied {
+				if im.Stale || !strings.EqualFold(im.ParentCategoryName, "series") {
+					continue
+				}
+				entry.Series = append(entry.Series, taxonomyEntry{
+					Name: im.ParentName,
+					URL:  "/?q=" + url.QueryEscape("series:"+im.ParentName),
+				})
+			}
+		}
+	}
+	if field == "series" {
+		for i := range data.Entries {
+			entry := &data.Entries[i]
+			if entry.TagID == 0 {
+				continue
+			}
+			implied, err := s.tagSvc().ListImplications(entry.TagID)
+			if err != nil {
+				continue
+			}
+			for _, im := range implied {
+				if !im.Stale && strings.EqualFold(im.ImpliedCategoryName, "author") {
+					entry.HasAuthor = true
+					break
+				}
+			}
+		}
 	}
 	sort.Slice(data.Entries, func(i, j int) bool {
 		if data.Entries[i].Count != data.Entries[j].Count {

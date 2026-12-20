@@ -26,9 +26,6 @@ func (s *Server) canonicalMetadataTag(field, value string) (*models.Tag, bool) {
 // relatedBooksByTag lists other primary works carrying the canonical tag.
 func (s *Server) relatedBooksByTag(tagID, exclude int64, field string) []relatedBook {
 	order := "bm.series COLLATE NOCASE, CAST(NULLIF(bm.series_index, '') AS INTEGER), bm.title COLLATE NOCASE"
-	if field == "year" {
-		order = "bm.title COLLATE NOCASE"
-	}
 	rows, err := s.db().Read.Query(
 		`SELECT bm.file_id, bm.title, bm.author, bm.series, bm.book_type,
 		        COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
@@ -37,7 +34,7 @@ func (s *Server) relatedBooksByTag(tagID, exclude int64, field string) []related
 		 JOIN files i ON i.id = w.primary_file_id
 		 JOIN book_metadata bm ON bm.file_id = i.id
 		 WHERE it.tag_id = ? AND i.id <> ? AND i.is_missing = 0 AND it.stale = 0
-		 ORDER BY `+order+` LIMIT 6`, tagID, exclude)
+		 ORDER BY `+order+` LIMIT 4`, tagID, exclude)
 	if err != nil {
 		return nil
 	}

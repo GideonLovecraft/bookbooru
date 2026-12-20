@@ -2,6 +2,26 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.5.5] - 2026-12-20
+
+### Added
+- Book pages can download an Obsidian Markdown note. It includes the review, full Bookbooru metadata and provenance fields, with tag categories exported as separate metadata lists instead of invalid Obsidian tags.
+- Shelves now use a compact add dialog with existing-name suggestions. Each shelf shows up to four other books from that shelf, and removing its last book deletes the shelf.
+- Authors page: hovering an author shows the series that imply that author tag, with a delayed close and immediate replacement when moving to another author. Authors without series are marked, with All / With series / Without series filters.
+- Series page: series without an implied author are marked, with All / With author / Without author filters.
+
+### Changed
+- Book-detail actions are reduced and restyled: Edit and Rename moved into Details, Google is icon-only, Obsidian export is an `MD` button, Favorite was removed from the detail page, and all shared buttons outside the top bar use the compact monospace style.
+- Related books use smaller 4:5 covers and are capped at four per author/series group; the same-year group was removed.
+- Author and series names on `/authors`, `/series`, book headers and related headings link to canonical tag searches instead of the unused individual author/series pages.
+
+### Fixed
+- Archive toggle can be pressed again without refreshing (the swapped button kept the wrong target ID).
+- App-wide 125% zoom no longer makes the layout taller than the viewport and breaks scrolling; the Note form and Save note button are reachable at normal zoom, and scroll returns after saving/deleting a note.
+- Gallery pagination resets scroll to the top after page changes, and pager links/buttons align on the same baseline.
+- Topbar stays available while scrolling and anchor navigation no longer hides section headings beneath it.
+- Empty shelves left by earlier membership removals are cleaned up by an automatic shelf-cleanup trigger.
+
 ## [v1.5.4] - 2026-12-19
 
 ### Fixed

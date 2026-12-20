@@ -3,7 +3,7 @@
         hx-confirm="{{t "desktop.restartConfirm" .Name}}" data-confirm-ok="{{t "desktop.restart"}}"
         {{with .RestartWarning}}data-confirm-danger="{{.}}"{{end}}>
     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
-    <button type="submit">{{t "desktop.restartButton" .Name}}</button>
+    <button class="btn-sm" type="submit">{{t "desktop.restartButton" .Name}}</button>
   </form>
   <form method="post" action="/settings/quit" class="desktop-quit"
         hx-confirm="{{t "desktop.stopConfirm" .Name}}" data-confirm-ok="{{t "desktop.stop"}}"

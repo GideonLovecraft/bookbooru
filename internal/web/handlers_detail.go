@@ -238,6 +238,11 @@ type relatedBook struct {
 	Year     string
 }
 
+type shelfBooks struct {
+	Name  string
+	Books []relatedBook
+}
+
 type bookBookmark struct {
 	ID          int64
 	LocatorType string
@@ -253,17 +258,15 @@ type bookPageData struct {
 	Book             models.BookMetadata
 	Tags             []models.WorkTag
 	Collections      []models.Collection
-	AllShelves       []string
+	ShelfBooks       []shelfBooks
 	Reviews          []models.WorkReview
 	Bookmarks        []bookBookmark
 	SameAuthor       []relatedBook
 	SameSeries       []relatedBook
-	SameYear         []relatedBook
 	AuthorTagID      int64
 	AuthorTagForm    string
 	SeriesTagID      int64
 	SeriesTagForm    string
-	YearLabel        string
 	Filename         string
 	FileStem         string
 	ProgressPercent  int
@@ -307,11 +310,6 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 			redownloadSource = downloadSourceLabelMap(side.Extra)
 		}
 	}
-	year := strings.TrimSpace(book.Year)
-	if year == "" && len(book.Published) >= 4 && book.Published[:4] >= "1000" && book.Published[:4] <= "2999" {
-		year = book.Published[:4]
-	}
-	shelfNames, _ := gallery.ListShelfNames(s.db())
 	coverNotice := ""
 	switch r.URL.Query().Get("cover") {
 	case "updated":
@@ -350,17 +348,15 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		ReadLabel:        readLabel,
 		Tags:             workTags,
 		Collections:      collections,
-		AllShelves:       shelfNames,
+		ShelfBooks:       s.relatedShelfBooks(collections, img.ID),
 		Reviews:          s.workReviews(img.ID),
 		Bookmarks:        s.bookBookmarks(img.ID),
 		SameAuthor:       s.relatedBooks("author", book.Author, img.ID),
 		SameSeries:       s.relatedBooks("series", book.Series, img.ID),
-		SameYear:         s.relatedBooks("year", year, img.ID),
 		AuthorTagID:      authorTagID,
 		AuthorTagForm:    authorTagForm,
 		SeriesTagID:      seriesTagID,
 		SeriesTagForm:    seriesTagForm,
-		YearLabel:        year,
 		Filename:         filename,
 		FileStem:         strings.TrimSuffix(filename, filepath.Ext(filename)),
 		ProgressPercent:  int(math.Round(progress * 100)),
@@ -414,7 +410,7 @@ func (s *Server) relatedBooks(field, value string, exclude int64) []relatedBook 
 		return nil
 	}
 	// Prefer the canonical tag, so aliases and merged translations share one
-	// author/series/year relation. Fall back to raw metadata for libraries
+	// author/series relation. Fall back to raw metadata for libraries
 	// whose tags have not been generated yet.
 	if tag, ok := s.canonicalMetadataTag(field, value); ok {
 		if out := s.relatedBooksByTag(tag.ID, exclude, field); len(out) > 0 {
@@ -429,22 +425,14 @@ func (s *Server) relatedBooks(field, value string, exclude int64) []relatedBook 
 		         FROM book_metadata bm JOIN files i ON i.id = bm.file_id
 		         WHERE bm.file_id <> ? AND i.is_missing = 0 AND bm.author = ? COLLATE NOCASE
 		           AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
-		         ORDER BY bm.series_index, bm.title LIMIT 6`
+		         ORDER BY bm.series_index, bm.title LIMIT 4`
 	case "series":
 		query = `SELECT bm.file_id, bm.title, bm.author, bm.series, bm.book_type,
 		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
 		         FROM book_metadata bm JOIN files i ON i.id = bm.file_id
 		         WHERE bm.file_id <> ? AND i.is_missing = 0 AND bm.series = ? COLLATE NOCASE
 		           AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
-		         ORDER BY bm.series_index, bm.title LIMIT 6`
-	case "year":
-		query = `SELECT bm.file_id, bm.title, bm.author, bm.series, bm.book_type,
-		                COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
-		         FROM book_metadata bm JOIN files i ON i.id = bm.file_id
-		         WHERE bm.file_id <> ? AND i.is_missing = 0
-		           AND EXISTS (SELECT 1 FROM works w WHERE w.primary_file_id = i.id)
-		           AND COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4)) = ?
-		         ORDER BY bm.title LIMIT 6`
+		         ORDER BY bm.series_index, bm.title LIMIT 4`
 	default:
 		return nil
 	}
@@ -460,6 +448,37 @@ func (s *Server) relatedBooks(field, value string, exclude int64) []relatedBook 
 			break
 		}
 		out = append(out, b)
+	}
+	return out
+}
+
+func (s *Server) relatedShelfBooks(collections []models.Collection, exclude int64) []shelfBooks {
+	var out []shelfBooks
+	for _, collection := range collections {
+		rows, err := s.db().Read.Query(`
+			SELECT bm.file_id, bm.title, bm.author, bm.series, bm.book_type,
+			       COALESCE(NULLIF(bm.year,''), substr(bm.published,1,4))
+			FROM work_shelves ws
+			JOIN files i ON i.id = ws.file_id
+			JOIN works w ON w.primary_file_id = i.id
+			JOIN book_metadata bm ON bm.file_id = i.id
+			WHERE ws.name = ? AND i.id <> ? AND i.is_missing = 0
+			ORDER BY ws.position IS NULL, ws.position, i.id LIMIT 4`,
+			collection.Name, exclude)
+		if err != nil {
+			continue
+		}
+		var books []relatedBook
+		for rows.Next() {
+			var b relatedBook
+			if rows.Scan(&b.ID, &b.Title, &b.Author, &b.Series, &b.BookType, &b.Year) == nil {
+				books = append(books, b)
+			}
+		}
+		_ = rows.Close()
+		if len(books) > 0 {
+			out = append(out, shelfBooks{Name: collection.Name, Books: books})
+		}
 	}
 	return out
 }

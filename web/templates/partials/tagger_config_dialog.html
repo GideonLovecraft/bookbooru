@@ -122,8 +122,8 @@
   {{template "tagger_export_panel" .}}
   <div id="flash-tagger-config-{{.Name}}">{{if .OverlayErr}}<div class="flash flash-err">dispatch.json cannot be read, so mapping edits are refused: {{.OverlayErr}}</div>{{end}}</div>
   <div class="dialog-actions">
-    <button type="submit">{{t "Save"}}</button>
-    <button type="button" onclick="this.closest('dialog').close()">{{t "Close"}}</button>
+    <button class="btn-sm" type="submit">{{t "Save"}}</button>
+    <button class="btn-sm" type="button" onclick="this.closest('dialog').close()">{{t "Close"}}</button>
   </div>
 </form>
 {{end}}

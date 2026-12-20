@@ -23,6 +23,6 @@
 <div class="dialog-actions">
   {{if .Known}}<button type="button" id="ptr-lookup-alias" class="peer-accent" onclick="pullTagPTRKeeping({{.Spelling}})"{{if not .CanAlias}} disabled{{end}}>pull and keep {{.Spelling}}</button>
   <button type="button" id="ptr-lookup-pull" class="peer-accent" onclick="pullTagPTRAs({{.Spelling}})"{{if not (add .AliasAdds .ImplAdds)}} disabled{{end}}>pull and keep {{.TagForm}}</button>{{end}}
-  <button type="button" onclick="document.getElementById('ptr-lookup-dialog').close()">cancel</button>
+  <button class="btn-sm" type="button" onclick="document.getElementById('ptr-lookup-dialog').close()">cancel</button>
 </div>
 {{end}}

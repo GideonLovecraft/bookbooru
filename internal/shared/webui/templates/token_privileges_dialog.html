@@ -8,8 +8,8 @@
   </ul>
   <div id="flash-token-cfg-{{.ID}}"></div>
   <div class="dialog-actions">
-    {{if .Paired}}<span class="field-hint">Managed by a pairing.</span>{{else if .ManagedBy}}<span class="field-hint">Managed by {{.ManagedBy}}.</span>{{else}}<button type="submit">Save</button>{{end}}
-    <button type="button" onclick="this.closest('dialog').close()">Close</button>
+    {{if .Paired}}<span class="field-hint">Managed by a pairing.</span>{{else if .ManagedBy}}<span class="field-hint">Managed by {{.ManagedBy}}.</span>{{else}}<button class="btn-sm" type="submit">Save</button>{{end}}
+    <button class="btn-sm" type="button" onclick="this.closest('dialog').close()">Close</button>
   </div>
 </form>
 {{end}}

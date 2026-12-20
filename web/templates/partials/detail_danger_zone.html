@@ -5,10 +5,10 @@
     <button type="button" id="remove-tags-btn" class="btn-warning" onclick="openRemoveTagsDialog()">Remove tags...</button>
     {{end}}
     {{if .CanTransfer}}
-    <button type="button" id="transfer-image-btn" title="Transfer to another library"
+    <button class="btn-sm" type="button" id="transfer-image-btn" title="Transfer to another library"
             onclick="openTransferImageDialog()">Transfer...</button>
     {{end}}
-    <button type="button" onclick="openPlaceImageDialog()">Rename / move...</button>
+    <button class="btn-sm" type="button" onclick="openPlaceImageDialog()">Rename / move...</button>
     <button class="btn-danger"
             id="delete-image-btn"
             hx-delete="/images/{{.FileID}}?ref={{.Ref}}{{.BackKVQS}}"

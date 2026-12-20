@@ -43,8 +43,8 @@
         {{if .Image.IsGhost}}<span class="book-ghost">{{t "detail.ghost"}}</span>{{end}}
       </div>
       <h1 class="book-title">{{if .Book.Title}}{{.Book.Title}}{{else}}{{.Filename}}{{end}}</h1>
-      {{if .Book.Author}}<p class="book-author">{{t "detail.by"}} <a href="{{authorURL .Book.Author}}">{{.Book.Author}}</a>{{if .AuthorTagID}} <a class="book-meta-tag" href="/tags/{{.AuthorTagID}}" title="{{t "detail.authorTagTitle"}}">{{.AuthorTagForm}}</a>{{end}}</p>{{end}}
-      {{if .Book.Series}}<p class="book-series"><a href="{{seriesURL .Book.Series}}">{{.Book.Series}}</a>{{if .Book.SeriesIndex}} #{{.Book.SeriesIndex}}{{end}}{{if .SeriesTagID}} <a class="book-meta-tag" href="/tags/{{.SeriesTagID}}" title="{{t "detail.seriesTagTitle"}}">{{.SeriesTagForm}}</a>{{end}}</p>{{end}}
+      {{if .Book.Author}}<p class="book-author">{{t "detail.by"}} {{if .AuthorTagForm}}<a href="/?q={{urlQ .AuthorTagForm}}">{{.Book.Author}}</a>{{else}}<a href="{{tagSearchURL "author" .Book.Author}}">{{.Book.Author}}</a>{{end}}</p>{{end}}
+      {{if .Book.Series}}<p class="book-series">{{if .SeriesTagForm}}<a href="/?q={{urlQ .SeriesTagForm}}">{{.Book.Series}}</a>{{else}}<a href="{{tagSearchURL "series" .Book.Series}}">{{.Book.Series}}</a>{{end}}{{if .Book.SeriesIndex}} #{{.Book.SeriesIndex}}{{end}}</p>{{end}}
       {{if gt .ProgressPercent 0}}
       <div class="book-reading-progress">
         <div class="book-progress-track"><span style="width:{{.ProgressPercent}}%"></span></div>
@@ -53,14 +53,12 @@
       {{end}}
       <div class="book-actions">
         {{if .Image.IsGhost}}
-        <a class="btn-primary" href="/books/{{.Image.ID}}/edit">{{t "detail.editBook"}}</a>
         <a class="btn-secondary" href="/books/{{.Image.ID}}/attach">{{t "detail.attachFile"}}</a>
         <span class="book-ghost-note">{{t "detail.notInLibrary"}}</span>
         {{else}}
         <a class="btn-primary" href="/read/{{if .ReadFileID}}{{.ReadFileID}}{{else}}{{.Image.ID}}{{end}}">
           {{if gt .ReadProgress 0}}{{t "detail.continue"}}{{if .ReadLabel}} · {{.ReadLabel}}{{end}}{{else if .ReadLabel}}{{t "detail.read"}} · {{.ReadLabel}}{{else}}{{t "detail.startReading"}}{{end}}
         </a>
-        <a class="btn-secondary" href="/books/{{.Image.ID}}/edit">{{t "detail.editMetadata"}}</a>
         {{if .RedownloadSource}}
         <button type="button" id="book-redownload" class="btn-secondary"
                 data-file-id="{{.Image.ID}}" data-csrf="{{.CSRFToken}}"
@@ -68,31 +66,24 @@
         <span id="book-redownload-msg" class="field-hint" role="status"></span>
         {{end}}
         {{if .Work}}
-        {{if not .Image.IsGhost}}
-        <button type="button" class="btn-secondary" onclick="openBookPlace(this)"
-                data-file-id="{{.Image.ID}}" data-folder="{{.Image.FolderPath}}" data-name="{{.FileStem}}" data-title="{{.Filename}}"
-                title="{{t "detail.renameTitle"}}">{{t "detail.renameMove"}}</button>
-        {{end}}
         {{if not (or (gt .Work.FileCount 1) (gt (len .Work.Editions) 1))}}
         <button type="button" class="btn-secondary" onclick="openAddToWork({{.Work.ID}})" title="{{t "detail.addCopyTitle"}}">{{t "detail.addCopyFormatEdition"}}</button>
         {{end}}
         {{end}}
-        <a class="btn-secondary" target="_blank" rel="noopener"
+        <a class="btn-secondary btn-icon" target="_blank" rel="noopener" aria-label="{{t "detail.googleTitle"}}"
            href="https://www.google.com/search?q={{urlquery .Book.Title}}{{if .Book.Author}}+{{urlquery .Book.Author}}{{end}}"
-           title="{{t "detail.googleTitle"}}">Google</a>
+           title="{{t "detail.googleTitle"}}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg></a>
         {{if eq .Image.FileType "fb2"}}
         <form method="post" action="/books/{{.Image.ID}}/convert">
           <button type="submit" class="btn-secondary" title="{{t "detail.convertTitle"}}">{{t "detail.convertEpub"}}</button>
         </form>
         {{end}}
         {{end}}
+        <form method="post" action="/books/{{.Image.ID}}/export-obsidian">
+          <button type="submit" class="btn-secondary btn-md" title="{{t "detail.exportObsidianTitle"}}">{{t "detail.exportObsidian"}}</button>
+        </form>
         <form method="post" action="/books/{{.Image.ID}}/generate-tags">
           <button type="submit" class="btn-secondary" title="{{t "detail.generateTagsTitle"}}">{{t "detail.generateTags"}}</button>
-        </form>
-        <form hx-post="/books/{{.Image.ID}}/favorite" hx-target="#book-fav" hx-swap="outerHTML">
-          <button type="submit" id="book-fav" class="btn-fav{{if .Image.IsFavorited}} active{{end}}">
-            {{if .Image.IsFavorited}}{{t "detail.favorited"}}{{else}}{{t "detail.favorite"}}{{end}}
-          </button>
         </form>
         <form method="post" action="{{if .Work}}/works/{{.Work.ID}}/delete{{else}}/books/{{.Image.ID}}/delete{{end}}"
               hx-confirm="{{t "detail.deleteBookConfirm"}}" data-confirm-danger>
@@ -127,7 +118,7 @@
           {{if gt (len $.Work.Editions) 1}}
           <form method="post" action="/works/{{$.Work.ID}}/editions/{{.ID}}/remove" class="work-file-action"
                 hx-confirm="{{t "detail.removeEditionConfirm"}}">
-            <button type="submit" title="{{t "detail.removeEditionTitle"}}">{{t "detail.removeEdition"}}</button>
+            <button class="btn-sm" type="submit" title="{{t "detail.removeEditionTitle"}}">{{t "detail.removeEdition"}}</button>
           </form>
           {{end}}
         </div>
@@ -146,18 +137,18 @@
             {{end}}
             {{if not .IsPrimary}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/primary" class="work-file-action">
-              <button type="submit" title="{{t "detail.makeDefaultTitle"}}">{{t "detail.makeDefault"}}</button>
+              <button class="btn-sm" type="submit" title="{{t "detail.makeDefaultTitle"}}">{{t "detail.makeDefault"}}</button>
             </form>
             {{end}}
             {{if and (not .IsFormatPrimary) .Format}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/format-main" class="work-file-action">
-              <button type="submit" title="{{t "detail.makeFormatMainTitle" .Format .Format}}">{{t "detail.makeFormatMain" .Format}}</button>
+              <button class="btn-sm" type="submit" title="{{t "detail.makeFormatMainTitle" .Format .Format}}">{{t "detail.makeFormatMain" .Format}}</button>
             </form>
             {{end}}
             {{if gt $.Work.FileCount 1}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/remove" class="work-file-action"
                   hx-confirm="{{t "detail.removeCopyConfirm"}}">
-              <button type="submit" title="{{t "detail.removeCopyTitle"}}">{{t "detail.removeCopy"}}</button>
+              <button class="btn-sm" type="submit" title="{{t "detail.removeCopyTitle"}}">{{t "detail.removeCopy"}}</button>
             </form>
             {{end}}
             <form method="post" action="/works/{{$.Work.ID}}/files/{{.FileID}}/delete" class="work-file-action"
@@ -184,7 +175,7 @@
     <div id="add-to-work-flash"></div>
     <div class="dialog-actions">
       <button type="button" class="btn-danger" onclick="confirmAddToWork()">{{t "detail.addToThisWork"}}</button>
-      <button type="button" onclick="document.getElementById('add-to-work-dialog').close()">{{t "common.cancel"}}</button>
+      <button class="btn-sm" type="button" onclick="document.getElementById('add-to-work-dialog').close()">{{t "common.cancel"}}</button>
     </div>
   </dialog>
   {{end}}
@@ -246,7 +237,10 @@
   </div>
   <aside class="book-rail">
     <section class="book-section book-details book-rail-section">
-      <h2>{{t "detail.details"}}</h2>
+      <div class="book-details-head">
+        <h2>{{t "detail.details"}}</h2>
+        <a class="btn-tiny" href="/books/{{.Image.ID}}/edit" title="{{t "detail.editMetadata"}}">{{t "detail.editShort"}}</a>
+      </div>
       {{if or .Book.Words .Book.Characters .Book.Chapters .Book.Kudos .Book.Comments .Book.Bookmarks .Book.Hits}}
       <div class="book-stats-grid">
         <div><span>{{t "detail.words"}}</span><strong>{{commaInt .Book.Words}}</strong></div>
@@ -271,7 +265,14 @@
       {{end}}
       <dl>
         <dt>{{t "detail.bookID"}}</dt><dd>{{.Image.ID}}</dd>
-        <dt>{{t "detail.path"}}</dt><dd class="book-path" title="{{.Image.CanonicalPath}}">{{.Image.CanonicalPath}}</dd>
+        <dt>{{t "detail.path"}}</dt><dd class="book-path-row">
+          <span class="book-path" title="{{.Image.CanonicalPath}}">{{.Image.CanonicalPath}}</span>
+          {{if .Work}}{{if not .Image.IsGhost}}
+          <button type="button" class="btn-tiny" onclick="openBookPlace(this)"
+                  data-file-id="{{.Image.ID}}" data-folder="{{.Image.FolderPath}}" data-name="{{.FileStem}}" data-title="{{.Filename}}"
+                  title="{{t "detail.renameTitle"}}">{{t "detail.editShort"}}</button>
+          {{end}}{{end}}
+        </dd>
         <dt>{{t "detail.type"}}</dt><dd>{{if .Book.BookType}}{{bookTypeLabel .Book.BookType}} · {{end}}{{.Image.FileType}}</dd>
         <dt>{{t "detail.fileSize"}}</dt><dd>{{humanBytes .Image.FileSize}}</dd>
         <dt>{{t "detail.added"}}</dt><dd>{{localDate .Image.IngestedAt}}</dd>
@@ -287,7 +288,11 @@
     </section>
 
     <section class="book-section book-shelves-section book-rail-section">
-      <h2>{{t "detail.shelves"}}</h2>
+      <div class="book-shelves-head">
+        <h2>{{t "detail.shelves"}}</h2>
+        <button type="button" class="btn-tiny"
+                onclick="document.getElementById('book-shelf-dialog').showModal();document.getElementById('collection-name-input').focus();">+ {{t "detail.addShelf"}}</button>
+      </div>
       {{if .Collections}}
       <div class="book-shelf-chips">
         {{range .Collections}}
@@ -295,28 +300,31 @@
           <a href="{{shelfURL .Name}}">{{.Name}}</a>
           <form method="post" action="/images/{{$.Image.ID}}/collections/remove">
             <input type="hidden" name="collection" value="{{.Name}}">
-            <button type="submit" title="{{t "detail.removeFromShelf"}}" aria-label="{{t "detail.removeFromShelfName" .Name}}">×</button>
+            <button class="book-shelf-chip-remove" type="submit" title="{{t "detail.removeFromShelf"}}" aria-label="{{t "detail.removeFromShelfName" .Name}}">×</button>
           </form>
         </span>
         {{end}}
       </div>
-      {{else}}
-      <p class="field-hint">{{t "detail.notOnShelf"}}</p>
       {{end}}
-      <form method="post" action="/images/{{.Image.ID}}/collections/set" class="book-shelf-add">
-        <select name="collection" aria-label="{{t "detail.shelf"}}">
-          {{range .AllShelves}}<option value="{{.}}">{{.}}</option>{{end}}
-        </select>
-        <button type="submit" class="btn-secondary">{{t "detail.addToShelf"}}</button>
-        <a class="btn-secondary" href="/collections">{{t "detail.manageShelves"}}</a>
-      </form>
+      {{range .ShelfBooks}}
+      <h3 class="book-rel-heading"><a href="{{shelfURL .Name}}">{{.Name}}</a></h3>
+      <div class="book-rel-grid">
+        {{range .Books}}
+        <a class="book-rel-card" href="/books/{{.ID}}">
+          <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
+          <span class="book-rel-title">{{.Title}}</span>
+          <span class="book-rel-meta">{{.Author}}{{if .Year}} · {{.Year}}{{end}}</span>
+        </a>
+        {{end}}
+      </div>
+      {{end}}
     </section>
 
-    {{if or .SameAuthor .SameSeries .SameYear}}
+    {{if or .SameAuthor .SameSeries}}
     <section class="book-section book-rail-section" id="book-relations">
       <h2>{{t "detail.relatedBooks"}}</h2>
       {{if .SameAuthor}}
-      <h3 class="book-rel-heading">{{t "detail.moreBy"}} {{.Book.Author}}</h3>
+      <h3 class="book-rel-heading">{{t "detail.moreBy"}} {{if .AuthorTagForm}}<a href="/?q={{urlQ .AuthorTagForm}}">{{.Book.Author}}</a>{{else}}<a href="{{tagSearchURL "author" .Book.Author}}">{{.Book.Author}}</a>{{end}}</h3>
       <div class="book-rel-grid">
         {{range .SameAuthor}}
         <a class="book-rel-card" href="/books/{{.ID}}">
@@ -328,7 +336,7 @@
       </div>
       {{end}}
       {{if .SameSeries}}
-      <h3 class="book-rel-heading">{{t "detail.moreIn"}} {{.Book.Series}}</h3>
+      <h3 class="book-rel-heading">{{t "detail.moreIn"}} {{if .SeriesTagForm}}<a href="/?q={{urlQ .SeriesTagForm}}">{{.Book.Series}}</a>{{else}}<a href="{{tagSearchURL "series" .Book.Series}}">{{.Book.Series}}</a>{{end}}</h3>
       <div class="book-rel-grid">
         {{range .SameSeries}}
         <a class="book-rel-card" href="/books/{{.ID}}">
@@ -339,24 +347,27 @@
         {{end}}
       </div>
       {{end}}
-      {{if .SameYear}}
-      <h3 class="book-rel-heading">{{t "detail.publishedIn"}} {{.YearLabel}}</h3>
-      <div class="book-rel-grid">
-        {{range .SameYear}}
-        <a class="book-rel-card" href="/books/{{.ID}}">
-          <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
-          <span class="book-rel-title">{{.Title}}</span>
-          <span class="book-rel-meta">{{.Author}}{{if .Year}} · {{.Year}}{{end}}</span>
-        </a>
-        {{end}}
-      </div>
-      {{end}}
     </section>
     {{end}}
   </aside>
   </div>
 
 </div>
+
+<dialog id="book-shelf-dialog">
+  <form method="post" action="/images/{{.Image.ID}}/collections/set">
+    <p class="dlg-title">{{t "detail.addToShelf"}}{{template "webui/dialog_x"}}</p>
+    <div class="field">
+      <label for="collection-name-input">{{t "detail.shelf"}}</label>
+      {{template "suggest_input" dict "Name" "collection" "InputID" "collection-name-input" "Endpoint" "/internal/collection/suggest" "SuggestID" "collection-suggest" "Required" true}}
+      <p class="field-hint">Pick an existing shelf or type a new name to create it.</p>
+    </div>
+    <div class="dialog-actions">
+      <button type="submit" class="btn-primary">{{t "detail.addToShelf"}}</button>
+      <button type="button" class="btn-sm" onclick="document.getElementById('book-shelf-dialog').close()">{{t "common.cancel"}}</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="book-place-dialog" class="book-place-dialog">
   <form id="book-place-form" hx-post="/images/{{.Image.ID}}/place" hx-swap="none">
@@ -374,7 +385,7 @@
     </div>
     <div class="dialog-actions">
       <button type="submit" class="btn-primary">{{t "detail.renameMove"}}</button>
-      <button type="button" onclick="document.getElementById('book-place-dialog').close()">{{t "common.cancel"}}</button>
+      <button class="btn-sm" type="button" onclick="document.getElementById('book-place-dialog').close()">{{t "common.cancel"}}</button>
     </div>
   </form>
 </dialog>

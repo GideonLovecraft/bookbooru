@@ -16,7 +16,7 @@
              hx-select-oob="unset"
              hx-push-url="true">
       <input type="hidden" name="sort" value="{{$sort}}">
-      <button type="submit">{{t "common.ok"}}</button>
+      <button class="btn-sm" type="submit">{{t "common.ok"}}</button>
     </form>
 
     <div class="filter-group">
@@ -99,9 +99,9 @@
     <div id="collection-order-body"></div>
     <div id="collection-order-error"></div>
     <div class="dialog-actions">
-      <button type="submit">{{t "collections.saveOrder"}}</button>
-      <button type="button" id="collection-order-reset">{{t "categories.reset"}}</button>
-      <button type="button" onclick="document.getElementById('collection-order-dialog').close()">{{t "common.cancel"}}</button>
+      <button class="btn-sm" type="submit">{{t "collections.saveOrder"}}</button>
+      <button class="btn-sm" type="button" id="collection-order-reset">{{t "categories.reset"}}</button>
+      <button class="btn-sm" type="button" onclick="document.getElementById('collection-order-dialog').close()">{{t "common.cancel"}}</button>
     </div>
   </form>
 </dialog>

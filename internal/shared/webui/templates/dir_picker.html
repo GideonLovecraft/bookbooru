@@ -19,7 +19,7 @@
   {{if .Truncated}}<p class="field-hint">Only the first {{.Limit}} subfolders are listed; type the path instead.</p>{{end}}
   <div class="dialog-actions">
     <button type="button" class="dir-picker-use" data-into="{{.Into}}" data-path="{{.Path}}">Use this folder</button>
-    <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+    <button class="btn-sm" type="button" onclick="this.closest('dialog').close()">Cancel</button>
   </div>
 </div>
 {{end}}
