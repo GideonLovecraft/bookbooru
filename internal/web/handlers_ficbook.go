@@ -295,10 +295,9 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 	title := firstNonEmpty(strings.TrimSuffix(strings.TrimSpace(story.Title), "+"), "Untitled Ficbook work")
 	workUID, editionUID := randomUID(), randomUID()
 	updating := len(existing) > 0
-	var path, sidecarPath string
+	var path string
 	if updating {
 		path = existing[0].Path
-		sidecarPath = book.SidecarPath(path)
 		if old, ok := book.ReadSidecar(path); ok {
 			if old.WorkUID != "" {
 				workUID = old.WorkUID
@@ -314,7 +313,7 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 			editionUID = existing[0].EditionUID
 		}
 	} else {
-		path, sidecarPath = uniqueDownloadTarget(req.GalleryDir, ficbookDownloadName(story.ID, author, title)+".epub")
+		path, _ = uniqueDownloadTarget(downloadDestinationDir(req), ficbookDownloadName(story.ID, author, title)+".epub")
 	}
 	var epub []byte
 	if links, linkErr := s.ficbook.FetchDownloadLinks(ctx, story.ID); linkErr == nil {
@@ -331,6 +330,9 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 			Description: story.Summary, SourceURL: story.URL, SourceID: story.ID, CoverURL: story.CoverURL,
 		}
 		pace := ficbookChapterPace
+		if s.cfgSnapshot().Loaders.RequestDelayMaxSeconds > 0 {
+			pace = 0
+		}
 		for i, chapter := range story.Chapters {
 			title := chapter.Title
 			if title == "" {
@@ -353,6 +355,9 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 				return fmt.Errorf("Ficbook chapter %d: %w", chapter.Number, err)
 			}
 			if s.ficbook.RateLimitHits() > rateLimitHits && pace < 15*time.Second {
+				if pace <= 0 {
+					pace = time.Duration(max(1, s.cfgSnapshot().Loaders.RequestDelayMinSeconds)) * time.Second
+				}
 				pace *= 2
 				if pace > 15*time.Second {
 					pace = 15 * time.Second
@@ -395,22 +400,13 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 			"downloaded_at":  time.Now().UTC().Format(time.RFC3339Nano),
 		},
 	}
-	sidecar, err := json.MarshalIndent(meta, "", "  ")
-	if err != nil {
-		return err
-	}
-	sidecar = append(sidecar, '\n')
-	if err := writeFileAtomic(sidecarPath, sidecar); err != nil {
-		return fmt.Errorf("write Ficbook sidecar: %w", err)
-	}
-	if err := writeFileAtomic(path, epub); err != nil {
-		_ = os.Remove(sidecarPath)
-		return fmt.Errorf("write Ficbook EPUB: %w", err)
+	if err := s.commitDownloadedBook(req, path, epub, meta); err != nil {
+		return fmt.Errorf("save Ficbook EPUB: %w", err)
 	}
 	if err := os.RemoveAll(ficbookCheckpointDir(s.dataPath(), story.ID)); err != nil {
 		logx.Warnf("Ficbook checkpoint cleanup %s: %v", story.ID, err)
 	}
-	summary := fmt.Sprintf("Saved Ficbook work %s into %s; the library watcher will ingest it.", title, req.Gallery)
+	summary := fmt.Sprintf("Saved Ficbook work %s into %s.", title, req.Gallery)
 	s.recordRanobeResult("completed", summary, "", req, total, total)
 	s.jobs.Complete(summary)
 	logx.Infof("Ficbook downloaded work %s: %s", story.ID, filepath.Base(path))

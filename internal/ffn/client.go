@@ -28,12 +28,22 @@ type Client struct {
 		BrowserHTML(context.Context, string) ([]byte, error)
 	}
 	Delay      time.Duration
+	MaxDelay   time.Duration
 	MaxPerHour int
 	fetchMu    sync.Mutex
+	timerMu    sync.RWMutex
 	lastFetch  time.Time
 	fetches    []time.Time
 	mu         sync.Mutex
 	cookie     string
+}
+
+func (c *Client) SetTimers(delay, maxDelay time.Duration, maxPerHour int) {
+	c.timerMu.Lock()
+	c.Delay = delay
+	c.MaxDelay = maxDelay
+	c.MaxPerHour = maxPerHour
+	c.timerMu.Unlock()
 }
 
 func NewClient() *Client {
@@ -42,6 +52,7 @@ func NewClient() *Client {
 		HTTP:       &http.Client{Timeout: 60 * time.Second},
 		UserAgent:  defaultUA,
 		Delay:      2 * time.Second,
+		MaxDelay:   6 * time.Second,
 		MaxPerHour: 240,
 	}
 }
@@ -190,10 +201,13 @@ func (c *Client) FetchHTML(ctx context.Context, rawURL string) ([]byte, error) {
 }
 
 func (c *Client) waitTurn(ctx context.Context) error {
+	c.timerMu.RLock()
+	delay, maxDelay, maxPerHour := c.Delay, c.MaxDelay, c.MaxPerHour
+	c.timerMu.RUnlock()
 	now := time.Now()
 	var wait time.Duration
-	if c.Delay > 0 && !c.lastFetch.IsZero() {
-		if d := ffnRequestGap(c.Delay) - now.Sub(c.lastFetch); d > wait {
+	if delay > 0 && !c.lastFetch.IsZero() {
+		if d := ffnRequestGapRange(delay, maxDelay) - now.Sub(c.lastFetch); d > wait {
 			wait = d
 		}
 	}
@@ -201,7 +215,7 @@ func (c *Client) waitTurn(ctx context.Context) error {
 	for len(c.fetches) > 0 && !c.fetches[0].After(cutoff) {
 		c.fetches = c.fetches[1:]
 	}
-	if c.MaxPerHour > 0 && len(c.fetches) >= c.MaxPerHour {
+	if maxPerHour > 0 && len(c.fetches) >= maxPerHour {
 		if d := c.fetches[0].Add(time.Hour).Sub(now); d > wait {
 			wait = d
 		}
@@ -223,10 +237,17 @@ func (c *Client) waitTurn(ctx context.Context) error {
 // ffnRequestGap returns a randomized gap in [base, 3*base) so request timing
 // is not a fixed robotic interval.
 func ffnRequestGap(base time.Duration) time.Duration {
-	if base <= 0 {
+	return ffnRequestGapRange(base, 3*base)
+}
+
+func ffnRequestGapRange(minDelay, maxDelay time.Duration) time.Duration {
+	if maxDelay < minDelay {
+		maxDelay = minDelay
+	}
+	if maxDelay <= 0 {
 		return 0
 	}
-	return base + time.Duration(rand.Int63n(int64(2*base)))
+	return minDelay + time.Duration(rand.Int63n(int64(maxDelay-minDelay)+1))
 }
 
 func (c *Client) GetImage(ctx context.Context, rawURL string) ([]byte, string, error) {

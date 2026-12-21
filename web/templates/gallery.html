@@ -6,7 +6,7 @@
 <div class="library-hero">
   <div>
     <h1>{{if .InboxNavActive}}{{t "nav.inbox"}}{{else}}{{t "gallery.library"}}{{end}}</h1>
-    <p>{{if .Query}}{{tp "footer.books" .Result.Total}}{{else}}{{tp "footer.books" .VisibleCount}}{{end}}{{if .Query}} {{t "gallery.matching" .Query}}{{end}}</p>
+    <p><span id="library-hero-count">{{if .HasSearch}}{{if .Result.TotalUnknown}}…{{else}}{{tp "footer.books" .Result.Total}}{{end}}{{else}}{{tp "footer.books" .VisibleCount}}{{end}}</span>{{if .Query}} {{t "gallery.matching" .Query}}{{end}}{{if .NegativeQuery}} {{t "gallery.excluding" .NegativeQuery}}{{end}}</p>
   </div>
   <a class="btn-primary" href="/books/new">+ {{t "gallery.addMissingBook"}}</a>
 </div>
@@ -16,22 +16,47 @@
     {{template "partials/search_input.html" .Query}}
     <span class="search-controls">
       {{template "partials/sort_select.html" .}}
-      <select name="order" class="sort-order" aria-label="{{t "gallery.sortDirection"}}" onchange="submitSearch()">
-        <option value="desc" {{if eq .Order "desc"}}selected{{end}}>↓</option>
-        <option value="asc"  {{if eq .Order "asc"}}selected{{end}}>↑</option>
-      </select>
-      <select id="booktype" aria-label="{{t "gallery.bookType"}}">
-        <option value="">{{t "gallery.allTypes"}}</option>
-        {{range bookTypeOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
-      </select>
+      <span id="order-control" class="sort-control">
+        <button type="button" id="order-button" class="btn-sm sort-button" aria-haspopup="listbox" aria-expanded="false" aria-label="{{t "gallery.sortDirection"}}" title="{{t "gallery.sortDirection"}}">
+          <span id="order-button-label">{{if eq .Order "desc"}}↓{{else}}↑{{end}}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="order-menu" class="sort-menu" role="listbox" aria-label="{{t "gallery.sortDirection"}}" hidden>
+          <button type="button" class="btn-sm sort-option{{if eq .Order "desc"}} selected{{end}}" data-order="desc" role="option" aria-label="{{t "sort.descending"}}" title="{{t "sort.descending"}}">↓</button>
+          <button type="button" class="btn-sm sort-option{{if eq .Order "asc"}} selected{{end}}" data-order="asc" role="option" aria-label="{{t "sort.ascending"}}" title="{{t "sort.ascending"}}">↑</button>
+        </div>
+        <select name="order" id="search-order" class="sort-order sort-native" aria-hidden="true" tabindex="-1" onchange="submitSearch()">
+          <option value="desc" {{if eq .Order "desc"}}selected{{end}}>↓</option>
+          <option value="asc"  {{if eq .Order "asc"}}selected{{end}}>↑</option>
+        </select>
+      </span>
+      <span id="booktype-control" class="sort-control">
+        <button type="button" id="booktype-button" class="btn-sm sort-button" aria-haspopup="listbox" aria-expanded="false" aria-label="{{t "gallery.bookType"}}">
+          <span id="booktype-button-label">{{t "gallery.allTypes"}}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="booktype-menu" class="sort-menu" role="listbox" aria-label="{{t "gallery.bookType"}}" hidden>
+          <button type="button" class="btn-sm sort-option selected" data-booktype="" role="option">{{t "gallery.allTypes"}}</button>
+          {{range bookTypeOptions}}<button type="button" class="btn-sm sort-option" data-booktype="{{.Value}}" role="option">{{.Label}}</button>{{end}}
+        </div>
+        <select id="booktype" class="sort-native" aria-hidden="true" tabindex="-1">
+          <option value="">{{t "gallery.allTypes"}}</option>
+          {{range bookTypeOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
+        </select>
+      </span>
       {{if .RandomSeed}}<input type="hidden" name="seed" value="{{.RandomSeed}}">{{end}}
       <button class="btn-sm" type="submit">{{t "gallery.search"}}</button>
-      <button type="button" id="fav-filter-btn" class="btn-sm{{if hasFavFilter .Query}} active{{end}}"
-              onclick="toggleFavFilter()" title="{{t "gallery.showFavoritesTitle"}}" aria-label="{{t "gallery.showFavorites"}}">♥&#xFE0E;</button>
       <button type="button" id="random-sort-btn" class="btn-sm{{if eq .Sort "random"}} active{{end}}"
               onclick="applyRandomSort()" title="{{if eq .Sort "random"}}{{t "gallery.reshuffle"}}{{else}}{{t "gallery.randomOrder"}}{{end}} (R)" aria-label="{{if eq .Sort "random"}}{{t "gallery.reshuffle"}}{{else}}{{t "gallery.randomOrder"}}{{end}}">⇄</button>
       <button class="btn-sm" type="button" id="viewer-btn" onclick="viewer.start(this)" title="{{t "gallery.viewerTitle"}}" aria-label="{{t "gallery.viewer"}}">▶&#xFE0E;</button>
     </span>
+    {{if .NegativeSearchEnabled}}
+    <div class="negative-search-wrap">
+      <span class="negative-search-mark" aria-hidden="true">−</span>
+      <input type="text" name="not" id="negative-search-input" value="{{.NegativeQuery}}"
+             placeholder="{{t "search.negativePlaceholder"}}" aria-label="{{t "search.negativeAria"}}" autocomplete="off">
+    </div>
+    {{end}}
   </form>
   <div class="gallery-header-end">
     <div id="save-search-area">{{template "partials/save_search_area.html" .}}</div>
@@ -72,7 +97,8 @@
     <button class="btn-sm" type="button" onclick="selectAll()" title="{{t "help.label.select_page"}}">{{t "gallery.page"}}</button>
     <button class="btn-sm" type="button" id="batch-invert" onclick="invertSelection()" title="{{t "gallery.invert"}}">{{t "gallery.invert"}}</button>
     <button class="btn-sm" type="button" id="batch-cancel" onclick="clearSelection()" title="{{t "help.label.clear_selection"}}">{{t "gallery.none"}}</button>
-  </span><button class="btn-sm" type="button" id="batch-exit" onclick="toggleSelectMode()" title="{{t "gallery.exit"}}">{{t "gallery.exit"}}</button></span>
+    <button class="btn-sm batch-icon-btn" type="button" id="batch-exit" onclick="toggleSelectMode()" title="{{t "gallery.exit"}}" aria-label="{{t "gallery.exit"}}">{{template "icon-exit"}}</button>
+  </span></span>
   <span class="batch-actions">
     <span class="batch-bar-spacer"></span>
     <span class="batch-group"><span class="batch-group-label">{{t "gallery.groupTags"}}</span><span class="batch-ramp">
@@ -82,17 +108,16 @@
       {{if .TaggersPresent}}<button type="button" class="btn-autotag"{{if not .EnabledTaggers}} disabled title="{{.TaggerReason}}"{{end}} onclick="openBatchAutotagDialog('selection')">{{t "gallery.autoTag"}}</button>{{end}}
       {{if .MonloaderPaired}}<button type="button" class="peer-accent" data-peer-title="{{t "gallery.findTags"}}" title="{{if .MonloaderUsable}}{{t "gallery.findTags"}}{{else}}{{monloaderOffReason .MonloaderConn}}{{end}}"{{if not .MonloaderUsable}} disabled{{end}} onclick="openBatchLookupDialog('selection')">{{t "gallery.find"}}</button>{{end}}
     </span></span>
-    <span class="batch-group"><span class="batch-group-label">{{t "gallery.groupToggle"}}</span><span class="batch-ramp">
+    <span class="batch-group"><span class="batch-ramp">
       <button class="btn-sm" type="button" onclick="openBatchDialog('batch-inbox', 'selection')" title="{{t "gallery.toggleInbox"}}">{{t "nav.inbox"}}</button>
-      <button class="btn-sm" type="button" onclick="openBatchDialog('batch-fav', 'selection')" title="{{t "gallery.toggleFavorite"}}">{{t "gallery.favorite"}}</button>
     </span></span>
     <span class="batch-ramp">
       <button class="btn-sm" type="button" onclick="openBatchCollectionDialog('selection')" title="{{t "gallery.setShelf"}}">{{t "detail.shelf"}}</button>
       <button class="btn-sm" type="button" id="batch-download" onclick="openBatchDownloadDialog('selection')">{{t "gallery.download"}}</button>
-      <button class="btn-sm" type="button" id="batch-convert" onclick="openBatchConvertDialog()" title="{{t "gallery.convertFb2Title"}}">{{t "gallery.convertFb2"}}</button>
       <button class="btn-sm" type="button" id="batch-merge" onclick="mergeSelectedWorks()" title="{{t "gallery.mergeWorksTitle"}}">{{t "gallery.mergeWorks"}}</button>
       {{if gt (len .Galleries) 1}}<button class="btn-sm" type="button" id="batch-transfer" onclick="openBatchTransferDialog('selection')">{{t "gallery.transfer"}}</button>{{end}}
-      <button class="btn-sm" type="button" onclick="openBatchPlaceDialog('selection')">{{t "detail.renameMove"}}</button>
+      <button class="btn-sm batch-icon-btn" type="button" onclick="openBatchPlaceDialog('selection', 'name')" title="{{t "Rename"}}" aria-label="{{t "Rename"}}">{{template "icon-edit"}}</button>
+      <button class="btn-sm batch-icon-btn" type="button" onclick="openBatchPlaceDialog('selection', 'folder')" title="{{t "Move"}}" aria-label="{{t "Move"}}">{{template "icon-move"}}</button>
     </span>
     <button type="button" class="btn-danger" onclick="openBatchDeleteDialog('selection')">{{t "detail.delete"}}</button>
   </span>
@@ -124,6 +149,7 @@
   <form hx-post="/search/saved"
         hx-target="#save-search-result">
     <input type="hidden" name="query" id="save-search-query" value="{{.Query}}">
+    {{if .NegativeSearchEnabled}}<input type="hidden" name="not" id="save-search-not" value="{{.NegativeQuery}}">{{end}}
     <input type="hidden" name="sort" id="save-search-sort" value="{{.Sort}}">
     <input type="hidden" name="order" id="save-search-order" value="{{.Order}}">
     <input type="hidden" name="seed" id="save-search-seed" value="{{if .RandomSeed}}{{.RandomSeed}}{{end}}">
@@ -141,7 +167,7 @@
 
 <dialog id="batch-delete-dialog">
   <input type="hidden" id="batch-delete-scope">
-  <p class="dlg-title">Delete {{template "batch_count" "batch-delete"}}?{{template "webui/dialog_x"}}</p>
+  <p class="dlg-title">{{t "batch.deleteLead"}} {{template "batch_count" "batch-delete"}}?{{template "webui/dialog_x"}}</p>
   <p style="color:var(--error);font-size:12px">{{t "gallery.deletePermanentHint"}}</p>
   <div id="batch-delete-flash"></div>
   <div class="dialog-actions">
@@ -152,56 +178,56 @@
 
 <dialog id="batch-tag-dialog">
   <p class="dlg-title">
-    Add tags to {{template "batch_count" "batch-tag"}}{{template "webui/dialog_x"}}
+    {{t "batch.addTagsLead"}} {{template "batch_count" "batch-tag"}}{{template "webui/dialog_x"}}
   </p>
   <form id="batch-tag-form" onsubmit="event.preventDefault(); confirmBatchTag();">
     <input type="hidden" name="scope" id="batch-tag-scope">
     <div class="field" style="position:relative">
-      <label>Tags (space-separated, <code>category:name</code> for non-general)</label>
-      {{template "webui/tags_input" tagsInput "Name" "tags" "InputID" "batch-tag-input" "SuggestID" "batch-tag-suggest" "Placeholder" "Add tags..." "Class" "upload-wide-input" "ValsKey" "tag"}}
+      <label>{{t "batch.tagsLabel"}}</label>
+      {{template "webui/tags_input" tagsInput "Name" "tags" "InputID" "batch-tag-input" "SuggestID" "batch-tag-suggest" "Placeholder" (t "batch.addTagsPlaceholder") "Class" "upload-wide-input" "ValsKey" "tag"}}
     </div>
     <div id="batch-tag-flash"></div>
-    {{template "webui/dialog_actions" dict "ID" "batch-tag-dialog" "Submit" "Apply"}}
+    {{template "webui/dialog_actions" dict "ID" "batch-tag-dialog" "Submit" (t "Apply")}}
   </form>
 </dialog>
 
 {{if .EnabledTaggers}}
 <dialog id="batch-autotag-dialog">
   <p class="dlg-title">
-    Auto-tag {{template "batch_count" "batch-autotag"}}{{template "webui/dialog_x"}}
+    {{t "gallery.autoTag"}} {{template "batch_count" "batch-autotag"}}{{template "webui/dialog_x"}}
   </p>
   <form id="batch-autotag-form" onsubmit="event.preventDefault(); confirmBatchAutotag();">
     <input type="hidden" id="batch-autotag-scope">
     <div class="field" onchange="updateAutotagWorkers()">
-      <label><input type="radio" name="tagger_name" value="" checked> All enabled taggers</label>
+      <label><input type="radio" name="tagger_name" value="" checked> {{t "batch.autoTagAll"}}</label>
       {{range .EnabledTaggers}}<label><input type="radio" name="tagger_name" value="{{.Name}}" data-call="{{taggerCall .Name}}"> {{.Name}}</label>{{end}}
     </div>
     {{if .AutotagWorkers}}
     <div class="field" id="batch-autotag-workers" onchange="if (event.target.hasAttribute('data-local')) hintAutotagWorkers(); else updateAutotagWorkers()">
-      <label>Workers</label>
+      <label>{{t "batch.workers"}}</label>
       {{range .AutotagWorkers}}<label><input type="checkbox" name="workers" value="{{.Name}}" data-holds="{{range $i, $h := .Holds}}{{if $i}} {{end}}{{$h}}{{end}}"{{if .Local}} data-local onchange="this.dataset.auto = ''"{{end}}{{if .OnDemand}} data-on-demand="1"{{end}}> {{.Name}} <span class="field-hint">{{with .Provider}}{{providerLabel .}}, {{end}}{{.Slots}} at once{{if .Local}}, this machine{{end}}{{if .OnDemand}}, on demand: starts with the job{{end}}</span> <span class="field-hint" data-lacks hidden></span></label>{{end}}
-      <p class="field-hint">The ticked workers share the images.</p>
+      <p class="field-hint">{{t "batch.tickedWorkersShare"}}</p>
     </div>
     {{end}}
     <div id="batch-autotag-flash"></div>
-    {{template "webui/dialog_actions" dict "ID" "batch-autotag-dialog" "Submit" "Auto-tag" "Class" "btn-autotag"}}
+    {{template "webui/dialog_actions" dict "ID" "batch-autotag-dialog" "Submit" (t "gallery.autoTag") "Class" "btn-autotag"}}
   </form>
 </dialog>
 {{end}}
 
 <dialog id="batch-strip-dialog">
   <p class="dlg-title">
-    Remove tags from {{template "batch_count" "batch-strip"}}{{template "webui/dialog_x"}}
+    {{t "batch.removeTagsLead"}} {{template "batch_count" "batch-strip"}}{{template "webui/dialog_x"}}
   </p>
   <form id="batch-strip-form" onsubmit="event.preventDefault(); confirmBatchStrip();">
     <input type="hidden" name="scope" id="batch-strip-scope">
     <div class="field" onchange="updateBatchStripRow()">
-      <label><input type="radio" name="mode" value="specific" checked> Tags by name</label>
+      <label><input type="radio" name="mode" value="specific" checked> {{t "batch.tagsByName"}}</label>
       <div class="field" style="position:relative; margin: 4px 0 8px 22px" id="batch-strip-specific-row">
-        {{template "webui/tags_input" tagsInput "Name" "tags" "InputID" "batch-strip-input" "SuggestID" "batch-strip-suggest" "Placeholder" "Tags to remove (space-separated, category:name)" "Class" "upload-wide-input" "ValsKey" "tag"}}
+        {{template "webui/tags_input" tagsInput "Name" "tags" "InputID" "batch-strip-input" "SuggestID" "batch-strip-suggest" "Placeholder" (t "batch.removeTagsPlaceholder") "Class" "upload-wide-input" "ValsKey" "tag"}}
       </div>
       {{if .SourceLabelCounts}}
-      <label><input type="radio" name="mode" value="source-specific"> Tags from one source</label>
+      <label><input type="radio" name="mode" value="source-specific"> {{t "batch.tagsFromSource"}}</label>
       <div class="field" style="margin: 4px 0 8px 22px" id="batch-strip-source-row">
         <select name="source" id="batch-strip-source" class="upload-wide-input">
           {{range .SourceLabelCounts}}<option value="{{.Source}}">{{.Source}}</option>{{end}}
@@ -209,78 +235,66 @@
       </div>
       {{end}}
       {{if .EnabledTaggers}}
-      <label><input type="radio" name="mode" value="auto-specific"> Tags from one auto-tagger</label>
+      <label><input type="radio" name="mode" value="auto-specific"> {{t "batch.tagsFromTagger"}}</label>
       <div class="field" style="margin: 4px 0 8px 22px" id="batch-strip-tagger-row">
         <select name="tagger_name" id="batch-strip-tagger" class="upload-wide-input">
           {{range .EnabledTaggers}}<option value="{{.Name}}">{{.Name}}</option>{{end}}
         </select>
       </div>
       {{end}}
-      <label><input type="radio" name="mode" value="user"> All tags you added</label>
-      {{if .SourceLabelCounts}}<label><input type="radio" name="mode" value="source-all"> All tags from sources</label>{{end}}
-      {{if .SourceLabelCounts}}<label><input type="radio" name="mode" value="stale"> Stale tags (dropped by their source)</label>{{end}}
-      <label><input type="radio" name="mode" value="auto"> All auto-tagger tags</label>
-      <label><input type="radio" name="mode" value="all"> All tags</label>
+      <label><input type="radio" name="mode" value="user"> {{t "batch.tagsYouAdded"}}</label>
+      {{if .SourceLabelCounts}}<label><input type="radio" name="mode" value="source-all"> {{t "batch.tagsFromSources"}}</label>{{end}}
+      {{if .SourceLabelCounts}}<label><input type="radio" name="mode" value="stale"> {{t "batch.staleTags"}}</label>{{end}}
+      <label><input type="radio" name="mode" value="auto"> {{t "batch.allAutoTaggerTags"}}</label>
+      <label><input type="radio" name="mode" value="all"> {{t "batch.allTags"}}</label>
     </div>
     <div id="batch-strip-flash"></div>
-    {{template "webui/dialog_actions" dict "ID" "batch-strip-dialog" "Submit" "Remove" "Class" "btn-warning"}}
+    {{template "webui/dialog_actions" dict "ID" "batch-strip-dialog" "Submit" (t "gallery.remove") "Class" "btn-warning"}}
   </form>
 </dialog>
 
 <dialog id="batch-place-dialog">
-  <p class="dlg-title">Rename / move {{template "batch_count" "batch-place"}}{{template "webui/dialog_x"}}</p>
-  <p class="field-hint">A plain name adds numbers to the files (holiday gives holiday01, holiday02, ...). Use the tokens below to build each name from the book instead. Extensions are kept. Every format and copy of the selected books is included.</p>
+  <p class="dlg-title">{{t "detail.renameMove"}} {{template "batch_count" "batch-place"}}{{template "webui/dialog_x"}}</p>
+  <p class="field-hint">{{t "batch.placeHelp"}}</p>
   <form id="batch-place-form" onsubmit="event.preventDefault(); confirmBatchPlace();">
     <input type="hidden" id="batch-place-scope">
     {{template "partials/name_tokens.html" (dict "Targets" "batch-place-folder-input batch-place-name" "Batch" true "Folder" true)}}
     <div class="field">
-      {{template "dest_row" dict "Prefix" "batch-place" "Folder" .PlaceFolder "NamePlaceholder" "(keep each name)" "NameHint" "Blank = the name it has."}}
+      {{template "dest_row" dict "Prefix" "batch-place" "Folder" .PlaceFolder "NamePlaceholder" (t "batch.keepName") "NameHint" (t "batch.blankNameHint")}}
       <div id="batch-place-preview"
            hx-get="/internal/name/preview"
            hx-trigger="input delay:200ms from:#batch-place-folder-input, change from:#batch-place-folder-input, input delay:200ms from:#batch-place-name, preview"
            hx-vals='js:{...namePreviewVals("batch-place", "place-batch")}'></div>
       <button type="button" class="name-preview-more" id="batch-place-check"
-              onclick="checkBatchPlaceCollisions()">check every image for name clashes</button>
+              onclick="checkBatchPlaceCollisions()">{{t "batch.checkClashesEvery"}}</button>
     </div>
     <div id="batch-place-flash"></div>
-    {{template "webui/dialog_actions" dict "ID" "batch-place-dialog" "Submit" "Rename / move"}}
+    {{template "webui/dialog_actions" dict "ID" "batch-place-dialog" "Submit" (t "detail.renameMove")}}
   </form>
 </dialog>
 
 <dialog id="batch-transfer-dialog">
-  <p class="dlg-title">Transfer {{template "batch_count" "batch-transfer"}} to another library{{template "webui/dialog_x"}}</p>
-  <p class="field-hint">Each image is copied with its tags, sources and notes.</p>
-  <p class="field-hint" style="color:var(--error)">Collections are not carried over.</p>
+  <p class="dlg-title">{{t "batch.transferLead"}} {{template "batch_count" "batch-transfer"}} {{t "batch.toAnotherLibrary"}}{{template "webui/dialog_x"}}</p>
+  <p class="field-hint">{{t "batch.transferCopyHint"}}</p>
+  <p class="field-hint" style="color:var(--error)">{{t "batch.transferNoCollections"}}</p>
   <form id="batch-transfer-form" onsubmit="event.preventDefault(); confirmBatchTransfer();">
     <input type="hidden" id="batch-transfer-scope">
     <div class="field">
-      <label>Target library</label>
+      <label>{{t "batch.targetLibrary"}}</label>
       <select name="target" id="batch-transfer-target" class="upload-wide-input">
         {{range .Galleries}}{{if ne .Name $.ActiveGallery}}<option value="{{.Name}}">{{.Name}}</option>{{end}}{{end}}
       </select>
     </div>
     <div class="field">
-      <label><input type="checkbox" name="remove_after" id="batch-transfer-remove" value="1"> Remove from this library after transfer</label>
+      <label><input type="checkbox" name="remove_after" id="batch-transfer-remove" value="1"> {{t "batch.transferRemove"}}</label>
     </div>
     <div id="batch-transfer-flash"></div>
-    {{template "webui/dialog_actions" dict "ID" "batch-transfer-dialog" "Submit" "Transfer"}}
+    {{template "webui/dialog_actions" dict "ID" "batch-transfer-dialog" "Submit" (t "gallery.transfer")}}
   </form>
 </dialog>
 
-<dialog id="batch-convert-dialog">
-  <input type="hidden" id="batch-convert-scope">
-  <p class="dlg-title">Convert {{template "batch_count" "batch-convert"}} to EPUB 3?{{template "webui/dialog_x"}}</p>
-  <p class="field-hint">Only selected FB2 books are converted. Each EPUB is written into the source folder next to the FB2; the original FB2 is moved to a recoverable conversion trash only after the EPUB, sidecar and database row are updated. Metadata, tags, reviews and progress stay on the same book.</p>
-  <p id="batch-convert-report" class="field-hint">Checking selection…</p>
-  <div id="batch-convert-flash"></div>
-  <div class="dialog-actions">
-    <button type="button" id="batch-convert-confirm" class="btn-primary" disabled onclick="confirmBatchSimple('batch-convert','/internal/batch-convert',null,'Conversion request failed.',true)">Convert</button>
-    <button class="btn-sm" type="button" onclick="document.getElementById('batch-convert-dialog').close()">Cancel</button>
-  </div>
-</dialog>
-
 <dialog id="batch-download-dialog">
-  <p class="dlg-title">Download {{template "batch_count" "batch-download"}} as a zip{{template "webui/dialog_x"}}</p>
+  <p class="dlg-title">{{t "gallery.download"}} {{template "batch_count" "batch-download"}} {{t "batch.downloadAsZip"}}{{template "webui/dialog_x"}}</p>
   <p class="field-hint" id="batch-download-summary"></p>
   <form id="batch-download-form" method="post" action="/internal/batch-download" target="batch-download-frame"
         onsubmit="event.preventDefault(); confirmBatchDownload();">
@@ -289,35 +303,34 @@
     <input type="hidden" id="batch-download-scope">
     <span id="batch-download-scope-fields" hidden></span>
     <div class="field">
-      <label><input type="checkbox" name="tags" value="1" id="batch-download-tags"> Include tags (tags.json)</label>
+      <label><input type="checkbox" name="tags" value="1" id="batch-download-tags"> {{t "batch.includeTags"}}</label>
     </div>
     <div id="batch-download-flash"></div>
-    {{template "webui/dialog_actions" dict "ID" "batch-download-dialog" "Submit" "Download"}}
+    {{template "webui/dialog_actions" dict "ID" "batch-download-dialog" "Submit" (t "gallery.download")}}
   </form>
 </dialog>
 <iframe name="batch-download-frame" id="batch-download-frame" hidden></iframe>
 
-{{template "batch_toggle_dialog" dict "Prefix" "batch-inbox" "Lead" "Toggle inbox for" "Hint" "Inbox images become archived; archived become inbox." "Endpoint" "/internal/batch-inbox" "FailMsg" "Inbox update failed."}}
+{{template "batch_toggle_dialog" dict "Prefix" "batch-inbox" "Lead" (t "batch.toggleInboxLead") "Hint" (t "batch.toggleInboxHint") "Endpoint" "/internal/batch-inbox" "FailMsg" (t "batch.toggleInboxFail")}}
 
-{{template "batch_toggle_dialog" dict "Prefix" "batch-fav" "Lead" "Toggle favorite for" "Hint" "Favorited images become unfavorited; unfavorited become favorited." "Endpoint" "/internal/batch-favorite" "FailMsg" "Favorite update failed."}}
 
 <dialog id="batch-collection-dialog">
-  <p class="dlg-title">Set shelf for {{template "batch_count" "batch-collection"}}{{template "webui/dialog_x"}}</p>
+  <p class="dlg-title">{{t "batch.setShelfLead"}} {{template "batch_count" "batch-collection"}}{{template "webui/dialog_x"}}</p>
   <form id="batch-collection-form" onsubmit="event.preventDefault(); confirmBatchCollection();">
     <input type="hidden" id="batch-collection-scope">
     <div class="field">
       <div class="radio-row">
-        <label><input type="radio" name="mode" value="add" checked> Add to shelf</label>
-        <label><input type="radio" name="mode" value="remove"> Remove from shelf</label>
+        <label><input type="radio" name="mode" value="add" checked> {{t "detail.addToShelf"}}</label>
+        <label><input type="radio" name="mode" value="remove"> {{t "detail.removeFromShelf"}}</label>
       </div>
     </div>
     <div class="field">
-      <label for="batch-collection-input">Shelf name</label>
+      <label for="batch-collection-input">{{t "batch.shelfName"}}</label>
 {{template "suggest_input" dict "Name" "collection" "InputID" "batch-collection-input" "Endpoint" "/internal/collection/suggest" "SuggestID" "batch-collection-suggest"}}
-      <p class="field-hint">Pick an existing shelf or type a new name to create it.</p>
+      <p class="field-hint">{{t "batch.pickShelfHint"}}</p>
     </div>
     <div id="batch-collection-flash"></div>
-    {{template "webui/dialog_actions" dict "ID" "batch-collection-dialog" "Submit" "Apply"}}
+    {{template "webui/dialog_actions" dict "ID" "batch-collection-dialog" "Submit" (t "Apply")}}
   </form>
 </dialog>
 
@@ -446,7 +459,7 @@ function confirmBatchDelete() {
 
 // {folder}, not blank: a blank folder means the library root, and a batch
 // spans folders.
-function openBatchPlaceDialog(scope) {
+function openBatchPlaceDialog(scope, focusField) {
   openBatchDialog('batch-place', scope, {
     clearIds: ['batch-place-folder-input', 'batch-place-name', 'batch-place-folder-suggest', 'batch-place-preview'],
     beforeShow: function() {
@@ -454,10 +467,9 @@ function openBatchPlaceDialog(scope) {
       delete document.getElementById('batch-place-preview').dataset.rows;
       var n = scopeCount(document.getElementById('batch-place-scope').value);
       document.getElementById('batch-place-check').textContent = n === null
-        ? 'check every image for name clashes' : n === 1
-        ? 'check the image for a name clash' : 'check all ' + n + ' images for name clashes';
+        ? window.bbT('batch.checkClashesEvery') : window.bbT('batch.checkClashes', n);
     },
-    focusId: 'batch-place-name'
+    focusId: focusField === 'folder' ? 'batch-place-folder-input' : 'batch-place-name'
   });
 }
 
@@ -468,7 +480,7 @@ function batchPlaceParams() {
 
 function confirmBatchPlace() {
   confirmBatchSimple('batch-place', '/internal/batch-place', batchPlaceParams(),
-    'Rename / move failed.');
+    window.bbT('batch.placeFail'));
 }
 
 function checkBatchPlaceCollisions() {
@@ -478,10 +490,10 @@ function checkBatchPlaceCollisions() {
   if (!scoped) return;
   var parts = ['scope=' + encodeURIComponent(scope), 'check=1']
     .concat(batchPlaceParams()).concat(scoped);
-  setFlashText(flash, 'ok', 'Checking every image...');
+  setFlashText(flash, 'ok', window.bbT('batch.checkingClashes'));
   postForm('/internal/batch-place', new URLSearchParams(parts.join('&')), {
     flashId: 'batch-place-flash',
-    failMsg: 'Check failed.',
+    failMsg: window.bbT('batch.checkFailed'),
     onOK: function() { refreshJobStatus(); mirrorJobSummary('batch-place-flash'); }
   });
 }
@@ -797,23 +809,6 @@ function confirmBatchTag() {
     'Tag operation failed.');
 }
 
-// fav:true in front of a top-level OR would only join its first side, so
-// the query goes in a group.
-function toggleFavFilter() {
-  var si = document.getElementById('search-input');
-  if (!si) return;
-  var terms = queryTerms(si.value);
-  var tokens = terms.filter(function(t) { return t.toLowerCase() !== 'fav:true'; });
-  var hadFav = tokens.length !== terms.length;
-  if (hadFav) {
-    tokens = tidyQueryTerms(tokens);
-  } else {
-    tokens = ['fav:true'].concat(hasTopLevelOr(tokens) ? ['('].concat(tokens, ')') : tokens);
-  }
-  si.value = tokens.join(' ');
-  submitSearch();
-}
-
 function openBatchCollectionDialog(scope) {
   openBatchDialog('batch-collection', scope, {
     radio: '#batch-collection-dialog input[name="mode"][value="add"]',
@@ -834,8 +829,12 @@ function confirmBatchCollection() {
 function applyRandomSort() {
   var si = document.getElementById('search-input');
   var q = si ? si.value : '';
+  var ni = document.getElementById('negative-search-input');
+  var not = ni ? ni.value.trim() : '';
   var seed = Math.floor(Math.random() * 2147483647) + 1;
-  window.location.href = '/?q=' + encodeURIComponent(q) + '&sort=random&seed=' + seed;
+  var target = '/?q=' + encodeURIComponent(q) + '&sort=random&seed=' + seed;
+  if (not) target += '&not=' + encodeURIComponent(not);
+  window.location.href = target;
 }
 
 // A Back re-runs this script; one listener is enough.

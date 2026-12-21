@@ -269,7 +269,7 @@ func (s *Server) receivedNaming(galleryName string) (writeDir string, n gallery.
 func (s *Server) searchPreviewIDs(r *http.Request, want int) []int64 {
 	q := r.URL.Query()
 	seed, _ := strconv.ParseInt(q.Get("seed"), 10, 64)
-	sc := search.NewScope(search.Parse(q.Get("q")), readRatingCookie(r)).InViewOrder(q.Get("sort"), q.Get("order"), seed)
+	sc := search.NewScope(search.Parse(s.combinedSearchQuery(q.Get("q"), q.Get("not"))), readRatingCookie(r)).InViewOrder(q.Get("sort"), q.Get("order"), seed)
 	ids, err := sc.FirstIDs(s.source(), want)
 	if err != nil {
 		logx.Warnf("name preview search: %v", err)
@@ -280,7 +280,7 @@ func (s *Server) searchPreviewIDs(r *http.Request, want int) []int64 {
 // The page sends no total while its count loads; {n}'s width needs one.
 func (s *Server) searchPreviewTotal(r *http.Request) int {
 	q := r.URL.Query()
-	queryStr := q.Get("q")
+	queryStr := s.combinedSearchQuery(q.Get("q"), q.Get("not"))
 	sortStr := cmp.Or(q.Get("sort"), "newest")
 	sq := viewQuery(search.Parse(queryStr), queryStr, sortStr, cmp.Or(q.Get("order"), search.DefaultOrder(sortStr)), resolveCeiling(r, s.active()))
 	sq.RandomSeed, _ = strconv.ParseInt(q.Get("seed"), 10, 64)

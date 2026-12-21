@@ -204,6 +204,9 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		quit:         make(chan struct{}),
 		ranobeAuth:   ranobelib.NewAuth(ranobelib.NewClient(), cfg.Paths.DataPath),
 	}
+	if err := s.ensureCoverDefaults(); err != nil {
+		logx.Warnf("cover defaults: %v", err)
+	}
 	s.peers = plugins.NewPeers(s.pluginCallbackURL, s.done)
 	s.ao3 = ao3.NewClient()
 	if base := strings.TrimSpace(os.Getenv("BOOKBOORU_AO3_BASE_URL")); base != "" {
@@ -235,6 +238,7 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 		filepath.Join(cfg.Paths.DataPath, "ficbook", "session.json"),
 		ficbook.BaseURL+"/", ficbook.BaseURL+"/login", "Ficbook",
 		[]string{"ficbook.net", "www.ficbook.net"})
+	s.applyLoaderTimers(cfg.Loaders)
 	s.ml = monloader.NewLink(s.monloaderLink, jobManager)
 	jobManager.OnEnd(func() {
 		s.captureJobNotice(jobManager.Get())
@@ -590,8 +594,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /books/{id}/convert", s.bookConvertPreview)
 	rt.read("POST /books/{id}/convert/confirm", s.bookConvertConfirm)
 	rt.read("POST /books/{id}/convert/cancel", s.bookConvertCancel)
-	rt.read("POST /books/{id}/favorite", s.toggleFavorite)
 	rt.read("POST /books/{id}/delete", s.bookDelete)
+	rt.read("POST /books/{id}/delete-ghost", s.bookDeleteGhost)
 	rt.read("POST /books/{id}/inbox", s.toggleInbox)
 	rt.read("POST /books/{id}/reviews", s.workReviewPost)
 	rt.read("POST /books/{id}/reviews/{reviewID}/delete", s.workReviewDelete)
@@ -623,7 +627,6 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("DELETE /images/{id}/stale-tags", s.removeStaleTagsFromImageHandler)
 	rt.read("DELETE /images/{id}/category-tags", s.removeCategoryTagsFromImageHandler)
 	rt.read("DELETE /images/{id}/tags/{tagID}", s.removeTagFromImage)
-	rt.read("POST /images/{id}/favorite", s.toggleFavorite)
 	rt.read("POST /images/{id}/inbox", s.toggleInbox)
 	rt.read("DELETE /images/{id}", s.deleteImage)
 	rt.read("POST /images/{id}/canonical-path", s.promoteCanonical)
@@ -693,11 +696,20 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /categories", s.categoriesHandler)
 
 	rt.read("GET /settings", s.settingsHandler)
+	rt.read("GET /settings/loaders", s.loaderTimersLegacy)
+	rt.read("POST /settings/loaders", s.loaderTimersSave)
+	rt.read("POST /settings/loaders/reset", s.loaderTimersReset)
+	rt.read("GET /downloads/timers", s.loaderTimersPage)
+	rt.read("POST /downloads/timers", s.loaderTimersSave)
+	rt.read("POST /downloads/timers/reset", s.loaderTimersReset)
 	rt.read("GET /settings/models", s.modelStatus)
 	rt.read("POST /settings/models/download", s.modelDownload)
 	rt.read("POST /settings/models/remove", s.modelRemove)
 	rt.read("POST /settings/general", s.settingsGeneralPost)
 	rt.read("POST /settings/general/ignore", s.settingsIgnorePost)
+	rt.read("GET /cover-assets/{file}", s.serveCoverAsset)
+	rt.read("POST /settings/covers/assign", s.settingsCoverAssignPost)
+	rt.read("POST /settings/covers/delete", s.settingsCoverDeletePost)
 	rt.free("POST /settings/auth/password", s.settingsPasswordPost)
 	rt.free("POST /settings/auth/remove-password", s.settingsRemovePasswordPost)
 	rt.free("POST /settings/auth/tokens", s.settingsTokenCreate)
@@ -746,15 +758,12 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /internal/job/dismiss", s.jobDismissPost)
 	rt.read("POST /internal/job/cancel", s.jobCancelPost)
 	rt.read("POST /internal/sync", s.syncTrigger)
-	rt.read("POST /internal/batch-convert/preflight", s.batchConvertPreflight)
-	rt.read("POST /internal/batch-convert", s.batchConvert)
 	rt.read("POST /internal/batch-delete", s.batchDelete)
 	rt.read("POST /internal/batch-place", s.batchPlace)
 	rt.read("POST /internal/batch-transfer", s.batchTransfer)
 	rt.read("POST /internal/batch-tag", s.batchTag)
 	rt.read("POST /internal/batch-strip", s.batchStrip)
 	rt.read("POST /internal/batch-inbox", s.batchInbox)
-	rt.read("POST /internal/batch-favorite", s.batchFavorite)
 	rt.read("POST /internal/batch-collection", s.batchCollection)
 	rt.read("POST /internal/batch-book-tags", s.batchBookGenerateTags)
 	rt.read("POST /internal/batch-merge-works", s.batchMergeWorks)
@@ -937,6 +946,8 @@ type baseData struct {
 	// main.js runs.
 	SidebarCollapsed    bool
 	BooksURL            string
+	BackQuery           template.URL
+	BackAmp             template.URL
 	BooruName           string
 	BooruLogo           string
 	BooruFavicon        string
@@ -1020,6 +1031,7 @@ func (s *Server) base(r *http.Request, nav, title string) baseData {
 	paired := s.pairedWith(monloader.App)
 	monloaderUsable := s.ml.Usable()
 	theme := s.themes.Active()
+	back := parseBackContext(r)
 	return baseData{
 		Title:               title,
 		Lang:                i18n.Current(),
@@ -1035,7 +1047,9 @@ func (s *Server) base(r *http.Request, nav, title string) baseData {
 		Theme:               theme.Path != "",
 		ColorScheme:         s.themes.Scheme(theme),
 		SidebarCollapsed:    sidebarCollapsed(r),
-		BooksURL:            "/",
+		BooksURL:            back.GalleryURL(),
+		BackQuery:           back.QueryString("?"),
+		BackAmp:             back.QueryString("&"),
 		BooruName:           s.booruName(),
 		BooruLogo:           s.themes.LogoURL(theme),
 		BooruFavicon:        s.themes.FaviconURL(theme),
@@ -1107,6 +1121,10 @@ func (s *Server) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 			fullPath = custom
 		} else if _, err := os.Stat(hidden); err == nil {
 			fullPath = hidden
+		} else if id, err := strconv.ParseInt(base, 10, 64); err == nil {
+			if assigned := s.coverAssignedPath(cx, id); assigned != "" {
+				fullPath = assigned
+			}
 		}
 	}
 	// 204, not 404: the img onerror still fires, and the console logs no
@@ -1247,6 +1265,7 @@ func cloneConfig(cfg *config.Config) *config.Config {
 	c.Auth.Tokens = slices.Clone(c.Auth.Tokens)
 	c.Tagger.Taggers = slices.Clone(c.Tagger.Taggers)
 	c.Workers = slices.Clone(c.Workers)
+	c.Covers.Assignments = slices.Clone(c.Covers.Assignments)
 	return &c
 }
 

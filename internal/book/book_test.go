@@ -24,6 +24,25 @@ func testPNG(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
+func TestWriteGhostCover(t *testing.T) {
+	dst := filepath.Join(t.TempDir(), "ghost.jpg")
+	if err := WriteGhostCover(dst); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	img, format, err := image.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if format != "jpeg" || img.Bounds().Dx() != thumbW || img.Bounds().Dy() != thumbH {
+		t.Fatalf("ghost cover = %s %dx%d", format, img.Bounds().Dx(), img.Bounds().Dy())
+	}
+}
+
 func writeEPUB(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "[123456] Test Book - Jane Doe.epub")

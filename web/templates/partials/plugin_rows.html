@@ -14,7 +14,7 @@
     </div>
     {{if .Companion}}
     <div class="peer-line field-hint">{{t "Downloads from other sites, and finds tags for your books."}}</div>
-    <form id="monloader-urls" hx-post="/settings/monloader" hx-target="#flash-plugins" hx-swap="innerHTML">
+    <form id="monloader-urls" hx-post="/settings/monloader" hx-target="#flash-plugins" hx-swap="innerHTML" data-settings-track>
       <div class="field">
         <label for="monloader_api_url">{{t "API URL"}}</label>
         <input type="text" name="api_url" id="monloader_api_url" value="{{.APIURL}}" hx-preserve="true" placeholder="{{t "auto-detected from pairing"}}"{{if .APIURLPinned}} disabled{{end}}>
@@ -25,6 +25,7 @@
         <input type="text" name="monloader_url" id="monloader_url" value="{{.WebURL}}" hx-preserve="true" placeholder="{{.WebURLHint}}"{{if .WebURLPinned}} disabled{{end}}>
         {{if .WebURLPinned}}<span class="field-hint">{{t "settings.envPinned" .WebURLPinned}}</span>{{end}}
       </div>
+      <span class="settings-dirty-indicator" role="status" hidden>{{t "settings.unsavedChanges"}}</span>
     </form>
     {{end}}
     {{if .Buttons}}
@@ -48,7 +49,7 @@
     <div class="peer-line field-hint">{{t "Not paired yet. Its buttons appear once it offers to pair and you approve it above."}}</div>
     {{end}}
     <div class="peer-actions">
-      {{if .Companion}}<button type="submit" form="monloader-urls" class="btn-sm">{{t "settings.save"}}</button>{{end}}
+      {{if .Companion}}<button type="submit" form="monloader-urls" class="btn-sm settings-save-btn">{{t "settings.save"}}</button>{{end}}
       {{if .Installed}}
       <form hx-post="/settings/plugins/{{.Name}}/{{if .Enabled}}stop{{else}}start{{end}}" hx-target="#plugin-rows" hx-swap="outerHTML"
             {{if not .Enabled}}hx-confirm="{{t "Run %s?" .Command}}" data-confirm-note="" data-confirm-ok="{{t "Enable"}}"{{end}} style="display:inline">

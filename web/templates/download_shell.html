@@ -1,11 +1,11 @@
 {{define "download_shell"}}
 {{template "layout_head" .Root}}
-{{template "partials/downloads_sidebar.html" (dict "Source" .Source "QueueOnly" .QueueOnly "History" .HistoryKey)}}
+{{template "partials/downloads_sidebar.html" (dict "Source" .Source "QueueOnly" .QueueOnly "History" .HistoryKey "Timers" (eq .Kind "loader_timers") "BackQuery" .Root.BackQuery)}}
 {{template "layout_mid" .Root}}
 <div class="download-page{{if .History}} download-history{{end}}{{if .Class}} {{.Class}}{{end}}"{{if .ID}} id="{{.ID}}"{{end}} data-csrf="{{.Root.CSRFToken}}" data-source="{{.Source}}"{{if eq .Kind "downloads"}} data-logged-in="{{.Root.LoggedIn}}" data-user="{{.Root.User}}"{{end}}{{if eq .Kind "ao3_history"}} data-page="{{.Root.Page}}"{{end}}>
   <header class="download-header">
     <div>
-      {{if .Kicker}}<p class="download-header-kicker"><a href="{{.KickerHref}}">{{.Kicker}}</a></p>{{end}}
+      {{if .Kicker}}<p class="download-header-kicker"><a href="{{.KickerHref}}{{.Root.BackQuery}}">{{.Kicker}}</a></p>{{end}}
       <h1>{{.Title}}</h1>
       <p class="download-header-sub">{{.Lead}}{{if .Gallery}} <strong>{{.Root.ActiveGallery}}</strong> {{.Tail}}{{end}}</p>
     </div>
@@ -26,6 +26,7 @@
   {{else if eq .Kind "ficbook_history"}}{{template "downloads_ficbook_history_body" .Root}}
   {{else if eq .Kind "ranobe_history"}}{{template "downloads_ranobe_history_body" .Root}}
   {{else if eq .Kind "ficbook"}}{{template "downloads_ficbook_body" .Root}}
+  {{else if eq .Kind "loader_timers"}}{{template "loader_timers_body" .Root}}
   {{end}}
 </div>
 {{template "layout_end" .Root}}

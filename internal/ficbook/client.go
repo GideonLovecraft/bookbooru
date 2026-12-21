@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math/rand"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -16,17 +17,37 @@ import (
 const defaultUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 type Client struct {
-	BaseURL       string
-	HTTP          *http.Client
-	UA            string
-	mu            sync.Mutex
-	cookie        string
-	blockedUntil  time.Time
-	rateLimitHits uint64
+	BaseURL        string
+	HTTP           *http.Client
+	UA             string
+	mu             sync.Mutex
+	cookie         string
+	blockedUntil   time.Time
+	rateLimitHits  uint64
+	Delay          time.Duration
+	MaxDelay       time.Duration
+	RateLimitDelay time.Duration
+	MaxPerHour     int
+	paceMu         sync.Mutex
+	timerMu        sync.RWMutex
+	lastRequest    time.Time
+	requestTimes   []time.Time
 }
 
 func NewClient() *Client {
-	return &Client{BaseURL: BaseURL, HTTP: &http.Client{Timeout: 90 * time.Second}, UA: defaultUA}
+	return &Client{
+		BaseURL: BaseURL, HTTP: &http.Client{Timeout: 90 * time.Second}, UA: defaultUA,
+		RateLimitDelay: ficbookRateLimitBase,
+	}
+}
+
+func (c *Client) SetTimers(delay, maxDelay, rateLimit time.Duration, maxPerHour int) {
+	c.timerMu.Lock()
+	c.Delay = delay
+	c.MaxDelay = maxDelay
+	c.RateLimitDelay = rateLimit
+	c.MaxPerHour = maxPerHour
+	c.timerMu.Unlock()
 }
 
 func (c *Client) SetSession(cookie, userAgent string) {
@@ -93,7 +114,7 @@ func (c *Client) fetchAbsolute(ctx context.Context, raw string) ([]byte, string,
 			c.mu.Lock()
 			c.rateLimitHits++
 			c.mu.Unlock()
-			c.noteFicbookCooldown(ficbookRetryDelay(attempt, resp))
+			c.noteFicbookCooldown(c.retryDelay(attempt, resp))
 		}
 		if !retryable || attempt >= ficbookMaxFetchAttempts-1 {
 			return body, final, resp, err
@@ -103,7 +124,7 @@ func (c *Client) fetchAbsolute(ctx context.Context, raw string) ([]byte, string,
 		if resp.StatusCode == http.StatusTooManyRequests {
 			continue
 		}
-		if sleepErr := ficbookSleepCtx(ctx, ficbookRetryDelay(attempt, resp)); sleepErr != nil {
+		if sleepErr := ficbookSleepCtx(ctx, c.retryDelay(attempt, resp)); sleepErr != nil {
 			return nil, final, resp, sleepErr
 		}
 	}
@@ -121,6 +142,32 @@ func ficbookRetryDelay(attempt int, resp *http.Response) time.Duration {
 	base := 2 * time.Second
 	if resp != nil && resp.StatusCode == http.StatusTooManyRequests {
 		base = ficbookRateLimitBase
+	}
+	wait := base * time.Duration(1<<attempt)
+	if wait > ficbookMaxRetryWait {
+		wait = ficbookMaxRetryWait
+	}
+	return wait
+}
+
+func (c *Client) retryDelay(attempt int, resp *http.Response) time.Duration {
+	if resp != nil {
+		if wait, ok := ficbookRetryAfter(resp.Header.Get("Retry-After")); ok {
+			if wait > ficbookMaxRetryWait {
+				wait = ficbookMaxRetryWait
+			}
+			return wait
+		}
+	}
+	base := 2 * time.Second
+	if resp != nil && resp.StatusCode == http.StatusTooManyRequests {
+		c.timerMu.RLock()
+		base = c.RateLimitDelay
+		c.timerMu.RUnlock()
+		if base <= 0 {
+			base = ficbookRateLimitBase
+		}
+		return base
 	}
 	wait := base * time.Duration(1<<attempt)
 	if wait > ficbookMaxRetryWait {
@@ -203,6 +250,11 @@ func ficbookSleepCtx(ctx context.Context, wait time.Duration) error {
 }
 
 func (c *Client) fetchAbsoluteOnce(ctx context.Context, raw string) ([]byte, string, *http.Response, error) {
+	c.paceMu.Lock()
+	defer c.paceMu.Unlock()
+	if err := c.waitTurn(ctx); err != nil {
+		return nil, "", nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {
 		return nil, "", nil, err
@@ -237,6 +289,47 @@ func (c *Client) fetchAbsoluteOnce(ctx context.Context, raw string) ([]byte, str
 		return nil, final, resp, fmt.Errorf("Ficbook returned HTTP %d", resp.StatusCode)
 	}
 	return body, final, resp, nil
+}
+
+func (c *Client) waitTurn(ctx context.Context) error {
+	c.timerMu.RLock()
+	delay, maxDelay, maxPerHour := c.Delay, c.MaxDelay, c.MaxPerHour
+	c.timerMu.RUnlock()
+	now := time.Now()
+	var wait time.Duration
+	if maxDelay >= delay && maxDelay > 0 && !c.lastRequest.IsZero() {
+		gap := ficbookRequestGapRange(delay, maxDelay)
+		if d := gap - now.Sub(c.lastRequest); d > wait {
+			wait = d
+		}
+	}
+	cutoff := now.Add(-time.Hour)
+	for len(c.requestTimes) > 0 && !c.requestTimes[0].After(cutoff) {
+		c.requestTimes = c.requestTimes[1:]
+	}
+	if maxPerHour > 0 && len(c.requestTimes) >= maxPerHour {
+		if d := c.requestTimes[0].Add(time.Hour).Sub(now); d > wait {
+			wait = d
+		}
+	}
+	if wait > 0 {
+		if err := ficbookSleepCtx(ctx, wait); err != nil {
+			return err
+		}
+	}
+	c.lastRequest = time.Now()
+	c.requestTimes = append(c.requestTimes, c.lastRequest)
+	return nil
+}
+
+func ficbookRequestGapRange(minDelay, maxDelay time.Duration) time.Duration {
+	if maxDelay < minDelay {
+		maxDelay = minDelay
+	}
+	if maxDelay <= 0 {
+		return 0
+	}
+	return minDelay + time.Duration(rand.Int63n(int64(maxDelay-minDelay)+1))
 }
 
 func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error) {

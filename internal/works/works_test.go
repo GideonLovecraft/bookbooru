@@ -47,6 +47,42 @@ func addBook(t *testing.T, database *db.DB, fileType, title, author, language st
 	return id
 }
 
+func addGhost(t *testing.T, database *db.DB, title, author, language string) int64 {
+	t.Helper()
+	res, err := database.Write.Exec(
+		`INSERT INTO files (sha256, canonical_path, folder_path, file_type, file_size, is_inbox, is_ghost, origin)
+		 VALUES (?, '', '', 'ghost', 0, 0, 1, 'manual')`,
+		fmt.Sprintf("ghost-test-%d", testSHA.Add(1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := res.LastInsertId()
+	if _, err := database.Write.Exec(
+		`INSERT INTO book_metadata (file_id, title, author, language) VALUES (?, ?, ?, ?)`,
+		id, title, author, language); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func addGhostMetaTag(t *testing.T, database *db.DB, fileID int64) int64 {
+	t.Helper()
+	var tagID, catID int64
+	if err := database.Read.QueryRow(`SELECT id FROM tag_categories WHERE name = 'meta'`).Scan(&catID); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Write.QueryRow(
+		`INSERT INTO tags (name, category_id) VALUES ('ghost', ?)
+		 ON CONFLICT(name, category_id) DO UPDATE SET name = name RETURNING id`, catID).Scan(&tagID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Write.Exec(
+		`INSERT OR IGNORE INTO work_tags (file_id, tag_id, tagger_name) VALUES (?, ?, 'test')`, fileID, tagID); err != nil {
+		t.Fatal(err)
+	}
+	return tagID
+}
+
 func addTag(t *testing.T, database *db.DB, fileID int64, name string) int64 {
 	t.Helper()
 	var tagID int64
@@ -359,5 +395,92 @@ func TestDetachRestoresOwnMetadata(t *testing.T) {
 	nw, err := ByID(database, newID)
 	if err != nil || nw.PrimaryFileID != b {
 		t.Fatalf("new work = %+v err=%v", nw, err)
+	}
+}
+
+func TestMergeGhostIntoRealBookDropsGhost(t *testing.T) {
+	database := newTestDB(t)
+	real := addBook(t, database, "epub", "Real Book", "Writer", "en")
+	ghost := addGhost(t, database, "Ghost Catalog Entry", "Ghost Writer", "en")
+	wr, _ := ByFile(database, real)
+	wg, _ := ByFile(database, ghost)
+	ghostTag := addGhostMetaTag(t, database, ghost)
+	keepTag := addTag(t, database, ghost, "kept-from-ghost")
+	if _, err := database.Write.Exec(`INSERT INTO work_reviews (file_id, body) VALUES (?, 'kept review')`, ghost); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Write.Exec(`INSERT INTO work_shelves (file_id, name) VALUES (?, 'kept-shelf')`, ghost); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := Merge(database, wr.ID, []int64{wg.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.MovedFiles != 0 {
+		t.Fatalf("ghost counted as a moved file: %d", res.MovedFiles)
+	}
+	wk, err := ByID(database, wr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(wk.Files) != 1 || wk.Files[0].FileID != real || wk.Files[0].Image.IsGhost {
+		t.Fatalf("target files = %+v", wk.Files)
+	}
+	var ghosts, works int
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM files WHERE is_ghost = 1`).Scan(&ghosts)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM works WHERE id = ?`, wg.ID).Scan(&works)
+	if ghosts != 0 || works != 0 {
+		t.Fatalf("ghost remains: files=%d works=%d", ghosts, works)
+	}
+	var ghostTagCount, keepTagCount, reviews, shelves int
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ? AND tag_id = ?`, real, ghostTag).Scan(&ghostTagCount)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ? AND tag_id = ?`, real, keepTag).Scan(&keepTagCount)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_reviews WHERE file_id = ?`, real).Scan(&reviews)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_shelves WHERE file_id = ? AND name = 'kept-shelf'`, real).Scan(&shelves)
+	if ghostTagCount != 0 || keepTagCount != 1 || reviews != 1 || shelves != 1 {
+		t.Fatalf("merged ghost attachments: meta=%d keep=%d reviews=%d shelves=%d", ghostTagCount, keepTagCount, reviews, shelves)
+	}
+}
+
+func TestMergeRealFileIntoGhostPromotesReal(t *testing.T) {
+	database := newTestDB(t)
+	ghost := addGhost(t, database, "Curated Title", "Curated Author", "ru")
+	real := addBook(t, database, "epub", "File Title", "File Author", "en")
+	wg, _ := ByFile(database, ghost)
+	wr, _ := ByFile(database, real)
+	ghostTag := addGhostMetaTag(t, database, ghost)
+	keepTag := addTag(t, database, ghost, "kept-from-ghost")
+
+	res, err := Merge(database, wg.ID, []int64{wr.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.MovedFiles != 1 {
+		t.Fatalf("moved files = %d", res.MovedFiles)
+	}
+	wk, err := ByID(database, wg.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wk.PrimaryFileID != real || len(wk.Files) != 1 || wk.Files[0].FileID != real || wk.Files[0].Image.IsGhost {
+		t.Fatalf("promoted work = %+v", wk)
+	}
+	if wk.OriginalLanguage != "en" || len(wk.Editions) != 1 || wk.Editions[0].Language != "en" || !wk.Editions[0].IsOriginal {
+		t.Fatalf("promoted editions = %+v original=%q", wk.Editions, wk.OriginalLanguage)
+	}
+	var title, author string
+	if err := database.Read.QueryRow(`SELECT title, author FROM book_metadata WHERE file_id = ?`, real).Scan(&title, &author); err != nil {
+		t.Fatal(err)
+	}
+	if title != "Curated Title" || author != "Curated Author" {
+		t.Fatalf("ghost metadata lost: title=%q author=%q", title, author)
+	}
+	var ghosts, ghostTagCount, keepTagCount int
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM files WHERE is_ghost = 1`).Scan(&ghosts)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ? AND tag_id = ?`, real, ghostTag).Scan(&ghostTagCount)
+	_ = database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags WHERE file_id = ? AND tag_id = ?`, real, keepTag).Scan(&keepTagCount)
+	if ghosts != 0 || ghostTagCount != 0 || keepTagCount != 1 {
+		t.Fatalf("after promotion: ghosts=%d meta=%d keep=%d", ghosts, ghostTagCount, keepTagCount)
 	}
 }

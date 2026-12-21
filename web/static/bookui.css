@@ -39,6 +39,16 @@ html { zoom: 1.25; }
 html:has(body.book-reader) { zoom: 1; }
 #settings-page { zoom: 1.2; }
 body:has(#settings-page) #sidebar-inner { zoom: 1.2; }
+body:has(#settings-page) .settings-nav { gap: 4px; }
+body:has(#settings-page) .settings-nav a {
+  padding: 7px 9px;
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+body:has(#settings-page) .settings-nav a:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
 body {
   margin: 0;
   font-family: var(--font-ui);
@@ -180,7 +190,7 @@ body {
 }
 
 /* ---------- shared controls ---------- */
-button, .btn, .btn-primary, .btn-secondary, .btn-sm, .btn-fav, .btn-inbox {
+button, .btn, .btn-primary, .btn-secondary, .btn-sm, .btn-inbox {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -211,8 +221,7 @@ button { appearance: none; -webkit-appearance: none; }
   color: var(--fg);
 }
 .btn-secondary:hover { background: var(--bg-control-hover); border-color: var(--border-strong); }
-.btn-fav, .btn-inbox { padding: 9px 14px; background: var(--bg-control); border: 1px solid var(--border-strong); color: var(--fg); }
-.btn-fav.active { color: var(--fav); border-color: color-mix(in srgb, var(--fav) 50%, var(--border)); background: color-mix(in srgb, var(--fav) 14%, var(--bg-surface)); }
+.btn-inbox { padding: 9px 14px; background: var(--bg-control); border: 1px solid var(--border-strong); color: var(--fg); }
 .btn-inbox { color: var(--fg-dim); }
 
 input[type="text"], input[type="search"], input[type="number"], input[type="url"],
@@ -510,7 +519,7 @@ a { color: var(--link); }
 .book-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; color: var(--fg-dim); font-size: 12px; }
 .book-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
 .book-actions form { display: flex; margin: 0; }
-.book-actions .btn-primary, .book-actions .btn-secondary, .book-actions .btn-fav, .book-actions .btn-inbox {
+.book-actions .btn-primary, .book-actions .btn-secondary, .book-actions .btn-inbox {
   height: 38px;
   min-height: 38px;
   padding: 1px 18px 0;

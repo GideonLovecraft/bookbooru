@@ -115,7 +115,7 @@ func TestRanobeChapterCacheResumes(t *testing.T) {
 	if _, err := os.Stat(volumeDir); !os.IsNotExist(err) {
 		t.Fatalf("checkpoint dir still exists after success: %v", err)
 	}
-	epubs, err := filepath.Glob(filepath.Join(galleryDir, "*.epub"))
+	epubs, err := filepath.Glob(filepath.Join(downloadDestinationDir(req), "*.epub"))
 	if err != nil || len(epubs) != 1 {
 		t.Fatalf("epub files=%v err=%v", epubs, err)
 	}

@@ -37,7 +37,7 @@
       {{end}}
       <button id="display-btn" type="button" class="reader-icon-btn" title="{{t "Display settings"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
       <button id="fullscreen-btn" type="button" class="reader-icon-btn" title="{{t "Fullscreen"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      <a href="/books/{{.Image.ID}}" class="reader-close" title="{{t "Close reader"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+      <a href="/books/{{.Image.ID}}{{.BackQuery}}" class="reader-close" title="{{t "Close reader"}}"><svg class="reader-icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
     </div>
   </header>
 

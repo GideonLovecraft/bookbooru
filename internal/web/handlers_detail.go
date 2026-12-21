@@ -274,6 +274,7 @@ type bookPageData struct {
 	Notice           string
 	SidebarURL       string
 	BackURL          string
+	EditURL          string
 	RedownloadSource string
 	Work             *workPageView
 	ReadFileID       int64
@@ -339,7 +340,13 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	if t, ok := s.canonicalMetadataTag("series", book.Series); ok {
 		seriesTagID, seriesTagForm = t.ID, metadataTagForm("series", t.Name)
 	}
-	backURL := parseBackContext(r).GalleryURL()
+	back := parseBackContext(r)
+	backURL := back.GalleryURL()
+	editValues := back.URLValues()
+	editURL := fmt.Sprintf("/books/%d/edit", img.ID)
+	if encoded := editValues.Encode(); encoded != "" {
+		editURL += "?" + encoded
+	}
 	pageBase := s.base(r, "gallery", book.Title+" - "+s.booruName())
 	pageBase.BooksURL = backURL
 	s.renderTemplate(w, "book_detail.html", bookPageData{
@@ -368,6 +375,7 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		Notice:           notice,
 		SidebarURL:       buildSidebarURL("", []int64{img.ID}) + "&book=1",
 		BackURL:          backURL,
+		EditURL:          editURL,
 		RedownloadSource: redownloadSource,
 	})
 }

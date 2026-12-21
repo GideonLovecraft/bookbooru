@@ -1,13 +1,13 @@
 {{define "book_attach.html"}}
 {{template "layout_head" .}}
 <div class="detail-sidebar-back">
-  <a href="/books/{{.Image.ID}}" class="back-link">‹ {{.Book.Title}}</a>
+  <a href="/books/{{.Image.ID}}{{.BackQuery}}" class="back-link">‹ {{.Book.Title}}</a>
 </div>
 {{template "layout_mid" .}}
 
-<div class="book-form-page">
+<div class="book-form-page" data-esc-back="/books/{{.Image.ID}}{{.BackQuery}}">
   <div class="book-topbar">
-    <a href="/books/{{.Image.ID}}" class="back-link">‹ {{t "bookform.book"}}</a>
+    <a href="/books/{{.Image.ID}}{{.BackQuery}}" class="back-link">‹ {{t "bookform.book"}}</a>
   </div>
 
   <h1 class="book-form-title">{{t "bookform.attachTitle"}}</h1>
@@ -15,11 +15,11 @@
 
   {{if .Error}}<div class="flash flash-err">{{.Error}}</div>{{end}}
 
-  <form method="post" enctype="multipart/form-data" action="/books/{{.Image.ID}}/attach" class="book-form">
+  <form method="post" enctype="multipart/form-data" action="/books/{{.Image.ID}}/attach{{.BackQuery}}" class="book-form">
     <label>{{t "bookform.file"}}<input type="file" name="file" accept=".epub,.pdf,.fb2,.html,.htm,.mobi,.prc,.azw3" required></label>
     <div class="book-form-actions">
       <button type="submit" class="btn-primary">{{t "detail.attachFile"}}</button>
-      <a class="btn-secondary" href="/books/{{.Image.ID}}">{{t "common.cancel"}}</a>
+      <a class="btn-secondary" href="/books/{{.Image.ID}}{{.BackQuery}}">{{t "common.cancel"}}</a>
     </div>
   </form>
 </div>

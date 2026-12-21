@@ -3,7 +3,6 @@ package web
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -169,7 +168,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 	s.clearRetryWait("wattpad")
 	var story *wattpad.Story
 	storyAttempt := 0
-	err := ffnRetry(ctx, ffnRetryAttempts, ffnRetryBaseDelay, func(nextAttempt int, wait time.Duration) {
+	err := ffnRetry(ctx, ffnRetryAttempts, s.loaderRateLimitDelay(), func(nextAttempt int, wait time.Duration) {
 		s.setRetryWait("wattpad", wait, "Wattpad retry wait")
 		s.jobs.Update(0, 1, fmt.Sprintf("Wattpad story fetch failed; retrying in %ds (attempt %d/%d)…",
 			ffnRetrySeconds(wait), nextAttempt, ffnRetryAttempts))
@@ -202,10 +201,9 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 	author := firstNonEmpty(story.Author, "Unknown")
 	workUID, editionUID := randomUID(), randomUID()
 	updating := len(existing) > 0
-	var path, sidecarPath string
+	var path string
 	if updating {
 		path = existing[0].Path
-		sidecarPath = book.SidecarPath(path)
 		if old, ok := book.ReadSidecar(path); ok {
 			if old.WorkUID != "" {
 				workUID = old.WorkUID
@@ -221,7 +219,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 			editionUID = existing[0].EditionUID
 		}
 	} else {
-		path, sidecarPath = uniqueDownloadTarget(req.GalleryDir, wattpadDownloadName(story.ID, author, story.Title)+"."+format)
+		path, _ = uniqueDownloadTarget(downloadDestinationDir(req), wattpadDownloadName(story.ID, author, story.Title)+"."+format)
 	}
 	checkpointDir := wattpadCheckpointDir(s.dataPath(), story.ID)
 	ebook := ranobelib.Ebook{
@@ -243,7 +241,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 		}
 		s.jobs.Update(i, total, fmt.Sprintf("Downloading Wattpad part %d/%d…", i+1, total))
 		chapterAttempt := 0
-		err = ffnRetry(ctx, ffnRetryAttempts, ffnRetryBaseDelay, func(nextAttempt int, wait time.Duration) {
+		err = ffnRetry(ctx, ffnRetryAttempts, s.loaderRateLimitDelay(), func(nextAttempt int, wait time.Duration) {
 			s.setRetryWait("wattpad", wait, "Wattpad retry wait")
 			s.jobs.Update(i, total, fmt.Sprintf("Wattpad part %d/%d failed; retrying in %ds (attempt %d/%d)…",
 				i+1, total, ffnRetrySeconds(wait), nextAttempt, ffnRetryAttempts))
@@ -294,17 +292,8 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 			"downloaded_at":  time.Now().UTC().Format(time.RFC3339Nano),
 		},
 	}
-	sidecar, err := json.MarshalIndent(meta, "", "  ")
-	if err != nil {
-		return err
-	}
-	sidecar = append(sidecar, '\n')
-	if err := writeFileAtomic(sidecarPath, sidecar); err != nil {
-		return fmt.Errorf("write Wattpad sidecar: %w", err)
-	}
-	if err := writeFileAtomic(path, output); err != nil {
-		_ = os.Remove(sidecarPath)
-		return fmt.Errorf("write Wattpad %s: %w", format, err)
+	if err := s.commitDownloadedBook(req, path, output, meta); err != nil {
+		return fmt.Errorf("save Wattpad %s: %w", format, err)
 	}
 	if err := os.RemoveAll(checkpointDir); err != nil {
 		logx.Warnf("Wattpad checkpoint cleanup %s: %v", story.ID, err)
@@ -313,7 +302,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 	if updating {
 		verb = "Updated"
 	}
-	summary := fmt.Sprintf("%s Wattpad story %s into %s; the library watcher will ingest it.", verb, title, req.Gallery)
+	summary := fmt.Sprintf("%s Wattpad story %s into %s.", verb, title, req.Gallery)
 	s.recordRanobeResult("completed", summary, "", req, total, total)
 	s.jobs.Complete(summary)
 	logx.Infof("Wattpad downloaded story %s: %s", story.ID, filepath.Base(path))

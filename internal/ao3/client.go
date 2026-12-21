@@ -42,8 +42,12 @@ type Client struct {
 	// allows zero by default. A random extra gap makes requests less regular
 	// than a fixed interval, which avoids provoking bot checks.
 	Delay time.Duration
+	// MaxDelay is the other end of the inclusive random request gap.
+	MaxDelay time.Duration
 	// MaxPerHour caps request starts in a rolling hour. Zero disables the cap.
 	MaxPerHour int
+	// RateLimitDelay is the fallback wait on a 429 without Retry-After.
+	RateLimitDelay time.Duration
 	// Cookie is an optional AO3 browser session cookie for restricted works.
 	Cookie string
 	// UserAgent is the browser user agent captured with that session.
@@ -56,6 +60,7 @@ type Client struct {
 	blockedUntil time.Time
 
 	paceMu       sync.Mutex
+	timerMu      sync.RWMutex
 	requestTimes []time.Time
 	wait         WaitInfo
 }
@@ -63,11 +68,22 @@ type Client struct {
 func NewClient() *Client {
 	jar, _ := cookiejar.New(nil)
 	return &Client{
-		BaseURL:    BaseURL,
-		HTTP:       &http.Client{Timeout: requestTimeout, Jar: jar},
-		Delay:      5 * time.Second,
-		MaxPerHour: DefaultMaxPerHour,
+		BaseURL:        BaseURL,
+		HTTP:           &http.Client{Timeout: requestTimeout, Jar: jar},
+		Delay:          5 * time.Second,
+		MaxDelay:       15 * time.Second,
+		RateLimitDelay: 5 * time.Minute,
+		MaxPerHour:     DefaultMaxPerHour,
 	}
+}
+
+func (c *Client) SetTimers(delay, maxDelay, rateLimit time.Duration, maxPerHour int) {
+	c.timerMu.Lock()
+	c.Delay = delay
+	c.MaxDelay = maxDelay
+	c.RateLimitDelay = rateLimit
+	c.MaxPerHour = maxPerHour
+	c.timerMu.Unlock()
 }
 
 // SetCooldownPath installs a persistent 429 deadline and loads any still-live
@@ -230,7 +246,12 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 		if status == http.StatusTooManyRequests {
 			pause := retryAfter(resp.Header.Get("Retry-After"))
 			if pause <= 0 {
-				pause = 5 * time.Minute
+				c.timerMu.RLock()
+				pause = c.RateLimitDelay
+				c.timerMu.RUnlock()
+				if pause <= 0 {
+					pause = 5 * time.Minute
+				}
 			}
 			c.blockedUntil = time.Now().Add(pause)
 			c.saveCooldownLocked()
@@ -254,11 +275,14 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 }
 
 func (c *Client) pace(ctx context.Context) error {
+	c.timerMu.RLock()
+	delay, maxDelay, maxPerHour := c.Delay, c.MaxDelay, c.MaxPerHour
+	c.timerMu.RUnlock()
 	now := time.Now()
 	var wait time.Duration
 	kind, reason := "", ""
-	if c.Delay > 0 && !c.lastRequest.IsZero() {
-		if d := requestGap(c.Delay) - now.Sub(c.lastRequest); d > wait {
+	if delay > 0 && !c.lastRequest.IsZero() {
+		if d := requestGapRange(delay, maxDelay) - now.Sub(c.lastRequest); d > wait {
 			wait = d
 			kind, reason = "spacing", "AO3 request spacing"
 		}
@@ -268,7 +292,7 @@ func (c *Client) pace(ctx context.Context) error {
 	for len(c.requestTimes) > 0 && !c.requestTimes[0].After(cutoff) {
 		c.requestTimes = c.requestTimes[1:]
 	}
-	if c.MaxPerHour > 0 && len(c.requestTimes) >= c.MaxPerHour {
+	if maxPerHour > 0 && len(c.requestTimes) >= maxPerHour {
 		if d := c.requestTimes[0].Add(time.Hour).Sub(now); d > wait {
 			wait = d
 			kind, reason = "hourly", "AO3 hourly request cap"
@@ -303,6 +327,9 @@ func (c *Client) WaitInfo() WaitInfo {
 
 // HourUsage reports request starts in the rolling last hour.
 func (c *Client) HourUsage() (int, int) {
+	c.timerMu.RLock()
+	maxPerHour := c.MaxPerHour
+	c.timerMu.RUnlock()
 	c.paceMu.Lock()
 	defer c.paceMu.Unlock()
 	cutoff := time.Now().Add(-time.Hour)
@@ -312,15 +339,23 @@ func (c *Client) HourUsage() (int, int) {
 			count++
 		}
 	}
-	return count, c.MaxPerHour
+	return count, maxPerHour
 }
 
 // requestGap returns a gap in [base, 3*base).
 func requestGap(base time.Duration) time.Duration {
-	if base <= 0 {
+	return requestGapRange(base, 3*base)
+}
+
+// requestGapRange returns an inclusive random gap in [min, max].
+func requestGapRange(minDelay, maxDelay time.Duration) time.Duration {
+	if maxDelay < minDelay {
+		maxDelay = minDelay
+	}
+	if maxDelay <= 0 {
 		return 0
 	}
-	return base + time.Duration(rand.Int63n(int64(2*base)))
+	return minDelay + time.Duration(rand.Int63n(int64(maxDelay-minDelay)+1))
 }
 
 func retryAfter(raw string) time.Duration {

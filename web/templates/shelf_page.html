@@ -44,7 +44,6 @@
         <img src="/thumbnails/{{$gallery}}/{{.ID}}.jpg" alt="{{if .BookTitle}}{{.BookTitle}}{{else}}{{t "gallery.bookFallback" .ID}}{{end}}" loading="lazy" class="thumb-img"
              onerror="this.parentElement.innerHTML='<div class=thumb-placeholder title=&quot;{{t "gallery.previewUnavailable"}}&quot;>?</div>'">
         <div class="thumb-overlay">
-          {{if .IsFavorited}}<span class="badge fav-heart" title="{{t "gallery.favorited"}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11 L1.2 6.4 a2.6 2.6 0 0 1 3.7 -3.7 L6 3.7 l1.1 -1 a2.6 2.6 0 0 1 3.7 3.7 Z"/></svg></span>{{end}}
         </div>
       </a>
       <div class="thumb-caption">

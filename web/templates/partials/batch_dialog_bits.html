@@ -11,7 +11,7 @@
   <div id="{{.Prefix}}-flash"></div>
   <div class="dialog-actions">
     <button class="btn-sm" type="button" onclick="confirmBatchSimple('{{.Prefix}}', '{{.Endpoint}}', null, '{{.FailMsg}}')">{{t "Apply"}}</button>
-    <button class="btn-sm" type="button" onclick="document.getElementById('{{.Prefix}}-dialog').close()">Cancel</button>
+    <button class="btn-sm" type="button" onclick="document.getElementById('{{.Prefix}}-dialog').close()">{{t "common.cancel"}}</button>
   </div>
 </dialog>
 {{end}}

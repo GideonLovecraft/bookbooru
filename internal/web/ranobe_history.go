@@ -126,7 +126,7 @@ func (s *Server) downloadsRanobeHistoryPage(w http.ResponseWriter, r *http.Reque
 	cx := s.active()
 	var works []ranobeDownloadedWork
 	if cx != nil {
-		works, _ = ranobeDownloadedWorks(cx.GalleryPath)
+		works, _ = ranobeDownloadedWorksDB(cx.DB)
 	}
 	s.downloadHistoryMu.Lock()
 	historyState := s.loadDownloadHistoryState()
@@ -149,12 +149,19 @@ func (s *Server) downloadsRanobeHistoryPage(w http.ResponseWriter, r *http.Reque
 		}
 		rows = append(rows, row)
 	}
+	back := parseBackContext(r)
+	backQuery := string(back.QueryString("?"))
+	for i := range rows {
+		if rows[i].BookURL != "" {
+			rows[i].BookURL += backQuery
+		}
+	}
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	start, end, totalPages, current := historyPage(len(rows), page)
 	s.renderTemplate(w, "ranobe_history.html", ranobeHistoryPageData{
 		baseData: s.base(r, "downloads", "RanobeLIB download history - "+s.booruName()),
 		Rows:     rows[start:end], Page: current, TotalPages: totalPages, Total: len(rows),
-		Base: "/downloads/ranobelib/history?page=",
+		Base: "/downloads/ranobelib/history?page=" + string(back.QueryString("&")),
 	})
 }
 
@@ -173,7 +180,7 @@ func (s *Server) downloadsRanobeHistoryRedownload(w http.ResponseWriter, r *http
 		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "no active library"})
 		return
 	}
-	works, err := ranobeDownloadedWorks(cx.GalleryPath)
+	works, err := ranobeDownloadedWorksDB(cx.DB)
 	if err != nil {
 		writeDownloadJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 		return

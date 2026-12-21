@@ -27,18 +27,17 @@ var chordMap = {
   // Empty on purpose: its leaves are the digits, one per plugin button on
   // the bar that is up.
   x: {},
-  e: {
-    s: ['.btn-add-source', '#book-page .book-actions a[href$="/edit"]'],
-    c: function() { focusFirstSelector(['.book-shelf-add select[name="collection"]']); },
-    n: function() { focusFirstSelector(['.review-form textarea[name="body"]']); },
-    a: ['.btn-add-annotation'],
-    t: ['#remove-tags-btn'],
-    g: ['#transfer-image-btn'],
-  },
+};
+
+// One key with Shift, not a waiting chord. Lowercase keys handle the main
+// detail actions; these shifted variants focus/edit the secondary ones.
+var detailShiftActions = {
+  e: function() { openCurrentBookEdit(); },
+  c: ['.book-shelves-head button[onclick*="book-shelf-dialog"]'],
+  n: function() { focusFirstSelector(['.review-form textarea[name="body"]']); },
 };
 
 function chordDigitTargets(node) {
-  if (node === chordMap.e) return document.querySelectorAll('.btn-edit-collection');
   if (node === chordMap.x) return document.querySelectorAll('.plugin-card .plugin-btn, #plugin-batch-bar.visible .plugin-btn');
   return null;
 }
@@ -245,28 +244,44 @@ function pruneRelationGroup(btn) {
 
 // Collection order forces asc: a descending pick carried over would
 // render the collection backwards.
-var sortMenuLabels = {
-  newest: 'Date added', filecreated: 'File creation', filesize: 'File size',
-  title: 'Name', year: 'Year', series: 'Series', order: 'Collection order',
-  random: 'Random', similarity: 'Similarity'
+var searchMenuButtons = {
+  'sort-button': 'sort-menu',
+  'order-button': 'order-menu',
+  'booktype-button': 'booktype-menu'
 };
 
 function syncSortMenu() {
-  var select = document.getElementById('search-sort');
-  var label = document.getElementById('sort-button-label');
-  if (!select) return;
-  if (label) label.textContent = sortMenuLabels[select.value] || select.value;
-  document.querySelectorAll('#sort-menu .sort-option').forEach(function (b) {
-    b.classList.toggle('selected', b.dataset.sort === select.value);
+  [
+    ['search-sort', 'sort-menu', 'sort', 'sort-button-label'],
+    ['search-order', 'order-menu', 'order', 'order-button-label'],
+    ['booktype', 'booktype-menu', 'booktype', 'booktype-button-label']
+  ].forEach(function (spec) {
+    var select = document.getElementById(spec[0]);
+    if (!select) return;
+    var current = null;
+    document.querySelectorAll('#' + spec[1] + ' .sort-option').forEach(function (b) {
+      var selected = b.dataset[spec[2]] === select.value;
+      b.classList.toggle('selected', selected);
+      if (selected) current = b;
+    });
+    var label = document.getElementById(spec[3]);
+    if (label) label.textContent = current ? current.textContent.trim() : select.value;
   });
 }
 
-function setSortMenu(open) {
-  var menu = document.getElementById('sort-menu');
-  var btn = document.getElementById('sort-button');
-  if (!menu || !btn) return;
-  menu.hidden = !open;
-  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+function setSearchMenu(buttonId, open) {
+  Object.keys(searchMenuButtons).forEach(function (id) {
+    var btn = document.getElementById(id);
+    var menu = document.getElementById(searchMenuButtons[id]);
+    if (!btn || !menu) return;
+    var show = open && id === buttonId;
+    menu.hidden = !show;
+    btn.setAttribute('aria-expanded', show ? 'true' : 'false');
+  });
+}
+
+function closeSearchMenus() {
+  setSearchMenu('', false);
 }
 
 function chooseSort(value) {
@@ -274,34 +289,207 @@ function chooseSort(value) {
   if (!select) return;
   select.value = value;
   syncSortMenu();
-  setSortMenu(false);
+  closeSearchMenus();
   applySortChange(select);
 }
 
+function chooseOrder(value) {
+  var select = document.getElementById('search-order');
+  if (!select) return;
+  select.value = value;
+  syncSortMenu();
+  closeSearchMenus();
+  submitSearch();
+}
+
+function chooseBookType(value) {
+  var select = document.getElementById('booktype');
+  if (!select) return;
+  var changed = select.value !== value;
+  select.value = value;
+  syncSortMenu();
+  closeSearchMenus();
+  if (changed) select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 document.addEventListener('click', function (e) {
-  var btn = e.target.closest && e.target.closest('#sort-button');
+  var btn = e.target.closest && e.target.closest('#sort-button, #order-button, #booktype-button');
   if (btn) {
     e.preventDefault();
-    var menu = document.getElementById('sort-menu');
-    setSortMenu(menu && menu.hidden);
+    var menu = document.getElementById(searchMenuButtons[btn.id]);
+    setSearchMenu(btn.id, menu && menu.hidden);
     return;
   }
-  var opt = e.target.closest && e.target.closest('#sort-menu .sort-option');
+  var opt = e.target.closest && e.target.closest('.sort-menu .sort-option');
   if (opt) {
     e.preventDefault();
-    chooseSort(opt.dataset.sort);
+    var menuEl = opt.closest('.sort-menu');
+    if (menuEl.id === 'sort-menu') chooseSort(opt.dataset.sort);
+    else if (menuEl.id === 'order-menu') chooseOrder(opt.dataset.order);
+    else if (menuEl.id === 'booktype-menu') chooseBookType(opt.dataset.booktype || '');
     return;
   }
-  if (!e.target.closest || !e.target.closest('.sort-control')) setSortMenu(false);
+  if (!e.target.closest || !e.target.closest('.sort-control')) closeSearchMenus();
 });
 document.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape') setSortMenu(false);
+  if (e.key === 'Escape') closeSearchMenus();
 });
 document.addEventListener('htmx:afterSwap', syncSortMenu);
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', syncSortMenu);
 } else {
   syncSortMenu();
+}
+
+var bbSelectSeq = 0;
+
+function syncNativeSelectUI(select) {
+  var wrap = select.closest('.bb-select-wrap');
+  if (!wrap) return;
+  var button = wrap.querySelector('.bb-select-button');
+  var label = wrap.querySelector('.bb-select-label');
+  var menu = wrap.querySelector('.bb-select-menu');
+  if (!button || !label || !menu) return;
+  menu.innerHTML = '';
+  Array.prototype.forEach.call(select.options, function (opt, index) {
+    var item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'btn-sm sort-option' + (index === select.selectedIndex ? ' selected' : '');
+    item.dataset.bbOption = String(index);
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', index === select.selectedIndex ? 'true' : 'false');
+    item.disabled = opt.disabled;
+    item.textContent = opt.textContent.trim();
+    menu.appendChild(item);
+  });
+  var current = select.options[select.selectedIndex];
+  var text = current ? current.textContent.trim() : '';
+  label.textContent = text;
+  button.disabled = select.disabled;
+  var baseLabel = button.dataset.label || '';
+  button.setAttribute('aria-label', baseLabel ? baseLabel + ': ' + text : text);
+}
+
+function enhanceNativeSelects(root) {
+  var scope = root || document;
+  var selects = scope.querySelectorAll ? scope.querySelectorAll('select.bb-select') : [];
+  Array.prototype.forEach.call(selects, function (select) {
+    if (select.dataset.bbSelectReady) return;
+    var wrap = document.createElement('span');
+    wrap.className = 'bb-select-wrap';
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.id = select.id ? select.id + '-button' : 'bb-select-button-' + (++bbSelectSeq);
+    button.className = 'btn-sm sort-button bb-select-button';
+    button.setAttribute('aria-haspopup', 'listbox');
+    button.setAttribute('aria-expanded', 'false');
+    var label = document.createElement('span');
+    label.className = 'bb-select-label';
+    button.appendChild(label);
+    button.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
+    var menu = document.createElement('div');
+    menu.id = button.id + '-menu';
+    menu.className = 'sort-menu bb-select-menu';
+    menu.hidden = true;
+    menu.setAttribute('role', 'listbox');
+    button.setAttribute('aria-controls', menu.id);
+    var labelEl = null;
+    if (select.id) {
+      labelEl = Array.prototype.find.call(document.querySelectorAll('label[for]'), function (el) {
+        return el.htmlFor === select.id;
+      }) || null;
+    }
+    var baseLabel = select.getAttribute('aria-label') || (labelEl ? labelEl.textContent.trim() : '') || select.title || '';
+    button.dataset.label = baseLabel;
+    if (baseLabel) menu.setAttribute('aria-label', baseLabel);
+    if (labelEl) labelEl.htmlFor = button.id;
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
+    wrap.insertBefore(button, select);
+    wrap.insertBefore(menu, select);
+    select.classList.add('sort-native', 'bb-select-native');
+    select.setAttribute('aria-hidden', 'true');
+    select.tabIndex = -1;
+    select.dataset.bbSelectReady = '1';
+    syncNativeSelectUI(select);
+    if (window.MutationObserver) {
+      new MutationObserver(function () { syncNativeSelectUI(select); })
+        .observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    }
+  });
+}
+
+function closeBBSelects() {
+  Array.prototype.forEach.call(document.querySelectorAll('.bb-select-menu'), function (menu) {
+    menu.hidden = true;
+    var button = menu.closest('.bb-select-wrap').querySelector('.bb-select-button');
+    if (button) button.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function toggleBBSelect(button) {
+  var wrap = button.closest('.bb-select-wrap');
+  var menu = wrap.querySelector('.bb-select-menu');
+  var open = menu.hidden;
+  closeBBSelects();
+  closeSearchMenus();
+  if (!open) return;
+  syncNativeSelectUI(wrap.querySelector('select.bb-select-native'));
+  menu.hidden = false;
+  button.setAttribute('aria-expanded', 'true');
+}
+
+function chooseBBOption(opt) {
+  var menu = opt.closest('.bb-select-menu');
+  var wrap = menu.closest('.bb-select-wrap');
+  var select = wrap.querySelector('select.bb-select-native');
+  var index = Number(opt.dataset.bbOption);
+  if (!select || !select.options[index]) return;
+  var changed = select.selectedIndex !== index;
+  select.selectedIndex = index;
+  syncNativeSelectUI(select);
+  closeBBSelects();
+  var button = wrap.querySelector('.bb-select-button');
+  if (button) button.focus();
+  if (changed) select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest && e.target.closest('.bb-select-button');
+  if (btn) {
+    e.preventDefault();
+    toggleBBSelect(btn);
+    return;
+  }
+  var opt = e.target.closest && e.target.closest('.bb-select-menu .sort-option');
+  if (opt) {
+    e.preventDefault();
+    chooseBBOption(opt);
+    return;
+  }
+  if (!e.target.closest || !e.target.closest('.bb-select-wrap')) closeBBSelects();
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') closeBBSelects();
+});
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.library-stats-details[open]').forEach(function (d) {
+    if (!d.contains(e.target)) d.removeAttribute('open');
+  });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('details.library-stats-details[open]').forEach(function (d) { d.removeAttribute('open'); });
+  }
+});
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.matches && e.target.matches('select.bb-select-native')) syncNativeSelectUI(e.target);
+});
+document.addEventListener('htmx:afterSwap', function () { enhanceNativeSelects(document); });
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', function () { enhanceNativeSelects(document); });
+} else {
+  enhanceNativeSelects(document);
 }
 
 function applySortChange(sortEl) {
@@ -313,6 +501,7 @@ function applySortChange(sortEl) {
       orderEl.value = 'desc';
     }
   }
+  syncSortMenu();
   // A seed belongs to the random sort; left on the form it rides into the
   // pushed URL and into Save search.
   if (sortEl.value !== 'random') {
@@ -340,6 +529,7 @@ function flipSortDirection() {
   var orderEl = document.querySelector('#search-form select[name="order"]');
   if (!orderEl) return false;
   orderEl.value = orderEl.value === 'asc' ? 'desc' : 'asc';
+  syncSortMenu();
   return submitSearch();
 }
 
@@ -367,6 +557,47 @@ function isTagsPage()       { return !!document.getElementById('tags-page'); }
 function isCategoriesPage() { return !!document.getElementById('categories-page'); }
 function isSettingsPage()   { return !!document.getElementById('settings-page'); }
 function batchBarVisible()  { return !!document.querySelector('#batch-bar.visible'); }
+
+function openCurrentBookEdit() {
+  return clickFirstSelector([
+    '#book-page .book-details-head a[href*="/edit"]',
+    '#book-page a.btn-tiny[href*="/edit"]',
+    '#book-page a[href*="/edit"]',
+  ]);
+}
+
+function openCurrentBookRead() {
+  var readLink = document.querySelector('#book-page .book-actions a[href^="/read/"]');
+  if (!readLink) return false;
+  window.location.href = readLink.href;
+  return true;
+}
+
+function openCurrentBookPlace() {
+  var dialog = document.getElementById('book-place-dialog');
+  if (!dialog) return false;
+  var currentID = dialog.dataset.currentFileId || '';
+  var button = currentID
+    ? document.querySelector('#book-page button[onclick^="openBookPlace"][data-file-id="' + currentID + '"]')
+    : null;
+  if (!button) button = document.querySelector('#book-page button[onclick^="openBookPlace"]');
+  if (!button) return false;
+  openBookPlace(button);
+  return true;
+}
+
+// Older danger-zone markup calls this name; the current book dialog is the
+// one that carries the image the page is showing.
+function openPlaceImageDialog() { return openCurrentBookPlace(); }
+
+function runDetailShiftAction(e) {
+  if (!e.shiftKey || chorded(e) || !isDetailPage()) return false;
+  var action = detailShiftActions[e.key.toLowerCase()];
+  if (action === undefined) return false;
+  if (Array.isArray(action)) clickFirstSelector(action);
+  else action();
+  return true;
+}
 
 function activeSurfaces() {
   var s = ['anywhere'];
@@ -1305,6 +1536,15 @@ document.addEventListener('keydown', function(e) {
   if (handlePagesGridKey(e)) return;
 
   if (e.key === 'Escape') {
+    var formBack = document.querySelector('.book-form-page[data-esc-back]');
+    if (formBack && !document.querySelector('dialog[open]')) {
+      var formDest = formBack.dataset.escBack;
+      if (formDest) {
+        e.preventDefault();
+        window.location.href = formDest;
+        return;
+      }
+    }
     if (isInput) { e.target.blur(); return; }
     if (document.querySelector('dialog[open]')) return;
     if (selectionArmed()) {
@@ -1357,6 +1597,7 @@ document.addEventListener('keydown', function(e) {
   }
 
   if (chorded(e)) return;
+  if (runDetailShiftAction(e)) { e.preventDefault(); return; }
 
   if (e.key === '?') {
     toggleShortcutSheet(e);
@@ -1389,12 +1630,6 @@ document.addEventListener('keydown', function(e) {
   if (e.key === 'g') {
     e.preventDefault();
     enterChord(chordMap.g, 'g');
-    return;
-  }
-
-  if (e.key === 'e' && isDetailPage()) {
-    e.preventDefault();
-    enterChord(chordMap.e, 'e');
     return;
   }
 
@@ -1436,11 +1671,6 @@ document.addEventListener('keydown', function(e) {
     if (sec) { e.preventDefault(); sec.scrollIntoView({ block: 'start' }); return; }
   }
 
-  if (e.key === 'f') {
-    if (batchBarVisible()) { e.preventDefault(); openBatchDialog('batch-fav', 'selection'); return; }
-    if (clickFirstSelector(['.btn-fav'])) { e.preventDefault(); return; }
-  }
-
   if (e.key === 'a') {
     if (batchBarVisible()) { e.preventDefault(); openTagDialog('selection'); return; }
     var tagInput = document.getElementById('tag-input') || document.getElementById('book-tag-input');
@@ -1449,14 +1679,20 @@ document.addEventListener('keydown', function(e) {
 
   if (e.key === 'r') {
     if (batchBarVisible()) { e.preventDefault(); openStripDialog('selection'); return; }
-    if (isDetailPage()) { e.preventDefault(); enterTagFocusMode(); return; }
+    if (isDetailPage() && openCurrentBookRead()) { e.preventDefault(); return; }
   }
 
   if (e.key === 'R') {
-    var readBtn = document.querySelector('#book-page .book-actions a[href^="/read/"], .btn-manga-action.btn-read');
+    if (openCurrentBookRead()) { e.preventDefault(); return; }
+    var readBtn = document.querySelector('.btn-manga-action.btn-read');
     if (readBtn) { e.preventDefault(); window.location.href = readBtn.href; return; }
     var firstPage = document.querySelector('#pages-grid-page #page-1 a');
     if (firstPage) { e.preventDefault(); window.location.href = firstPage.href; return; }
+  }
+  if (e.key === 'F' && isDetailPage()) {
+    e.preventDefault();
+    enterTagFocusMode();
+    return;
   }
   if (e.key === 'P' && isDetailPage()) {
     var pagesBtn = document.querySelector('.btn-manga-action.btn-pages');
@@ -1494,10 +1730,7 @@ document.addEventListener('keydown', function(e) {
 
   if (e.key === 'm') {
     if (batchBarVisible()) { e.preventDefault(); openBatchPlaceDialog('selection'); return; }
-    if (isDetailPage()) {
-      if (document.getElementById('place-image-dialog')) { e.preventDefault(); openPlaceImageDialog(); return; }
-      if (clickFirstSelector(['#book-page .book-actions button[onclick^="openBookPlace"]'])) { e.preventDefault(); return; }
-    }
+    if (isDetailPage() && openCurrentBookPlace()) { e.preventDefault(); return; }
   }
 
   if (e.key === 'i') {
@@ -1539,9 +1772,6 @@ document.addEventListener('keydown', function(e) {
   }
 
   if (isGalleryPage()) {
-    if (e.key === 'F') {
-      if (clickFirstSelector(['#fav-filter-btn'])) { e.preventDefault(); return; }
-    }
     if (e.key === 'R') {
       if (clickFirstSelector(['#random-sort-btn'])) { e.preventDefault(); return; }
     }
@@ -1561,6 +1791,15 @@ document.addEventListener('keydown', function(e) {
   }
 
   if (e.key === 'Delete' || e.key === 'Del') {
+    if (isDetailPage() && !batchBarVisible()) {
+      var bookDeleteBtn = document.querySelector('#book-page .book-delete-btn');
+      if (bookDeleteBtn && bookDeleteBtn.form) {
+        e.preventDefault();
+        if (e.shiftKey) bookDeleteBtn.form.submit();
+        else bookDeleteBtn.click();
+        return;
+      }
+    }
     if (batchBarVisible()) { e.preventDefault(); openBatchDeleteDialog('selection'); return; }
     if (clickFirstSelector([
       '#delete-image-btn',
@@ -1821,6 +2060,11 @@ function sidebarFilterQ(url) {
   const input = document.querySelector('#sidebar-inner form input[name=q]');
   if (!input) return null;
   url.searchParams.set('q', input.value);
+  const negative = document.getElementById('negative-search-input');
+  if (negative) {
+    if (negative.value.trim()) url.searchParams.set('not', negative.value);
+    else url.searchParams.delete('not');
+  }
   return url.pathname + '?' + url.searchParams.toString();
 }
 
@@ -1843,6 +2087,8 @@ document.body.addEventListener('htmx:historyRestore', function() {
   if (form && document.getElementById('gallery-grid')) {
     const input = document.getElementById('search-input');
     if (input) input.value = params.get('q') || '';
+    const negative = document.getElementById('negative-search-input');
+    if (negative) negative.value = params.get('not') || '';
     const orderEl = form.querySelector('select[name="order"]');
     const order = params.get('order');
     if (orderEl && (order === 'asc' || order === 'desc')) orderEl.value = order;
@@ -1957,18 +2203,49 @@ function queryTermKey(t) {
 // The button's term is category:name, but the query may hold the bare
 // name, so both forms are removed.
 document.addEventListener('click', function(e) {
-  const btn = e.target.closest('.tag-add-btn');
+  const btn = e.target.closest('.tag-add-btn, .tag-exclude-btn');
   if (!btn) return;
   e.preventDefault();
   const tagName = btn.dataset.tag;
   if (!tagName) return;
   const si = document.getElementById('search-input');
   if (!si) return;
+  const negative = document.getElementById('negative-search-input');
+  const exclude = btn.classList.contains('tag-exclude-btn');
+  const active = btn.classList.contains('active');
   const colon = tagName.indexOf(':');
   const bare = colon >= 0 ? tagName.slice(colon + 1) : tagName;
+  const keys = [tagName, bare].map(queryTermKey);
+  if (exclude && negative) {
+    const terms = queryTerms(negative.value);
+    if (active) {
+      negative.value = tidyQueryTerms(terms.filter(t => {
+        const plain = t.startsWith('-') ? t.slice(1) : t;
+        return !keys.includes(queryTermKey(plain));
+      })).join(' ');
+    } else {
+      const last = terms[terms.length - 1] || '';
+      const wrap = hasTopLevelOr(terms) && !(isQueryOp(last) || /^not$/i.test(last) || isGroupOpen(last));
+      negative.value = (wrap ? ['('].concat(terms, ')') : terms).concat(tagName).join(' ');
+    }
+    submitSearch();
+    return;
+  }
   const terms = queryTerms(si.value);
-  if (btn.classList.contains('active')) {
-    const keys = [tagName, bare].map(queryTermKey);
+  if (exclude) {
+    if (active) {
+      si.value = tidyQueryTerms(terms.filter(t => {
+        if (!t.startsWith('-')) return true;
+        return !keys.includes(queryTermKey(t.slice(1)));
+      })).join(' ');
+    } else {
+      const last = terms[terms.length - 1] || '';
+      const base = last === '-' ? terms.slice(0, -1) : terms;
+      const prev = base[base.length - 1] || '';
+      const wrap = hasTopLevelOr(base) && !(isQueryOp(prev) || /^not$/i.test(prev) || isGroupOpen(prev));
+      si.value = (wrap ? ['('].concat(base, ')') : base).concat('-' + tagName).join(' ');
+    }
+  } else if (active) {
     si.value = tidyQueryTerms(terms.filter(t => !keys.includes(queryTermKey(t)))).join(' ');
   } else {
     // A query that ends on an operator is waiting for this term.
@@ -2454,13 +2731,14 @@ function pruneSelection() {
   if (away.length === 0) return;
   var key = selectionKey();
   var q = new URLSearchParams(location.search).get('q') || '';
+  var not = new URLSearchParams(location.search).get('not') || '';
   var headers = pageHeaders();
   headers['Accept'] = 'application/json';
   headers['HX-Request'] = 'true';
   fetch('/internal/search/ids', {
     method: 'POST',
     headers: headers,
-    body: new URLSearchParams({q: q, ids: away.join(','), _csrf: getCSRFToken()}).toString(),
+    body: new URLSearchParams(not ? {q: q, not: not, ids: away.join(','), _csrf: getCSRFToken()} : {q: q, ids: away.join(','), _csrf: getCSRFToken()}).toString(),
   }).then(function(res) {
     return res.ok ? res.json() : null;
   }).then(function(data) {
@@ -2559,10 +2837,18 @@ function openSaveSearchDialog() {
   var dlg = document.getElementById('save-search-dialog');
   if (!dlg) return false;
   var si = document.getElementById('search-input');
+  var negative = document.getElementById('negative-search-input');
+  var sn = document.getElementById('save-search-not');
   var sq = document.getElementById('save-search-query');
   var sp = document.getElementById('save-search-preview');
   if (si && sq) sq.value = si.value;
-  if (si && sp) sp.textContent = si.value || '(empty)';
+  if (sn) sn.value = negative ? negative.value : '';
+  if (sp) {
+    var parts = [];
+    if (si && si.value.trim()) parts.push(si.value.trim());
+    if (negative && negative.value.trim()) parts.push('− ' + negative.value.trim());
+    sp.textContent = parts.join('  ·  ') || '(empty)';
+  }
   var url = new URL(window.location.href);
   var ss = document.getElementById('save-search-sort');
   var so = document.getElementById('save-search-order');
@@ -3204,8 +3490,8 @@ function scopeCount(scope, countEl, nounEl) {
   var n = scope === 'selection' ? pickedIDs.length : matchingTotal();
   if (countEl) countEl.textContent = n === null ? '…' : n;
   if (nounEl) {
-    var suffix = n === 1 ? 'image' : 'images';
-    nounEl.textContent = scope === 'selection' ? 'selected ' + suffix : suffix + ' in current search';
+    var key = scope === 'selection' ? 'gallery.selectedNoun' : 'gallery.searchNoun';
+    nounEl.textContent = window.bbT ? window.bbT(key, n === null ? 0 : n) : key;
   }
   return n;
 }
@@ -3218,6 +3504,8 @@ function searchScopeParts() {
   var parts = ['q=' + encodeURIComponent(params.get('q') || ''),
                'sort=' + encodeURIComponent(params.get('sort') || (sortEl ? sortEl.value : 'newest')),
                'order=' + encodeURIComponent(params.get('order') || (orderEl ? orderEl.value : 'desc'))];
+  var negative = params.get('not');
+  if (negative) parts.push('not=' + encodeURIComponent(negative));
   // Without the seed, a job that numbers by position walks a different
   // shuffle than the one on screen.
   var seed = params.get('seed');
@@ -3369,46 +3657,6 @@ function openRenameDialog(btn) {
     keep.checked = false;
     document.getElementById('rename-keep-alias-row').hidden = btn.dataset.isAlias === '1';
   }
-}
-
-function openBatchConvertDialog() {
-  var scope = selectAllMatching ? 'search' : 'selection';
-  var flash = document.getElementById('batch-convert-flash');
-  var scoped = batchScopeParams(scope, flash);
-  if (!scoped) return;
-  document.getElementById('batch-convert-scope').value = scope;
-  var dialog = document.getElementById('batch-convert-dialog');
-  var report = document.getElementById('batch-convert-report');
-  var btn = document.getElementById('batch-convert-confirm');
-  report.textContent = 'Checking selection…';
-  btn.disabled = true;
-  dialog.showModal();
-  fetch('/internal/batch-convert/preflight', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: ['scope=' + encodeURIComponent(scope)].concat(scoped).join('&')
-  }).then(function (r) {
-    if (!r.ok) throw new Error('preflight failed');
-    return r.json();
-  }).then(function (data) {
-    var skipped = data.skipped || [];
-    var text = data.ready + ' of ' + data.total + ' selected book' + (data.total === 1 ? '' : 's') + ' ready.';
-    if (skipped.length) {
-      text += ' Skipped: ' + skipped.slice(0, 6).map(function (s) {
-        return '#' + s.id + ' ' + (s.title || '') + ' (' + s.reason + ')';
-      }).join('; ');
-      if (skipped.length > 6) text += '; +' + (skipped.length - 6) + ' more';
-    }
-    report.textContent = text;
-    var count = document.getElementById('batch-convert-count');
-    var noun = document.getElementById('batch-convert-noun');
-    if (count) count.textContent = data.total;
-    if (noun) noun.textContent = 'books';
-    btn.disabled = data.ready === 0;
-  }).catch(function () {
-    report.textContent = 'Could not check the selection.';
-    btn.disabled = true;
-  });
 }
 
 function batchGenerateBookTags() {
@@ -3747,6 +3995,7 @@ Object.assign(suggestPairs, {
   'detail-alias-suggest': {input: 'detail-alias-canon', clearOnEmpty: true},
   'implication-add-suggest': {input: 'implication-add-input', clearOnEmpty: true},
   'implied-by-add-suggest': {input: 'implied-by-add-input', clearOnEmpty: true},
+  'cover-tag-suggest': {input: 'cover-tag', clearOnEmpty: true, ariaCombobox: true},
   'ptr-lookup-suggest': {input: 'ptr-lookup-as', clearOnEmpty: true},
 });
 
@@ -4108,3 +4357,54 @@ function rejectTagFlow(btn, tagID, onSuccess) {
     }
   });
 }
+
+function settingsFormSnapshot(form) {
+  var parts = [];
+  form.querySelectorAll('input[name], select[name], textarea[name]').forEach(function(el) {
+    if (el.disabled || el.type === 'hidden' || el.type === 'file' || el.type === 'submit' || el.type === 'button') return;
+    if (el.type === 'checkbox' || el.type === 'radio') {
+      parts.push(el.name + '=' + el.value + ':' + (el.checked ? '1' : '0'));
+    } else if (el.tagName === 'SELECT' && el.multiple) {
+      parts.push(el.name + '=' + Array.from(el.selectedOptions).map(function(o) { return o.value; }).join('\u001f'));
+    } else {
+      parts.push(el.name + '=' + el.value);
+    }
+  });
+  return parts.join('\n');
+}
+
+function refreshSettingsDirty(form) {
+  var dirty = settingsFormSnapshot(form) !== form._settingsBaseline;
+  form.classList.toggle('settings-dirty', dirty);
+  form.querySelectorAll('.settings-dirty-indicator').forEach(function(el) { el.hidden = !dirty; });
+}
+
+function initSettingsDirtyTracking(root) {
+  if (!isSettingsPage()) return;
+  var scope = root && root.querySelectorAll ? root : document;
+  var forms = [];
+  if (scope.matches && scope.matches('form[data-settings-track]')) forms.push(scope);
+  scope.querySelectorAll('form[data-settings-track]').forEach(function(form) { forms.push(form); });
+  forms.forEach(function(form) {
+    if (form._settingsTracked) return;
+    form._settingsTracked = true;
+    form._settingsBaseline = settingsFormSnapshot(form);
+    form.addEventListener('input', function() { refreshSettingsDirty(form); });
+    form.addEventListener('change', function() { refreshSettingsDirty(form); });
+    form.addEventListener('htmx:afterRequest', function(e) {
+      if (e.target !== form || !e.detail.successful || !e.detail.xhr) return;
+      var text = e.detail.xhr.responseText || '';
+      if (/flash-(err|warn)/.test(text)) return;
+      form._settingsBaseline = settingsFormSnapshot(form);
+      refreshSettingsDirty(form);
+    });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', function() { initSettingsDirtyTracking(document); });
+document.addEventListener('htmx:afterSwap', function() { initSettingsDirtyTracking(document); });
+window.addEventListener('beforeunload', function(e) {
+  if (!document.querySelector('form[data-settings-track].settings-dirty')) return;
+  e.preventDefault();
+  e.returnValue = '';
+});

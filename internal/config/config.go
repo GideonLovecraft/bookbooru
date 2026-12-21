@@ -29,18 +29,20 @@ type Config struct {
 	DefaultGallery string `toml:"default_gallery"`
 	// SetupDone gates the desktop first-run wizard; a file without the
 	// key loads as true, so an upgrade skips it.
-	SetupDone bool            `toml:"setup_done"`
-	Galleries []Gallery       `toml:"galleries,omitempty"`
-	Server    ServerConfig    `toml:"server"`
-	Monloader MonloaderConfig `toml:"monloader"`
-	Paths     PathsConfig     `toml:"paths"`
-	Gallery   GalleryConfig   `toml:"gallery"`
-	Tagger    TaggerConfig    `toml:"tagger"`
-	Auth      AuthConfig      `toml:"auth"`
-	UI        UIConfig        `toml:"ui"`
-	Log       LogConfig       `toml:"log"`
-	Schedule  ScheduleConfig  `toml:"schedule"`
-	Desktop   DesktopConfig   `toml:"desktop"`
+	SetupDone bool               `toml:"setup_done"`
+	Galleries []Gallery          `toml:"galleries,omitempty"`
+	Server    ServerConfig       `toml:"server"`
+	Monloader MonloaderConfig    `toml:"monloader"`
+	Paths     PathsConfig        `toml:"paths"`
+	Gallery   GalleryConfig      `toml:"gallery"`
+	Tagger    TaggerConfig       `toml:"tagger"`
+	Auth      AuthConfig         `toml:"auth"`
+	UI        UIConfig           `toml:"ui"`
+	Covers    CoverConfig        `toml:"covers"`
+	Loaders   LoaderTimersConfig `toml:"loaders"`
+	Log       LogConfig          `toml:"log"`
+	Schedule  ScheduleConfig     `toml:"schedule"`
+	Desktop   DesktopConfig      `toml:"desktop"`
 	// Omitted when empty: TOML refuses a hand-added [[plugin]] block once
 	// `plugin = []` is written.
 	Plugins []PluginConfig `toml:"plugin,omitempty"`
@@ -49,6 +51,44 @@ type Config struct {
 	// Unexported so the encoder never writes them.
 	portableBase string
 	envPins      map[string]envPin
+}
+
+type CoverConfig struct {
+	Initialized bool              `toml:"initialized,omitempty"`
+	Assignments []CoverAssignment `toml:"assignment,omitempty"`
+}
+
+type CoverAssignment struct {
+	Kind    string   `toml:"kind"`
+	Target  string   `toml:"target,omitempty"`
+	Targets []string `toml:"targets,omitempty"`
+	Image   string   `toml:"image"`
+}
+
+const (
+	DefaultLoaderRequestDelayMinSeconds = 5
+	DefaultLoaderRequestDelayMaxSeconds = 15
+	DefaultLoaderRateLimitSeconds       = 300
+	DefaultLoaderMaxPerHour             = 240
+)
+
+type LoaderTimersConfig struct {
+	// RequestDelaySeconds is the old single-value setting, read only to
+	// migrate it into the min/max range.
+	RequestDelaySeconds    *int `toml:"request_delay_seconds,omitempty"`
+	RequestDelayMinSeconds int  `toml:"request_delay_min_seconds"`
+	RequestDelayMaxSeconds int  `toml:"request_delay_max_seconds"`
+	RateLimitSeconds       int  `toml:"rate_limit_seconds"`
+	MaxPerHour             int  `toml:"max_per_hour"`
+}
+
+func DefaultLoaderTimers() LoaderTimersConfig {
+	return LoaderTimersConfig{
+		RequestDelayMinSeconds: DefaultLoaderRequestDelayMinSeconds,
+		RequestDelayMaxSeconds: DefaultLoaderRequestDelayMaxSeconds,
+		RateLimitSeconds:       DefaultLoaderRateLimitSeconds,
+		MaxPerHour:             DefaultLoaderMaxPerHour,
+	}
 }
 
 type envPin struct {
@@ -338,9 +378,10 @@ const (
 var AllScopes = []string{ScopeRead, ScopeWrite, ScopeDelete}
 
 type UIConfig struct {
-	PageSize      int      `toml:"page_size"`
-	ThumbnailFit  string   `toml:"thumbnail_fit"`
-	BookLanguages []string `toml:"book_languages"`
+	PageSize       int      `toml:"page_size"`
+	ThumbnailFit   string   `toml:"thumbnail_fit"`
+	BookLanguages  []string `toml:"book_languages"`
+	NegativeSearch bool     `toml:"negative_search"`
 }
 
 var defaultBookLanguages = []string{"en", "ru"}
@@ -544,6 +585,7 @@ func Default() *Config {
 			ThumbnailFit:  defaultThumbnailFit,
 			BookLanguages: slices.Clone(defaultBookLanguages),
 		},
+		Loaders: DefaultLoaderTimers(),
 		Log: LogConfig{
 			Level: "warn",
 		},
@@ -1019,6 +1061,38 @@ func validate(cfg *Config) error {
 	// Zero would reach net/http as MaxAge 0, which means a session cookie.
 	if cfg.Auth.SessionLifetimeDays <= 0 {
 		cfg.Auth.SessionLifetimeDays = defaultSessionLifetimeDays
+	}
+	if legacy := cfg.Loaders.RequestDelaySeconds; legacy != nil {
+		if *legacy > 0 &&
+			cfg.Loaders.RequestDelayMinSeconds == DefaultLoaderRequestDelayMinSeconds &&
+			cfg.Loaders.RequestDelayMaxSeconds == DefaultLoaderRequestDelayMaxSeconds {
+			cfg.Loaders.RequestDelayMinSeconds = min(*legacy, 3600)
+			cfg.Loaders.RequestDelayMaxSeconds = min(*legacy*3, 3600)
+		}
+	}
+	cfg.Loaders.RequestDelaySeconds = nil
+	if cfg.Loaders.RequestDelayMinSeconds < 0 {
+		cfg.Loaders.RequestDelayMinSeconds = 0
+	} else if cfg.Loaders.RequestDelayMinSeconds > 3600 {
+		cfg.Loaders.RequestDelayMinSeconds = 3600
+	}
+	if cfg.Loaders.RequestDelayMaxSeconds < 0 {
+		cfg.Loaders.RequestDelayMaxSeconds = 0
+	} else if cfg.Loaders.RequestDelayMaxSeconds > 3600 {
+		cfg.Loaders.RequestDelayMaxSeconds = 3600
+	}
+	if cfg.Loaders.RequestDelayMaxSeconds < cfg.Loaders.RequestDelayMinSeconds {
+		cfg.Loaders.RequestDelayMaxSeconds = cfg.Loaders.RequestDelayMinSeconds
+	}
+	if cfg.Loaders.RateLimitSeconds <= 0 {
+		cfg.Loaders.RateLimitSeconds = DefaultLoaderRateLimitSeconds
+	} else if cfg.Loaders.RateLimitSeconds > 86400 {
+		cfg.Loaders.RateLimitSeconds = 86400
+	}
+	if cfg.Loaders.MaxPerHour < 0 {
+		cfg.Loaders.MaxPerHour = 0
+	} else if cfg.Loaders.MaxPerHour > 1_000_000 {
+		cfg.Loaders.MaxPerHour = 1_000_000
 	}
 	if cfg.Tagger.PrepareParallel < 0 {
 		logx.Warnf("config: tagger.prepare_parallel %d is negative; using 0", cfg.Tagger.PrepareParallel)

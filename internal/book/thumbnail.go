@@ -2,6 +2,7 @@ package book
 
 import (
 	"bytes"
+	_ "embed"
 	"image"
 	"image/color"
 	"image/draw"
@@ -28,9 +29,22 @@ const (
 	thumbH = 450
 )
 
+//go:embed ghost_cover.jpg
+var ghostCoverJPEG []byte
+
 // WriteThumbnail renders a 300x450 JPEG: the embedded cover when there is
 // one, otherwise a typographic placeholder. Used by the library grid.
 func WriteThumbnail(file, fileType, dst string) error {
+	_, err := WriteThumbnailInfo(file, fileType, dst)
+	return err
+}
+
+// WriteThumbnailInfo also reports whether an embedded cover was used, so the
+// caller can tell a real cover from a fallback when applying cover assignments.
+func WriteThumbnailInfo(file, fileType, dst string) (bool, error) {
+	if fileType == "ghost" {
+		return false, WriteGhostCover(dst)
+	}
 	res, _ := Read(file, fileType)
 	canvas := image.NewRGBA(image.Rect(0, 0, thumbW, thumbH))
 	draw.Draw(canvas, canvas.Bounds(), image.NewUniform(color.RGBA{18, 20, 26, 255}), image.Point{}, draw.Src)
@@ -38,7 +52,7 @@ func WriteThumbnail(file, fileType, dst string) error {
 	if len(res.Cover) > 0 {
 		if src, _, err := image.Decode(bytes.NewReader(res.Cover)); err == nil {
 			fitCover(canvas, src)
-			return writeJPEG(canvas, dst)
+			return true, writeJPEG(canvas, dst)
 		}
 	}
 
@@ -51,6 +65,18 @@ func WriteThumbnail(file, fileType, dst string) error {
 		meta.Title = "Untitled"
 	}
 	drawPlaceholder(canvas, meta)
+	return false, writeJPEG(canvas, dst)
+}
+
+// WriteGhostCover renders the shared cover used by metadata-only books.
+func WriteGhostCover(dst string) error {
+	src, _, err := image.Decode(bytes.NewReader(ghostCoverJPEG))
+	if err != nil {
+		return err
+	}
+	canvas := image.NewRGBA(image.Rect(0, 0, thumbW, thumbH))
+	draw.Draw(canvas, canvas.Bounds(), image.NewUniform(color.RGBA{18, 20, 26, 255}), image.Point{}, draw.Src)
+	fillCover(canvas, src)
 	return writeJPEG(canvas, dst)
 }
 
@@ -93,6 +119,17 @@ func fitCover(canvas *image.RGBA, src image.Image) {
 		return
 	}
 	scale := min(float64(thumbW)/float64(b.Dx()), float64(thumbH)/float64(b.Dy()))
+	w, h := int(float64(b.Dx())*scale), int(float64(b.Dy())*scale)
+	x, y := (thumbW-w)/2, (thumbH-h)/2
+	xdraw.CatmullRom.Scale(canvas, image.Rect(x, y, x+w, y+h), src, b, xdraw.Over, nil)
+}
+
+func fillCover(canvas *image.RGBA, src image.Image) {
+	b := src.Bounds()
+	if b.Dx() == 0 || b.Dy() == 0 {
+		return
+	}
+	scale := max(float64(thumbW)/float64(b.Dx()), float64(thumbH)/float64(b.Dy()))
 	w, h := int(float64(b.Dx())*scale), int(float64(b.Dy())*scale)
 	x, y := (thumbW-w)/2, (thumbH-h)/2
 	xdraw.CatmullRom.Scale(canvas, image.Rect(x, y, x+w, y+h), src, b, xdraw.Over, nil)

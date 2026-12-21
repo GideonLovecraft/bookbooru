@@ -1,0 +1,35 @@
+{{define "loader_timers.html"}}
+{{template "download_shell" (dict "Root" . "Kind" "loader_timers" "Source" "timers" "QueueOnly" false "History" false "HistoryKey" "" "Title" (t "settings.loaders.title") "Lead" (t "settings.loaders.hint") "Tail" "" "Gallery" false "Class" "loader-timers-page" "ID" "loader-timers-page")}}
+{{end}}
+
+{{define "loader_timers_body"}}
+<section class="dl-card loader-timers-card">
+  <div id="loader-timers-flash" role="status" aria-live="polite" aria-atomic="true"></div>
+  <form class="loader-timers-form" hx-post="/downloads/timers{{.BackQuery}}" hx-target="#loader-timers-flash" hx-swap="innerHTML" data-settings-track>
+    <div class="loader-timers-grid">
+      <label>{{t "settings.loaders.requestDelay"}}
+        <span class="loader-timers-range">
+          <input type="number" name="request_delay_min_seconds" value="{{.Timers.RequestDelayMinSeconds}}" min="0" max="3600" step="1" required aria-label="{{t "settings.loaders.requestDelayMin"}}">
+          <span aria-hidden="true">–</span>
+          <input type="number" name="request_delay_max_seconds" value="{{.Timers.RequestDelayMaxSeconds}}" min="0" max="3600" step="1" required aria-label="{{t "settings.loaders.requestDelayMax"}}">
+        </span>
+        <span class="field-hint">{{t "settings.loaders.requestDelayHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.rateLimit"}}
+        <input type="number" name="rate_limit_seconds" value="{{.Timers.RateLimitSeconds}}" min="1" max="86400" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.rateLimitHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.maxPerHour"}}
+        <input type="number" name="max_per_hour" value="{{.Timers.MaxPerHour}}" min="0" max="1000000" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.maxPerHourHint"}}</span>
+      </label>
+    </div>
+    <p class="field-hint">{{t "settings.loaders.defaultsHint" .Defaults.RequestDelayMinSeconds .Defaults.RequestDelayMaxSeconds .Defaults.RateLimitSeconds .Defaults.MaxPerHour}}</p>
+    <div class="settings-actions loader-timers-actions">
+      <span class="settings-dirty-indicator settings-dirty-inline" role="status" hidden>{{t "settings.unsavedChanges"}}</span>
+      <button type="button" class="btn-sm" hx-post="/downloads/timers/reset{{.BackQuery}}" hx-target="#loader-timers-flash" hx-swap="innerHTML">{{t "settings.loaders.restoreDefaults"}}</button>
+      <button type="submit" class="btn-sm settings-save-btn">{{t "settings.save"}}</button>
+    </div>
+  </form>
+</section>
+{{end}}

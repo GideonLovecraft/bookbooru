@@ -34,40 +34,44 @@ const batchGapMinutes = 15
 
 type galleryData struct {
 	baseData
-	Query             string
-	SearchWarning     string
-	Sort              string
-	Order             string
-	ThumbnailFit      string
-	ThumbSize         string
-	RandomSeed        int64
-	Page              int
-	TotalPages        int
-	PageSize          int
-	PageSizeChoices   []PageSizeChoice
-	StatusOOB         bool
-	Result            *models.SearchResult
-	SidebarTags       []models.Tag
-	Folders           *folderLevel
-	SourceLabelCounts []gallery.SourceLabelCount
-	SavedSearches     []models.SavedSearch
-	SidebarURL        string
-	SingleFileID      int64
-	EnabledTaggers    []tagger.TaggerStatus
-	TaggersPresent    bool
-	TaggerReason      string
-	AutotagWorkers    []tagger.JobWorker
-	ActiveTagTerms    map[string]bool
-	InboxClusterAtIdx []*inboxCluster
-	InboxUploadActive bool
-	AcceptFileTypes   string
-	UploadMaxBytes    int64
-	UploadFolder      webui.FolderPicker
-	PlaceFolder       webui.FolderPicker
-	SimilarityPercent map[int64]int
-	SortSelectOOB     bool
-	PluginSlot        pluginSlotView
-	CountURL          string
+	Query                 string
+	NegativeQuery         string
+	NegativeSearchEnabled bool
+	HasSearch             bool
+	SearchWarning         string
+	Sort                  string
+	Order                 string
+	ThumbnailFit          string
+	ThumbSize             string
+	RandomSeed            int64
+	Page                  int
+	TotalPages            int
+	PageSize              int
+	PageSizeChoices       []PageSizeChoice
+	StatusOOB             bool
+	Result                *models.SearchResult
+	SidebarTags           []models.Tag
+	Folders               *folderLevel
+	SourceLabelCounts     []gallery.SourceLabelCount
+	SavedSearches         []models.SavedSearch
+	SidebarURL            string
+	SingleFileID          int64
+	EnabledTaggers        []tagger.TaggerStatus
+	TaggersPresent        bool
+	TaggerReason          string
+	AutotagWorkers        []tagger.JobWorker
+	ActiveTagTerms        map[string]bool
+	ExcludedTagTerms      map[string]bool
+	InboxClusterAtIdx     []*inboxCluster
+	InboxUploadActive     bool
+	AcceptFileTypes       string
+	UploadMaxBytes        int64
+	UploadFolder          webui.FolderPicker
+	PlaceFolder           webui.FolderPicker
+	SimilarityPercent     map[int64]int
+	SortSelectOOB         bool
+	PluginSlot            pluginSlotView
+	CountURL              string
 	// What the searches behind this listing took on the server; the
 	// deferred count adds its own.
 	SearchTime time.Duration
@@ -99,7 +103,13 @@ func (s *Server) galleryHandler(w http.ResponseWriter, r *http.Request) {
 	// would otherwise be served the cached fragment as the page.
 	w.Header().Add("Vary", "HX-Target")
 	q := r.URL.Query()
-	queryStr := q.Get("q")
+	primaryQuery := q.Get("q")
+	negativeQuery := strings.TrimSpace(q.Get("not"))
+	negativeSearchEnabled := s.cfgSnapshot().UI.NegativeSearch
+	if !negativeSearchEnabled {
+		negativeQuery = ""
+	}
+	queryStr := s.combinedSearchQuery(primaryQuery, negativeQuery)
 	expr := search.WithBookFallback(search.Parse(rewriteYearFilter(queryStr)))
 	sortStr := q.Get("sort")
 	orderStr := q.Get("order")
@@ -303,30 +313,34 @@ func (s *Server) galleryHandler(w http.ResponseWriter, r *http.Request) {
 
 	enabledTaggers, taggersPresent, taggerReason := tagger.GalleryTaggers(s.cfgSnapshot(), s.activeGallery())
 	data := galleryData{
-		baseData:          s.base(r, "gallery", "Books - "+s.booruName()),
-		Query:             queryStr,
-		SearchWarning:     searchWarning(queryStr, expr),
-		Sort:              sortStr,
-		Order:             orderStr,
-		ThumbnailFit:      s.thumbnailFit(),
-		ThumbSize:         thumbSize(r),
-		RandomSeed:        randomSeed,
-		Page:              page,
-		TotalPages:        totalPages,
-		PageSize:          pageSize,
-		PageSizeChoices:   s.pageSizeChoices(r),
-		Result:            result,
-		SidebarTags:       sb.Tags,
-		Folders:           sb.Folders,
-		SourceLabelCounts: sb.SourceLabels,
-		SavedSearches:     sb.Saved,
-		EnabledTaggers:    enabledTaggers,
-		TaggersPresent:    taggersPresent,
-		TaggerReason:      taggerReason,
-		AutotagWorkers:    autotagWorkers(),
-		PluginSlot:        s.pluginSlot(r, config.SlotBatchBar, 0, ""),
-		ActiveTagTerms:    computeActiveTagTerms(queryStr),
-		SearchTime:        took,
+		baseData:              s.base(r, "gallery", "Books - "+s.booruName()),
+		Query:                 primaryQuery,
+		NegativeQuery:         negativeQuery,
+		NegativeSearchEnabled: negativeSearchEnabled,
+		HasSearch:             strings.TrimSpace(negativeQuery) != "" || strings.TrimSpace(primaryQuery) != "",
+		SearchWarning:         searchWarning(queryStr, expr),
+		Sort:                  sortStr,
+		Order:                 orderStr,
+		ThumbnailFit:          s.thumbnailFit(),
+		ThumbSize:             thumbSize(r),
+		RandomSeed:            randomSeed,
+		Page:                  page,
+		TotalPages:            totalPages,
+		PageSize:              pageSize,
+		PageSizeChoices:       s.pageSizeChoices(r),
+		Result:                result,
+		SidebarTags:           sb.Tags,
+		Folders:               sb.Folders,
+		SourceLabelCounts:     sb.SourceLabels,
+		SavedSearches:         sb.Saved,
+		EnabledTaggers:        enabledTaggers,
+		TaggersPresent:        taggersPresent,
+		TaggerReason:          taggerReason,
+		AutotagWorkers:        autotagWorkers(),
+		PluginSlot:            s.pluginSlot(r, config.SlotBatchBar, 0, ""),
+		ActiveTagTerms:        computeActiveTagTerms(queryStr),
+		ExcludedTagTerms:      computeExcludedTagTerms(queryStr),
+		SearchTime:            took,
 	}
 	if seedID, ok := search.SimilaritySeedID(expr); ok {
 		visible, _ := s.active().VisibleCount()
@@ -357,7 +371,7 @@ func (s *Server) galleryHandler(w http.ResponseWriter, r *http.Request) {
 		data.InboxClusterAtIdx = computeInboxClusters(result.Results, queryStr, page > 1 || data.PagerMorePrev, page < totalPages || result.TotalUnknown || data.PagerMoreNext)
 	}
 	if result.TotalUnknown || hiddenLater {
-		data.CountURL = buildCountURL(queryStr, sortStr, orderStr, page, randomSeed, result.TotalUnknown, first, last, data.PagerMorePrev, next, took)
+		data.CountURL = buildCountURL(primaryQuery, negativeQuery, sortStr, orderStr, page, randomSeed, result.TotalUnknown, first, last, data.PagerMorePrev, next, took)
 	}
 	// The fragment uses it too, for its collapsed sidebar placeholder.
 	data.SidebarURL = buildSidebarURL(queryStr, ids)
@@ -396,8 +410,8 @@ func pagerCursor(first, last int64) (prev, next string) {
 // The count fragment re-renders the pagers, so it takes the listing's
 // resolved sort, order and seed and the page's first and last ids. The
 // count's time adds to the rows' time, which rides along in microseconds.
-func buildCountURL(q, sort, order string, page int, seed int64, count bool, first, last int64, morePrev bool, next string, took time.Duration) string {
-	v := setNonEmpty(url.Values{}, "q", q, "sort", sort, "order", order, "page", strconv.Itoa(page))
+func buildCountURL(q, negative, sort, order string, page int, seed int64, count bool, first, last int64, morePrev bool, next string, took time.Duration) string {
+	v := setNonEmpty(url.Values{}, "q", q, "not", negative, "sort", sort, "order", order, "page", strconv.Itoa(page))
 	if seed != 0 {
 		v.Set("seed", strconv.FormatInt(seed, 10))
 	}
@@ -422,8 +436,18 @@ func buildCountURL(q, sort, order string, page int, seed int64, count bool, firs
 // could not tell, and the images the rating ceiling hides from the search.
 func (s *Server) galleryCount(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	queryStr := q.Get("q")
-	data := galleryData{Query: queryStr, Sort: cmp.Or(q.Get("sort"), "newest"), Page: 1}
+	primaryQuery := q.Get("q")
+	negativeQuery := strings.TrimSpace(q.Get("not"))
+	negativeSearchEnabled := s.cfgSnapshot().UI.NegativeSearch
+	if !negativeSearchEnabled {
+		negativeQuery = ""
+	}
+	queryStr := s.combinedSearchQuery(primaryQuery, negativeQuery)
+	data := galleryData{
+		Query: primaryQuery, NegativeQuery: negativeQuery,
+		NegativeSearchEnabled: negativeSearchEnabled, HasSearch: queryStr != "",
+		Sort: cmp.Or(q.Get("sort"), "newest"), Page: 1,
+	}
 	data.Order = cmp.Or(q.Get("order"), search.DefaultOrder(data.Sort))
 	if p, err := strconv.Atoi(q.Get("page")); err == nil && p > 0 {
 		data.Page = p
@@ -522,7 +546,7 @@ func (s *Server) sidebarLoad(r *http.Request, query string, pageFileIDs []int64,
 
 func (s *Server) gallerySidebar(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	queryStr := q.Get("q")
+	queryStr := s.combinedSearchQuery(q.Get("q"), q.Get("not"))
 	ceiling := resolveCeiling(r, s.active())
 
 	ids := parseIDList(q["ids"])
@@ -540,6 +564,7 @@ func (s *Server) gallerySidebar(w http.ResponseWriter, r *http.Request) {
 		"SourceLabelCounts": sb.SourceLabels,
 		"SavedSearches":     sb.Saved,
 		"ActiveTagTerms":    computeActiveTagTerms(queryStr),
+		"ExcludedTagTerms":  computeExcludedTagTerms(queryStr),
 		"SingleFileID":      singleID,
 	})
 }
@@ -769,6 +794,35 @@ func computeActiveTagTerms(query string) map[string]bool {
 			set[v.Key+":"+tags.NormalizeTagName(v.Val)] = true
 		}
 	})
+	return set
+}
+
+// computeExcludedTagTerms lists tag/filter leaves under an odd number of
+// negations, including the automatic minus applied by the second search bar.
+func computeExcludedTagTerms(query string) map[string]bool {
+	set := make(map[string]bool)
+	var walk func(search.Expr, bool)
+	walk = func(expr search.Expr, negated bool) {
+		switch v := expr.(type) {
+		case search.AndExpr:
+			walk(v.Left, negated)
+			walk(v.Right, negated)
+		case search.OrExpr:
+			walk(v.Left, negated)
+			walk(v.Right, negated)
+		case search.NotExpr:
+			walk(v.Expr, !negated)
+		case search.TagExpr:
+			if negated && v.Tag != "" && v.Wildcard == "" {
+				set[v.Tag] = true
+			}
+		case search.FilterExpr:
+			if negated {
+				set[v.Key+":"+tags.NormalizeTagName(v.Val)] = true
+			}
+		}
+	}
+	walk(search.Parse(query), false)
 	return set
 }
 

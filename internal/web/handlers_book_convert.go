@@ -216,6 +216,12 @@ func (s *Server) finalizeConversion(img *models.File, bm *models.BookMetadata, s
 		_ = os.Remove(sidecar)
 		return false, fmt.Errorf("could not commit the conversion: %w", err)
 	}
+	// The sidecar was only a temporary handoff during the conversion. The
+	// metadata is already in SQLite and the file row points at the new bytes.
+	defer func() {
+		_ = os.Remove(sidecar)
+		_, _ = s.db().Write.Exec(`UPDATE files SET meta_mtime = 0 WHERE id = ? AND canonical_path = ?`, img.ID, target)
+	}()
 	if oldSidecar != sidecar {
 		_ = os.Remove(oldSidecar)
 	}
@@ -225,10 +231,6 @@ func (s *Server) finalizeConversion(img *models.File, bm *models.BookMetadata, s
 	trashErr := s.trashOriginal(img, original)
 	if err := s.syncFileWorkTags(img.ID); err != nil {
 		logx.Warnf("converted book %d: format tag: %v", img.ID, err)
-	} else {
-		// Refresh the sidecar after the work's format/language tags are
-		// re-derived, so it never keeps a stale fb2 format tag.
-		s.writeBookSidecar(&newImg, *bm)
 	}
 	if trashErr != nil {
 		return false, nil

@@ -45,20 +45,68 @@ function setFlashText(slot, kind, text) {
   slot.appendChild(d);
 }
 
+function prepareSuggestAria(dropdownId) {
+  var pair = suggestPairs[dropdownId];
+  if (!pair || !pair.ariaCombobox) return;
+  var dd = document.getElementById(dropdownId);
+  var input = document.getElementById(pair.input);
+  if (!dd || !input) return;
+  dd.setAttribute('role', 'listbox');
+  dd.setAttribute('aria-live', 'polite');
+  input.setAttribute('aria-controls', dropdownId);
+  dd.querySelectorAll('.suggest-item').forEach(function(item, idx) {
+    item.setAttribute('role', 'option');
+    if (!item.id) item.id = dropdownId + '-option-' + idx;
+    item.setAttribute('aria-selected', 'false');
+  });
+  syncSuggestAria(dropdownId);
+}
+
+function syncSuggestAria(dropdownId) {
+  var pair = suggestPairs[dropdownId];
+  if (!pair || !pair.ariaCombobox) return;
+  var dd = document.getElementById(dropdownId);
+  var input = document.getElementById(pair.input);
+  if (!input) return;
+  input.setAttribute('aria-expanded', dd && dd.childElementCount > 0 ? 'true' : 'false');
+  if (!dd || dd.childElementCount === 0) input.removeAttribute('aria-activedescendant');
+}
+
+function selectSuggestAria(dropdownId, idx) {
+  var pair = suggestPairs[dropdownId];
+  if (!pair) return;
+  var dd = document.getElementById(dropdownId);
+  if (!dd) return;
+  var items = Array.from(dd.querySelectorAll('.suggest-item'));
+  items.forEach(function(item, i) {
+    item.classList.toggle('kbd-focused', i === idx);
+  });
+  if (!pair.ariaCombobox) return;
+  var input = document.getElementById(pair.input);
+  if (!input) return;
+  items.forEach(function(item, i) {
+    item.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+  });
+  if (idx >= 0 && items[idx]) {
+    if (!items[idx].id) items[idx].id = dropdownId + '-option-' + idx;
+    input.setAttribute('aria-activedescendant', items[idx].id);
+  } else {
+    input.removeAttribute('aria-activedescendant');
+  }
+}
+
 function handleSuggestKey(e, dropdownId) {
   var dd = document.getElementById(dropdownId);
   if (!dd) return;
+  prepareSuggestAria(dropdownId);
   var items = Array.from(dd.querySelectorAll('.suggest-item'));
   var focused = dd.querySelector('.suggest-item.kbd-focused');
   var idx = focused ? items.indexOf(focused) : -1;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
-    items.forEach(function(i){ i.classList.remove('kbd-focused'); });
     idx = e.key === 'ArrowDown' ? Math.min(idx + 1, items.length - 1) : Math.max(idx - 1, 0);
-    if (idx >= 0) {
-      items[idx].classList.add('kbd-focused');
-      items[idx].scrollIntoView({ block: 'nearest' });
-    }
+    if (idx >= 0 && items[idx]) items[idx].scrollIntoView({ block: 'nearest' });
+    selectSuggestAria(dropdownId, idx);
   } else if (e.key === 'Enter' && focused) {
     e.preventDefault();
     focused.click();
@@ -66,6 +114,7 @@ function handleSuggestKey(e, dropdownId) {
     // An open list takes this Escape, so a dialog around the input stays open.
     if (dd.childElementCount > 0) e.preventDefault();
     dd.innerHTML = '';
+    syncSuggestAria(dropdownId);
   }
 }
 
@@ -101,6 +150,7 @@ document.addEventListener('click', function(e) {
     var dd = document.getElementById(ddId);
     if (dd && !dd.contains(e.target) && e.target.id !== suggestPairs[ddId].input) {
       dd.innerHTML = '';
+      syncSuggestAria(ddId);
     }
   }
 });
@@ -110,6 +160,7 @@ document.addEventListener('submit', function(e) {
     var input = document.getElementById(suggestPairs[ddId].input);
     if (!input || e.target !== input.form) continue;
     clearSlots(ddId);
+    syncSuggestAria(ddId);
     if (suggestPairs[ddId].blurOnSubmit) input.blur();
   }
 });
@@ -120,8 +171,13 @@ document.addEventListener('submit', function(e) {
 document.addEventListener('htmx:afterSwap', function(e) {
   var pair = suggestPairs[e.target.id];
   if (!pair) return;
+  prepareSuggestAria(e.target.id);
   var input = document.getElementById(pair.input);
-  if (document.activeElement !== input || (pair.clearOnEmpty && input.value === '')) { e.target.innerHTML = ''; return; }
+  if (document.activeElement !== input || (pair.clearOnEmpty && input.value === '')) {
+    e.target.innerHTML = '';
+    syncSuggestAria(e.target.id);
+    return;
+  }
   e.target.classList.add('suggest-fresh');
   e.target.addEventListener('mousemove', clearSuggestFresh, {once: true});
 });
@@ -132,7 +188,10 @@ document.addEventListener('htmx:afterRequest', function(e) {
   if (!e.detail || !e.detail.elt) return;
   var ddId = suggestDropdownOf(e.detail.elt.id);
   if (!ddId) return;
-  if (e.detail.xhr && e.detail.xhr.status === 204) clearSlots(ddId);
+  if (e.detail.xhr && e.detail.xhr.status === 204) {
+    clearSlots(ddId);
+    syncSuggestAria(ddId);
+  }
 });
 
 function suggestInputOf(btn) {
@@ -140,6 +199,7 @@ function suggestInputOf(btn) {
   var input = dd && dd.parentElement && dd.parentElement.querySelector('input[type="text"]');
   if (!input) return null;
   dd.innerHTML = '';
+  syncSuggestAria(dd.id);
   return input;
 }
 
@@ -524,7 +584,8 @@ function confirmOpen() {
 }
 
 // alt is an optional {label, run} third choice beside OK and Cancel.
-function showConfirm(message, onOk, danger, okLabel, alt, focusCancel, note) {
+// checkbox is an optional {label}; onOk receives whether it was checked.
+function showConfirm(message, onOk, danger, okLabel, alt, focusCancel, note, checkbox) {
   var dlg = document.getElementById('confirm-dialog');
   if (!dlg) return;
   if (window.bbT && typeof message === 'string') message = window.bbT(message);
@@ -537,11 +598,19 @@ function showConfirm(message, onOk, danger, okLabel, alt, focusCancel, note) {
   okBtn.classList.toggle('btn-danger', !plain);
   var cancelBtn = document.getElementById('confirm-dialog-cancel');
   var altBtn = document.getElementById('confirm-dialog-alt');
+  var option = document.getElementById('confirm-dialog-option');
+  var check = document.getElementById('confirm-dialog-check');
+  var checkLabel = document.getElementById('confirm-dialog-check-label');
+  var hasCheck = !!(checkbox && checkbox.label);
+  option.hidden = !hasCheck;
+  check.checked = false;
+  check.disabled = !hasCheck;
+  checkLabel.textContent = hasCheck ? checkbox.label : '';
   okBtn.textContent = okLabel || (window.bbT ? window.bbT('OK') : 'OK');
   altBtn.hidden = !alt;
   altBtn.textContent = alt ? alt.label : '';
   var close = function() { dlg.close(); okBtn.onclick = null; cancelBtn.onclick = null; altBtn.onclick = null; };
-  okBtn.onclick = function() { close(); onOk(); };
+  okBtn.onclick = function() { var checked = hasCheck && check.checked; close(); onOk(checked); };
   altBtn.onclick = alt ? function() { close(); alt.run(); } : null;
   cancelBtn.onclick = close;
   dlg.showModal();
@@ -572,7 +641,14 @@ document.body.addEventListener('htmx:confirm', function(e) {
     }};
   }
   var focusCancel = !!(elt && elt.hasAttribute && elt.hasAttribute('data-confirm-danger'));
-  showConfirm(e.detail.question, function() { e.detail.issueRequest(true); }, ds.confirmDanger, ds.confirmOk, alt, focusCancel, ds.confirmNote);
+  var checkbox = ds.confirmCheckbox ? {label: ds.confirmCheckbox} : null;
+  showConfirm(e.detail.question, function(checked) {
+    if (checked && ds.confirmGhostUrl) {
+      submitTemporaryPost(ds.confirmGhostUrl);
+      return;
+    }
+    e.detail.issueRequest(true);
+  }, ds.confirmDanger, ds.confirmOk, alt, focusCancel, ds.confirmNote, checkbox);
 });
 
 // htmx:confirm only fires for htmx requests, so hx-confirm on a plain form is
@@ -584,8 +660,24 @@ document.body.addEventListener('submit', function(e) {
   if (htmxVerbs.some(function(v) { return form.hasAttribute(v); })) return;
   e.preventDefault();
   var ds = form.dataset;
-  showConfirm(form.getAttribute('hx-confirm'), function() { form.submit(); }, ds.confirmDanger, ds.confirmOk, null, form.hasAttribute('data-confirm-danger'), ds.confirmNote);
+  var checkbox = ds.confirmCheckbox ? {label: ds.confirmCheckbox} : null;
+  showConfirm(form.getAttribute('hx-confirm'), function(checked) {
+    if (checked && ds.confirmGhostUrl) {
+      submitTemporaryPost(ds.confirmGhostUrl);
+      return;
+    }
+    form.submit();
+  }, ds.confirmDanger, ds.confirmOk, null, form.hasAttribute('data-confirm-danger'), ds.confirmNote, checkbox);
 });
+
+function submitTemporaryPost(url) {
+  var form = document.createElement('form');
+  form.method = 'post';
+  form.action = url;
+  form.hidden = true;
+  document.body.appendChild(form);
+  form.submit();
+}
 
 function closeDialogFromSaveEvent(e) {
   var id = e.detail && e.detail.dialog;

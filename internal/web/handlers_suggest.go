@@ -287,7 +287,7 @@ var errSearchIDsFull = errors.New("search ids: cap reached")
 
 // With ids, the answer is no longer than the ask, so the cap does not apply.
 func (s *Server) searchIDs(w http.ResponseWriter, r *http.Request) {
-	sc := search.NewScope(search.Parse(r.FormValue("q")), readRatingCookie(r))
+	sc := search.NewScope(search.Parse(s.combinedSearchQuery(r.FormValue("q"), r.FormValue("not"))), readRatingCookie(r))
 	picks := parseIDList(r.Form["ids"])
 	if len(picks) > 0 {
 		sc = sc.Among(picks)

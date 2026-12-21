@@ -56,7 +56,8 @@ func (s *Server) resolveBatchScope(w http.ResponseWriter, r *http.Request, errLa
 }
 
 func (s *Server) searchScopeIDs(w http.ResponseWriter, r *http.Request, errLabel string, viewOrder bool) ([]int64, bool) {
-	sc := search.NewScope(search.Parse(r.FormValue("q")), readRatingCookie(r))
+	query := s.combinedSearchQuery(r.FormValue("q"), r.FormValue("not"))
+	sc := search.NewScope(search.Parse(query), readRatingCookie(r))
 	if viewOrder {
 		seed, _ := strconv.ParseInt(r.FormValue("seed"), 10, 64)
 		sc = sc.InViewOrder(r.FormValue("sort"), r.FormValue("order"), seed)
@@ -522,12 +523,6 @@ func (s *Server) runBatchStrip(ids []int64, mode, filterName string) {
 func (s *Server) batchInbox(w http.ResponseWriter, r *http.Request) {
 	s.startScopedJob(w, r, "batch-inbox", models.JobTypeTag, false, func(ids []int64) {
 		s.runBulkToggle(ids, gallery.FlagInbox, "inbox state", "inbox toggle", "Toggled inbox state")
-	})
-}
-
-func (s *Server) batchFavorite(w http.ResponseWriter, r *http.Request) {
-	s.startScopedJob(w, r, "batch-favorite", models.JobTypeTag, false, func(ids []int64) {
-		s.runBulkToggle(ids, gallery.FlagFavorited, "favorite state", "favorite toggle", "Toggled favorite state")
 	})
 }
 

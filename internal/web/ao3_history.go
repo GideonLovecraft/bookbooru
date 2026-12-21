@@ -362,7 +362,7 @@ func (s *Server) ao3HistoryRows(cx *library.Gallery) []ao3HistoryRow {
 	if cx == nil {
 		return nil
 	}
-	works, _ := ao3DownloadedWorks(cx.GalleryPath)
+	works, _ := ao3DownloadedWorksDB(cx.DB)
 	s.downloadHistoryMu.Lock()
 	historyState := s.loadDownloadHistoryState()
 	s.downloadHistoryMu.Unlock()
@@ -464,10 +464,17 @@ func (s *Server) ao3HistoryPage(cx *library.Gallery, page int) (rows []ao3Histor
 func (s *Server) downloadsAO3HistoryPage(w http.ResponseWriter, r *http.Request) {
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	rows, current, totalPages, total := s.ao3HistoryPage(s.active(), page)
+	back := parseBackContext(r)
+	backQuery := string(back.QueryString("?"))
+	for i := range rows {
+		if rows[i].BookURL != "" {
+			rows[i].BookURL += backQuery
+		}
+	}
 	s.renderTemplate(w, "ao3_history.html", ao3HistoryPageData{
 		baseData: s.base(r, "downloads", "AO3 downloads and tags - "+s.booruName()),
 		Rows:     rows, DownloadLog: s.loadAO3DownloadLog(200), Page: current, TotalPages: totalPages, Total: total,
-		Base: "/downloads/ao3/history?page=",
+		Base: "/downloads/ao3/history?page=" + string(back.QueryString("&")),
 	})
 }
 
@@ -535,7 +542,7 @@ func (s *Server) downloadsAO3HistoryRedownload(w http.ResponseWriter, r *http.Re
 	}
 	format := strings.TrimSpace(r.FormValue("format"))
 	title, sourceURL := "", ""
-	if works, err := ao3DownloadedWorks(cx.GalleryPath); err == nil {
+	if works, err := ao3DownloadedWorksDB(cx.DB); err == nil {
 		for _, work := range works {
 			if work.ID != id {
 				continue
@@ -578,7 +585,7 @@ func (s *Server) downloadsAO3HistoryUpdate(w http.ResponseWriter, r *http.Reques
 		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "no active library"})
 		return
 	}
-	works, err := ao3DownloadedWorks(cx.GalleryPath)
+	works, err := ao3DownloadedWorksDB(cx.DB)
 	if err != nil {
 		writeDownloadJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 		return

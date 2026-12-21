@@ -71,7 +71,7 @@ func (s *Server) downloadsAO3Page(w http.ResponseWriter, r *http.Request) {
 	var currentTags []ao3TagCount
 	currentWorks := 0
 	if cx := s.active(); cx != nil {
-		currentTags, currentWorks = ao3CurrentBookTags(cx.GalleryPath)
+		currentTags, currentWorks = ao3CurrentBookTagsDB(cx.DB)
 	}
 	s.renderTemplate(w, "downloads.html", downloadsPageData{
 		baseData:            s.base(r, "downloads", i18n.T("Download AO3 - %s", s.booruName())),
@@ -1053,10 +1053,9 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 			continue
 		}
 		workUID, editionUID := randomUID(), randomUID()
-		var epubPath, sidecarPath string
+		var epubPath string
 		if req.Force && forceTarget && forced.Path != "" {
 			epubPath = forced.Path
-			sidecarPath = book.SidecarPath(epubPath)
 			if forced.WorkUID != "" {
 				workUID = forced.WorkUID
 			}
@@ -1077,7 +1076,7 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 				base += "_v" + vol
 			}
 			base += " - " + safeDownloadName(title) + " - " + safeDownloadName(firstNonEmpty(author, "Unknown"))
-			epubPath, sidecarPath = uniqueDownloadTarget(req.GalleryDir, base+".epub")
+			epubPath, _ = uniqueDownloadTarget(downloadDestinationDir(req), base+".epub")
 		}
 		tags := make([]book.Tag, 0, len(sourceTags))
 		for _, name := range sourceTags {
@@ -1100,17 +1099,8 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 				"downloaded_at":       time.Now().UTC().Format(time.RFC3339Nano),
 			},
 		}
-		sidecar, err := json.MarshalIndent(meta, "", "  ")
-		if err != nil {
-			return err
-		}
-		sidecar = append(sidecar, '\n')
-		if err := writeFileAtomic(sidecarPath, sidecar); err != nil {
-			return fmt.Errorf("write sidecar: %w", err)
-		}
-		if err := writeFileAtomic(epubPath, epub.Bytes()); err != nil {
-			_ = os.Remove(sidecarPath)
-			return fmt.Errorf("write EPUB: %w", err)
+		if err := s.commitDownloadedBook(req, epubPath, epub.Bytes(), meta); err != nil {
+			return fmt.Errorf("save RanobeLIB EPUB: %w", err)
 		}
 		if err := os.RemoveAll(volumeCheckpointDir); err != nil {
 			logx.Warnf("RanobeLIB checkpoint cleanup %d volume %s: %v", novel.ID, vol, err)
@@ -1123,7 +1113,7 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 	}
 	doneSummary := "No new volumes: already in the library or nothing selected."
 	if written > 0 {
-		doneSummary = fmt.Sprintf("Saved %d EPUB%s into %s; the library watcher will ingest them.", written, plural(written), req.Gallery)
+		doneSummary = fmt.Sprintf("Saved %d EPUB%s into %s.", written, plural(written), req.Gallery)
 	}
 	s.recordRanobeResult("completed", doneSummary, "", req, totalChapters, processed)
 	s.jobs.Complete(doneSummary)

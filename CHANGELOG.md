@@ -2,6 +2,31 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.6.0] - 2026-12-22
+
+### Added
+- Settings → Covers now has persistent cover assignments: per-book custom covers, tag rules, broad ghost and loader rules, and an embedded default fallback. Tag rules can share one cover across multiple tags, and suggested cover tags come with accessible suggestions.
+- Optional second search bar for exclusions. Every tag or filter added there gets a leading minus automatically, while the main search stays unchanged.
+- Downloads → Loader timers: one saved timing panel shared by AO3, FanFiction.net, Wattpad and Ficbook. Request delay is a random time between configurable inclusive minimum and maximum bounds; HTTP 429 fallback wait and rolling hourly request limits are configurable too. Settings apply immediately, persist in the config, and can be restored to defaults. Existing single-value delay configs migrate to the new min/max fields.
+- Ghost books can be deleted with confirmation; the delete dialog can instead save the book as a ghost with `meta:ghost`. `Shift+Delete` skips the confirmation.
+- Library statistics now live in Settings → Stats and include book counts and file weight by first-level folder.
+- More keyboard shortcuts for book work: `Shift+E` edits metadata, `r`/`R` opens the reader, `F` focuses tag input, `m` opens Rename / Move, `Shift+C` adds to a shelf and `Shift+N` focuses the note.
+- Settings forms track real unsaved changes and warn before leaving the page.
+
+### Changed
+- Search context now survives navigation through reader links, bookmarks, related books, metadata edit, file attach, settings, global navigation, download pages, download histories and reader close/back actions.
+- Downloads are organized into loader-named folders, and AO3, RanobeLIB and other download histories use SQLite-backed library metadata instead of sidecar files.
+- Cover rendering now follows custom → tag → ghost → loader → embedded → default precedence, with shared tag keys prefetched once per thumbnail grid.
+- Book actions and dialogs were tightened: Delete is explicit, the delete option for ghosts is clear, and labels for destructive actions are more specific.
+- Settings navigation and spacing were refreshed, with Appearance & language grouped together and disabled-looking controls made less misleading.
+- Suggestion controls and focus states have improved keyboard/ARIA behavior, including listbox active-descendant handling for cover tag suggestions.
+
+### Fixed
+- Book metadata edit, reader and attach pages no longer lose the original gallery search or its sort, order and page when used or cancelled.
+- Download history titles, pagination, loader tabs, queue links and history back links keep the same search context.
+- Save/reset and dirty-state indicators on cover and loader-timer settings now reflect the real save result rather than stale form state.
+- Thumbnail and cover fallback selection stays consistent across custom covers, ghost books and loader downloads.
+
 ## [v1.5.5.1] - 2026-12-20
 
 ### Added

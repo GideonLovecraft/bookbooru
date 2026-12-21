@@ -40,7 +40,6 @@
         {{if .Book.BookType}}<a class="book-type" href="/?q=booktype:{{.Book.BookType}}">{{bookTypeLabel .Book.BookType}}</a>{{end}}
         {{if .Book.Status}}<span>{{bookStatusLabel .Book.Status}}</span>{{end}}
         {{if .Book.Rating}}<span>{{bookRatingLabel .Book.Rating}}</span>{{end}}
-        {{if .Image.IsGhost}}<span class="book-ghost">{{t "detail.ghost"}}</span>{{end}}
       </div>
       <h1 class="book-title">{{if .Book.Title}}{{.Book.Title}}{{else}}{{.Filename}}{{end}}</h1>
       {{if .Book.Author}}<p class="book-author">{{t "detail.by"}} {{if .AuthorTagForm}}<a href="/?q={{urlQ .AuthorTagForm}}">{{.Book.Author}}</a>{{else}}<a href="{{tagSearchURL "author" .Book.Author}}">{{.Book.Author}}</a>{{end}}</p>{{end}}
@@ -53,10 +52,10 @@
       {{end}}
       <div class="book-actions">
         {{if .Image.IsGhost}}
-        <a class="btn-secondary" href="/books/{{.Image.ID}}/attach">{{t "detail.attachFile"}}</a>
+        <a class="btn-secondary" href="/books/{{.Image.ID}}/attach{{.BackQuery}}">{{t "detail.attachFile"}}</a>
         <span class="book-ghost-note">{{t "detail.notInLibrary"}}</span>
         {{else}}
-        <a class="btn-primary" href="/read/{{if .ReadFileID}}{{.ReadFileID}}{{else}}{{.Image.ID}}{{end}}">
+        <a class="btn-primary" href="/read/{{if .ReadFileID}}{{.ReadFileID}}{{else}}{{.Image.ID}}{{end}}{{.BackQuery}}">
           {{if gt .ReadProgress 0}}{{t "detail.continue"}}{{if .ReadLabel}} · {{.ReadLabel}}{{end}}{{else if .ReadLabel}}{{t "detail.read"}} · {{.ReadLabel}}{{else}}{{t "detail.startReading"}}{{end}}
         </a>
         {{if .RedownloadSource}}
@@ -86,7 +85,8 @@
           <button type="submit" class="btn-secondary" title="{{t "detail.generateTagsTitle"}}">{{t "detail.generateTags"}}</button>
         </form>
         <form method="post" action="{{if .Work}}/works/{{.Work.ID}}/delete{{else}}/books/{{.Image.ID}}/delete{{end}}"
-              hx-confirm="{{t "detail.deleteBookConfirm"}}" data-confirm-danger>
+              hx-confirm="{{t "detail.deleteBookConfirm"}}" data-confirm-danger
+              {{if not .Image.IsGhost}}data-confirm-checkbox="{{t "detail.deleteSaveGhost"}}" data-confirm-ghost-url="/books/{{.Image.ID}}/delete-ghost"{{end}}>
           <button type="submit" class="btn-secondary book-delete-btn">{{if .Image.IsGhost}}{{t "detail.deleteGhost"}}{{else}}{{t "detail.deleteBook"}}{{end}}</button>
         </form>
         <form hx-post="/books/{{.Image.ID}}/inbox" hx-target="#book-inbox" hx-swap="outerHTML">
@@ -129,7 +129,7 @@
             {{if .IsPrimary}}<span class="work-badge">{{t "detail.defaultBadge"}}</span>{{end}}
             {{if and (not .IsFormatPrimary) .Format}}<span class="work-badge work-badge-copy">{{t "detail.copy"}}</span>{{end}}
             <span class="work-file-meta">{{if .Words}}{{wordCount .Words}}{{else}}{{humanBytes .FileSize}}{{end}}{{if .Progress}} · {{.Progress}}%{{end}}{{if .IsMissing}} · {{t "detail.missing"}}{{end}}</span>
-            {{if not .IsGhost}}<a class="work-read" href="/read/{{.FileID}}">{{t "detail.read"}}</a>{{end}}
+            {{if not .IsGhost}}<a class="work-read" href="/read/{{.FileID}}{{$.BackQuery}}">{{t "detail.read"}}</a>{{end}}
             {{if not .IsGhost}}
             <button type="button" class="work-file-action" onclick="openBookPlace(this)"
                     data-file-id="{{.FileID}}" data-folder="{{.FolderPath}}" data-name="{{.FileStem}}" data-title="{{.Filename}}"
@@ -197,7 +197,7 @@
     <summary>{{t "detail.bookmarks"}} <span class="book-section-count">{{len .Bookmarks}}</span></summary>
     <div class="book-bookmark-list">
       {{range .Bookmarks}}
-      <a class="book-bookmark" href="/read/{{$.Image.ID}}?bookmark={{.ID}}">
+      <a class="book-bookmark" href="/read/{{$.Image.ID}}?bookmark={{.ID}}{{$.BackAmp}}">
         <span class="book-bookmark-page">{{if .Page}}{{.Page}}{{else}}{{t "detail.bookmark"}}{{end}}</span>
         <span class="book-bookmark-note">{{if .Note}}{{.Note}}{{else}}{{t "detail.bookmark"}}{{end}}</span>
       </a>
@@ -239,7 +239,7 @@
     <section class="book-section book-details book-rail-section">
       <div class="book-details-head">
         <h2>{{t "detail.details"}}</h2>
-        <a class="btn-tiny" href="/books/{{.Image.ID}}/edit" title="{{t "detail.editMetadata"}}">{{t "detail.editShort"}}</a>
+        <a class="btn-tiny" href="{{.EditURL}}" title="{{t "detail.editMetadata"}}">{{t "detail.editShort"}}</a>
       </div>
       {{if or .Book.Words .Book.Characters .Book.Chapters .Book.Kudos .Book.Comments .Book.Bookmarks .Book.Hits}}
       <div class="book-stats-grid">
@@ -313,7 +313,7 @@
       <h3 class="book-rel-heading"><a href="{{shelfURL .Name}}">{{.Name}}</a></h3>
       <div class="book-rel-grid">
         {{range .Books}}
-        <a class="book-rel-card" href="/books/{{.ID}}">
+          <a class="book-rel-card" href="/books/{{.ID}}{{$.BackQuery}}">
           <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
           <span class="book-rel-title">{{.Title}}</span>
           <span class="book-rel-meta">{{.Author}}{{if .Year}} · {{.Year}}{{end}}</span>
@@ -330,7 +330,7 @@
       <h3 class="book-rel-heading">{{t "detail.moreBy"}} {{if .AuthorTagForm}}<a href="/?q={{urlQ .AuthorTagForm}}">{{.Book.Author}}</a>{{else}}<a href="{{tagSearchURL "author" .Book.Author}}">{{.Book.Author}}</a>{{end}}</h3>
       <div class="book-rel-grid">
         {{range .SameAuthor}}
-        <a class="book-rel-card" href="/books/{{.ID}}">
+          <a class="book-rel-card" href="/books/{{.ID}}{{$.BackQuery}}">
           <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
           <span class="book-rel-title">{{.Title}}</span>
           <span class="book-rel-meta">{{.Author}}{{if .Year}} · {{.Year}}{{end}}</span>
@@ -342,7 +342,7 @@
       <h3 class="book-rel-heading">{{t "detail.moreIn"}} {{if .SeriesTagForm}}<a href="/?q={{urlQ .SeriesTagForm}}">{{.Book.Series}}</a>{{else}}<a href="{{tagSearchURL "series" .Book.Series}}">{{.Book.Series}}</a>{{end}}</h3>
       <div class="book-rel-grid">
         {{range .SameSeries}}
-        <a class="book-rel-card" href="/books/{{.ID}}">
+          <a class="book-rel-card" href="/books/{{.ID}}{{$.BackQuery}}">
           <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{.Title}}" loading="lazy">
           <span class="book-rel-title">{{.Title}}</span>
           <span class="book-rel-meta">{{if .Series}}{{.Series}}{{end}}{{if .Year}} · {{.Year}}{{end}}</span>
@@ -363,7 +363,7 @@
     <div class="field">
       <label for="collection-name-input">{{t "detail.shelf"}}</label>
       {{template "suggest_input" dict "Name" "collection" "InputID" "collection-name-input" "Endpoint" "/internal/collection/suggest" "SuggestID" "collection-suggest" "Required" true}}
-      <p class="field-hint">Pick an existing shelf or type a new name to create it.</p>
+      <p class="field-hint">{{t "batch.pickShelfHint"}}</p>
     </div>
     <div class="dialog-actions">
       <button type="submit" class="btn-primary">{{t "detail.addToShelf"}}</button>
@@ -372,7 +372,7 @@
   </form>
 </dialog>
 
-<dialog id="book-place-dialog" class="book-place-dialog">
+<dialog id="book-place-dialog" class="book-place-dialog" data-current-file-id="{{.Image.ID}}">
   <form id="book-place-form" hx-post="/images/{{.Image.ID}}/place" hx-swap="none">
     <p class="dlg-title">{{t "detail.renameMove"}} <span id="book-place-title">{{t "detail.fileFallback"}}</span>{{template "webui/dialog_x"}}</p>
     <p class="field-hint">{{t "detail.placeHint"}}</p>

@@ -284,7 +284,7 @@ func (w *Watcher) linkWorthFollowing(dir string) bool {
 // fires a Remove with no row behind it.
 func SuppressesIngest(jobType string) bool {
 	switch jobType {
-	case models.JobTypeSync, models.JobTypeMove, models.JobTypeTransfer, models.JobTypeMerge,
+	case models.JobTypeSync, models.JobTypeMove, models.JobTypeTransfer, models.JobTypeMerge, models.JobTypeDownload,
 		models.JobTypeDelete, models.JobTypeTag, models.JobTypePruneDirs:
 		return true
 	}

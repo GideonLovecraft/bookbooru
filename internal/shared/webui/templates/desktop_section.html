@@ -1,7 +1,7 @@
 {{define "webui/desktop_section"}}{{$dk := .Desktop}}<section id="desktop" class="settings-section">
     {{template "webui/settings_section_header" dict "Title" (t "settings.nav.desktop")}}
     <div id="flash-desktop"></div>
-    <form id="desktop-switches" hx-post="/settings/desktop" hx-target="#flash-desktop" hx-swap="innerHTML">
+    <form id="desktop-switches" hx-post="/settings/desktop" hx-target="#flash-desktop" hx-swap="innerHTML" data-settings-track>
       <div class="settings-cols">
         <div class="field desktop-folders-field">
           <label>{{t "desktop.folders"}}</label>
@@ -37,9 +37,10 @@
         </div>
         {{end}}
       </div>
+      <span class="settings-dirty-indicator" role="status" hidden>{{t "settings.unsavedChanges"}}</span>
     </form>
     <div class="desktop-actions">
       {{template "webui/desktop_power" .Power}}
-      {{if or $dk.Supported $dk.TraySupported}}<button class="btn-sm" type="submit" form="desktop-switches">{{t "settings.save"}}</button>{{end}}
+      {{if or $dk.Supported $dk.TraySupported}}<button class="btn-sm settings-save-btn" type="submit" form="desktop-switches">{{t "settings.save"}}</button>{{end}}
     </div>
   </section>{{end}}

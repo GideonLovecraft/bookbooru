@@ -11,22 +11,22 @@
 <body data-gallery="{{.ActiveGallery}}">
   <div id="topbar">
     <button id="sidebar-toggle" aria-label="{{t "nav.toggleSidebar"}}">☰</button>
-    <a href="/" id="logo">
+    <a href="{{.BooksURL}}" id="logo">
       <img class="topbar-logo" src="{{.BooruLogo}}" alt="">
       <span>{{wordmark .BooruName}}</span>
     </a>
     <nav id="nav">
       <a id="nav-books" href="{{.BooksURL}}" class="nav-images{{if and (eq .ActiveNav "gallery") (not .InboxNavActive)}} active{{end}}">{{t "nav.books"}}</a>
-      <a id="inbox-nav" href="/?q=inbox:true" class="nav-inbox{{if .InboxNavActive}} active{{end}}">{{t "nav.inbox"}}<span id="inbox-nav-count">{{if gt .InboxCount 0}} ({{.InboxCount}}){{end}}</span></a>
-      <a href="/authors" class="nav-authors{{if eq .ActiveNav "authors"}} active{{end}}">{{t "nav.authors"}}</a>
-      <a href="/series" class="nav-series{{if eq .ActiveNav "series"}} active{{end}}">{{t "nav.series"}}</a>
-      <a href="/categories" class="nav-categories{{if eq .ActiveNav "categories"}} active{{end}}">{{t "nav.categories"}}</a>
-      <a href="/tags" class="nav-tags{{if eq .ActiveNav "tags"}} active{{end}}">{{t "nav.tags"}}</a>
-<a href="/history" class="nav-history{{if eq .ActiveNav "history"}} active{{end}}">{{t "nav.history"}}</a>
-<a href="/downloads" class="nav-downloads{{if eq .ActiveNav "downloads"}} active{{end}}">{{t "nav.download"}}</a>
-<a href="/logs" class="nav-logs{{if eq .ActiveNav "logs"}} active{{end}}">{{t "nav.logs"}}</a>
-<a href="/collections" class="nav-collections{{if eq .ActiveNav "collections"}} active{{end}}">{{t "nav.shelves"}}</a>
-      <a href="/settings" class="nav-settings{{if eq .ActiveNav "settings"}} active{{end}}">{{t "nav.settings"}}</a>
+      <a id="inbox-nav" href="/?q=inbox:true{{.BackAmp}}" class="nav-inbox{{if .InboxNavActive}} active{{end}}">{{t "nav.inbox"}}<span id="inbox-nav-count">{{if gt .InboxCount 0}} ({{.InboxCount}}){{end}}</span></a>
+      <a href="/authors{{.BackQuery}}" class="nav-authors{{if eq .ActiveNav "authors"}} active{{end}}">{{t "nav.authors"}}</a>
+      <a href="/series{{.BackQuery}}" class="nav-series{{if eq .ActiveNav "series"}} active{{end}}">{{t "nav.series"}}</a>
+      <a href="/categories{{.BackQuery}}" class="nav-categories{{if eq .ActiveNav "categories"}} active{{end}}">{{t "nav.categories"}}</a>
+      <a href="/tags{{.BackQuery}}" class="nav-tags{{if eq .ActiveNav "tags"}} active{{end}}">{{t "nav.tags"}}</a>
+<a href="/history{{.BackQuery}}" class="nav-history{{if eq .ActiveNav "history"}} active{{end}}">{{t "nav.history"}}</a>
+<a href="/downloads{{.BackQuery}}" class="nav-downloads{{if eq .ActiveNav "downloads"}} active{{end}}">{{t "nav.download"}}</a>
+<a href="/logs{{.BackQuery}}" class="nav-logs{{if eq .ActiveNav "logs"}} active{{end}}">{{t "nav.logs"}}</a>
+<a href="/collections{{.BackQuery}}" class="nav-collections{{if eq .ActiveNav "collections"}} active{{end}}">{{t "nav.shelves"}}</a>
+      <a href="/settings{{.BackQuery}}" class="nav-settings{{if eq .ActiveNav "settings"}} active{{end}}">{{t "nav.settings"}}</a>
       {{template "webui/pair_notice" .PairNotice}}
       {{template "partials/auto_pair_notice.html" .AutoPairNotice}}
     </nav>
@@ -140,7 +140,6 @@
           <li><kbd>Drag</kbd><span>{{t "help.label.rubber_band_select"}}</span></li>
           <li><kbd>Alt</kbd>+<kbd>Drag</kbd><span>{{t "help.label.rubber_band_remove"}}</span></li>
           <li><kbd>Home</kbd><kbd>End</kbd><span>{{t "help.label.first_last_visible"}}</span></li>
-          <li><kbd>F</kbd><span>{{t "help.label.toggle_favorites_filter"}}</span></li>
           <li><kbd>R</kbd><span>{{t "help.label.random_sort"}}</span></li>
           <li data-when="#viewer-btn"><kbd>v</kbd><span>{{t "help.label.view_play_as_a_slideshow"}}</span></li>
           <li><kbd>O</kbd><span>{{t "help.label.cycle_sort"}}</span></li>
@@ -160,7 +159,6 @@
           <li data-when="#batch-bar.visible .btn-autotag:not([disabled])"><kbd>t</kbd><span>{{t "help.label.auto_tag"}}</span></li>
           <li data-when="#batch-bar.visible"><kbd>m</kbd><span>{{t "help.label.rename_move"}}</span></li>
           <li data-when="#batch-bar.visible"><kbd>i</kbd><span>{{t "help.label.toggle_archive"}}</span></li>
-          <li data-when="#batch-bar.visible"><kbd>f</kbd><span>{{t "help.label.toggle_favorite"}}</span></li>
           <li data-when="#batch-bar.visible"><kbd>c</kbd><span>{{t "help.label.set_shelf"}}</span></li>
           <li data-when="#batch-bar.visible"><kbd>d</kbd><span>{{t "help.label.download_as_a_zip"}}</span></li>
           <li data-when="#batch-bar.visible #batch-transfer"><kbd>T</kbd><span>{{t "help.label.transfer"}}</span></li>
@@ -178,16 +176,17 @@
           <li><kbd>Esc</kbd><kbd>Backspace</kbd><span>{{t "help.label.back_to_library"}}</span></li>
           <li data-when=".tag-mode-toggle"><kbd>B</kbd><span>{{t "help.label.group_tags_by"}}</span></li>
           <li><kbd>a</kbd><span>{{t "help.label.focus_tag_input"}}</span></li>
-          <li><kbd>r</kbd><span>{{t "help.label.tag_focus_mode"}}</span></li>
-          <li><kbd>f</kbd><kbd>i</kbd><span>{{t "help.label.toggle_fav_inbox"}}</span></li>
+          <li><kbd>F</kbd><span>{{t "help.label.tag_focus_mode"}}</span></li>
+          <li><kbd>i</kbd><span>{{t "help.label.toggle_archive"}}</span></li>
           <li><kbd>t</kbd><span>{{t "help.label.generate_tags_from_metadata"}}</span></li>
           <li><kbd>m</kbd><span>{{t "help.label.rename_move_dialog"}}</span></li>
           <li><kbd>{{t "help.label.delete"}}</kbd><span>{{t "help.label.delete_book"}}</span></li>
-          <li data-when="#book-page .book-actions a[href^='/read/']"><kbd>R</kbd><span>{{t "help.label.open_reader"}}</span></li>
+          <li><kbd>Shift</kbd>+<kbd>Delete</kbd><span>{{t "help.label.delete_book_no_confirm"}}</span></li>
+          <li data-when="#book-page .book-actions a[href^='/read/']"><kbd>r</kbd><span>{{t "help.label.open_reader"}}</span></li>
           <li data-when="#book-page .book-actions a[href^='/read/']"><kbd>o</kbd><span>{{t "help.label.open_reader_in_a_new_tab"}}</span></li>
-          <li><kbd>e</kbd><kbd>s</kbd><span>{{t "help.label.edit_metadata"}}</span></li>
-          <li><kbd>e</kbd><kbd>c</kbd><span>{{t "help.label.add_to_shelf"}}</span></li>
-          <li><kbd>e</kbd><kbd>n</kbd><span>{{t "help.label.edit_note"}}</span></li>
+          <li><kbd>Shift</kbd>+<kbd>E</kbd><span>{{t "help.label.edit_metadata"}}</span></li>
+          <li><kbd>Shift</kbd>+<kbd>C</kbd><span>{{t "help.label.add_to_shelf"}}</span></li>
+          <li><kbd>Shift</kbd>+<kbd>N</kbd><span>{{t "help.label.edit_note"}}</span></li>
           <li data-when=".plugin-card .plugin-btn, #plugin-batch-bar.visible .plugin-btn"><kbd>x</kbd><kbd>1-9</kbd><span>{{t "help.label.run_nth_plugin"}}</span></li>
         </ul>
       </section>
@@ -309,7 +308,7 @@
     </div>
   </dialog>
   {{end}}{{end}}
-  <div id="global-action-flash" data-action-flash role="status"></div>
+  <div id="global-action-flash" data-action-flash role="status" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>
 {{end}}

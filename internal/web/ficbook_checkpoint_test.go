@@ -184,7 +184,7 @@ func TestFicbookRetryResumesFromCheckpoint(t *testing.T) {
 	if _, err := os.Stat(checkpointDir); !os.IsNotExist(err) {
 		t.Fatalf("checkpoint dir still exists after success: %v", err)
 	}
-	files, err := filepath.Glob(filepath.Join(galleryDir, "*.epub"))
+	files, err := filepath.Glob(filepath.Join(downloadDestinationDir(req), "*.epub"))
 	if err != nil || len(files) != 1 {
 		t.Fatalf("epub files=%v err=%v", files, err)
 	}

@@ -11,23 +11,27 @@
     <h3 class="tags-filter-heading">{{t "nav.download"}}</h3>
     <nav class="filter-group dl-source-group" aria-label="{{t "downloads.sourceAria"}}">
       <span class="filter-label">{{t "downloads.source"}}</span>
-      <a class="filter-btn{{if eq .Source "ranobelib"}} active{{end}}" href="/downloads/ranobelib">RanobeLIB</a>
-      <a class="filter-btn{{if eq .Source "ao3"}} active{{end}}" href="/downloads/ao3">AO3</a>
-      <a class="filter-btn{{if eq .Source "ffn"}} active{{end}}" href="/downloads/ffn">FanFiction.net</a>
-      <a class="filter-btn{{if eq .Source "wattpad"}} active{{end}}" href="/downloads/wattpad">Wattpad</a>
-      <a class="filter-btn{{if eq .Source "ficbook"}} active{{end}}" href="/downloads/ficbook">Ficbook</a>
+      <a class="filter-btn{{if eq .Source "ranobelib"}} active{{end}}" href="/downloads/ranobelib{{.BackQuery}}">RanobeLIB</a>
+      <a class="filter-btn{{if eq .Source "ao3"}} active{{end}}" href="/downloads/ao3{{.BackQuery}}">AO3</a>
+      <a class="filter-btn{{if eq .Source "ffn"}} active{{end}}" href="/downloads/ffn{{.BackQuery}}">FanFiction.net</a>
+      <a class="filter-btn{{if eq .Source "wattpad"}} active{{end}}" href="/downloads/wattpad{{.BackQuery}}">Wattpad</a>
+      <a class="filter-btn{{if eq .Source "ficbook"}} active{{end}}" href="/downloads/ficbook{{.BackQuery}}">Ficbook</a>
     </nav>
     <nav class="filter-group dl-source-group" aria-label="{{t "downloads.queueAria"}}">
       <span class="filter-label">{{t "downloads.queue"}}</span>
-      <a class="filter-btn{{if .QueueOnly}} active{{end}}" href="/downloads/queue">{{t "downloads.downloadQueue"}}</a>
+      <a class="filter-btn{{if .QueueOnly}} active{{end}}" href="/downloads/queue{{.BackQuery}}">{{t "downloads.downloadQueue"}}</a>
     </nav>
     <nav class="filter-group dl-source-group" aria-label="{{t "downloads.historyAria"}}">
       <span class="filter-label">{{t "downloads.history"}}</span>
-      <a class="filter-btn{{if eq .History "ao3"}} active{{end}}" href="/downloads/ao3/history">{{t "downloads.ao3Downloads"}}</a>
-      <a class="filter-btn{{if eq .History "ffn"}} active{{end}}" href="/downloads/ffn/history">{{t "downloads.ffnDownloads"}}</a>
-      <a class="filter-btn{{if eq .History "wattpad"}} active{{end}}" href="/downloads/wattpad/history">{{t "downloads.wattpadDownloads"}}</a>
-      <a class="filter-btn{{if eq .History "ranobelib"}} active{{end}}" href="/downloads/ranobelib/history">{{t "downloads.ranobelibDownloads"}}</a>
-      <a class="filter-btn{{if eq .History "ficbook"}} active{{end}}" href="/downloads/ficbook/history">{{t "downloads.ficbookDownloads"}}</a>
+      <a class="filter-btn{{if eq .History "ao3"}} active{{end}}" href="/downloads/ao3/history{{.BackQuery}}">{{t "downloads.ao3Downloads"}}</a>
+      <a class="filter-btn{{if eq .History "ffn"}} active{{end}}" href="/downloads/ffn/history{{.BackQuery}}">{{t "downloads.ffnDownloads"}}</a>
+      <a class="filter-btn{{if eq .History "wattpad"}} active{{end}}" href="/downloads/wattpad/history{{.BackQuery}}">{{t "downloads.wattpadDownloads"}}</a>
+      <a class="filter-btn{{if eq .History "ranobelib"}} active{{end}}" href="/downloads/ranobelib/history{{.BackQuery}}">{{t "downloads.ranobelibDownloads"}}</a>
+      <a class="filter-btn{{if eq .History "ficbook"}} active{{end}}" href="/downloads/ficbook/history{{.BackQuery}}">{{t "downloads.ficbookDownloads"}}</a>
+    </nav>
+    <nav class="filter-group dl-source-group" aria-label="{{t "settings.loaders.group"}}">
+      <span class="filter-label">{{t "settings.loaders.group"}}</span>
+      <a class="filter-btn{{if .Timers}} active{{end}}" href="/downloads/timers{{.BackQuery}}">{{t "settings.loaders.nav"}}</a>
     </nav>
   </div>
 </div>

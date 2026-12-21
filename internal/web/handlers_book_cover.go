@@ -57,6 +57,14 @@ func (s *Server) bookCoverDelete(w http.ResponseWriter, r *http.Request) {
 	primary := filepath.Join(s.thumbnailsPath(), fmt.Sprintf("%d.jpg", img.ID))
 	_ = os.Remove(s.customCoverPath(img.ID))
 	_ = os.Remove(s.hiddenCoverPath(img.ID))
+	if img.IsGhost {
+		if err := book.WriteGhostCover(primary); err != nil {
+			http.Error(w, "could not render cover", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, fmt.Sprintf("/books/%d?cover=removed", img.ID), http.StatusSeeOther)
+		return
+	}
 	if !img.IsGhost && img.CanonicalPath != "" {
 		if err := book.WriteThumbnail(img.CanonicalPath, img.FileType, primary); err == nil {
 			http.Redirect(w, r, fmt.Sprintf("/books/%d?cover=removed", img.ID), http.StatusSeeOther)

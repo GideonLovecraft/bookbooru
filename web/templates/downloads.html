@@ -23,7 +23,7 @@
         <div class="dl-row dl-row-gap">
           {{if not .LoggedIn}}<button type="button" id="dl-auth-window" class="btn-primary">{{t "Login in small browser window"}}</button>{{end}}
           <button type="button" id="dl-auth-logout" class="btn-secondary"{{if not .LoggedIn}} hidden{{end}}>{{t "Log out"}}</button>
-          <a class="btn-secondary" href="/downloads/ranobelib/history">{{t "Download history"}}</a>
+          <a class="btn-secondary" href="/downloads/ranobelib/history{{.BackQuery}}">{{t "Download history"}}</a>
         </div>
         <p class="dl-hint ranobe-auth-lead">{{t "Sign in in the small browser window. It captures the login, closes automatically, and reuses that profile next time."}}</p>
         <div id="dl-auth-window-msg" class="dl-hint"></div>
@@ -39,7 +39,7 @@
             </div>
             <p class="dl-hint"><strong>{{t "Paste a login from DevTools."}}</strong> {{t "In the login tab open DevTools → Network → Preserve log before signing in, then paste the /oauth/callback?code=… request URL below (or just its code). A bearer token works too."}}</p>
             <div class="dl-row">
-              <select id="dl-auth-kind" title="{{t "What are you pasting?"}}">
+              <select id="dl-auth-kind" class="bb-select" title="{{t "What are you pasting?"}}">
                 <option value="url">{{t "Callback URL"}}</option>
                 <option value="code">{{t "Code only"}}</option>
                 <option value="token">{{t "Bearer token"}}</option>
@@ -74,7 +74,7 @@
         </div>
         <div class="dl-row dl-row-top-lg">
           <label for="dl-branch">{{t "Translation branch"}}</label>
-          <select id="dl-branch"></select>
+          <select id="dl-branch" class="bb-select"></select>
           <label><input type="checkbox" id="dl-select-all" checked> {{t "Select all chapters"}}</label>
         </div>
         <div id="dl-chapters" class="dl-chapters"></div>
@@ -106,7 +106,7 @@
         <div class="dl-row dl-row-gap">
 <button type="button" id="ao3-tags-start" class="btn-primary">{{t "Fetch AO3 aliases + parents"}}</button>
 <button type="button" id="ao3-tags-cancel" class="btn-secondary" hidden>{{t "Cancel tag sync"}}</button>
-<a class="btn-secondary" href="/downloads/ao3/history">{{t "Download history"}}</a>
+<a class="btn-secondary" href="/downloads/ao3/history{{.BackQuery}}">{{t "Download history"}}</a>
 </div>
 <p class="dl-hint">{{t "Fetches AO3 tag pages for tags already used by downloaded works, then applies canonical names, aliases and parent implications."}}</p>
 <details class="dl-more">
@@ -138,7 +138,7 @@
         </div>
         <div class="dl-row dl-row-top">
           <label for="ao3-format">{{t "Download format"}}</label>
-          <select id="ao3-format">
+          <select id="ao3-format" class="bb-select">
             <option value="auto">{{t "Auto (EPUB if available, else HTML)"}}</option>
             <option value="html">{{t "HTML (available now)"}}</option>
             <option value="epub">EPUB</option>

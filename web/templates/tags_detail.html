@@ -272,7 +272,7 @@
     <p class="dlg-title">Change category of <strong>{{.Tag.Name}}</strong>{{template "webui/dialog_x"}}</p>
     <div class="field">
       <label>Target category</label>
-      <select name="category_id" id="detail-category-select">
+      <select name="category_id" id="detail-category-select" class="bb-select">
         {{range .Categories}}{{if ne .Name "rating"}}
         <option value="{{.ID}}" data-color="{{catColor .Color}}" {{if eq .ID $.Tag.CategoryID}}selected{{end}}>{{.Name}}</option>
         {{end}}{{end}}

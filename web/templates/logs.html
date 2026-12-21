@@ -21,7 +21,7 @@
     <form method="post" action="/logs/level" class="logs-level-form">
       <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
       <label for="log-level">{{t "Log level"}}</label>
-      <select id="log-level" name="level" onchange="this.form.submit()">
+      <select id="log-level" name="level" class="bb-select" onchange="this.form.submit()">
         <option value="debug"{{if eq .LogLevel "debug"}} selected{{end}}>{{t "Debug (detailed)"}}</option>
         <option value="info"{{if eq .LogLevel "info"}} selected{{end}}>{{t "Info (normal)"}}</option>
         <option value="warn"{{if eq .LogLevel "warn"}} selected{{end}}>{{t "Warning (errors only)"}}</option>

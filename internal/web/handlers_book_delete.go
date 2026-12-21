@@ -1,12 +1,30 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 
 	"bookbooru/internal/library"
 	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/works"
 )
+
+// bookDeleteGhost removes the file but keeps its metadata record as a ghost.
+// ghostWorkFile regenerates metadata tags, including meta:ghost.
+func (s *Server) bookDeleteGhost(w http.ResponseWriter, r *http.Request) {
+	img, ok := s.loadBookRecord(w, r)
+	if !ok {
+		return
+	}
+	if !img.IsGhost {
+		if err := s.ghostWorkFile(img.ID); err != nil {
+			logx.Warnf("delete book %d as ghost: %v", img.ID, err)
+			http.Error(w, "Could not keep the book as a ghost.", http.StatusInternalServerError)
+			return
+		}
+	}
+	http.Redirect(w, r, fmt.Sprintf("/books/%d", img.ID), http.StatusSeeOther)
+}
 
 // bookDelete removes the catalog row and permanently deletes the book files.
 func (s *Server) bookDelete(w http.ResponseWriter, r *http.Request) {

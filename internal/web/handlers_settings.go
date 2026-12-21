@@ -38,6 +38,7 @@ type settingsData struct {
 	baseData
 	Galleries          []galleryRow
 	Config             *config.Config
+	CoverAssignments   []coverAssignmentView
 	Taggers            []tagger.TaggerStatus
 	TaggerRows         []taggerRow
 	ScheduleStatus     schedule.Status
@@ -119,6 +120,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		baseData:           base,
 		Galleries:          s.galleryRowsWithSnapshot(s.activeGallery(), base.VisibleCount, base.TagCount),
 		Config:             cfg,
+		CoverAssignments:   coverAssignmentViews(cfg.Covers.Assignments),
 		Taggers:            taggers,
 		TaggerRows:         taggerRows,
 		ScheduleStatus:     s.sched.Status(),
@@ -468,6 +470,7 @@ func (s *Server) settingsGeneralPost(w http.ResponseWriter, r *http.Request) {
 			languages = config.DefaultBookLanguages()
 		}
 		c.UI.BookLanguages = languages
+		c.UI.NegativeSearch = r.FormValue("negative_search_enabled") == "on"
 		autoMeta = c.Gallery.AutoMetaTags
 		return nil
 	}); err != nil {

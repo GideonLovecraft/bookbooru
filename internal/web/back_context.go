@@ -14,6 +14,7 @@ import (
 
 type backContext struct {
 	Q     string
+	Not   string
 	Sort  string
 	Order string
 	Page  string
@@ -27,6 +28,7 @@ func parseBackContext(r *http.Request) backContext {
 func backContextFrom(q url.Values) backContext {
 	return backContext{
 		Q:     q.Get("back_q"),
+		Not:   q.Get("back_not"),
 		Sort:  q.Get("back_sort"),
 		Order: q.Get("back_order"),
 		Page:  q.Get("back_page"),
@@ -35,7 +37,7 @@ func backContextFrom(q url.Values) backContext {
 }
 
 func (b backContext) values(prefix string) url.Values {
-	return setNonEmpty(url.Values{}, prefix+"q", b.Q, prefix+"sort", b.Sort, prefix+"order", b.Order,
+	return setNonEmpty(url.Values{}, prefix+"q", b.Q, prefix+"not", b.Not, prefix+"sort", b.Sort, prefix+"order", b.Order,
 		prefix+"page", b.Page, prefix+"seed", b.Seed)
 }
 
@@ -65,7 +67,7 @@ func (b backContext) walk(r *http.Request, id int64) (ref *int64, sort, order st
 			return &n, b.Sort, b.Order, false
 		}
 	}
-	if b.Sort == "" && b.Q == "" {
+	if b.Sort == "" && b.Q == "" && b.Not == "" {
 		return nil, b.Sort, b.Order, false
 	}
 	sort = cmp.Or(b.Sort, "newest")

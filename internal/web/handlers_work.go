@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"bookbooru/internal/book"
 	"bookbooru/internal/gallery"
 	"bookbooru/internal/works"
 )
@@ -75,33 +74,7 @@ func (s *Server) workHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	_, workTags, _ := s.tagSvc().GetWorkTags(pf.FileID)
 	collections, _ := gallery.CollectionsForImage(s.db(), pf.FileID)
-	s.ensureWorkSidecars(wk)
 	s.renderBookPage(w, r, &pf.Image, workTags, collections, wk)
-}
-
-// ensureWorkSidecars writes the work/edition UIDs and normalized tags to each
-// file's sidecar when it is missing or stale. It is a cheap no-op once the
-// sidecar already names the current work/edition.
-func (s *Server) ensureWorkSidecars(wk *works.Work) {
-	if wk == nil {
-		return
-	}
-	for i := range wk.Files {
-		f := &wk.Files[i]
-		if f.Image.IsGhost || f.Image.IsMissing || f.Image.CanonicalPath == "" {
-			continue
-		}
-		e := wk.EditionForFile(f.FileID)
-		side, _ := book.ReadSidecar(f.Image.CanonicalPath)
-		if e != nil && side.WorkUID == wk.UID && side.EditionUID == e.UID {
-			continue
-		}
-		bm, err := gallery.LoadBookMeta(s.db().Read, f.FileID)
-		if err != nil {
-			continue
-		}
-		s.writeBookSidecar(&f.Image, *bm)
-	}
 }
 
 func (s *Server) buildWorkPageView(wk *works.Work) *workPageView {

@@ -29,7 +29,7 @@ func (s *Server) createSavedSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
-	query := strings.TrimSpace(r.FormValue("query"))
+	query := s.combinedSearchQuery(strings.TrimSpace(r.FormValue("query")), strings.TrimSpace(r.FormValue("not")))
 	if name == "" || query == "" {
 		externalErr(w, r, "Name and query required.", http.StatusBadRequest)
 		return

@@ -6,7 +6,6 @@ import (
 	"html/template"
 	"math"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -241,9 +240,6 @@ func templateFuncs() template.FuncMap {
 			return strings.TrimPrefix(u.Host, "www.")
 		},
 		"truncate": truncateRunes,
-		"hasFavFilter": func(query string) bool {
-			return slices.ContainsFunc(strings.Fields(query), func(tok string) bool { return strings.EqualFold(tok, "fav:true") })
-		},
 		"pageLoadMs": func(t time.Time) int64 {
 			if t.IsZero() {
 				return 0

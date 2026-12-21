@@ -28,6 +28,8 @@ type bookFormData struct {
 	Languages []bookLanguage
 	Tags      string
 	Error     string
+	BackURL   string
+	BackQuery string
 }
 
 type bookLanguage struct {
@@ -317,12 +319,12 @@ func (s *Server) writeBookSidecar(img *models.File, bm models.BookMetadata, form
 	}
 }
 
-func (s *Server) writeGhostCover(id int64, bm models.BookMetadata) {
+func (s *Server) writeGhostCover(id int64) {
 	if err := os.MkdirAll(s.thumbnailsPath(), 0o755); err != nil {
 		return
 	}
 	path := filepath.Join(s.thumbnailsPath(), fmt.Sprintf("%d.jpg", id))
-	_ = book.WritePlaceholder(book.Metadata{Title: bm.Title, Author: bm.Author, Type: bm.BookType}, path)
+	_ = book.WriteGhostCover(path)
 }
 
 func (s *Server) bookCreatePost(w http.ResponseWriter, r *http.Request) {
@@ -352,7 +354,10 @@ func (s *Server) bookCreatePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setBookTags(id, tags)
-	s.writeGhostCover(id, bm)
+	if err := s.generateBookTags(id); err != nil {
+		logx.Warnf("ghost create: metadata tags for %d: %v", id, err)
+	}
+	s.writeGhostCover(id)
 	http.Redirect(w, r, fmt.Sprintf("/books/%d", id), http.StatusSeeOther)
 }
 
@@ -372,6 +377,7 @@ func (s *Server) bookEditForm(w http.ResponseWriter, r *http.Request) {
 			tags = append(tags, t.TagName)
 		}
 	}
+	back := parseBackContext(r)
 	s.renderTemplate(w, "book_form.html", bookFormData{
 		baseData:  s.base(r, "gallery", "Edit "+bm.Title+" - "+s.booruName()),
 		Editing:   true,
@@ -379,6 +385,8 @@ func (s *Server) bookEditForm(w http.ResponseWriter, r *http.Request) {
 		Book:      *bm,
 		Languages: s.bookLanguageChoices(bm.Language),
 		Tags:      strings.Join(tags, ", "),
+		BackURL:   back.GalleryURL(),
+		BackQuery: string(back.QueryString("?")),
 	})
 }
 
@@ -390,6 +398,8 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 	if !parseFormOK(w, r) {
 		return
 	}
+	back := parseBackContext(r)
+	backURL, backQuery := back.GalleryURL(), string(back.QueryString("?"))
 	bm, tags := parseBookForm(r)
 	if bm.Title == "" {
 		s.renderTemplate(w, "book_form.html", bookFormData{
@@ -400,6 +410,8 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 			Languages: s.bookLanguageChoices(bm.Language),
 			Tags:      tags,
 			Error:     "A title is required.",
+			BackURL:   backURL,
+			BackQuery: backQuery,
 		})
 		return
 	}
@@ -412,6 +424,8 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 			Languages: s.bookLanguageChoices(bm.Language),
 			Tags:      tags,
 			Error:     "Could not save: " + err.Error(),
+			BackURL:   backURL,
+			BackQuery: backQuery,
 		})
 		return
 	}
@@ -422,11 +436,9 @@ func (s *Server) bookEditPost(w http.ResponseWriter, r *http.Request) {
 		logx.Warnf("book edit: metadata tags for %d: %v", img.ID, err)
 	}
 	if img.IsGhost {
-		s.writeGhostCover(img.ID, bm)
-	} else {
-		s.writeBookSidecar(img, bm)
+		s.writeGhostCover(img.ID)
 	}
-	http.Redirect(w, r, fmt.Sprintf("/books/%d", img.ID), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/books/%d%s", img.ID, backQuery), http.StatusSeeOther)
 }
 
 func (s *Server) workReviews(id int64) []models.WorkReview {

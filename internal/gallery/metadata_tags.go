@@ -49,6 +49,10 @@ func GenerateBookMetadataTags(h Handle, fileID int64) error {
 	add("booktype", bm.BookType)
 	add("status", bm.Status)
 	add("rating", bm.Rating)
+	var isGhost int
+	if err := h.DB.Read.QueryRow(`SELECT is_ghost FROM files WHERE id = ?`, fileID).Scan(&isGhost); err == nil && isGhost == 1 {
+		add("meta", "ghost")
+	}
 	year := strings.TrimSpace(bm.Year)
 	if year == "" {
 		if m := metadataYearRe.FindStringSubmatch(bm.Published); m != nil {

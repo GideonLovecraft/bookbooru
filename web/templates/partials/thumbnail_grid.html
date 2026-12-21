@@ -1,6 +1,6 @@
 {{define "manga_pill"}}{{if eq .FileType "cbz"}}{{if .PageCount}}<span class="manga-pill">{{tp "gallery.pagesCount" (deref .PageCount)}}</span>{{else}}<span class="manga-pill">{{t "gallery.manga"}}</span>{{end}}{{end}}{{end}}
-{{define "gallery_pager"}}{{$d := .D}}{{$seed := ""}}{{if $d.RandomSeed}}{{$seed = printf "&seed=%d" $d.RandomSeed}}{{end}}
-<div id="gallery-pager-{{.Pos}}"{{if .OOB}} hx-swap-oob="true"{{end}}>{{template "partials/pagination.html" (dict "Base" (printf "/?q=%s&sort=%s&order=%s%s&page=" (urlQ $d.Query) (urlQ $d.Sort) (urlQ $d.Order) $seed) "Page" $d.Page "Total" $d.TotalPages "Unknown" $d.Result.TotalUnknown "PrevArg" $d.PagerPrev "NextArg" $d.PagerNext "MorePrev" $d.PagerMorePrev "MoreNext" $d.PagerMoreNext "Class" .Class "HX" "#gallery-grid")}}</div>
+{{define "gallery_pager"}}{{$d := .D}}{{$seed := ""}}{{if $d.RandomSeed}}{{$seed = printf "&seed=%d" $d.RandomSeed}}{{end}}{{$not := ""}}{{if $d.NegativeQuery}}{{$not = printf "&not=%s" (urlQ $d.NegativeQuery)}}{{end}}
+<div id="gallery-pager-{{.Pos}}"{{if .OOB}} hx-swap-oob="true"{{end}}>{{template "partials/pagination.html" (dict "Base" (printf "/?q=%s&sort=%s&order=%s%s%s&page=" (urlQ $d.Query) (urlQ $d.Sort) (urlQ $d.Order) $seed $not) "Page" $d.Page "Total" $d.TotalPages "Unknown" $d.Result.TotalUnknown "PrevArg" $d.PagerPrev "NextArg" $d.PagerNext "MorePrev" $d.PagerMorePrev "MoreNext" $d.PagerMoreNext "Class" .Class "HX" "#gallery-grid")}}</div>
 {{end}}
 {{define "partials/thumbnail_grid.html"}}
 {{if .InboxUploadActive}}
@@ -48,7 +48,7 @@
   <div class="thumb-card{{if .BookTitle}} book-card{{end}}" data-id="{{.ID}}"
        {{if or (isVideo .FileType) (eq .FileType "gif")}}data-hover="/thumbnails/{{$.ActiveGallery}}/{{.ID}}_hover.webp"{{end}}>
     <input type="checkbox" class="thumb-checkbox" name="ids" value="{{.ID}}" aria-label="{{t "gallery.selectBook" .ID}}">
-    <a href="/books/{{.ID}}?back_q={{urlQ $.Query}}&back_sort={{$.Sort}}&back_order={{$.Order}}&back_page={{$.Page}}&back_idx={{$i}}{{if $.RandomSeed}}&back_seed={{$.RandomSeed}}{{end}}" class="thumb-link">
+    <a href="/books/{{.ID}}?back_q={{urlQ $.Query}}&back_sort={{$.Sort}}&back_order={{$.Order}}&back_page={{$.Page}}&back_idx={{$i}}{{if $.RandomSeed}}&back_seed={{$.RandomSeed}}{{end}}{{if $.NegativeQuery}}&back_not={{urlQ $.NegativeQuery}}{{end}}" class="thumb-link">
       <img src="/thumbnails/{{$.ActiveGallery}}/{{.ID}}.jpg" alt="{{if .BookTitle}}{{.BookTitle}}{{else}}{{t "gallery.bookFallback" .ID}}{{end}}" loading="lazy"
            class="thumb-img"
            onerror="this.parentElement.innerHTML='<div class=thumb-placeholder title=&quot;{{t "gallery.previewUnavailable"}}&quot;>?</div>'">
@@ -62,14 +62,8 @@
         {{if isVideo .FileType}}
           <span class="badge badge-video" title="{{t "gallery.video"}}"></span>
         {{end}}
-        {{if .IsFavorited}}
-          <span class="badge fav-heart" title="{{t "gallery.favorited"}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11 L1.2 6.4 a2.6 2.6 0 0 1 3.7 -3.7 L6 3.7 l1.1 -1 a2.6 2.6 0 0 1 3.7 3.7 Z"/></svg></span>
-        {{end}}
         {{if .IsMissing}}
           <span class="badge badge-missing" title="{{t "gallery.missingFromDisk"}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></span>
-        {{end}}
-        {{if .IsGhost}}
-          <span class="badge badge-ghost" title="{{t "gallery.ghostTitle"}}">{{t "detail.ghost"}}</span>
         {{end}}
         {{if eq $.Sort "filesize"}}
           <span class="badge badge-filesize">{{humanBytes .FileSize}}</span>
@@ -88,14 +82,14 @@
   {{else}}
   <div class="no-results mascot-empty">
     {{if $.Degraded}}{{with $.Mascot.panic}}<img src="{{.}}" alt="" class="mascot">{{end}}
-    {{else if or (not $.Query) (eq $.Query "inbox:true")}}{{with $.Mascot.sleep}}<img src="{{.}}" alt="" class="mascot">{{end}}
+    {{else if or (not $.HasSearch) (eq $.Query "inbox:true")}}{{with $.Mascot.sleep}}<img src="{{.}}" alt="" class="mascot">{{end}}
     {{else}}{{with $.Mascot.lost}}<img src="{{.}}" alt="" class="mascot">{{end}}{{end}}
     <div>
     {{if $.Degraded}}{{t "gallery.emptyDegradedTitle"}}
     <p class="field-hint">{{t "gallery.emptyDegradedHint"}}</p>
     {{else if eq $.Query "inbox:true"}}{{t "gallery.emptyInboxTitle"}}
     <p class="field-hint">{{t "gallery.emptyInboxBefore"}} <kbd>Y</kbd> {{t "gallery.emptyInboxAfter"}}</p>
-    {{else if $.Query}}{{t "gallery.emptySearchTitle"}}
+    {{else if $.HasSearch}}{{t "gallery.emptySearchTitle"}}
     <p class="field-hint">{{t "gallery.emptySearchHint"}}</p>
     {{else}}{{t "gallery.emptyNoBooks"}}
     <p class="field-hint empty-gallery-hint">

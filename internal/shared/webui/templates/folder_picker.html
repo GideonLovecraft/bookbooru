@@ -2,9 +2,9 @@
 <div class="field folder-picker" id="{{.ID}}"
   {{- if .GalleryID}} hx-get="{{.Route}}?kind={{.Kind}}" hx-trigger="change[target.id=='{{.GalleryID}}'] from:body"
      hx-include="#{{.GalleryID}}, #{{.ID}}-input" hx-swap="outerHTML"{{end}}>
-  <label for="{{.ID}}-input">{{.Label}}</label>
+  <label for="{{.ID}}-input">{{t .Label}}</label>
   <div class="folder-picker-input">
-    <input type="text" id="{{.ID}}-input" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Blank}}" autocomplete="off"
+    <input type="text" id="{{.ID}}-input" name="{{.Name}}" value="{{.Value}}" placeholder="{{t .Blank}}" autocomplete="off"
       onkeydown="handleSuggestKey(event, '{{.ID}}-suggest')"
       {{- if .Listed}} hx-get="{{.Route}}/suggest?kind={{.Kind}}&amp;gallery={{urlquery .Gallery}}" hx-trigger="input changed delay:200ms"
       hx-target="#{{.ID}}-suggest" hx-swap="innerHTML"{{end}}>

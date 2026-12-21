@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -431,10 +430,9 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 	ext := format
 	base := ao3DownloadName(wp.ID, author, title)
 	workUID, editionUID := randomUID(), randomUID()
-	var path, sidecarPath string
+	var path string
 	if updating && existing[0].Path != "" {
 		path = existing[0].Path
-		sidecarPath = book.SidecarPath(path)
 		if old, ok := book.ReadSidecar(path); ok {
 			if old.WorkUID != "" {
 				workUID = old.WorkUID
@@ -451,7 +449,7 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 		}
 	} else {
 		updating = false
-		path, sidecarPath = uniqueDownloadTarget(req.GalleryDir, base+"."+ext)
+		path, _ = uniqueDownloadTarget(downloadDestinationDir(req), base+"."+ext)
 	}
 	var seriesTitle, seriesIndex string
 	if len(wp.Series) > 0 {
@@ -481,23 +479,15 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 			"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
 		},
 	}
-	sidecar, err := json.MarshalIndent(meta, "", "  ")
-	if err != nil {
-		return err
-	}
-	sidecar = append(sidecar, '\n')
-	if err := writeFileAtomic(sidecarPath, sidecar); err != nil {
-		return fmt.Errorf("write sidecar: %w", err)
-	}
-	if err := writeFileAtomic(path, body); err != nil {
-		_ = os.Remove(sidecarPath)
-		return fmt.Errorf("write AO3 download: %w", err)
+	meta.Extra["ao3_tags"] = ao3SidecarTagNames(meta)
+	if err := s.commitDownloadedBook(req, path, body, meta); err != nil {
+		return fmt.Errorf("save AO3 download: %w", err)
 	}
 	verb := "Saved"
 	if updating {
 		verb = "Updated"
 	}
-	summary := fmt.Sprintf("%s AO3 %s into %s; the library watcher will ingest it.", verb, strings.ToUpper(format), req.Gallery)
+	summary := fmt.Sprintf("%s AO3 %s into %s.", verb, strings.ToUpper(format), req.Gallery)
 	s.recordRanobeResult("completed", summary, "", req, 1, 1)
 	s.jobs.Complete(summary)
 	logx.Infof("AO3 downloaded work %d (%s): %s", wp.ID, format, filepath.Base(path))

@@ -337,6 +337,14 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if _, err := cx.DB.Write.Exec(`INSERT INTO book_metadata (file_id, title, source, extra)
+		VALUES (?, 'Work A', 'https://archiveofourown.org/works/7',
+		'{"ao3_id":7,"ao3_tags":["Old Fandom","Character A","Old Merger"]}')`, fileID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cx.TagSvc.SyncSourceTags(fileID, []int64{fandom.ID, character.ID, oldMerger.ID}, "ao3", false); err != nil {
+		t.Fatal(err)
+	}
 	client := ao3.NewClient()
 	client.BaseURL = ao3Srv.URL
 	client.HTTP = ao3Srv.Client()
@@ -546,6 +554,29 @@ func TestAO3TagSyncScopesDependenciesAndStreams(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer cx.Close()
+	relCat := testAO3Category(t, cx, "relationship")
+	rel, err := cx.TagSvc.GetOrCreateTagFrom("A Rel", relCat, "ao3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gen, err := cx.TagSvc.GetOrCreateTagFrom("Z Gen", cx.GeneralCategoryID, "ao3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileRes, err := cx.DB.Write.Exec(`INSERT INTO files (sha256, canonical_path, folder_path, file_type, file_size, origin)
+		VALUES ('sha-ao3-scope', 'test.html', '', 'html', 1, 'test')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileID, _ := fileRes.LastInsertId()
+	if _, err := cx.DB.Write.Exec(`INSERT INTO book_metadata (file_id, title, source, extra)
+		VALUES (?, 'Work R', 'https://archiveofourown.org/works/8',
+		'{"ao3_id":8,"ao3_tags":["A Rel","Z Gen"]}')`, fileID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cx.TagSvc.SyncSourceTags(fileID, []int64{rel.ID, gen.ID}, "ao3", false); err != nil {
+		t.Fatal(err)
+	}
 	client := ao3.NewClient()
 	client.BaseURL = ao3Srv.URL
 	client.HTTP = ao3Srv.Client()
@@ -569,9 +600,9 @@ func TestAO3TagSyncScopesDependenciesAndStreams(t *testing.T) {
 	if extra != 0 {
 		t.Fatalf("general-tag parents were crawled: %d extra tags", extra)
 	}
-	relCat := testAO3Category(t, cx, "relationship")
+	relCat = testAO3Category(t, cx, "relationship")
 	characterCat := testAO3Category(t, cx, "character")
-	rel, err := cx.TagSvc.FindTag("A Rel", relCat)
+	rel, err = cx.TagSvc.FindTag("A Rel", relCat)
 	if err != nil || rel == nil {
 		t.Fatalf("relationship tag = %+v, err = %v", rel, err)
 	}

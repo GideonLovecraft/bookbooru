@@ -76,15 +76,6 @@ func (s *Server) toggleBoolColumn(w http.ResponseWriter, r *http.Request, flag g
 	}
 }
 
-// FE0E pins the heart to text style; bare U+2665 turns into an oversized emoji.
-func (s *Server) toggleFavorite(w http.ResponseWriter, r *http.Request) {
-	s.toggleBoolColumn(w, r, gallery.FlagFavorited,
-		`<button type="submit" id="fav-btn" class="btn-fav active fav-burst" title="Unfavorite (f)">♥&#xFE0E;</button>`,
-		`<button type="submit" id="fav-btn" class="btn-fav" title="Favorite (f)">♡</button>`,
-		nil,
-	)
-}
-
 func (s *Server) toggleInbox(w http.ResponseWriter, r *http.Request) {
 	s.toggleBoolColumn(w, r, gallery.FlagInbox,
 		`<button type="submit" id="book-inbox" class="btn-inbox active" title="Archive (i)">Archive</button>`,

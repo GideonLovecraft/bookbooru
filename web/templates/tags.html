@@ -243,7 +243,7 @@
           {{if eq .CategoryName "rating"}}
           <span style="color:{{catColor .CategoryColor}}">{{.CategoryName}}</span>
           {{else}}
-          <select class="cat-select"
+          <select class="cat-select bb-select"
                   aria-label="{{t "Category"}}"
                   name="category_id"
                   hx-patch="/tags/{{.ID}}/category"
@@ -1045,11 +1045,13 @@ function onTagCategoryPatch(event, sel) {
     });
     updateTagColor(sel);
     retagRowCategory(sel);
+    if (typeof syncNativeSelectUI === 'function') syncNativeSelectUI(sel);
     return;
   }
   var orig = sel.querySelector('option[selected]');
   if (orig) sel.value = orig.value;
   updateTagColor(sel);
+  if (typeof syncNativeSelectUI === 'function') syncNativeSelectUI(sel);
 }
 
 </script>

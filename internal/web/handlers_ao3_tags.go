@@ -172,7 +172,7 @@ func (s *Server) recordAO3TagFailure(cx *library.Gallery, workID int64, message 
 	s.ao3TagMu.Lock()
 	defer s.ao3TagMu.Unlock()
 	state := s.loadAO3TagStateLocked()
-	works, _ := ao3DownloadedWorks(cx.GalleryPath)
+	works, _ := ao3DownloadedWorksDB(cx.DB)
 	if state.History == nil {
 		state.History = map[string]ao3WorkTagHistory{}
 	}
@@ -245,7 +245,7 @@ func (s *Server) startAO3TagSync(w http.ResponseWriter, r *http.Request, workID 
 		return
 	}
 	if workID != 0 {
-		works, err := ao3DownloadedWorks(cx.GalleryPath)
+		works, err := ao3DownloadedWorksDB(cx.DB)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 			return
@@ -452,7 +452,7 @@ func (s *Server) ao3AliasOrMerge(cx *library.Gallery, name string, catID, canoni
 }
 
 func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID int64, force bool) error {
-	works, err := ao3DownloadedWorks(cx.GalleryPath)
+	works, err := ao3DownloadedWorksDB(cx.DB)
 	if err != nil {
 		return err
 	}

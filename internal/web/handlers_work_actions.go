@@ -351,7 +351,7 @@ func (s *Server) deleteWorkFile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if last {
-		if err := s.ghostWorkFile(wk, fileID); err != nil {
+		if err := s.ghostWorkFile(fileID); err != nil {
 			logx.Warnf("keep ghost file %d: %v", fileID, err)
 			http.Error(w, "Could not keep the book as a ghost.", http.StatusInternalServerError)
 			return
@@ -485,16 +485,13 @@ func (s *Server) restoreDetachedMeta(oldPrimary int64, files []int64) {
 	}
 }
 
-// afterWorkChange refreshes derived tags, tag counts, sidecars and caches for
+// afterWorkChange refreshes derived tags, tag counts and caches for
 // both sides of a detach.
 func (s *Server) afterWorkChange(workIDs ...int64) {
 	for _, id := range workIDs {
 		if id != 0 {
 			if err := s.syncWorkDerivedTags(id); err != nil {
 				logx.Warnf("derived tags for work %d: %v", id, err)
-			}
-			if wk, err := works.ByID(s.db(), id); err == nil {
-				s.ensureWorkSidecars(wk)
 			}
 		}
 	}
@@ -508,7 +505,7 @@ func (s *Server) afterWorkChange(workIDs ...int64) {
 
 // ghostWorkFile keeps a work as a metadata-only ghost when its last file is
 // removed: the bytes are deleted permanently and the row becomes a placeholder.
-func (s *Server) ghostWorkFile(wk *works.Work, fileID int64) error {
+func (s *Server) ghostWorkFile(fileID int64) error {
 	img, err := loadImage(context.Background(), s.db(), fileID)
 	if err != nil {
 		return err
@@ -529,9 +526,10 @@ func (s *Server) ghostWorkFile(wk *works.Work, fileID int64) error {
 	if _, err := s.db().Write.Exec(`DELETE FROM file_paths WHERE file_id = ?`, fileID); err != nil {
 		return err
 	}
-	if err := s.syncWorkDerivedTags(wk.ID); err != nil {
-		logx.Warnf("ghost file: derived tags: %v", err)
+	if err := s.generateBookTags(fileID); err != nil {
+		logx.Warnf("ghost file: metadata tags: %v", err)
 	}
+	s.writeGhostCover(fileID)
 	if cx := s.active(); cx != nil {
 		cx.InvalidateCaches()
 	}

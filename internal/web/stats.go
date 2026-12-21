@@ -43,11 +43,13 @@ type statsData struct {
 	Mounts     []mountStats
 	FSWarnings []string
 	Tagger     taggerStats
+	Library    libraryBookStats
 }
 
 // Cheap by design: no directory walks.
 func (s *Server) gatherStats() statsData {
 	out := statsData{Mem: desktop.ReadMemory(), Tagger: gatherTaggerStats(s)}
+	out.Library = s.collectLibraryBookStats(s.active())
 
 	galleries := s.galleryList()
 	out.Galleries = make([]galleryDBStats, 0, len(galleries))

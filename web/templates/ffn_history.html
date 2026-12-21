@@ -10,7 +10,7 @@
     <article class="download-history-card">
       <div class="download-history-row ffn-history-row">
         <div class="download-history-main ffn-history-main">
-          <h2 class="download-history-title ffn-history-title"><a href="/books/{{.FileID}}">{{.Title}}</a></h2>
+          <h2 class="download-history-title ffn-history-title"><a href="/books/{{.FileID}}{{$.BackQuery}}">{{.Title}}</a></h2>
           <div class="download-history-meta ffn-history-meta">{{if .Author}}{{t "by"}} {{.Author}} · {{end}}{{.Format}} · {{.Chapters}} {{t "chapters"}}{{if .Downloaded}} · {{.Downloaded}}{{end}}</div>
           <div class="download-history-file ffn-history-file">{{.FileName}}</div>
         </div>

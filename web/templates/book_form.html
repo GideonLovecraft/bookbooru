@@ -1,13 +1,13 @@
 {{define "book_form.html"}}
 {{template "layout_head" .}}
 <div id="sidebar-inner" class="detail-sidebar-inner">
-  <a href="/" class="back-link">‹ {{t "nav.books"}}</a>
+  <a href="{{if .Editing}}{{.BackURL}}{{else}}/{{end}}" class="back-link">‹ {{t "nav.books"}}</a>
 </div>
 {{template "layout_mid" .}}
 
-<div class="book-form-page">
+<div class="book-form-page"{{if .Editing}} data-esc-back="/books/{{.FileID}}{{.BackQuery}}"{{end}}>
   <div class="book-topbar">
-    <a href="{{if .Editing}}/books/{{.FileID}}{{else}}/{{end}}" class="back-link">‹ {{if .Editing}}{{t "bookform.book"}}{{else}}{{t "nav.books"}}{{end}}</a>
+    <a href="{{if .Editing}}/books/{{.FileID}}{{.BackQuery}}{{else}}/{{end}}" class="back-link">‹ {{if .Editing}}{{t "bookform.book"}}{{else}}{{t "nav.books"}}{{end}}</a>
   </div>
 
   <h1 class="book-form-title">{{if .Editing}}{{t "bookform.edit"}}{{else}}{{t "bookform.add"}}{{end}}</h1>
@@ -15,7 +15,7 @@
 
   {{if .Error}}<div class="flash flash-err">{{.Error}}</div>{{end}}
 
-  <form method="post" action="{{if .Editing}}/books/{{.FileID}}/edit{{else}}/books{{end}}" class="book-form">
+  <form method="post" action="{{if .Editing}}/books/{{.FileID}}/edit{{.BackQuery}}{{else}}/books{{end}}" class="book-form">
     <div class="book-form-grid">
       <label>{{t "bookform.title"}}<input name="title" value="{{.Book.Title}}" required autofocus></label>
       <label>{{t "bookform.author"}}<input name="author" value="{{.Book.Author}}"></label>
@@ -58,7 +58,7 @@
 
     <div class="book-form-actions">
       <button type="submit" class="btn-primary">{{if .Editing}}{{t "bookform.save"}}{{else}}{{t "bookform.create"}}{{end}}</button>
-      <a class="btn-secondary" href="{{if .Editing}}/books/{{.FileID}}{{else}}/{{end}}">{{t "common.cancel"}}</a>
+      <a class="btn-secondary" href="{{if .Editing}}/books/{{.FileID}}{{.BackQuery}}{{else}}/{{end}}">{{t "common.cancel"}}</a>
     </div>
   </form>
 </div>

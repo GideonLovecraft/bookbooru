@@ -18,12 +18,40 @@
           </td>
         </tr>
 {{end}}
+{{define "settings_covers_list"}}<div id="cover-assignments" class="cover-assignments"{{if .OOB}} hx-swap-oob="true"{{end}}>
+      {{range $assignment := .Assignments}}
+      {{$label := t "settings.covers.tag"}}
+      {{if eq $assignment.Kind "ghost"}}{{$label = t "settings.covers.ghost"}}{{else if eq $assignment.Kind "default"}}{{$label = t "settings.covers.default"}}{{else if eq $assignment.Kind "loader"}}{{$label = t "settings.covers.loader"}}{{end}}
+      {{$targetLabel := $label}}{{if eq $assignment.Kind "tag"}}{{$targetLabel = printf "%s: %s" $label $assignment.TargetText}}{{end}}
+      <div class="cover-assignment">
+        <div class="cover-assignment-info">
+          <strong>{{$label}}</strong>
+          {{if eq $assignment.Kind "tag"}}<div class="cover-assignment-tags">{{range $assignment.Targets}}<code>{{.}}</code>{{end}}</div><span class="cover-assignment-note">{{t "settings.covers.tagHint"}}</span>
+          {{else if eq $assignment.Kind "ghost"}}<span class="cover-assignment-note">{{t "settings.covers.ghostHint"}}</span>
+          {{else if eq $assignment.Kind "default"}}<span class="cover-assignment-note">{{t "settings.covers.defaultHint"}}</span>
+          {{else if eq $assignment.Kind "loader"}}<span class="cover-assignment-note">{{t "settings.covers.loaderHint"}}</span>{{end}}
+        </div>
+        <div class="cover-assignment-side">
+          <img class="cover-assignment-thumb" src="/cover-assets/{{$assignment.Image}}" alt="{{t "settings.covers.image"}}: {{$targetLabel}}" loading="lazy">
+          <form hx-post="/settings/covers/delete" hx-target="#covers-flash" hx-swap="innerHTML">
+            <input type="hidden" name="index" value="{{$assignment.Index}}">
+            <button type="submit" class="cover-assignment-delete" title="{{t "settings.covers.delete"}}" aria-label="{{t "settings.covers.deleteNamed" $targetLabel}}">×</button>
+          </form>
+        </div>
+      </div>
+      {{else}}
+      <p class="field-hint">{{t "settings.covers.empty"}}</p>
+      {{end}}
+    </div>{{end}}
+
 {{define "settings.html"}}
 {{template "layout_head" .}}
 <div id="sidebar-inner">
   <nav class="settings-nav">
     {{if .DesktopProfile}}<a href="#desktop">{{t "settings.nav.desktop"}}</a>{{end}}
     <a href="#general">{{t "settings.nav.general"}}</a>
+    <a href="#appearance">{{t "settings.nav.appearance"}}</a>
+    <a href="#covers">{{t "settings.nav.covers"}}</a>
     <a href="#downloads">{{t "settings.nav.downloads"}}</a>
     <a href="#tts-models">{{t "settings.nav.models"}}</a>
     <a href="#galleries">{{t "settings.nav.libraries"}}</a>
@@ -52,11 +80,18 @@
   <section id="general" class="settings-section">
     {{template "webui/settings_section_header" dict "Title" (t "settings.nav.general")}}
     <div id="flash-general"></div>
-    <form hx-post="/settings/general" hx-target="#flash-general" hx-swap="innerHTML">
+    <form hx-post="/settings/general" hx-target="#flash-general" hx-swap="innerHTML" data-settings-track>
       <div class="settings-grid">
         {{$sizeHint := (t "settings.general.maxFileSizeHint")}}{{if eq $cfg.Gallery.MaxFileSizeMB 0}}{{$sizeHint = (t "settings.general.maxFileSizeZero")}}{{end}}
         {{template "partials/range_field.html" dict "Name" "max_file_size_mb" "Label" (t "settings.general.maxFileSize") "Min" 1 "Max" 5120 "Step" 1 "Value" $cfg.Gallery.MaxFileSizeMB "Ticks" (list 512 1024 2048 3072 4096 5120) "Hint" $sizeHint "Pinned" ($cfg.EnvPinned "gallery.max_file_size_mb")}}
         {{template "partials/range_field.html" dict "Name" "page_size" "Label" (t "settings.general.defaultPageSize") "Min" 1 "Max" 100 "Step" 1 "Value" $cfg.UI.PageSize "Ticks" (list 20 40 60 80 100)}}
+        <div class="field">
+          <label>
+            <input type="checkbox" name="negative_search_enabled" {{if $cfg.UI.NegativeSearch}}checked{{end}}>
+            {{t "settings.general.negativeSearch"}}
+          </label>
+          <span class="field-hint">{{t "settings.general.negativeSearchHint"}}</span>
+        </div>
         <div class="field">
           <label>{{t "settings.general.bookLanguages"}}</label>
           <input type="text" name="book_languages" value="{{join $cfg.UI.BookLanguages ", "}}" placeholder="en, ru, la, el">
@@ -116,8 +151,31 @@
           <span class="field-hint">{{t "settings.general.renameHintBefore"}} <a href="#maintenance">{{t "settings.general.renameHintLink"}}</a> {{t "settings.general.renameHintAfter"}}</span>
         </div>
       </div>
-      <div class="settings-actions"><button class="btn-sm" type="submit">{{t "settings.save"}}</button></div>
+      <div class="settings-actions"><span class="settings-dirty-indicator" role="status" hidden>{{t "settings.unsavedChanges"}}</span><button class="btn-sm settings-save-btn" type="submit">{{t "settings.save"}}</button></div>
     </form>
+  </section>
+
+  <section id="appearance" class="settings-section">
+    {{template "webui/settings_section_header" dict "Title" (t "settings.nav.appearance")}}
+    {{$themes := .Themes}}
+    <div class="settings-sub">
+      <h4>{{t "settings.plugins.themes"}}</h4>
+      {{template "webui/theme_cluster" (dict "Names" $themes.Names "Active" $themes.Active "PostURL" "/settings/plugins/theme")}}
+      <p class="field-hint">{{t "settings.plugins.themesHintBefore"}} <code>{{.ThemesDir}}</code>.</p>
+    </div>
+    <div class="settings-sub">
+      <h4>{{t "settings.language.title"}}</h4>
+      <div id="flash-language"></div>
+      <form hx-post="/settings/language" hx-target="#flash-language" hx-swap="innerHTML" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap" data-settings-track>
+        <label for="ui-language">{{t "settings.language.label"}}</label>
+        <select id="ui-language" name="language" class="bb-select">
+          {{range .Languages}}<option value="{{.Code}}"{{if eq .Code $.Lang}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        <button type="submit" class="btn-secondary">{{t "settings.language.apply"}}</button>
+        <span class="settings-dirty-indicator settings-dirty-inline" role="status" hidden>{{t "settings.unsavedChanges"}}</span>
+      </form>
+      <p class="field-hint">{{t "settings.language.hint"}}</p>
+    </div>
   </section>
 
   <dialog id="ignore-dialog">
@@ -133,7 +191,7 @@
         <li>{{t "settings.ignore.apply"}}</li>
       </ul>
       <div id="flash-ignore"></div>
-      {{template "webui/dialog_actions" dict "ID" "ignore-dialog" "Submit" (t "settings.save")}}
+      {{template "webui/dialog_actions" dict "ID" "ignore-dialog" "Submit" (t "settings.save") "Class" "btn-sm settings-save-btn"}}
     </form>
   </dialog>
   <script>
@@ -158,6 +216,59 @@
     }
   }
   </script>
+
+  <section id="covers" class="settings-section">
+    {{template "webui/settings_section_header" dict "Title" (t "settings.nav.covers") "Hint" (t "settings.covers.hint")}}
+    <div id="covers-flash" role="status" aria-live="polite" aria-atomic="true"></div>
+    <form class="cover-assign-form" hx-post="/settings/covers/assign" hx-target="#covers-flash" hx-swap="innerHTML"
+          hx-encoding="multipart/form-data" hx-on::after-request="resetCoverUpload(event, this)">
+      <div class="field">
+        <label for="cover-kind">{{t "settings.covers.assignTo"}}</label>
+        <select id="cover-kind" name="kind" class="bb-select">
+          <option value="ghost">{{t "settings.covers.ghost"}}</option>
+          <option value="default">{{t "settings.covers.default"}}</option>
+          <option value="loader">{{t "settings.covers.loader"}}</option>
+          <option value="tag">{{t "settings.covers.tag"}}</option>
+        </select>
+      </div>
+      <div class="field" id="cover-tag-field">
+        <label for="cover-tag">{{t "settings.covers.tag"}}</label>
+        <div class="series-input-wrap cover-tag-wrap">
+          <input type="text" id="cover-tag" name="tag" placeholder="{{t "settings.covers.tagPlaceholder"}}" autocomplete="off" data-multi-tags="1"
+                 hx-get="{{tagSuggestRoute}}" hx-trigger="input changed delay:200ms" hx-target="#cover-tag-suggest"
+                 hx-vals='js:{tag: wordAtCaret(document.getElementById("cover-tag")).word}' onkeydown="handleSuggestKey(event, 'cover-tag-suggest')"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cover-tag-suggest">
+          <div id="cover-tag-suggest" class="suggest-dropdown tag-suggest-dropdown" role="listbox" aria-label="{{t "settings.covers.tagSuggestions"}}" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="field cover-image-field">
+        <label for="cover-image">{{t "settings.covers.image"}}</label>
+        <input type="file" id="cover-image" name="image" accept="image/jpeg,image/png,image/webp,image/gif" required>
+      </div>
+      <button type="submit" class="btn-sm settings-save-btn">{{t "settings.covers.assign"}}</button>
+    </form>
+    {{template "settings_covers_list" dict "Assignments" .CoverAssignments}}
+    <p class="field-hint">{{t "settings.covers.storageHint"}}</p>
+    <script>
+    (function() {
+      var kind = document.getElementById('cover-kind');
+      var tagField = document.getElementById('cover-tag-field');
+      if (!kind || !tagField) return;
+      function syncCoverTagField() {
+        tagField.hidden = kind.value !== 'tag';
+        if (tagField.hidden) document.getElementById('cover-tag').value = '';
+      }
+      kind.addEventListener('change', syncCoverTagField);
+      syncCoverTagField();
+    })();
+    window.resetCoverUpload = function(event, form) {
+      if (!event.detail.successful || !event.detail.xhr || !event.detail.xhr.getResponseHeader('X-Cover-Saved')) return;
+      var file = form.querySelector('input[type="file"]');
+      if (file) file.value = '';
+      if (form.querySelector('#cover-kind').value === 'tag') document.getElementById('cover-tag').value = '';
+    };
+    </script>
+  </section>
 
   <section id="downloads" class="settings-section">
     {{template "webui/settings_section_header" dict "Title" (t "settings.nav.downloads") "Hint" (t "settings.downloads.hint")}}
@@ -705,24 +816,6 @@
       {{template "partials/plugin_rows.html" (dict "Rows" $pluginRows)}}
     </div>
 
-    {{$themes := .Themes}}
-    <div class="settings-sub">
-      <h4>{{t "settings.plugins.themes"}}</h4>
-      {{template "webui/theme_cluster" (dict "Names" $themes.Names "Active" $themes.Active "PostURL" "/settings/plugins/theme")}}
-      <p class="field-hint">{{t "settings.plugins.themesHintBefore"}} <code>{{.ThemesDir}}</code>.</p>
-    </div>
-    <div class="settings-sub">
-      <h4>{{t "settings.language.title"}}</h4>
-      <div id="flash-language"></div>
-      <form hx-post="/settings/language" hx-target="#flash-language" hx-swap="innerHTML" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <label for="ui-language">{{t "settings.language.label"}}</label>
-        <select id="ui-language" name="language">
-          {{range .Languages}}<option value="{{.Code}}"{{if eq .Code $.Lang}} selected{{end}}>{{.Name}}</option>{{end}}
-        </select>
-        <button type="submit" class="btn-secondary">{{t "settings.language.apply"}}</button>
-      </form>
-      <p class="field-hint">{{t "settings.language.hint"}}</p>
-    </div>
   </section>
   <script>
   // Counted from the seconds the server sent, not its clock, which the
@@ -920,7 +1013,7 @@
       {{range $schedSt.LookupInfo}}{{.}} {{end}}<a href="/?q=lookup:due">[see them]</a>
     </p>
     {{end}}
-    <form hx-post="/settings/schedule" hx-target="#flash-schedule" hx-swap="innerHTML">
+    <form hx-post="/settings/schedule" hx-target="#flash-schedule" hx-swap="innerHTML" data-settings-track>
       <div class="schedule-grid">
         <div class="field">
           <label><input type="checkbox" name="sync_gallery"{{if $sched.SyncGallery}} checked{{end}}> {{t "Sync library"}}</label>
@@ -969,7 +1062,8 @@
       <div class="settings-actions">
         <button class="btn-sm" type="button" hx-post="/settings/schedule/run"
                 hx-target="#flash-schedule" hx-swap="innerHTML">{{t "Run now"}}</button>
-        <button class="btn-sm" type="submit">{{t "settings.save"}}</button>
+        <span class="settings-dirty-indicator settings-dirty-inline" role="status" hidden>{{t "settings.unsavedChanges"}}</span>
+        <button class="btn-sm settings-save-btn" type="submit">{{t "settings.save"}}</button>
       </div>
     </form>
   <script>
@@ -1038,6 +1132,21 @@
       {{end}}
       {{range $stats.FSWarnings}}<p class="field-hint">{{.}}</p>{{end}}
     </div>
+    </div>
+    <div class="settings-sub">
+      <h4>{{t "settings.stats.library"}} · {{$active}}</h4>
+      <p class="library-stats-totals">{{tp "footer.books" $stats.Library.Books}}<span class="footer-sep">·</span>{{humanBytes $stats.Library.Bytes}}</p>
+      <details class="library-stats-details">
+        <summary><span>{{t "settings.stats.byFolder"}}</span><span class="library-stats-chevron" aria-hidden="true">▾</span></summary>
+        <div class="library-stats-panel">
+          {{if $stats.Library.Folders}}
+          <table class="stats-table stack-table">
+            <thead><tr><th>{{t "footer.folder"}}</th><th>{{t "footer.booksColumn"}}</th><th>{{t "footer.sizeColumn"}}</th></tr></thead>
+            <tbody>{{range $stats.Library.Folders}}<tr><td class="stack-head" title="{{.Folder}}">{{if .Folder}}{{.Folder}}{{else}}{{t "(library root)"}}{{end}}</td><td data-label="{{t "footer.booksColumn"}}">{{.Books}}</td><td data-label="{{t "footer.sizeColumn"}}">{{humanBytes .Bytes}}</td></tr>{{end}}</tbody>
+          </table>
+          {{else}}<p class="field-hint">{{t "footer.noBooks"}}</p>{{end}}
+        </div>
+      </details>
     </div>
   </section>
 </div>

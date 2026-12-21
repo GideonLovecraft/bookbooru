@@ -113,6 +113,59 @@ func TestMetadataTagsResolveAliasesAndReplace(t *testing.T) {
 	}
 }
 
+func TestGhostMetadataTagAddedAndRemoved(t *testing.T) {
+	dir := t.TempDir()
+	database, err := db.Open(filepath.Join(dir, "library.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = database.Read.Close()
+		_ = database.Write.Close()
+	})
+	if err := db.Bootstrap(database); err != nil {
+		t.Fatal(err)
+	}
+	svc := tags.New(database, nil)
+	h := Handle{Name: "test", GalleryPath: dir, DBPath: filepath.Join(dir, "library.db"), DB: database, TagSvc: svc}
+
+	res, err := database.Write.Exec(
+		`INSERT INTO files (sha256, canonical_path, folder_path, file_type, file_size, is_ghost, origin)
+		 VALUES ('sha-ghost', '', '', 'ghost', 0, 1, 'manual')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileID, _ := res.LastInsertId()
+	if _, err := database.Write.Exec(`INSERT INTO book_metadata (file_id, title, author) VALUES (?, 'Ghost Book', 'Writer')`, fileID); err != nil {
+		t.Fatal(err)
+	}
+	ghostTagCount := func() int {
+		var n int
+		if err := database.Read.QueryRow(`SELECT COUNT(*) FROM work_tags wt
+			JOIN tags t ON t.id = wt.tag_id JOIN tag_categories c ON c.id = t.category_id
+			WHERE wt.file_id = ? AND c.name = 'meta' AND t.name = 'ghost'`, fileID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if err := GenerateBookMetadataTags(h, fileID); err != nil {
+		t.Fatal(err)
+	}
+	if got := ghostTagCount(); got != 1 {
+		t.Fatalf("ghost metadata tag count = %d, want 1", got)
+	}
+
+	if _, err := database.Write.Exec(`UPDATE files SET is_ghost = 0, file_type = 'epub' WHERE id = ?`, fileID); err != nil {
+		t.Fatal(err)
+	}
+	if err := GenerateBookMetadataTags(h, fileID); err != nil {
+		t.Fatal(err)
+	}
+	if got := ghostTagCount(); got != 0 {
+		t.Fatalf("ghost metadata tag count after attach = %d, want 0", got)
+	}
+}
+
 func mustCategory(t *testing.T, database *db.DB, name string) int64 {
 	t.Helper()
 	var id int64

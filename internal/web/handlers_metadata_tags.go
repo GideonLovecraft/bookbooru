@@ -60,18 +60,20 @@ func metadataTagForm(category, name string) string {
 
 // backfillMetadataTags runs once after startup sync: works that have no
 // metadata tag source yet get their author/series/year/type/status/rating
-// tags, then missing series → author implications are filled in. Existing
-// metadata tags are not rewritten on every boot.
+// tags, ghosts get their meta:ghost tag, then missing series → author
+// implications are filled in. Existing non-ghost metadata tags are not
+// rewritten on every boot.
 func (s *Server) backfillMetadataTags() {
 	for _, cx := range s.set.All() {
 		if cx == nil || cx.Degraded {
 			continue
 		}
+		s.ensureCoverOwnershipMarkers(cx)
 		rows, err := cx.DB.Read.Query(`SELECT w.primary_file_id FROM works w
 			JOIN files i ON i.id = w.primary_file_id
-			WHERE i.is_missing = 0 AND i.is_ghost = 0
-			  AND NOT EXISTS (SELECT 1 FROM work_tag_sources s
-			                  WHERE s.file_id = w.primary_file_id AND s.source = ?)`, models.TagSourceMetadata)
+			WHERE i.is_missing = 0
+			  AND (i.is_ghost = 1 OR NOT EXISTS (SELECT 1 FROM work_tag_sources s
+			                                    WHERE s.file_id = w.primary_file_id AND s.source = ?))`, models.TagSourceMetadata)
 		if err != nil {
 			logx.Warnf("metadata tag backfill %q: %v", cx.Name, err)
 			continue
@@ -109,5 +111,24 @@ func (s *Server) backfillMetadataTags() {
 			cx.InvalidateCaches()
 			logx.Infof("metadata tag backfill %q: %d work(s)", cx.Name, len(ids))
 		}
+		grows, err := cx.DB.Read.Query(`SELECT id FROM files WHERE is_ghost = 1 AND is_missing = 0`)
+		if err != nil {
+			logx.Warnf("ghost cover backfill %q: %v", cx.Name, err)
+			continue
+		}
+		var ghostIDs []int64
+		for grows.Next() {
+			var id int64
+			if grows.Scan(&id) == nil {
+				ghostIDs = append(ghostIDs, id)
+			}
+		}
+		_ = grows.Close()
+		for _, id := range ghostIDs {
+			if err := gallery.Rebuild("", cx.ThumbnailsPath, id, models.FileTypeGhost); err != nil {
+				logx.Warnf("ghost cover backfill %q file %d: %v", cx.Name, id, err)
+			}
+		}
 	}
+	s.cleanupDownloaderSidecars()
 }

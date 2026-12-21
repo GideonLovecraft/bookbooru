@@ -107,7 +107,7 @@ func (s *Server) scopeDownload(w http.ResponseWriter, r *http.Request) (*downloa
 		flashStatus(w, http.StatusInternalServerError, "Download failed.")
 		return nil, false
 	}
-	plan := &downloadPlan{zipName: downloadZipName(r.FormValue("q"), cx.Name)}
+	plan := &downloadPlan{zipName: downloadZipName(s.combinedSearchQuery(r.FormValue("q"), r.FormValue("not")), cx.Name)}
 	plan.rows, plan.missing = downloadable(cx, ids, rows)
 	for _, row := range plan.rows {
 		plan.bytes += row.size

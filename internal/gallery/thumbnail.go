@@ -390,6 +390,14 @@ func ThumbnailPath(dir string, fileID int64) string {
 	return filepath.Join(dir, fmt.Sprintf("%d.jpg", fileID))
 }
 
+func CoverFallbackMarkerPath(dir string, fileID int64) string {
+	return filepath.Join(dir, fmt.Sprintf("%d.fallback", fileID))
+}
+
+func CoverOwnMarkerPath(dir string, fileID int64) string {
+	return filepath.Join(dir, fmt.Sprintf("%d.own", fileID))
+}
+
 func hoverPath(dir string, fileID int64) string {
 	return filepath.Join(dir, fmt.Sprintf("%d_hover.webp", fileID))
 }
@@ -414,10 +422,22 @@ func writeThumbnails(srcPath, dstDir string, fileID int64, fileType string, page
 	_ = os.Remove(midRenditionPath(dstDir, fileID))
 
 	dstPath := ThumbnailPath(dstDir, fileID)
+	fallbackMarker := CoverFallbackMarkerPath(dstDir, fileID)
+	ownMarker := CoverOwnMarkerPath(dstDir, fileID)
+	_ = os.Remove(fallbackMarker)
+	_ = os.Remove(ownMarker)
 
 	switch fileType {
 	case "epub", "pdf", "fb2", "html", "mobi", "azw3", "ghost":
-		return book.WriteThumbnail(srcPath, fileType, dstPath)
+		own, err := book.WriteThumbnailInfo(srcPath, fileType, dstPath)
+		if err != nil {
+			return err
+		}
+		marker := fallbackMarker
+		if own {
+			marker = ownMarker
+		}
+		return os.WriteFile(marker, []byte("1"), 0o644)
 	}
 
 	if IsVideoType(fileType) {
