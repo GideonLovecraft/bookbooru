@@ -559,25 +559,33 @@ func (s *Server) downloadsQueueRemove(w http.ResponseWriter, r *http.Request) {
 }
 
 type downloadRequest struct {
-	ID              int64
-	Source          string
-	Slug            string
-	Lang            string
-	Title           string
-	Format          string
-	AO3ID           int64
-	AO3URL          string
-	AO3Chapters     string
-	FFNID           int64
-	FFNURL          string
-	FFNChapters     string
-	WattpadChapters string
-	BranchID        int64
-	Volume          string
-	Chapters        []ranobelib.ChapterKey
-	Force           bool
-	Gallery         string
-	GalleryDir      string
+	ID                 int64
+	Source             string
+	Slug               string
+	Lang               string
+	Title              string
+	Format             string
+	AO3ID              int64
+	AO3URL             string
+	AO3Chapters        string
+	FFNID              int64
+	FFNURL             string
+	FFNChapters        string
+	WattpadChapters    string
+	BranchID           int64
+	Volume             string
+	Chapters           []ranobelib.ChapterKey
+	Force              bool
+	FanFicFareURL      string
+	FanFicFareUpdate   bool
+	FanFicFareDebug    bool
+	FanFicFareBegin    string
+	FanFicFareEnd      string
+	FanFicFareCookies  string
+	FanFicFareProgress bool
+	ExistingFileID     int64
+	Gallery            string
+	GalleryDir         string
 }
 
 // queueDownloadRequest adds a request to the single download lane. It queues
@@ -643,6 +651,8 @@ func (s *Server) launchDownloadLocked(req downloadRequest) error {
 			err = s.runWattpadDownload(ctx, req)
 		} else if req.Source == "ficbook" {
 			err = s.runFicbookDownload(ctx, req)
+		} else if req.Source == "fanficfare" {
+			err = s.runFanFicFareDownload(ctx, req)
 		} else {
 			err = s.runRanobeDownload(ctx, req)
 		}

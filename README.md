@@ -74,7 +74,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 [releases page](https://github.com/GideonLovecraft/bookbooru/releases).
 
 - **Windows:** run the installer. It asks for administrator rights and installs under `C:\Program Files\Bookbooru`. The portable ZIP keeps its data in its own folder.
-- **Linux:** `sudo apt install ./bookbooru-v1.6.0-linux-amd64.deb`, then launch **Bookbooru**.
+- **Linux:** `sudo apt install ./bookbooru-v1.7.0-linux-amd64.deb`, then launch **Bookbooru**.
 - First run opens a browser wizard with language and theme pickers.
 
 ## Inspirations
@@ -110,12 +110,12 @@ is embedded. Installer files and the Go Debian-package builder live in [packagin
 Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.6.0" -o bookbooru.exe ./cmd/bookbooru
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.7.0" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.6.0" \
+  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.7.0" \
   -o bookbooru ./cmd/bookbooru
 ```
 

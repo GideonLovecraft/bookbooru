@@ -83,7 +83,7 @@ func bookMetaFromResult(path string, res book.Result) *models.BookMetadata {
 	bookType := book.NormalizeType(m.Type)
 	if bookType == "" {
 		switch bookTagSource(m.Extra) {
-		case models.TagSourceAO3, models.TagSourceFFN, models.TagSourceWattpad, models.TagSourceFicbook:
+		case models.TagSourceAO3, models.TagSourceFFN, models.TagSourceWattpad, models.TagSourceFicbook, models.TagSourceFanFicFare:
 			bookType = book.TypeFanfiction
 		case models.TagSourceRanobeLIB:
 			bookType = book.TypeLightNovel
@@ -209,6 +209,9 @@ func bookTagSource(extra map[string]any) string {
 	if _, ok := extra["ficbook_id"]; ok {
 		return models.TagSourceFicbook
 	}
+	if _, ok := extra["fanficfare_id"]; ok {
+		return models.TagSourceFanFicFare
+	}
 	return models.TagSourceBook
 }
 
@@ -216,7 +219,7 @@ func bookTagSource(extra map[string]any) string {
 // source is where the sidecar tags came from; the file's format tag stays under
 // the generic book source, not a download source tag.
 func ApplyBookTags(h Handle, fileID int64, bookTags []book.Tag, source, fileType string) error {
-	for _, drop := range []string{models.TagSourceBook, models.TagSourceAO3, models.TagSourceRanobeLIB, models.TagSourceFFN, models.TagSourceWattpad, models.TagSourceFicbook} {
+	for _, drop := range []string{models.TagSourceBook, models.TagSourceAO3, models.TagSourceRanobeLIB, models.TagSourceFFN, models.TagSourceWattpad, models.TagSourceFicbook, models.TagSourceFanFicFare} {
 		if _, _, err := h.TagSvc.DropSourceFromWorkTags(fileID, drop, nil); err != nil {
 			return fmt.Errorf("drop old book tags: %w", err)
 		}

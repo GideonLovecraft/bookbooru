@@ -413,6 +413,8 @@ func (s *Server) bookSourceLanes(tag *models.Tag) []pathLane {
 			add("Wattpad download", "tags from a Wattpad sidecar")
 		case models.TagSourceFicbook:
 			add("Ficbook download", "tags from a Ficbook sidecar")
+		case models.TagSourceFanFicFare:
+			add("FanFicFare download", "tags from a FanFicFare download")
 		case "bookbooru":
 			add("bookbooru", "derived meta tags")
 		case "user":

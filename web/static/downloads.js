@@ -926,6 +926,7 @@
     if (source === 'ffn') return 'FFN';
     if (source === 'wattpad') return 'Wattpad';
     if (source === 'ficbook') return 'Ficbook';
+    if (source === 'fanficfare') return 'FanFicFare';
     return source ? String(source) : '';
   }
 

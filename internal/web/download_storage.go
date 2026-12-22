@@ -17,11 +17,12 @@ import (
 // downloadLoaderFolders keeps downloaded books in a folder named after the
 // loader shown in the download UI.
 var downloadLoaderFolders = map[string]string{
-	"ranobelib": "RanobeLIB",
-	"ao3":       "AO3",
-	"ffn":       "FanFiction.net",
-	"wattpad":   "Wattpad",
-	"ficbook":   "Ficbook",
+	"ranobelib":  "RanobeLIB",
+	"ao3":        "AO3",
+	"ffn":        "FanFiction.net",
+	"wattpad":    "Wattpad",
+	"ficbook":    "Ficbook",
+	"fanficfare": "FanFicFare",
 }
 
 func downloadLoaderFolder(source string) string {

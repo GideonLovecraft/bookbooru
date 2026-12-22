@@ -2,6 +2,29 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.7.0] - 2026-12-23
+
+### Added
+- Optional **FanFicFare** downloader under Downloads, with its own page, history, live/stored logs, queue integration and `gallery/FanFicFare/` storage. Files, metadata, tags, history and redownload stay attributed to the FanFicFare source.
+- FanFicFare output formats: EPUB, HTML and MOBI. `--json-meta-file` is always enabled and imported into the library.
+- Per-download options for updating an existing EPUB, forcing a fresh download, verbose debug logs, chapter ranges (`--begin`/`--end`), progress dots and a Netscape cookies-file override.
+- Metadata-only preview using `--meta-only --json-meta --no-output`, shown as mapped fields and categorized Bookbooru tags.
+- List-page and pasted-URL downloads: discover story URLs with `--list --json-meta` or `--normalize-list`, select results, and queue each through the normal FanFicFare queue.
+- Automatic FanFicFare runtime installation/update from the official PyPI release into `data/fanficfare/runtime`, with an auto-update toggle and a SHA256-verified wheel fallback. Python 3 + pip is required; the page links to python.org and bundles neither Python nor FanFicFare.
+- A small embedded metadata bridge around unmodified FanFicFare preserves real JSON lists for authors, fandoms, characters, pairings and tags instead of flattened strings.
+- Bookbooru's verified FFN browser session is automatically reused as the HTTP transport for FanFicFare’s FanFiction.net requests through a token-protected loopback relay. FanFicFare remains the selected loader and does its own parsing, metadata and EPUB work.
+
+### Changed
+- FanFicFare provenance/tags, loader cover matching, tags provenance view, history and redownload identity were added to the existing library database and source registry.
+- FFN native browser sessions are refreshed automatically when needed. AO3 and Ficbook native sessions are also reused for FanFicFare requests when available.
+- Historical download logs are kept under `data/fanficfare/logs/` and linked from FanFicFare download history.
+- FanFicFare previews and list discovery reuse cookies and diagnostics; downloads additionally support chapter ranges and progress dots.
+
+### Fixed
+- Removing a temporary downloader sidecar no longer triggers the gallery watcher to re-read embedded metadata and discard database-only download provenance.
+- FanFiction.net Cloudflare 403 responses from FanFicFare’s HTTP stack now work through the verified browser relay instead of failing with a traceback or requiring manual cookie export.
+- FanFicFare failure messages identify site-level blocks and partial download failures more clearly.
+
 ## [v1.6.0] - 2026-12-22
 
 ### Added

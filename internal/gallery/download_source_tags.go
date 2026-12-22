@@ -9,7 +9,7 @@ import (
 func downloadSourceTagName(source string) string {
 	switch source {
 	case models.TagSourceAO3, models.TagSourceRanobeLIB, models.TagSourceFFN,
-		models.TagSourceWattpad, models.TagSourceFicbook:
+		models.TagSourceWattpad, models.TagSourceFicbook, models.TagSourceFanFicFare:
 		return source
 	}
 	return ""

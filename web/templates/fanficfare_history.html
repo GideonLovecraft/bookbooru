@@ -1,0 +1,30 @@
+{{define "fanficfare_history.html"}}
+{{template "download_shell" (dict "Root" . "Kind" "fanficfare_history" "Source" "" "QueueOnly" false "History" true "HistoryKey" "fanficfare" "Title" (t "fanficfare.historyTitle") "Lead" (t "fanficfare.historyLead") "Tail" (t "fanficfare.historyTail") "Gallery" true "Kicker" (t "fanficfare.backToDownloader") "KickerHref" "/downloads/fanficfare" "ShowCount" true "Count" (len .Rows) "Class" "fanficfare-history" "ID" "")}}
+{{end}}
+
+{{define "downloads_fanficfare_history_body"}}
+  <div id="fff-history-msg" class="download-history-msg fanficfare-msg" role="status"></div>
+  {{if .Rows}}
+  <div class="download-history-list fanficfare-history-list">
+    {{range .Rows}}
+    <article class="download-history-card fanficfare-history-card">
+      <div class="download-history-row">
+        <div class="download-history-main">
+          <h2 class="download-history-title"><a href="/books/{{.FileID}}{{$.BackQuery}}">{{.Title}}</a></h2>
+          <div class="download-history-meta">{{if .Author}}{{t "by"}} {{.Author}} · {{end}}{{if eq .Format "epub"}}EPUB{{else if eq .Format "html"}}HTML{{else if eq .Format "mobi"}}MOBI{{else}}{{.Format}}{{end}} · {{.Chapters}} {{t "chapters"}}{{if .Downloaded}} · {{.Downloaded}}{{end}}{{if .Site}} · {{.Site}}{{end}}{{if .StoryID}} #{{.StoryID}}{{end}}</div>
+          <div class="download-history-file">{{.FileName}}</div>
+        </div>
+        <div class="download-history-buttons">
+          <button type="button" class="btn-secondary" data-fanficfare-history-redownload="{{.FileID}}" title="{{t "fanficfare.redownloadHint"}}">{{t "Redownload"}}</button>
+          {{if .SourceURL}}<a class="btn-secondary" href="{{.SourceURL}}" target="_blank" rel="noopener">{{t "fanficfare.sourceLink"}}</a>{{end}}
+        </div>
+      </div>
+      {{if .Log}}<details class="fanficfare-history-log"><summary>{{t "fanficfare.downloadLog"}}</summary><pre class="fanficfare-log">{{.Log}}</pre></details>{{end}}
+    </article>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="download-history-sub">{{t "fanficfare.noHistory"}}</p>
+  {{end}}
+<script src="/static/fanficfare_history.js"></script>
+{{end}}

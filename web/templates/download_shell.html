@@ -26,6 +26,8 @@
   {{else if eq .Kind "ficbook_history"}}{{template "downloads_ficbook_history_body" .Root}}
   {{else if eq .Kind "ranobe_history"}}{{template "downloads_ranobe_history_body" .Root}}
   {{else if eq .Kind "ficbook"}}{{template "downloads_ficbook_body" .Root}}
+  {{else if eq .Kind "fanficfare"}}{{template "downloads_fanficfare_body" .Root}}
+  {{else if eq .Kind "fanficfare_history"}}{{template "downloads_fanficfare_history_body" .Root}}
   {{else if eq .Kind "loader_timers"}}{{template "loader_timers_body" .Root}}
   {{end}}
 </div>

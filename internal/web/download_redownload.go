@@ -111,6 +111,9 @@ func downloadSourceLabelMap(extra map[string]any) string {
 	if _, ok := extra["ficbook_id"]; ok {
 		return "Ficbook"
 	}
+	if _, ok := extra["fanficfare_id"]; ok {
+		return "FanFicFare"
+	}
 	return ""
 }
 
@@ -286,6 +289,19 @@ func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 	}
 	if id := extraStringValue(extra, "ficbook_id"); id != "" {
 		queued, err := s.startFicbookRedownload(cx, id, bm.Title)
+		if err != nil {
+			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "queued": queued})
+		return
+	}
+	if extraStringValue(extra, "fanficfare_id") != "" {
+		format := extraStringValue(extra, "fanficfare_format")
+		if !fanficFareValidFormat(format) {
+			format = img.FileType
+		}
+		queued, err := s.startFanficFareRedownload(cx, extraStringValue(extra, "fanficfare_url"), format, bm.Title, id, extraStringValue(extra, "fanficfare_cookies"))
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return

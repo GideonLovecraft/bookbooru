@@ -503,6 +503,18 @@ func (w *Watcher) ingestFile(path string) {
 		if bookPath == "" {
 			return
 		}
+		if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
+			// Downloaders remove their temporary sidecar after ingest. The
+			// zero marker means the DB already owns that metadata; a removal
+			// event must not re-read the book without it. User sidecars never
+			// carry this marker, so deleting one still drops its claims.
+			var metaMtime float64
+			if err := w.handle.DB.Read.QueryRow(
+				`SELECT i.meta_mtime FROM file_paths ip JOIN files i ON i.id = ip.file_id WHERE ip.path = ?`, bookPath,
+			).Scan(&metaMtime); err == nil && metaMtime == 0 {
+				return
+			}
+		}
 		if err := RefreshBookMeta(w.handle, bookPath); err != nil {
 			logx.Warnf("watcher: book metadata %q: %v", bookPath, err)
 			return

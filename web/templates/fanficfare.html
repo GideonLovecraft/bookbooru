@@ -1,0 +1,95 @@
+{{define "fanficfare.html"}}
+{{template "download_shell" (dict "Root" . "Kind" "fanficfare" "Source" "fanficfare" "QueueOnly" false "History" false "HistoryKey" "" "Title" "FanFicFare" "Lead" (t "fanficfare.lead") "Tail" (t "fanficfare.tail") "Gallery" true "Class" "fanficfare-page" "ID" "fanficfare-page")}}
+{{end}}
+
+{{define "downloads_fanficfare_body"}}
+  <div id="fff-boot" hidden data-installing="{{.Runtime.Installing}}" data-auto-update="{{.Runtime.AutoUpdate}}" data-needs-check="{{.Runtime.NeedsCheck}}"></div>
+  <section class="dl-card fanficfare-runtime-card">
+    <h2>{{t "fanficfare.runtime"}}</h2>
+    <p id="fff-runtime-status" class="dl-hint{{if .Runtime.Ready}} dl-ok{{end}}" role="status">{{if .Runtime.Ready}}FanFicFare {{.Runtime.Version}} {{t "fanficfare.ready"}}{{else}}{{t "fanficfare.notInstalled"}}{{end}}</p>
+    <p class="dl-hint">{{t "fanficfare.runtimeHint"}} <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">{{t "fanficfare.pythonLink"}}</a></p>
+    <p class="fanficfare-warning" role="note">{{t "fanficfare.pacingWarning"}}</p>
+    <div class="dl-row fanficfare-runtime-row">
+      <label class="fanficfare-check"><input type="checkbox" id="fff-auto-update"{{if .Runtime.AutoUpdate}} checked{{end}}> {{t "fanficfare.autoUpdate"}}</label>
+      <button type="button" id="fff-install" class="btn-secondary"{{if .Runtime.Installing}} disabled{{end}}>{{if .Runtime.Ready}}{{t "fanficfare.checkUpdate"}}{{else}}{{t "fanficfare.install"}}{{end}}</button>
+    </div>
+    <div id="fff-runtime-msg" class="fanficfare-msg" role="status"></div>
+    <details class="fanficfare-log-wrap"{{if and .Runtime.Log (or .Runtime.Installing .Runtime.Error (not .Runtime.Ready))}} open{{end}}>
+      <summary>{{t "fanficfare.runtimeLog"}}</summary>
+      <pre id="fff-runtime-log" class="fanficfare-log" role="log" aria-live="polite">{{.Runtime.Log}}</pre>
+    </details>
+  </section>
+
+  <section class="dl-card fanficfare-download-card">
+    <h2>{{t "fanficfare.download"}}</h2>
+    <form id="fff-form" class="fanficfare-form">
+      <div class="dl-row">
+        <input type="url" id="fff-url" name="url" placeholder="{{t "fanficfare.urlPlaceholder"}}" autocomplete="off" required>
+        <button type="submit" id="fff-submit" class="btn-primary"{{if not .Runtime.Ready}} disabled{{end}}>{{t "fanficfare.queue"}}</button>
+        <button type="button" id="fff-preview-btn" class="btn-secondary"{{if not .Runtime.Ready}} disabled{{end}}>{{t "fanficfare.preview"}}</button>
+      </div>
+      <div class="dl-row dl-row-top">
+        <label for="fff-format">{{t "fanficfare.format"}}</label>
+        <select id="fff-format" name="format" class="bb-select">
+          {{range .Formats}}<option value="{{.}}">{{if eq . "html"}}HTML ({{t "fanficfare.singleFile"}}){{else if eq . "epub"}}EPUB{{else}}MOBI{{end}}</option>{{end}}
+        </select>
+        <span class="dl-hint">{{t "fanficfare.formatHint"}}</span>
+      </div>
+      <fieldset class="fanficfare-toggles">
+        <legend>{{t "fanficfare.options"}}</legend>
+        <label class="fanficfare-check"><input type="checkbox" id="fff-update" name="update"> {{t "fanficfare.update"}}</label>
+        <label class="fanficfare-check"><input type="checkbox" id="fff-force" name="force"> {{t "fanficfare.force"}}</label>
+        <label class="fanficfare-check"><input type="checkbox" id="fff-debug" name="debug"> {{t "fanficfare.debug"}}</label>
+        <label class="fanficfare-check"><input type="checkbox" id="fff-progress" name="progressbar" checked> {{t "fanficfare.progress"}}</label>
+        <label class="fanficfare-check"><input type="checkbox" id="fff-range-toggle"> {{t "fanficfare.chapterRange"}}</label>
+      </fieldset>
+      <div class="dl-row fanficfare-range-row" id="fff-range-row" hidden>
+        <label for="fff-begin">{{t "fanficfare.beginChapter"}}</label>
+        <input type="number" id="fff-begin" name="begin" min="1" step="1" inputmode="numeric" placeholder="1">
+        <label for="fff-end">{{t "fanficfare.endChapter"}}</label>
+        <input type="number" id="fff-end" name="end" min="1" step="1" inputmode="numeric" placeholder="{{t "fanficfare.lastChapter"}}">
+        <span class="dl-hint">{{t "fanficfare.rangeHint"}}</span>
+      </div>
+      <div class="dl-row dl-row-top">
+        <label for="fff-cookies">{{t "fanficfare.cookies"}}</label>
+        <input type="text" id="fff-cookies" name="cookies" placeholder="{{t "fanficfare.cookiesPlaceholder"}}" autocomplete="off" spellcheck="false">
+        <span class="dl-hint">{{t "fanficfare.cookiesHint"}}</span>
+      </div>
+      <p class="dl-hint">{{t "fanficfare.jsonHint"}}</p>
+      <div id="fff-msg" class="fanficfare-msg" role="status"></div>
+    </form>
+    <section id="fff-preview" class="fanficfare-preview" hidden aria-live="polite">
+      <h3>{{t "fanficfare.previewTitle"}}</h3>
+      <div id="fff-preview-body"></div>
+    </section>
+    <details class="dl-more">
+      <summary>{{t "fanficfare.help"}}</summary>
+      <p class="dl-hint">{{t "fanficfare.helpText"}}</p>
+    </details>
+  </section>
+
+  <section class="dl-card fanficfare-list-card">
+    <h2>{{t "fanficfare.listTitle"}}</h2>
+    <p class="dl-hint">{{t "fanficfare.listHint"}}</p>
+    <textarea id="fff-list-input" rows="4" spellcheck="false" placeholder="{{t "fanficfare.listPlaceholder"}}"></textarea>
+    <div class="dl-row fanficfare-runtime-row">
+      <label class="fanficfare-check"><input type="checkbox" id="fff-list-normalize"> {{t "fanficfare.normalizeList"}}</label>
+      <button type="button" id="fff-list-load" class="btn-secondary"{{if not .Runtime.Ready}} disabled{{end}}>{{t "fanficfare.loadList"}}</button>
+      <button type="button" id="fff-list-queue" class="btn-primary" hidden>{{t "fanficfare.queueSelected"}}</button>
+    </div>
+    <div id="fff-list-msg" class="fanficfare-msg" role="status"></div>
+    <div id="fff-list-results" class="fanficfare-list-results"></div>
+  </section>
+
+  <section class="dl-card fanficfare-log-card">
+    <h2>{{t "fanficfare.downloadLog"}}</h2>
+    <div class="dl-row fanficfare-log-head">
+      <strong id="fff-job-state" role="status">{{t "fanficfare.idle"}}</strong>
+      <button type="button" id="fff-cancel" class="btn-secondary" hidden>{{t "fanficfare.cancel"}}</button>
+      <a class="btn-secondary" href="/downloads/fanficfare/history{{.BackQuery}}">{{t "fanficfare.history"}}</a>
+      <a class="btn-secondary" href="/downloads/queue{{.BackQuery}}">{{t "downloads.downloadQueue"}}</a>
+    </div>
+    <pre id="fff-job-log" class="fanficfare-log" role="log" aria-live="polite"></pre>
+  </section>
+<script src="/static/fanficfare.js"></script>
+{{end}}

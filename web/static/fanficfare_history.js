@@ -1,0 +1,30 @@
+(function () {
+  "use strict";
+  var root = document.querySelector(".fanficfare-history");
+  if (!root) return;
+  var csrf = root.getAttribute("data-csrf") || "";
+  var msg = document.getElementById("fff-history-msg");
+  root.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-fanficfare-history-redownload]");
+    if (!button) return;
+    showConfirm("Fetch a fresh FanFicFare copy from the source and replace this file?", async function () {
+      button.disabled = true;
+      if (msg) msg.textContent = "Starting FanFicFare redownload…";
+      try {
+        var id = encodeURIComponent(button.getAttribute("data-fanficfare-history-redownload"));
+        var response = await fetch("/books/" + id + "/redownload", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": csrf },
+          body: ""
+        });
+        var data = {};
+        try { data = await response.json(); } catch (error) {}
+        if (!response.ok || !data.ok) throw new Error(data.error || "Could not start redownload.");
+        window.location.href = "/downloads/queue";
+      } catch (error) {
+        button.disabled = false;
+        if (msg) msg.textContent = error.message;
+      }
+    });
+  });
+})();

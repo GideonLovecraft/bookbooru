@@ -29,20 +29,21 @@ type Config struct {
 	DefaultGallery string `toml:"default_gallery"`
 	// SetupDone gates the desktop first-run wizard; a file without the
 	// key loads as true, so an upgrade skips it.
-	SetupDone bool               `toml:"setup_done"`
-	Galleries []Gallery          `toml:"galleries,omitempty"`
-	Server    ServerConfig       `toml:"server"`
-	Monloader MonloaderConfig    `toml:"monloader"`
-	Paths     PathsConfig        `toml:"paths"`
-	Gallery   GalleryConfig      `toml:"gallery"`
-	Tagger    TaggerConfig       `toml:"tagger"`
-	Auth      AuthConfig         `toml:"auth"`
-	UI        UIConfig           `toml:"ui"`
-	Covers    CoverConfig        `toml:"covers"`
-	Loaders   LoaderTimersConfig `toml:"loaders"`
-	Log       LogConfig          `toml:"log"`
-	Schedule  ScheduleConfig     `toml:"schedule"`
-	Desktop   DesktopConfig      `toml:"desktop"`
+	SetupDone  bool               `toml:"setup_done"`
+	Galleries  []Gallery          `toml:"galleries,omitempty"`
+	Server     ServerConfig       `toml:"server"`
+	Monloader  MonloaderConfig    `toml:"monloader"`
+	Paths      PathsConfig        `toml:"paths"`
+	Gallery    GalleryConfig      `toml:"gallery"`
+	Tagger     TaggerConfig       `toml:"tagger"`
+	Auth       AuthConfig         `toml:"auth"`
+	UI         UIConfig           `toml:"ui"`
+	Covers     CoverConfig        `toml:"covers"`
+	Loaders    LoaderTimersConfig `toml:"loaders"`
+	FanFicFare FanFicFareConfig   `toml:"fanficfare"`
+	Log        LogConfig          `toml:"log"`
+	Schedule   ScheduleConfig     `toml:"schedule"`
+	Desktop    DesktopConfig      `toml:"desktop"`
 	// Omitted when empty: TOML refuses a hand-added [[plugin]] block once
 	// `plugin = []` is written.
 	Plugins []PluginConfig `toml:"plugin,omitempty"`
@@ -80,6 +81,11 @@ type LoaderTimersConfig struct {
 	RequestDelayMaxSeconds int  `toml:"request_delay_max_seconds"`
 	RateLimitSeconds       int  `toml:"rate_limit_seconds"`
 	MaxPerHour             int  `toml:"max_per_hour"`
+}
+
+type FanFicFareConfig struct {
+	AutoUpdate bool   `toml:"auto_update"`
+	Python     string `toml:"python,omitempty"`
 }
 
 func DefaultLoaderTimers() LoaderTimersConfig {
@@ -585,7 +591,8 @@ func Default() *Config {
 			ThumbnailFit:  defaultThumbnailFit,
 			BookLanguages: slices.Clone(defaultBookLanguages),
 		},
-		Loaders: DefaultLoaderTimers(),
+		Loaders:    DefaultLoaderTimers(),
+		FanFicFare: FanFicFareConfig{AutoUpdate: true},
 		Log: LogConfig{
 			Level: "warn",
 		},
