@@ -4,7 +4,7 @@
 
 **A local, tag-first book library, multi-format reader, and fanfiction/web-novel downloader.** EPUB, MOBI, AZW3, FB2, PDF and HTML.
 
-Bookbooru is a fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0) that keeps the booru spine and replaces images with books, then adds an in-browser reader and downloaders for AO3, FanFiction.net, Wattpad, Ficbook and RanobeLIB. Tags, aliases, implications, global tags and search are the base. Books are ordinary files in ordinary folders; each library is one SQLite database. One Go binary, one embedded web UI, no Docker/Postgres/Redis/Node stack.
+Bookbooru is a fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0) that keeps the booru spine and replaces images with books, then adds an in-browser reader and native downloaders for AO3, FanFiction.net, Wattpad, Ficbook and RanobeLIB plus an optional FanFicFare provider for many more sites. Tags, aliases, implications, global tags and search are the base. Books are ordinary files in ordinary folders; each library is one SQLite database. One Go binary, one embedded web UI, no Docker/Postgres/Redis/Node stack.
 
 [Changelog](CHANGELOG.md) · [Releases](https://github.com/GideonLovecraft/bookbooru/releases)
 
@@ -29,8 +29,10 @@ Bookbooru combines a tag-first book library, a multi-format in-browser reader, a
 
 - Categories, aliases, implications, global tags, tag rules, tag search and the tag provenance graph.
 - Work / Edition / File model: multiple formats and copies, series, related books, merging, covers, metadata and reading progress.
+- Settings → Covers: per-book custom covers and shared tag, ghost, loader and default cover assignments. Optional second search bar adds exclusions; settings track unsaved changes.
 - Drop files into ordinary folders and let the watcher sync them, or import/edit them in the app. Each library has one SQLite database; books stay ordinary files.
 - Organize with tags, shelves, collections, inbox, saved searches, reading state and history.
+- Settings → Stats shows library book counts and file weight by first-level folder. Keyboard shortcuts cover metadata edit, reader, tag focus, rename/move, shelf add and notes.
 - Download a book's metadata and review as an Obsidian Markdown note; tag categories are exported as metadata, with Bookbooru ID, page URL, source and date added.
 - Click a book's Path in Details to copy its full file path. Collapsed tag categories and a book page's originating search persist across navigation.
 - Library export, maintenance tools, FB2-to-EPUB conversion, and a local-first design: one Go binary with an embedded web UI, no accounts, telemetry, Docker or separate server stack.
@@ -45,6 +47,7 @@ Bookbooru combines a tag-first book library, a multi-format in-browser reader, a
 | Wattpad download | **EPUB, HTML (single file)** |
 | Ficbook download | **EPUB** (native EPUB when the account permits it, otherwise chapter-built EPUB) |
 | RanobeLIB download | **EPUB** (one file per selected volume) |
+| FanFicFare provider (optional) | **EPUB, HTML, MOBI** |
 
 EPUB, MOBI, AZW3, FB2 and HTML share the Foliate-based reader: display themes and typography, columns, pagination/scrolling, in-book search, progress, bookmarks, highlights/annotations and table of contents. PDF uses the fixed-page pdf.js reader with its text layer and page navigation.
 
@@ -58,15 +61,16 @@ Read aloud with **Kokoro TTS** (English/Russian) for text formats; PDF also supp
 
 ### Fanfiction and web-novel downloaders
 
-All downloaders feed the same library: they write an EPUB or HTML file plus a sidecar, and the library watcher adds it with its source link, metadata, cover and tags.
+All downloaders feed the same library. Downloaded books are ordinary files in library folders named after their loader (`AO3`, `FanFiction.net`, `Wattpad`, `Ficbook`, `RanobeLIB`, `FanFicFare`). Metadata, source links, tags/provenance and download history live in that library's SQLite database; temporary ingest sidecars are removed after import. The library reader and download history work the same way regardless of which loader fetched the book.
 
 - **AO3** — search, tag, author, series, bookmark and direct-work URLs; optional series expansion; AO3's own downloads in Auto/EPUB/HTML/PDF/MOBI/AZW3 when offered; browser session; queue/history; update checks, redownload and download log; bounded AO3 tag-hierarchy sync with aliases/implications; AO3 fandom, relationship, character and freeform tags.
 - **FanFiction.net** — search, category, author and direct-story URLs; paginated loading and cross-page selection; Cloudflare browser session; sequential chapter downloads into EPUB or single-file HTML; chapter cache/resume; wait countdowns; fandom, genre, character and pairing tags; history and redownload.
 - **Wattpad** — search API/search URL and direct story links; cross-page selection; EPUB or single-file HTML; chapter cache/resume; wait countdowns; category → genre and story tags → general tags; history and redownload.
 - **Ficbook** — search queries and `/search_fanfics?query=…` URLs, fandom/category, author, tag and collection listing URLs, direct works, legacy `/find` links and bare IDs; cross-page selection; Ficbook search-card metadata (author, rating, status, counts, fandoms, tags, summary, date, likes). Search is public; a browser session is optional and needed only where Ficbook's account/native download applies. EPUB is produced from Ficbook's native EPUB link when available, otherwise by downloading chapters and assembling EPUB. Russian tags map to fandom, general, relationship, character and direction; chapter cache/resume, pacing and 429 cooldown, dedupe/update, history and redownload.
 - **RanobeLIB** — novel URL or numeric ID; browser login, translation branches, volume/chapter selection; one EPUB per selected volume; all novel tags; chapter cache/resume; queue/history and forced redownload.
+- **FanFicFare (optional provider)** — Downloads → FanFicFare has its own page, history and live/stored logs. It supports the sites covered by the installed FanFicFare release, with EPUB, HTML or MOBI output. JSON metadata is always captured and imported; the small embedded bridge preserves real lists for authors, fandoms, characters, pairings and tags, retaining source-specific metadata as provenance. Tools include metadata-only preview, chapter ranges, EPUB update, force redownload, progress dots, cookies-file override, pasted URL lists and list-page discovery (`--list --json-meta`, optional `--normalize-list`) with checkboxes to queue selected works. Bookbooru downloads the official FanFicFare package automatically from PyPI into `data/fanficfare/runtime`; **Python 3 with pip** is required but neither Python nor FanFicFare is bundled in the project ([python.org](https://www.python.org/downloads/)). FanFiction.net requests from FanFicFare use Bookbooru's verified browser session as their HTTP transport, while FanFicFare remains the selected loader doing its own parsing, metadata and EPUB work. FanFicFare handles its own request pacing/rate limits; Bookbooru's shared Loader timers do not control requests inside it.
 
-**Shared downloader reliability:** sequential queue with live progress and cancellation, failure list with Retry, retry-wait countdowns for every source, chapter checkpoints for FFN/Wattpad/Ficbook/RanobeLIB, up-to-date skipping and duplicate-queue protection, forced in-place updates that preserve Work/Edition IDs, source history pages, embedded EPUB metadata + sidecar, and source tags imported with categories. The shared contract is documented in [docs/loader-standard.md](docs/loader-standard.md).
+**Shared downloader reliability:** sequential queue with live progress and cancellation, failure list with Retry, retry-wait countdowns for the native loaders, chapter checkpoints for FFN/Wattpad/Ficbook/RanobeLIB, up-to-date skipping and duplicate-queue protection, forced in-place updates that preserve Work/Edition IDs, per-loader history pages, metadata and source tags stored in the gallery database, and logs retained for FanFicFare downloads. Settings → Loader timers configures a shared per-request random delay range, HTTP 429 fallback and rolling hourly limit for AO3, FFN, Wattpad and Ficbook. The shared contract is documented in [docs/loader-standard.md](docs/loader-standard.md).
 
 ## Download
 
@@ -99,6 +103,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 - **[zeroma25/ranobelib-downloader](https://github.com/zeroma25/ranobelib-downloader)** — RanobeLIB login, chapter/volume handling, EPUB generation and request budgets.
 - **AO3** — its HTML pages, download formats, tag policy, browser gates and rate-limit behavior; the AO3 theme follows its site styling.
 - **FanFiction.net, Wattpad, Ficbook and RanobeLIB** — public pages, download flows, metadata/tag systems and interface references; Ficbook light and dark follow its site styling.
+- **[FanFicFare](https://github.com/JimmXinu/FanFicFare)** — optional third-party site adapters, metadata extraction and EPUB generation for the broad FanFicFare provider.
 - **Foliate / foliate-view and pdf.js** — the browser reader engines for EPUB/HTML/FB2/MOBI/AZW3 and PDF.
 - **Kokoro TTS and PaddleOCR** — local read-aloud and local PDF OCR/rendering support.
 - **htmx and plain JavaScript** — lightweight server-driven UI without a separate frontend build.
