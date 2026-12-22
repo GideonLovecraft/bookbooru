@@ -79,16 +79,14 @@ func (s *Server) runFanficFareProbe(ctx context.Context, kind, rawURL, cookies s
 		return nil, err
 	}
 	var browserProxy *fanficFareBrowserProxy
-	if fanficFareIsFFNHost(fanficFareURLHost(rawURL)) {
-		if err := s.ensureNativeFFNBrowser(); err != nil {
-			return nil, fmt.Errorf("FFN browser session: %w", err)
-		}
-		browserProxy, err = s.startFanficFareBrowserProxy(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("start FFN browser relay: %w", err)
-		}
-		defer browserProxy.close()
+	if err := s.ensureNativeFFNBrowser(); err != nil {
+		return nil, fmt.Errorf("FanFicFare browser session: %w", err)
 	}
+	browserProxy, err = s.startFanficFareBrowserProxy(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("start FanFicFare browser relay: %w", err)
+	}
+	defer browserProxy.close()
 	userAgent := ""
 	if cookies == "" {
 		generated, ua, label, sessionErr := s.materializeFanficFareSessionCookies(staging, rawURL)
@@ -97,6 +95,11 @@ func (s *Server) runFanficFareProbe(ctx context.Context, kind, rawURL, cookies s
 		}
 		if generated != "" {
 			cookies, userAgent = generated, ua
+		}
+	}
+	if cookies != "" {
+		if err := s.importFanficFareCookiesToBrowser(cookies); err != nil {
+			return nil, fmt.Errorf("seed FanFicFare cookies: %w", err)
 		}
 	}
 	args := fanficFareReadOnlyArgs(kind)
@@ -118,7 +121,7 @@ func (s *Server) runFanficFareProbe(ctx context.Context, kind, rawURL, cookies s
 		return nil, err
 	}
 	if browserProxy != nil {
-		env = setFanficFareEnv(env, "BOOKBOORU_FFF_FFN_PROXY", browserProxy.url)
+		env = setFanficFareEnv(env, "BOOKBOORU_FFF_BROWSER_PROXY", browserProxy.url)
 	}
 	cmd.Env = env
 	var stdout, stderr bytes.Buffer

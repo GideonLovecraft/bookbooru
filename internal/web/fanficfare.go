@@ -578,6 +578,18 @@ func (s *Server) runFanFicFareDownload(ctx context.Context, req downloadRequest)
 		logf("Mode: download")
 	}
 	userAgent := ""
+	var browserProxy *fanficFareBrowserProxy
+	if err := s.ensureNativeFFNBrowser(); err != nil {
+		logf("Browser setup failed: %v", err)
+		return fmt.Errorf("FanFicFare browser session: %w", err)
+	}
+	browserProxy, err = s.startFanficFareBrowserProxy(ctx)
+	if err != nil {
+		return fmt.Errorf("start FanFicFare browser relay: %w", err)
+	}
+	defer browserProxy.close()
+	logf("Routing FanFicFare page requests through Bookbooru's verified Chrome browser session.")
+
 	autoSession := ""
 	if cookies == "" {
 		generated, ua, label, sessionErr := s.materializeFanficFareSessionCookies(staging, url)
@@ -588,19 +600,12 @@ func (s *Server) runFanFicFareDownload(ctx context.Context, req downloadRequest)
 			logf("Using saved %s browser session cookies.", label)
 		}
 	}
-	var browserProxy *fanficFareBrowserProxy
-	if fanficFareIsFFNHost(fanficFareURLHost(url)) {
-		if err := s.ensureNativeFFNBrowser(); err != nil {
-			logf("FFN browser setup failed: %v", err)
-			return fmt.Errorf("FFN browser session: %w", err)
+	if cookies != "" {
+		if err := s.importFanficFareCookiesToBrowser(cookies); err != nil {
+			logf("Could not seed cookies into browser: %v", err)
+			return fmt.Errorf("seed FanFicFare cookies: %w", err)
 		}
-		var proxyErr error
-		browserProxy, proxyErr = s.startFanficFareBrowserProxy(ctx)
-		if proxyErr != nil {
-			return fmt.Errorf("start FFN browser relay: %w", proxyErr)
-		}
-		defer browserProxy.close()
-		logf("Routing FanFiction.net page requests through Bookbooru's verified browser session.")
+		logf("Cookies loaded into the FanFicFare browser profile.")
 	}
 
 	existing := s.findFanficFareExisting(cx, req.ExistingFileID, url, "", "", "", format)
@@ -664,7 +669,7 @@ func (s *Server) runFanFicFareDownload(ctx context.Context, req downloadRequest)
 		return err
 	}
 	if browserProxy != nil {
-		env = setFanficFareEnv(env, "BOOKBOORU_FFF_FFN_PROXY", browserProxy.url)
+		env = setFanficFareEnv(env, "BOOKBOORU_FFF_BROWSER_PROXY", browserProxy.url)
 	}
 	cmd.Env = env
 	s.jobs.Update(0, 1, "Downloading with FanFicFare…")

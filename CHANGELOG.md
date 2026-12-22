@@ -2,6 +2,13 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.7.1] - 2026-12-23
+
+### Fixed
+- FanFicFare browser transport now applies to every normal HTTP(S) document request for all FanFicFare sites, not only FanFiction.net. Cloudflare-handled pages and browser cookies therefore work across providers while FanFicFare remains the selected loader.
+- Cookies from Bookbooru's native FFN, AO3 and Ficbook sessions and from the optional Netscape cookies-file field are seeded into the Chrome profile used by the FanFicFare relay. The manual cookie file also supports `#HttpOnly_` entries.
+- README, changelog and the FanFicFare integration memo now describe the all-site transport and cookie seeding accurately.
+
 ## [v1.7.0] - 2026-12-23
 
 ### Added

@@ -8,7 +8,9 @@ cookie files, progress dots, toggles, logs, history, automatic PyPI runtime
 install). Per-request timer/progress control is intentionally skipped: the
 page warns that FanFicFare handles its own pacing and Bookbooru's Loader timers
 do not control its requests. The page also notes the Python 3 + pip requirement
-and links to python.org. This is part of v1.7.0.
+and links to python.org. Normal document requests for every FanFicFare site are
+relayed through Bookbooru's verified Chrome session, with native session cookies
+and the cookies-file override seeded into that browser profile. This is part of v1.7.x.
 
 Inspection target: FanFicFare git `639a1fefbd9fbd9c04b109715f9e360620fe9369`
 (version 4.63.4, 2026-11-10). The practical release available from PyPI at

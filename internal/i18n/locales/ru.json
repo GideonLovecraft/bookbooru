@@ -1824,7 +1824,7 @@
   "fanficfare.rangeHint": "Оставьте сторону пустой для открытого диапазона. Диапазон не сочетается с обновлением EPUB.",
   "fanficfare.cookies": "Файл cookies",
   "fanficfare.cookiesPlaceholder": "Необязательный путь к Netscape cookies.txt",
-  "fanficfare.cookiesHint": "Bookbooru автоматически использует сохранённые сессии FFN, AO3 и Ficbook. Этот файл нужен только как замена для других сайтов или свежая вручную экспортированная сессия.",
+  "fanficfare.cookiesHint": "Bookbooru переносит cookies из своих сессий FFN, AO3 и Ficbook и из этого файла в профиль браузера, используемый для запросов FanFicFare ко всем сайтам. Файл необязателен.",
   "fanficfare.listTitle": "Загрузка списка",
   "fanficfare.listHint": "Вставьте URL историй по одному на строку или загрузите все ссылки с поддерживаемой страницы списка или серии.",
   "fanficfare.listPlaceholder": "URL страницы списка или по одному URL истории на строку",

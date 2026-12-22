@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -34,9 +35,8 @@ func (p *fanficFareBrowserProxy) close() {
 }
 
 // startFanficFareBrowserProxy exposes one random loopback URL that lets the
-// FanFicFare bridge fetch FFN pages through Bookbooru's verified native
-// browser tab. The token path is the capability; only fanfiction.net URLs
-// are accepted.
+// FanFicFare bridge fetch pages through Bookbooru's verified Chrome tab. The
+// token path is the capability; any HTTP(S) page may be requested.
 func (s *Server) startFanficFareBrowserProxy(ctx context.Context) (*fanficFareBrowserProxy, error) {
 	if s.ffnAuth == nil {
 		return nil, fmt.Errorf("FFN browser session is unavailable")
@@ -55,8 +55,8 @@ func (s *Server) startFanficFareBrowserProxy(ctx context.Context) (*fanficFareBr
 		}
 		raw := strings.TrimSpace(r.URL.Query().Get("url"))
 		u, err := url.Parse(raw)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || !fanficFareIsFFNHost(u.Hostname()) {
-			http.Error(w, "only FanFiction.net URLs are allowed", http.StatusForbidden)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+			http.Error(w, "only HTTP(S) URLs are allowed", http.StatusForbidden)
 			return
 		}
 		proxy.mu.Lock()
@@ -77,4 +77,35 @@ func (s *Server) startFanficFareBrowserProxy(ctx context.Context) (*fanficFareBr
 	proxy.url = "http://" + ln.Addr().String() + "/" + token + "/fetch"
 	go func() { _ = proxy.server.Serve(ln) }()
 	return proxy, nil
+}
+
+func (s *Server) importFanficFareCookiesToBrowser(path string) error {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	byDomain := make(map[string][]string)
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "#HttpOnly_") {
+			line = strings.TrimPrefix(line, "#HttpOnly_")
+		} else if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Split(line, "\t")
+		if len(fields) < 7 {
+			continue
+		}
+		domain, name, value := strings.TrimSpace(fields[0]), strings.TrimSpace(fields[5]), strings.TrimSpace(fields[6])
+		if domain == "" || name == "" {
+			continue
+		}
+		byDomain[domain] = append(byDomain[domain], name+"="+value)
+	}
+	for domain, cookies := range byDomain {
+		if err := s.ffnAuth.SetBrowserCookies(domain, strings.Join(cookies, "; ")); err != nil {
+			return fmt.Errorf("seed cookies for %s: %w", domain, err)
+		}
+	}
+	return nil
 }

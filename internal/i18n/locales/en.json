@@ -930,7 +930,7 @@
   "fanficfare.rangeHint": "Leave one side empty for an open-ended range. Range is not combined with EPUB update.",
   "fanficfare.cookies": "Cookies file",
   "fanficfare.cookiesPlaceholder": "Optional path to Netscape cookies.txt",
-  "fanficfare.cookiesHint": "Bookbooru automatically reuses its native FFN, AO3, and Ficbook browser sessions. This file is only an override for other sites or a fresh manually exported session.",
+  "fanficfare.cookiesHint": "Bookbooru seeds cookies from its native FFN, AO3, and Ficbook sessions and from this file into the browser profile used for all FanFicFare site requests. The file is optional.",
   "fanficfare.listTitle": "Download a list",
   "fanficfare.listHint": "Paste story URLs one per line, or load all story links from a supported listing/series page.",
   "fanficfare.listPlaceholder": "https://… list-page URL, or one story URL per line",

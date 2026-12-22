@@ -27,15 +27,16 @@ def _lossless_cli_metadata(self, *args, **kwargs):
 
 Story.getAllMetadata = _lossless_cli_metadata
 
-_browser_proxy = os.environ.get("BOOKBOORU_FFF_FFN_PROXY", "").strip()
+_browser_proxy = os.environ.get("BOOKBOORU_FFF_BROWSER_PROXY", "").strip()
+_binary_suffixes = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".ico", ".svg", ".css", ".js", ".woff", ".woff2", ".ttf", ".otf", ".zip", ".epub", ".mobi", ".pdf", ".mp3", ".mp4")
 if _browser_proxy:
     import requests
 
     _original_request = RequestsFetcher.request
 
-    def _ffn_browser_request(self, method, url, headers=None, parameters=None, json=None):
-        host = (urlparse(url).hostname or "").lower()
-        if host not in ("fanfiction.net", "www.fanfiction.net", "m.fanfiction.net") or method != "GET":
+    def _browser_transport_request(self, method, url, headers=None, parameters=None, json=None):
+        parsed = urlparse(url)
+        if method != "GET" or parsed.scheme not in ("http", "https") or parsed.path.lower().endswith(_binary_suffixes):
             return _original_request(self, method, url, headers=headers, parameters=parameters, json=json)
         try:
             response = requests.get(_browser_proxy, params={"url": url}, timeout=130)
@@ -45,7 +46,7 @@ if _browser_proxy:
             raise exceptions.HTTPErrorFFF(url, response.status_code, response.reason or "browser fetch failed", response.content)
         return FetcherResponse(response.content, url, False, None)
 
-    RequestsFetcher.request = _ffn_browser_request
+    RequestsFetcher.request = _browser_transport_request
 
 if __name__ == "__main__":
     fanficfare.cli.main(sys.argv[1:])
