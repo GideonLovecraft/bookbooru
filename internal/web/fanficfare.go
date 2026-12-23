@@ -500,7 +500,7 @@ func (s *Server) runFanFicFareDownload(ctx context.Context, req downloadRequest)
 	}
 	python := s.fanficFarePython()
 	if python == "" {
-		return errors.New("Python 3 was not found")
+		return errors.New("python 3 was not found")
 	}
 	format := strings.ToLower(strings.TrimSpace(req.Format))
 	if format == "" {

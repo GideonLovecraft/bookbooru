@@ -64,7 +64,7 @@ func (s *Server) runFanficFareProbe(ctx context.Context, kind, rawURL, cookies s
 	}
 	python := s.fanficFarePython()
 	if python == "" {
-		return nil, errors.New("Python 3 was not found")
+		return nil, errors.New("python 3 was not found")
 	}
 	if err := os.MkdirAll(s.fanficFareDir("jobs"), 0o700); err != nil {
 		return nil, err

@@ -444,8 +444,8 @@ type booruPost struct {
 	Source              string          `json:"source"`
 	MD5                 string          `json:"md5"`
 	Rating              string          `json:"rating"`
-	FileWidth          int             `json:"file_width"`
-	FileHeight         int             `json:"file_height"`
+	FileWidth           int             `json:"file_width"`
+	FileHeight          int             `json:"file_height"`
 	FileExt             string          `json:"file_ext"`
 	FileSize            int64           `json:"file_size"`
 	TagString           string          `json:"tag_string"`
@@ -482,19 +482,19 @@ type booruPost struct {
 
 // A video's length and the sized variants are only read from here.
 type booruMediaAsset struct {
-	ID          int64         `json:"id"`
-	CreatedAt   string        `json:"created_at"`
-	UpdatedAt   string        `json:"updated_at"`
-	MD5         string        `json:"md5"`
-	FileExt     string        `json:"file_ext"`
-	FileSize    int64         `json:"file_size"`
+	ID         int64         `json:"id"`
+	CreatedAt  string        `json:"created_at"`
+	UpdatedAt  string        `json:"updated_at"`
+	MD5        string        `json:"md5"`
+	FileExt    string        `json:"file_ext"`
+	FileSize   int64         `json:"file_size"`
 	FileWidth  int           `json:"file_width"`
 	FileHeight int           `json:"file_height"`
-	Duration    *booruSeconds `json:"duration"`
-	Status      string        `json:"status"`
-	FileKey     string        `json:"file_key"`
-	IsPublic    bool          `json:"is_public"`
-	PixelHash   string        `json:"pixel_hash"`
+	Duration   *booruSeconds `json:"duration"`
+	Status     string        `json:"status"`
+	FileKey    string        `json:"file_key"`
+	IsPublic   bool          `json:"is_public"`
+	PixelHash  string        `json:"pixel_hash"`
 	// One app opens a post on its 720x720 variant and, with none listed,
 	// on the thumbnail.
 	Variants []booruVariant `json:"variants"`

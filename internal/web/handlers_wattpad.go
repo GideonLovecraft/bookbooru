@@ -188,7 +188,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 		return ctx.Err()
 	}
 	if len(story.Parts) == 0 {
-		return fmt.Errorf("Wattpad story %s has no parts", story.ID)
+		return fmt.Errorf("wattpad story %s has no parts", story.ID)
 	}
 	total := len(story.Parts)
 	existing := s.findWattpadExisting(story.ID, format, req.Force)
@@ -255,7 +255,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 			return fetchErr
 		})
 		if err != nil {
-			return fmt.Errorf("Wattpad paused at part %d/%d; progress is saved and Retry resumes at part %d: %w", i+1, total, i+1, err)
+			return fmt.Errorf("wattpad paused at part %d/%d; progress is saved and Retry resumes at part %d: %w", i+1, total, i+1, err)
 		}
 		if err := writeChapterCheckpoint(checkpointDir, int(part.ID), html); err != nil {
 			return fmt.Errorf("save Wattpad part %d checkpoint: %w", part.ID, err)

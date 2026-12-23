@@ -196,7 +196,7 @@ func (a *Auth) CompleteBrowserAuth(ctx context.Context, input string) (string, e
 		return "", fmt.Errorf("RanobeLIB login refused: %s", oauthErr)
 	}
 	if code == "" {
-		return "", errors.New("callback URL has no code; after signing in, copy the final URL starting with https://ranobelib.me/ru/front/auth/oauth/callback?code=...")
+		return "", errors.New("callback URL has no code; after signing in, copy the final URL starting with https://ranobelib.me/ru/front/auth/oauth/callback?code=... and paste it here")
 	}
 
 	a.mu.Lock()

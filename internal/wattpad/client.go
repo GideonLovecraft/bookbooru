@@ -73,7 +73,7 @@ func (c *Client) get(ctx context.Context, rawURL string) ([]byte, error) {
 		return nil, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("Wattpad returned HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("wattpad returned HTTP %d", resp.StatusCode)
 	}
 	return body, nil
 }
@@ -170,7 +170,7 @@ func (c *Client) FetchListing(ctx context.Context, raw string) (*Listing, error)
 func (c *Client) fetchQuery(ctx context.Context, query string) (*Listing, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
-		return nil, fmt.Errorf("Wattpad search query is empty")
+		return nil, fmt.Errorf("wattpad search query is empty")
 	}
 	u := strings.TrimRight(c.BaseURL, "/") + "/api/v3/stories?query=" + url.QueryEscape(query) + "&limit=" + fmt.Sprint(searchLimit) + "&offset=0"
 	return c.fetchSearchURL(ctx, u)
@@ -380,7 +380,7 @@ func (c *Client) GetImage(ctx context.Context, rawURL string) ([]byte, string, e
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, "", fmt.Errorf("Wattpad image returned HTTP %d", resp.StatusCode)
+		return nil, "", fmt.Errorf("wattpad image returned HTTP %d", resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 	if err != nil {

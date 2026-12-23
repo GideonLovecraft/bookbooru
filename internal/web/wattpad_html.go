@@ -51,9 +51,10 @@ func buildWattpadHTML(story *wattpad.Story, ebook ranobelib.Ebook) []byte {
 	metaRow(&b, "Additional Tags", strings.Join(story.Tags, ", "))
 	if story.Status != "" {
 		status := story.Status
-		if status == "complete" {
+		switch status {
+		case "complete":
 			status = "Complete"
-		} else if status == "in_progress" {
+		case "in_progress":
 			status = "In Progress"
 		}
 		metaRow(&b, "Status", status)

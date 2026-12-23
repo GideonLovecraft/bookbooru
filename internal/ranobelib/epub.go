@@ -136,7 +136,7 @@ func BuildEPUB(ctx context.Context, c ImageFetcher, book Ebook, w io.Writer) err
 	for i := range book.Chapters {
 		chID := fmt.Sprintf("chapter-%d", i+1)
 		manifest.WriteString(fmt.Sprintf(`<item id="%s" href="%s.xhtml" media-type="application/xhtml+xml"/>`, chID, chID) + "\n")
-		spine.WriteString(fmt.Sprintf(`<itemref idref="%s"/>`+"\n", chID))
+		fmt.Fprintf(&spine, `<itemref idref="%s"/>`+"\n", chID)
 	}
 
 	css := `body { font-family: serif; line-height: 1.5; margin: 1em; }
@@ -226,7 +226,7 @@ blockquote { margin-left: 1em; border-left: 2px solid #ccc; padding-left: 1em; }
 <nav epub:type="toc" id="toc"><h1>Contents</h1><ol>
 `)
 	for i, ch := range book.Chapters {
-		nav.WriteString(fmt.Sprintf(`<li><a href="chapter-%d.xhtml">%s</a></li>`+"\n", i+1, xmlText(ch.Title)))
+		fmt.Fprintf(&nav, `<li><a href="chapter-%d.xhtml">%s</a></li>`+"\n", i+1, xmlText(ch.Title))
 	}
 	nav.WriteString("</ol></nav></body></html>\n")
 	if err := write("OEBPS/nav.xhtml", []byte(nav.String()), false); err != nil {
@@ -239,8 +239,8 @@ blockquote { margin-left: 1em; border-left: 2px solid #ccc; padding-left: 1em; }
 <docTitle><text>` + xmlText(book.Title) + `</text></docTitle><navMap>
 `)
 	for i, ch := range book.Chapters {
-		ncx.WriteString(fmt.Sprintf(`<navPoint id="np-%d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="chapter-%d.xhtml"/></navPoint>`+"\n",
-			i+1, i+1, xmlText(ch.Title), i+1))
+		fmt.Fprintf(&ncx, `<navPoint id="np-%d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="chapter-%d.xhtml"/></navPoint>`+"\n",
+			i+1, i+1, xmlText(ch.Title), i+1)
 	}
 	ncx.WriteString("</navMap></ncx>\n")
 	if err := write("OEBPS/toc.ncx", []byte(ncx.String()), false); err != nil {

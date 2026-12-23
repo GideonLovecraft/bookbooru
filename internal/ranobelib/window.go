@@ -342,7 +342,7 @@ func findBrowser() (string, error) {
 			return p, nil
 		}
 	}
-	return "", errors.New("Chrome or Edge not found; use the bookmarklet or paste a token")
+	return "", errors.New("could not find Chrome or Edge; use the bookmarklet or paste a token")
 }
 
 func killBrowser(cmd *exec.Cmd) {

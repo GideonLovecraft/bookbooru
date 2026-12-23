@@ -331,7 +331,9 @@ var filenameRe = regexp.MustCompile(`^\[(\d{3,})\]\s*(.+?)(?:\s+-\s+(.+))?$`)
 func ParseFilename(stem string) (int64, string, string) {
 	if m := filenameRe.FindStringSubmatch(stem); m != nil {
 		var id int64
-		fmt.Sscanf(m[1], "%d", &id)
+		if _, err := fmt.Sscanf(m[1], "%d", &id); err != nil {
+			return 0, stem, ""
+		}
 		return id, strings.TrimSpace(m[2]), strings.TrimSpace(m[3])
 	}
 	return 0, stem, ""

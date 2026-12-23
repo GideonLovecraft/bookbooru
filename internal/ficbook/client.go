@@ -62,7 +62,7 @@ func (c *Client) SetSession(cookie, userAgent string) {
 func (c *Client) normalize(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return "", fmt.Errorf("Ficbook URL is empty")
+		return "", fmt.Errorf("ficbook URL is empty")
 	}
 	if strings.HasPrefix(raw, "/") {
 		raw = strings.TrimRight(c.BaseURL, "/") + raw
@@ -286,7 +286,7 @@ func (c *Client) fetchAbsoluteOnce(ctx context.Context, raw string) ([]byte, str
 		final = resp.Request.URL.String()
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, final, resp, fmt.Errorf("Ficbook returned HTTP %d", resp.StatusCode)
+		return nil, final, resp, fmt.Errorf("ficbook returned HTTP %d", resp.StatusCode)
 	}
 	return body, final, resp, nil
 }
@@ -465,7 +465,7 @@ func (c *Client) FetchDownload(ctx context.Context, rawURL string) ([]byte, stri
 		return nil, final, err
 	}
 	if strings.Contains(strings.ToLower(final), "/login") || strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {
-		return nil, final, fmt.Errorf("Ficbook login is required for this download")
+		return nil, final, fmt.Errorf("ficbook login is required for this download")
 	}
 	return body, final, nil
 }
@@ -497,7 +497,7 @@ func (c *Client) GetImage(ctx context.Context, rawURL string) ([]byte, string, e
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, "", fmt.Errorf("Ficbook image returned HTTP %d", resp.StatusCode)
+		return nil, "", fmt.Errorf("ficbook image returned HTTP %d", resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 	if err != nil {

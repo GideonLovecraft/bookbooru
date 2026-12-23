@@ -191,7 +191,7 @@ type fileResponse struct {
 	Phash              *string               `json:"phash"`
 	IngestedAt         time.Time             `json:"ingested_at"`
 	ThumbnailURL       string                `json:"thumbnail_url"`
-	Tags               []workTagJSON        `json:"tags"`
+	Tags               []workTagJSON         `json:"tags"`
 	TagSources         map[string][]string   `json:"tag_sources,omitempty"`
 	ScheduledLookup    *bool                 `json:"scheduled_lookup,omitempty"`
 	ScheduledLookupPTR *bool                 `json:"scheduled_lookup_ptr,omitempty"`

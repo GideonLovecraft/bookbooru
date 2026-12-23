@@ -643,17 +643,18 @@ func (s *Server) launchDownloadLocked(req downloadRequest) error {
 			}
 		}()
 		var err error
-		if req.Source == "ao3" {
+		switch req.Source {
+		case "ao3":
 			err = s.runAO3Download(ctx, req)
-		} else if req.Source == "ffn" {
+		case "ffn":
 			err = s.runFFNDownload(ctx, req)
-		} else if req.Source == "wattpad" {
+		case "wattpad":
 			err = s.runWattpadDownload(ctx, req)
-		} else if req.Source == "ficbook" {
+		case "ficbook":
 			err = s.runFicbookDownload(ctx, req)
-		} else if req.Source == "fanficfare" {
+		case "fanficfare":
 			err = s.runFanFicFareDownload(ctx, req)
-		} else {
+		default:
 			err = s.runRanobeDownload(ctx, req)
 		}
 		if err != nil {

@@ -300,7 +300,7 @@ func ParseStory(pageURL string, body []byte) (*Story, error) {
 		w.Title = stringAt(doc, "h1")
 	}
 	if w.Title == "" {
-		return nil, fmt.Errorf("Ficbook work title not found")
+		return nil, fmt.Errorf("ficbook work title not found")
 	}
 	if w.ID != "" {
 		w.URL = strings.TrimRight(BaseURL, "/") + "/readfic/" + w.ID
@@ -499,7 +499,7 @@ func ParseChapter(body []byte) (string, error) {
 		content = findFirst(doc, func(n *nethtml.Node) bool { return classContains(n, "public_beta_disabled") })
 	}
 	if content == nil {
-		return "", fmt.Errorf("Ficbook chapter content not found")
+		return "", fmt.Errorf("ficbook chapter content not found")
 	}
 	var clean func(*nethtml.Node)
 	clean = func(n *nethtml.Node) {

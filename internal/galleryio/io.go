@@ -144,18 +144,18 @@ type Export struct {
 	TagImplications  []tagImplicationRow  `json:"tag_implications"`
 	TagNotes         []tagNoteRow         `json:"tag_notes,omitempty"`
 	TagDistinctPairs []tagDistinctPairRow `json:"tag_distinct_pairs,omitempty"`
-	Images           []fileRow           `json:"files"`
-	WorkShelves []workShelfRow `json:"work_shelves,omitempty"`
-	FileSources     []fileSourceRow     `json:"file_sources,omitempty"`
-	FileAnnotations []fileAnnotationRow `json:"file_annotations,omitempty"`
-	FilePaths        []filePathRow       `json:"file_paths"`
-	WorkTags        []workTagRow        `json:"work_tags"`
-	WorkTagSources  []workTagSourceRow  `json:"work_tag_sources,omitempty"`
+	Images           []fileRow            `json:"files"`
+	WorkShelves      []workShelfRow       `json:"work_shelves,omitempty"`
+	FileSources      []fileSourceRow      `json:"file_sources,omitempty"`
+	FileAnnotations  []fileAnnotationRow  `json:"file_annotations,omitempty"`
+	FilePaths        []filePathRow        `json:"file_paths"`
+	WorkTags         []workTagRow         `json:"work_tags"`
+	WorkTagSources   []workTagSourceRow   `json:"work_tag_sources,omitempty"`
 	SDMetadata       []sdMetadataRow      `json:"sd_metadata"`
 	ComfyUIMetadata  []comfyMetadataRow   `json:"comfyui_metadata"`
 	MangaMetadata    []mangaMetadataRow   `json:"manga_metadata,omitempty"`
 	SavedSearches    []savedSearchRow     `json:"saved_searches"`
-	FileLookups     []fileLookupRow     `json:"file_lookups,omitempty"`
+	FileLookups      []fileLookupRow      `json:"file_lookups,omitempty"`
 	// Work/Edition/File and book tables are exported unscoped: gallery export
 	// callers pass nil ids today. A scoped export would need to include every
 	// file/edition of the selected works.

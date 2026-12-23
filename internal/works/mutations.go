@@ -148,10 +148,6 @@ func PrepareRemove(database *db.DB, workID, fileID int64) (int64, error) {
 		if _, err := tx.Exec(`UPDATE work_files SET is_primary = 0, is_format_primary = 0 WHERE file_id = ?`, fileID); err != nil {
 			return err
 		}
-		var isPrimary int
-		if err := tx.QueryRow(`SELECT is_primary FROM work_files WHERE file_id = ?`, fileID).Scan(&isPrimary); err != nil {
-			// The row was just cleared; read the work pointer instead.
-		}
 		// If the removed file was the work's primary, promote the target.
 		var oldPrimary int64
 		_ = tx.QueryRow(`SELECT COALESCE(primary_file_id, 0) FROM works WHERE id = ?`, workID).Scan(&oldPrimary)

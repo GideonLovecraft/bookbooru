@@ -687,7 +687,7 @@ func findBrowser() (string, error) {
 			return p, nil
 		}
 	}
-	return "", errors.New("Chrome or Edge not found")
+	return "", errors.New("could not find Chrome or Edge")
 }
 
 func killBrowser(cmd *exec.Cmd) {

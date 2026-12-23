@@ -282,7 +282,7 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 	}
 	total := len(story.Chapters)
 	if total == 0 {
-		return fmt.Errorf("Ficbook work %s has no chapters", story.ID)
+		return fmt.Errorf("ficbook work %s has no chapters", story.ID)
 	}
 	existing := s.findFicbookExisting(story.ID, req.Force)
 	if !req.Force && ficbookShouldSkip(existing, strconv.Itoa(total)) {
@@ -352,7 +352,7 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 			rateLimitHits := s.ficbook.RateLimitHits()
 			html, err := s.ficbook.FetchChapter(ctx, chapter.URL)
 			if err != nil {
-				return fmt.Errorf("Ficbook chapter %d: %w", chapter.Number, err)
+				return fmt.Errorf("ficbook chapter %d: %w", chapter.Number, err)
 			}
 			if s.ficbook.RateLimitHits() > rateLimitHits && pace < 15*time.Second {
 				if pace <= 0 {

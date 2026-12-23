@@ -383,7 +383,7 @@ func (s *Server) installFanFicFare() {
 	python := s.fanficFarePython()
 	if python == "" {
 		logf("Python was not found. Install Python 3 with pip or set fanficfare.python in bookbooru.toml.")
-		fail(errors.New("Python 3 was not found"))
+		fail(errors.New("python 3 was not found"))
 		return
 	}
 	logf("Python: %s", python)

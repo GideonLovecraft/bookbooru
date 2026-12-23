@@ -120,7 +120,7 @@ func (s *Server) buildTagSidebar(fileID int64, mode, impliedMode string, workTag
 	rows := make(map[int64]tagSidebarRow, len(workTags))
 	for _, t := range workTags {
 		r := tagSidebarRow{
-			WorkTag:  t,
+			WorkTag:   t,
 			NameHint:  nameHint(t.TagName, aliases[t.TagID]),
 			Source:    rowSource(t),
 			RemoveURL: fmt.Sprintf("/images/%d/tags/%d", fileID, t.TagID),

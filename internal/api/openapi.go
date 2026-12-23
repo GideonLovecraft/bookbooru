@@ -84,14 +84,14 @@ func buildSpec(baseURL string) map[string]any {
 				}),
 				"Gallery": objectSchema(nil, map[string]any{
 					"name":   map[string]any{"type": "string"},
-					"files": map[string]any{"type": "integer", "description": "Visible (non-missing) file count"},
+					"files":  map[string]any{"type": "integer", "description": "Visible (non-missing) file count"},
 					"tags":   map[string]any{"type": "integer", "description": "Non-alias tag count"},
 					"active": map[string]any{"type": "boolean", "description": "True for the gallery used when no ?gallery= selector is given"},
 				}),
 				"Folder": objectSchema(nil, map[string]any{
 					"path":    map[string]any{"type": "string", "description": "Relative to the gallery, /-separated; what a folder field and path take"},
 					"name":    map[string]any{"type": "string", "description": "The last path segment"},
-					"files":  map[string]any{"type": "integer", "description": "Visible (non-missing) files in this folder and every folder under it"},
+					"files":   map[string]any{"type": "integer", "description": "Visible (non-missing) files in this folder and every folder under it"},
 					"folders": map[string]any{"type": "integer", "description": "How many subfolders it has; 0 for a leaf"},
 				}),
 				"Tagger": objectSchema(nil, map[string]any{
@@ -106,7 +106,7 @@ func buildSpec(baseURL string) map[string]any {
 					"finished": map[string]any{"type": "integer", "description": "Jobs finished since the server started. It only grows, so a poller that saw it below this value knows a job ended even after the status bar dropped it"},
 					"queued":   map[string]any{"type": "integer", "description": "Images waiting in the auto-tag queue for the slot"},
 					"job": objectSchema(nil, map[string]any{
-					"type":        map[string]any{"type": "string", "description": "sync, autotag, tag, delete, move, ..."},
+						"type":        map[string]any{"type": "string", "description": "sync, autotag, tag, delete, move, ..."},
 						"processed":   map[string]any{"type": "integer"},
 						"total":       map[string]any{"type": "integer"},
 						"message":     map[string]any{"type": "string", "description": "The progress line"},
@@ -158,7 +158,7 @@ func buildSpec(baseURL string) map[string]any {
 				}),
 				"AutotagResponse": objectSchema(nil, map[string]any{
 					"autotag": map[string]any{"type": "string", "description": "autotag job started, or autotag queued while another job holds the slot"},
-					"files":  map[string]any{"type": "integer", "description": "How many files were queued"},
+					"files":   map[string]any{"type": "integer", "description": "How many files were queued"},
 				}),
 				"CreateFileResponse": map[string]any{
 					"type":        "object",

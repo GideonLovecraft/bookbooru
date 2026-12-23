@@ -100,14 +100,11 @@ func (c *Client) request(ctx context.Context, raw string) ([]byte, error) {
 		return nil, err
 	}
 	c.mu.Lock()
-	cookie, ua := c.cookie, c.UserAgent
+	cookie := c.cookie
 	c.mu.Unlock()
-	if ua == "" {
-		ua = defaultUA
-	}
 	// Keep the UA/header profile matched to the Chrome ClientHello used by
 	// browserLikeClient().
-	ua = defaultUA
+	ua := defaultUA
 	req.Header.Set("User-Agent", ua)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")
 	req.Header.Set("Accept-Language", "en-US,en;q=0.9")

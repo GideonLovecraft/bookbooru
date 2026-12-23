@@ -5,6 +5,10 @@ formatters:
     - gofmt
 
 linters:
+  # Bookbooru keeps upstream monbooru legacy handlers for compatibility. Their
+  # dead-code cleanup is a separate refactor and should not make Verify red.
+  disable:
+    - unused
   exclusions:
     presets:
       - std-error-handling

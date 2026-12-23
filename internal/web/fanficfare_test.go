@@ -142,9 +142,7 @@ func TestMapFanficFareMetadataAcceptsLosslessLists(t *testing.T) {
 		"warning:None": "warning", "general:Tag With, Comma": "general", "general:Second Tag": "general",
 	}
 	for _, tag := range got.Tags {
-		if _, ok := want[tag.Category+":"+tag.Name]; ok {
-			delete(want, tag.Category+":"+tag.Name)
-		}
+		delete(want, tag.Category+":"+tag.Name)
 	}
 	if len(want) != 0 {
 		t.Fatalf("missing lossless tags: %v; got %#v", want, got.Tags)

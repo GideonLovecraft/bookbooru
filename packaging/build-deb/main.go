@@ -80,7 +80,7 @@ func run() error {
 
 	bin, err := os.ReadFile(binary)
 	if err != nil {
-		return fmt.Errorf("Linux binary not found: %s", binary)
+		return fmt.Errorf("linux binary not found: %s", binary)
 	}
 	read := func(rel string) ([]byte, error) {
 		return os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
