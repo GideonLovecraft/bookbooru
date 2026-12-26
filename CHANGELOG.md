@@ -2,6 +2,18 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.9.0] - 2026-12-27
+
+### Added
+- Native **Tag cloud** view at `/tag-cloud`, reachable from the main navigation: real tag links are packed into a centred, near-square cloud whose type size follows tag usage and whose text colour follows category (with a Mono option).
+- Tag cloud controls for category scope, tag count, Popularity/Random placement, compact `H` / `HV25` / `HV50` / `ANGLE` angle toggles, font, overall text size, size spread and spacing. Settings apply immediately.
+- 25 explicit font choices plus **Random by category**, which gives every category one coherent seeded font per load. Quill and Gothic have bundled Cyrillic companions, and the added Windows faces were verified for Cyrillic.
+- Saved cloud presets in the browser (dropdown + Save) and **Export PNG**, which renders the placed cloud at 2× resolution with its fonts, colours, rotations and active theme background.
+
+### Changed
+- Tag counts are hidden in the cloud; usage remains in each tag's tooltip and accessible name.
+- The cloud uses a centered, aspect-balanced layout with overlap-free collision packing for up to 1000 tags, plus a readable weighted-flow fallback for small screens or no JavaScript.
+
 ## [v1.8.0] - 2026-12-26
 
 ### Added

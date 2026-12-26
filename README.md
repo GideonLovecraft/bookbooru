@@ -21,6 +21,12 @@ Click any screenshot to open the full-size image.
 | [![Imported AO3 fanfiction work with tags, metadata and reading options](docs/screenshots/ao3-work.webp)](docs/screenshots/ao3-work.webp) | [![Book details page for 5 - The Heroes showing metadata, formats and related books](docs/screenshots/book-details.webp)](docs/screenshots/book-details.webp) |
 | **An imported AO3 work in the library** | **Work, editions and formats** |
 
+### Tag cloud
+
+[![Bookbooru Tag Cloud with weighted category-coloured tags, compact layout controls, saved presets and PNG export](docs/screenshots/tag-cloud.webp)](docs/screenshots/tag-cloud.webp)
+
+The native **Cloud** view turns your tags into a centred, near-square typographic cloud: size follows use, colour follows category, and real tag links remain selectable and navigable.
+
 ## What it does
 
 Bookbooru combines a tag-first book library, a multi-format in-browser reader, and fanfiction/web-novel downloaders in one local app.
@@ -28,6 +34,7 @@ Bookbooru combines a tag-first book library, a multi-format in-browser reader, a
 ### Library and tag engine
 
 - Categories, aliases, implications, global tags, tag rules, tag search and the tag provenance graph.
+- Native **Tag cloud** with weighted sizing, category colours, selectable fonts, compact angle/placement toggles, saved presets, Cyrillic-capable display fonts and PNG export.
 - Work / Edition / File model: multiple formats and copies, series, related books, merging, covers, metadata and reading progress.
 - Settings → Covers: per-book custom covers and shared tag, ghost, loader and default cover assignments. Optional second search bar adds exclusions; settings track unsaved changes.
 - Drop files into ordinary folders and let the watcher sync them, or import/edit them in the app. Each library has one SQLite database; books stay ordinary files.
@@ -80,7 +87,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 [releases page](https://github.com/GideonLovecraft/bookbooru/releases).
 
 - **Windows:** run the installer. It asks for administrator rights and installs under `C:\Program Files\Bookbooru`. The portable ZIP keeps its data in its own folder.
-- **Linux:** `sudo apt install ./bookbooru-v1.8.0-linux-amd64.deb`, then launch **Bookbooru**.
+- **Linux:** `sudo apt install ./bookbooru-v1.9.0-linux-amd64.deb`, then launch **Bookbooru**.
 - First run opens a browser wizard with language and theme pickers.
 
 ## Inspirations
@@ -117,12 +124,12 @@ is embedded. Installer files and the Go Debian-package builder live in [packagin
 Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.8.0" -o bookbooru.exe ./cmd/bookbooru
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.0" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.8.0" \
+  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.0" \
   -o bookbooru ./cmd/bookbooru
 ```
 
