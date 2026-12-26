@@ -78,6 +78,7 @@
           <label><input type="checkbox" id="dl-select-all" checked> {{t "Select all chapters"}}</label>
         </div>
         <div id="dl-chapters" class="dl-chapters"></div>
+        {{template "download_scope"}}
         <div class="dl-row">
           <button type="button" id="dl-start" class="btn-primary">{{t "Download to library"}}</button>
           <span id="dl-selected-count" class="dl-hint"></span>
@@ -148,6 +149,7 @@
           </select>
           <span class="dl-hint">{{t "AO3 currently offers HTML only. Other formats work when AO3 restores them; MOBI/AZW3 are saved and readable."}}</span>
         </div>
+        {{template "download_scope"}}
         <div id="ao3-flash" class="dl-hint"></div>
         <div id="ao3-summary" class="dl-hint"></div>
         <div id="ao3-wait" class="dl-hint" role="status"></div>

@@ -152,6 +152,9 @@ type Server struct {
 	jobNoticeSeq           int64
 	ao3TagMu               sync.Mutex
 	ao3LogMu               sync.Mutex
+	fanficFareSitesMu      sync.Mutex
+	fanficFareSitesVersion string
+	fanficFareSites        []fanficFareSite
 }
 
 // Desktop.LogDir is not derived from the config: the command opens the

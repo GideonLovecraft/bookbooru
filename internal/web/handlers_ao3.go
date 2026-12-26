@@ -194,6 +194,11 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "unsupported AO3 format"})
 		return
 	}
+	scope, err := parseDownloadScopeForm(r)
+	if err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
 	ids := r.PostForm["id"]
 	urls := r.PostForm["url"]
 	titles := r.PostForm["title"]
@@ -224,8 +229,9 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 		}
 		reqs = append(reqs, downloadRequest{
 			Source: "ao3", Title: title, Format: format, AO3ID: id, AO3URL: workURL,
-			AO3Chapters: chapterCount,
-			Gallery:     s.activeGallery(), GalleryDir: cx.GalleryPath,
+			AO3Chapters:  chapterCount,
+			ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
+			Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 		})
 	}
 	if len(reqs) == 0 {
@@ -250,7 +256,7 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 		if !dup && s.ranobeCurrent != nil && ao3QueueMatches(*s.ranobeCurrent, req.AO3ID, format) {
 			dup = true
 		}
-		if dup || ao3ShouldSkip(s.findAO3Existing(req.AO3ID, format), req.AO3Chapters) {
+		if dup || (!scope.active() && ao3ShouldSkip(s.findAO3Existing(req.AO3ID, format), req.AO3Chapters)) {
 			skipped++
 			continue
 		}
@@ -401,6 +407,9 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 			}
 		}
 		return fmt.Errorf("AO3 does not offer %s for this work (available: %s)", strings.ToUpper(format), firstNonEmpty(strings.Join(available, ", "), "none"))
+	}
+	if req.scope().active() {
+		return s.runAO3ScopedDownload(ctx, req, wp, format)
 	}
 	existing := s.findAO3Existing(wp.ID, format)
 	if req.Force {

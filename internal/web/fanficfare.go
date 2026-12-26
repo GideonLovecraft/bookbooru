@@ -530,6 +530,42 @@ func (s *Server) runFanFicFareDownload(ctx context.Context, req downloadRequest)
 	if err != nil {
 		return err
 	}
+	scope := req.scope()
+	if scope.splits() {
+		raw, err := s.runFanficFareProbe(ctx, "preview", url, cookies, req.FanFicFareDebug)
+		if err != nil {
+			return err
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		var meta map[string]any
+		if err := dec.Decode(&meta); err != nil {
+			return fmt.Errorf("FanFicFare preview did not return valid metadata JSON: %w", err)
+		}
+		converted, err := mapFanficFareMetadata(meta, "preview", s.loadFanficFareRuntimeState().Version, "")
+		if err != nil {
+			return err
+		}
+		runs, err := scope.runs(chapterCountTotal(converted.Chapters))
+		if err != nil {
+			return fmt.Errorf("FanFicFare chapter count: %w", err)
+		}
+		for i, run := range runs {
+			sub := req
+			sub.SplitEvery = 0
+			sub.ChapterStart, sub.ChapterEnd = run.Start, run.End
+			sub.FanFicFareBegin, sub.FanFicFareEnd = strconv.Itoa(run.Start), strconv.Itoa(run.End)
+			sub.SplitSeries, sub.NestedScope = true, true
+			sub.ID = req.ID + int64(i)
+			if err := s.runFanFicFareDownload(ctx, sub); err != nil {
+				return err
+			}
+		}
+		message := fmt.Sprintf("Saved FanFicFare story %q in %d range file(s) into %s.", converted.Title, len(runs), req.Gallery)
+		s.recordRanobeResult("completed", message, "", req, 1, 1)
+		s.jobs.Complete(message)
+		return nil
+	}
 	cx := s.downloadGallery(req)
 	if cx == nil {
 		return errors.New("no active library")
@@ -735,11 +771,24 @@ func (s *Server) runFanFicFareDownload(ctx context.Context, req downloadRequest)
 	if end != "" {
 		converted.Extra["fanficfare_end"] = end
 	}
+	if scope.active() && converted.Title != "" {
+		originalTitle := converted.Title
+		titleRuns, titleErr := scope.runs(chapterCountTotal(converted.Chapters))
+		if titleErr != nil || len(titleRuns) == 0 {
+			return fmt.Errorf("FanFicFare chapter range: %w", titleErr)
+		}
+		converted.Title = scope.partTitle(originalTitle, titleRuns[0])
+		if req.SplitSeries {
+			scope.applySplitSeries(&converted, originalTitle)
+		}
+	}
 	storyID := extraStringValue(converted.Extra, "fanficfare_id")
 	site := extraStringValue(converted.Extra, "fanficfare_site")
 	siteAbbrev := extraStringValue(converted.Extra, "fanficfare_siteabbrev")
-	if found := s.findFanficFareExisting(cx, 0, "", storyID, site, siteAbbrev, format); found != nil {
-		existing = found
+	if !scope.active() {
+		if found := s.findFanficFareExisting(cx, 0, "", storyID, site, siteAbbrev, format); found != nil {
+			existing = found
+		}
 	}
 	var dest string
 	if existing != nil {
@@ -758,6 +807,9 @@ func (s *Server) runFanFicFareDownload(ctx context.Context, req downloadRequest)
 		return fmt.Errorf("save FanFicFare download: %w", err)
 	}
 	logf("Imported %s", dest)
+	if req.NestedScope {
+		return nil
+	}
 	summary := fmt.Sprintf("Saved FanFicFare story %q into %s (%s).", converted.Title, req.Gallery, strings.ToUpper(format))
 	s.recordRanobeResult("completed", summary, "", req, 1, 1)
 	s.jobs.Complete(summary)

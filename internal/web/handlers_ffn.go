@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -155,6 +154,11 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "unsupported FFN format"})
 		return
 	}
+	scope, err := parseDownloadScopeForm(r)
+	if err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
 	var reqs []downloadRequest
 	skipped := 0
 	for i, rawID := range ids {
@@ -181,6 +185,7 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 		req := downloadRequest{
 			Source: "ffn", FFNID: id, FFNURL: url, FFNChapters: chapterText,
 			Title: title, Format: format, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
+			ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
 		}
 		reqs = append(reqs, req)
 	}
@@ -206,7 +211,7 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 		if !dup && s.ranobeCurrent != nil && ffnQueueMatches(*s.ranobeCurrent, req.FFNID, format) {
 			dup = true
 		}
-		if dup || ffnShouldSkip(s.findFFNExisting(req.FFNID, format, false), req.FFNChapters) {
+		if dup || (!scope.active() && ffnShouldSkip(s.findFFNExisting(req.FFNID, format, false), req.FFNChapters)) {
 			skipped++
 			continue
 		}
@@ -395,8 +400,21 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		return fmt.Errorf("FFN story %d has no chapters", story.ID)
 	}
 	total := len(story.Chapters)
+	scope := req.scope()
+	runs, err := scope.runs(total)
+	if err != nil {
+		return err
+	}
+	selected := make(map[int]bool)
+	selectedTotal := 0
+	for _, run := range runs {
+		for i := run.Start; i <= run.End; i++ {
+			selected[i] = true
+			selectedTotal++
+		}
+	}
 	existing := s.findFFNExisting(story.ID, format, req.Force)
-	if !req.Force && ffnShouldSkip(existing, strconv.Itoa(total)) {
+	if !req.Force && !scope.active() && ffnShouldSkip(existing, strconv.Itoa(total)) {
 		summary := fmt.Sprintf("FFN story %d is already up to date (%d chapters).", story.ID, total)
 		s.recordRanobeResult("completed", summary, "", req, total, total)
 		s.jobs.Complete(summary)
@@ -407,7 +425,7 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		author = "Unknown"
 	}
 	workUID, editionUID := randomUID(), randomUID()
-	updating := len(existing) > 0
+	updating := len(existing) > 0 && !scope.active()
 	var path string
 	if updating {
 		path = existing[0].Path
@@ -434,7 +452,11 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		Description: story.Summary, SourceURL: story.URL, SourceID: strconv.FormatInt(story.ID, 10),
 		CoverURL: story.CoverURL,
 	}
+	processed := 0
 	for i, chapter := range story.Chapters {
+		if !selected[i+1] {
+			continue
+		}
 		number := chapter.Number
 		if number <= 0 {
 			number = i + 1
@@ -446,16 +468,17 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		html, checkpointErr := readChapterCheckpoint(checkpointDir, number)
 		if checkpointErr == nil && html != "" {
 			ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
+			processed++
 			continue
 		}
 		if !isChapterCheckpointMissing(checkpointErr) {
 			return fmt.Errorf("read FFN chapter checkpoint %d: %w", number, checkpointErr)
 		}
-		s.jobs.Update(i, total, fmt.Sprintf("Downloading FFN chapter %d/%d…", i+1, total))
+		s.jobs.Update(processed, selectedTotal, fmt.Sprintf("Downloading FFN chapter %d/%d…", i+1, total))
 		chapterAttempt := 0
 		err = ffnRetry(ctx, ffnRetryAttempts, s.loaderRateLimitDelay(), func(nextAttempt int, wait time.Duration) {
 			s.setRetryWait("ffn", wait, "FFN retry wait")
-			s.jobs.Update(i, total, fmt.Sprintf("FFN chapter %d/%d failed; retrying in %ds (attempt %d/%d)…",
+			s.jobs.Update(processed, selectedTotal, fmt.Sprintf("FFN chapter %d/%d failed; retrying in %ds (attempt %d/%d)…",
 				i+1, total, ffnRetrySeconds(wait), nextAttempt, ffnRetryAttempts))
 		}, func() error {
 			chapterAttempt++
@@ -473,39 +496,64 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 			return fmt.Errorf("save FFN chapter %d checkpoint: %w", number, err)
 		}
 		ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
-		s.jobs.Update(i+1, total, fmt.Sprintf("Downloaded FFN chapter %d/%d…", i+1, total))
+		processed++
+		s.jobs.Update(processed, selectedTotal, fmt.Sprintf("Downloaded FFN chapter %d/%d…", i+1, total))
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	var output []byte
-	if format == "epub" {
-		var epub bytes.Buffer
-		s.jobs.Update(total, total, "Building FFN EPUB…")
-		if err := ranobelib.BuildEPUB(ctx, s.ffn, ebook, &epub); err != nil {
-			return fmt.Errorf("build FFN EPUB: %w", err)
+	partRuns := runs
+	if !scope.active() {
+		partRuns = []chapterRun{{Start: 1, End: total}}
+	}
+	offset := 0
+	for _, run := range partRuns {
+		runEbook := ebook
+		count := run.End - run.Start + 1
+		runEbook.Chapters = ebook.Chapters[offset : offset+count]
+		offset += count
+		runTitle := story.Title
+		if scope.active() {
+			runTitle = scope.partTitle(story.Title, run)
+			runEbook.Title = runTitle
 		}
-		output = epub.Bytes()
-	} else {
-		output = buildFFNHTML(story, ebook)
-	}
-	meta := book.Metadata{
-		WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
-		Title: story.Title, Author: author, Type: book.TypeFanfiction, Language: ao3LanguageCode(story.Language),
-		Summary: story.Summary, Rating: strings.ToLower(strings.TrimSpace(story.Rating)),
-		Status: story.Status, Words: story.Words, Chapters: strconv.Itoa(len(story.Chapters)),
-		Comments: story.Reviews, Kudos: story.Favs, Bookmarks: story.Follows,
-		Published: story.Published, Updated: story.Updated, Year: ffnYear(story.Published),
-		Source: story.URL, Tags: ffnWorkTags(story),
-		Extra: map[string]any{
-			"ffn_id":        story.ID,
-			"ffn_format":    format,
-			"ffn_url":       story.URL,
-			"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
-		},
-	}
-	if err := s.commitDownloadedBook(req, path, output, meta); err != nil {
-		return fmt.Errorf("save FFN download: %w", err)
+		var output []byte
+		if format == "epub" {
+			var epub bytes.Buffer
+			s.jobs.Update(total, total, "Building FFN EPUB…")
+			if err := ranobelib.BuildEPUB(ctx, s.ffn, runEbook, &epub); err != nil {
+				return fmt.Errorf("build FFN EPUB: %w", err)
+			}
+			output = epub.Bytes()
+		} else {
+			output = buildFFNHTML(story, runEbook)
+		}
+		partUID, editionUID := workUID, editionUID
+		if scope.active() {
+			partUID, editionUID = randomUID(), randomUID()
+		}
+		meta := book.Metadata{
+			WorkUID: partUID, EditionUID: editionUID, IsOriginal: true,
+			Title: runTitle, Author: author, Type: book.TypeFanfiction, Language: ao3LanguageCode(story.Language),
+			Summary: story.Summary, Rating: strings.ToLower(strings.TrimSpace(story.Rating)),
+			Status: story.Status, Words: story.Words, Chapters: strconv.Itoa(count),
+			Comments: story.Reviews, Kudos: story.Favs, Bookmarks: story.Follows,
+			Published: story.Published, Updated: story.Updated, Year: ffnYear(story.Published),
+			Source: story.URL, Tags: ffnWorkTags(story),
+			Extra: map[string]any{
+				"ffn_id": story.ID, "ffn_format": format, "ffn_url": story.URL,
+				"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
+			},
+		}
+		scope.applySplitSeries(&meta, story.Title)
+		partPath := path
+		if scope.active() {
+			base := ffnDownloadName(story.ID, author, story.Title) + " - " + run.rangeSuffix()
+			partPath, _ = uniqueDownloadTarget(downloadDestinationDir(req), base+"."+format)
+		}
+		if err := s.commitDownloadedBook(req, partPath, output, meta); err != nil {
+			return fmt.Errorf("save FFN download: %w", err)
+		}
 	}
 	if err := os.RemoveAll(checkpointDir); err != nil {
 		logx.Warnf("FFN checkpoint cleanup %d: %v", story.ID, err)
@@ -515,8 +563,8 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		verb = "Updated"
 	}
 	summary := fmt.Sprintf("%s FFN story %s into %s.", verb, firstNonEmpty(story.Title, strconv.FormatInt(story.ID, 10)), req.Gallery)
-	s.recordRanobeResult("completed", summary, "", req, total, total)
+	s.recordRanobeResult("completed", summary, "", req, selectedTotal, selectedTotal)
 	s.jobs.Complete(summary)
-	logx.Infof("FFN downloaded story %d: %s", story.ID, filepath.Base(path))
+	logx.Infof("FFN downloaded story %d (%d file(s))", story.ID, len(partRuns))
 	return nil
 }

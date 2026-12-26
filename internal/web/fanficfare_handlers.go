@@ -15,16 +15,24 @@ import (
 
 type fanficFarePageData struct {
 	baseData
-	Runtime fanficFareRuntimeInfo
-	Formats []string
+	Runtime        fanficFareRuntimeInfo
+	Formats        []string
+	SupportedSites []string
+	SitesError     string
 }
 
 func (s *Server) downloadsFanFicFarePage(w http.ResponseWriter, r *http.Request) {
-	s.renderTemplate(w, "fanficfare.html", fanficFarePageData{
+	data := fanficFarePageData{
 		baseData: s.base(r, "downloads", "FanFicFare - "+s.booruName()),
 		Runtime:  s.fanficFareRuntimeInfo(),
 		Formats:  fanficFareFormats,
-	})
+	}
+	if sites, err := s.fanficFareSupportedSites(r.Context()); err != nil {
+		data.SitesError = err.Error()
+	} else {
+		data.SupportedSites = fanficFareSiteNames(sites)
+	}
+	s.renderTemplate(w, "fanficfare.html", data)
 }
 
 type fanficFareStatusView struct {
@@ -139,6 +147,10 @@ func (s *Server) downloadsFanFicFareQueue(w http.ResponseWriter, r *http.Request
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "paste a complete http(s) story URL"})
 		return
 	}
+	if sites, siteErr := s.fanficFareSupportedSites(r.Context()); siteErr == nil && len(sites) > 0 && !fanficFareSiteMatches(rawURL, sites) {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": fmt.Sprintf("FanFicFare does not support site %q with the installed adapters. Expand Supported sites on the FanFicFare page to choose a supported site.", u.Hostname())})
+		return
+	}
 	format := strings.ToLower(strings.TrimSpace(r.FormValue("format")))
 	if format == "" {
 		format = "epub"
@@ -159,6 +171,15 @@ func (s *Server) downloadsFanFicFareQueue(w http.ResponseWriter, r *http.Request
 	begin, end, err := normalizeFanficFareRange(r.FormValue("begin"), r.FormValue("end"))
 	if err != nil {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	scope, scopeErr := parseDownloadScopeValues(begin, end, r.FormValue("split_every"))
+	if scopeErr != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": scopeErr.Error()})
+		return
+	}
+	if update && scope.splits() {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "chapter splitting cannot be combined with Update existing EPUB"})
 		return
 	}
 	if update && (begin != "" || end != "") {
@@ -183,6 +204,7 @@ func (s *Server) downloadsFanFicFareQueue(w http.ResponseWriter, r *http.Request
 		Source: "fanficfare", Slug: rawURL, Title: u.Hostname(), Format: format, FanFicFareURL: rawURL,
 		FanFicFareUpdate: update, FanFicFareDebug: debug, Force: force,
 		FanFicFareBegin: begin, FanFicFareEnd: end, FanFicFareCookies: cookies, FanFicFareProgress: fanficFareChecked(r, "progressbar"),
+		ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
 		Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	}
 	queued, err := s.queueDownloadRequest(req)

@@ -583,6 +583,11 @@ type downloadRequest struct {
 	FanFicFareEnd      string
 	FanFicFareCookies  string
 	FanFicFareProgress bool
+	ChapterStart       int
+	ChapterEnd         int
+	SplitEvery         int
+	SplitSeries        bool
+	NestedScope        bool
 	ExistingFileID     int64
 	Gallery            string
 	GalleryDir         string
@@ -716,10 +721,16 @@ func (s *Server) downloadsStart(w http.ResponseWriter, r *http.Request) {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "select at least one chapter"})
 		return
 	}
+	scope, err := parseDownloadScopeForm(r)
+	if err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
 	branchID, _ := strconv.ParseInt(strings.TrimSpace(r.FormValue("branch_id")), 10, 64)
 	req := downloadRequest{
 		Source: "ranobelib", Slug: slug, Lang: lang, Title: strings.TrimSpace(r.FormValue("title")),
 		BranchID: branchID, Chapters: keys,
+		ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
 		Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	}
 	s.ranobeQueueMu.Lock()
@@ -919,6 +930,14 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 		return fmt.Errorf("none of the selected chapters exist on RanobeLIB")
 	}
 	sortRanobeChapters(selected)
+	scope := req.scope()
+	scopeRuns, err := scope.runs(len(selected))
+	if err != nil {
+		return err
+	}
+	if scope.active() {
+		return s.runRanobeScopedDownload(ctx, req, c, novel, selected, scopeRuns)
+	}
 
 	groups := map[string][]ranobelib.Chapter{}
 	var volumeOrder []string

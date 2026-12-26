@@ -20,6 +20,21 @@
     </details>
   </section>
 
+  {{if or .SupportedSites .SitesError}}
+  <section class="dl-card fanficfare-sites-card">
+    <details class="dl-more">
+      <summary>{{t "Supported sites"}} ({{len .SupportedSites}})</summary>
+      <div class="dl-more-body">
+        {{if .SitesError}}<p class="fanficfare-warning">{{.SitesError}}</p>{{end}}
+        <p class="dl-hint">{{t "These adapters are available in the installed FanFicFare version. FanFicFare stops unsupported site URLs before they enter the queue."}}</p>
+        <div class="dl-tags">
+          {{range .SupportedSites}}<span class="dl-tag">{{.}}</span>{{end}}
+        </div>
+      </div>
+    </details>
+  </section>
+  {{end}}
+
   <section class="dl-card fanficfare-download-card">
     <h2>{{t "fanficfare.download"}}</h2>
     <form id="fff-form" class="fanficfare-form">
@@ -49,6 +64,11 @@
         <label for="fff-end">{{t "fanficfare.endChapter"}}</label>
         <input type="number" id="fff-end" name="end" min="1" step="1" inputmode="numeric" placeholder="{{t "fanficfare.lastChapter"}}">
         <span class="dl-hint">{{t "fanficfare.rangeHint"}}</span>
+      </div>
+      <div class="dl-row dl-row-top">
+        <label for="fff-split-every">{{t "Split into files of"}}</label>
+        <input type="number" id="fff-split-every" name="split_every" min="1" step="1" inputmode="numeric" placeholder="{{t "All in one file"}}">
+        <span class="dl-hint">{{t "Chapters per file. Files are named with Ch start-end and get a series tag named after the book."}}</span>
       </div>
       <div class="dl-row dl-row-top">
         <label for="fff-cookies">{{t "fanficfare.cookies"}}</label>

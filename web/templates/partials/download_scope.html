@@ -1,0 +1,19 @@
+{{define "download_scope"}}
+<details class="dl-more download-scope">
+  <summary>{{t "Chapter range and file splitting"}}</summary>
+  <div class="dl-more-body">
+    <div class="dl-row dl-row-top">
+      <label for="dl-range-start">{{t "From chapter"}}</label>
+      <input type="number" id="dl-range-start" name="chapter_start" min="1" step="1" inputmode="numeric" placeholder="{{t "First"}}">
+      <label for="dl-range-end">{{t "To chapter"}}</label>
+      <input type="number" id="dl-range-end" name="chapter_end" min="1" step="1" inputmode="numeric" placeholder="{{t "Last"}}">
+    </div>
+    <div class="dl-row dl-row-top">
+      <label for="dl-split-every">{{t "Split into files of"}}</label>
+      <input type="number" id="dl-split-every" name="split_every" min="1" step="1" inputmode="numeric" placeholder="{{t "All in one file"}}">
+      <span class="dl-hint">{{t "Chapters per file. Files are named with Ch start-end and get a series tag named after the book."}}</span>
+    </div>
+    <p class="dl-hint">{{t "Leave From empty to start at chapter 1. Leave To empty to continue to the last chapter. With only From set, the download runs from there to the last chapter."}}</p>
+  </div>
+</details>
+{{end}}

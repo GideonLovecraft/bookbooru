@@ -100,6 +100,11 @@ func (s *Server) downloadsFicbookQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ids, titles := r.Form["id"], r.Form["title"]
+	scope, err := parseDownloadScopeForm(r)
+	if err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
 	var reqs []downloadRequest
 	skippedInputs := 0
 	for i, id := range ids {
@@ -114,6 +119,7 @@ func (s *Server) downloadsFicbookQueue(w http.ResponseWriter, r *http.Request) {
 		}
 		reqs = append(reqs, downloadRequest{
 			Source: "ficbook", Slug: id, Title: title, Format: "epub",
+			ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
 			Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 		})
 	}
@@ -139,7 +145,7 @@ func (s *Server) downloadsFicbookQueue(w http.ResponseWriter, r *http.Request) {
 		if !dup && s.ranobeCurrent != nil && ficbookQueueMatches(*s.ranobeCurrent, req.Slug) {
 			dup = true
 		}
-		if dup || ficbookShouldSkip(s.findFicbookExisting(req.Slug, false), "") {
+		if dup || (!scope.active() && ficbookShouldSkip(s.findFicbookExisting(req.Slug, false), "")) {
 			skipped++
 			continue
 		}
@@ -284,8 +290,21 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 	if total == 0 {
 		return fmt.Errorf("ficbook work %s has no chapters", story.ID)
 	}
+	scope := req.scope()
+	runs, err := scope.runs(total)
+	if err != nil {
+		return err
+	}
+	selected := map[int]bool{}
+	selectedTotal := 0
+	for _, run := range runs {
+		for i := run.Start; i <= run.End; i++ {
+			selected[i] = true
+			selectedTotal++
+		}
+	}
 	existing := s.findFicbookExisting(story.ID, req.Force)
-	if !req.Force && ficbookShouldSkip(existing, strconv.Itoa(total)) {
+	if !req.Force && !scope.active() && ficbookShouldSkip(existing, strconv.Itoa(total)) {
 		summary := fmt.Sprintf("Ficbook work %s is already up to date (%d chapters).", story.ID, total)
 		s.recordRanobeResult("completed", summary, "", req, total, total)
 		s.jobs.Complete(summary)
@@ -294,7 +313,7 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 	author := firstNonEmpty(story.Author, "Unknown")
 	title := firstNonEmpty(strings.TrimSuffix(strings.TrimSpace(story.Title), "+"), "Untitled Ficbook work")
 	workUID, editionUID := randomUID(), randomUID()
-	updating := len(existing) > 0
+	updating := len(existing) > 0 && !scope.active()
 	var path string
 	if updating {
 		path = existing[0].Path
@@ -316,10 +335,12 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 		path, _ = uniqueDownloadTarget(downloadDestinationDir(req), ficbookDownloadName(story.ID, author, title)+".epub")
 	}
 	var epub []byte
-	if links, linkErr := s.ficbook.FetchDownloadLinks(ctx, story.ID); linkErr == nil {
-		if link := links["epub"]; link != "" {
-			if body, _, dlErr := s.ficbook.FetchDownload(ctx, link); dlErr == nil && looksLikeEPUB(body) {
-				epub = body
+	if !scope.active() {
+		if links, linkErr := s.ficbook.FetchDownloadLinks(ctx, story.ID); linkErr == nil {
+			if link := links["epub"]; link != "" {
+				if body, _, dlErr := s.ficbook.FetchDownload(ctx, link); dlErr == nil && looksLikeEPUB(body) {
+					epub = body
+				}
 			}
 		}
 	}
@@ -333,7 +354,11 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 		if s.cfgSnapshot().Loaders.RequestDelayMaxSeconds > 0 {
 			pace = 0
 		}
+		processed := 0
 		for i, chapter := range story.Chapters {
+			if !selected[i+1] {
+				continue
+			}
 			title := chapter.Title
 			if title == "" {
 				title = fmt.Sprintf("Часть %d", chapter.Number)
@@ -342,13 +367,14 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 			html, checkpointErr := readChapterCheckpoint(checkpointDir, key)
 			if checkpointErr == nil && html != "" {
 				ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
-				s.jobs.Update(i+1, total, fmt.Sprintf("Reusing cached Ficbook chapter %d/%d…", i+1, total))
+				processed++
+				s.jobs.Update(processed, selectedTotal, fmt.Sprintf("Reusing cached Ficbook chapter %d/%d…", i+1, total))
 				continue
 			}
 			if !isChapterCheckpointMissing(checkpointErr) {
 				return fmt.Errorf("read Ficbook chapter %d checkpoint: %w", chapter.Number, checkpointErr)
 			}
-			s.jobs.Update(i, total, fmt.Sprintf("Downloading Ficbook chapter %d/%d…", i+1, total))
+			s.jobs.Update(processed, selectedTotal, fmt.Sprintf("Downloading Ficbook chapter %d/%d…", i+1, total))
 			rateLimitHits := s.ficbook.RateLimitHits()
 			html, err := s.ficbook.FetchChapter(ctx, chapter.URL)
 			if err != nil {
@@ -367,7 +393,8 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 				return fmt.Errorf("save Ficbook chapter %d checkpoint: %w", chapter.Number, err)
 			}
 			ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
-			if i+1 < total {
+			processed++
+			if processed < selectedTotal {
 				// Ficbook rate-limits bursts; slow down further after any 429.
 				t := time.NewTimer(pace)
 				select {
@@ -377,6 +404,49 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 				case <-t.C:
 				}
 			}
+		}
+		if scope.active() {
+			partRuns := runs
+			offset := 0
+			for _, run := range partRuns {
+				runEbook := ebook
+				count := run.End - run.Start + 1
+				runEbook.Chapters = ebook.Chapters[offset : offset+count]
+				offset += count
+				runTitle := scope.partTitle(title, run)
+				runEbook.Title = runTitle
+				var part bytes.Buffer
+				s.jobs.Update(total, total, "Building Ficbook EPUB…")
+				if err := ranobelib.BuildEPUB(ctx, s.ficbook, runEbook, &part); err != nil {
+					return fmt.Errorf("build Ficbook EPUB: %w", err)
+				}
+				partMeta := book.Metadata{
+					WorkUID: randomUID(), EditionUID: randomUID(), IsOriginal: true,
+					Title: runTitle, Author: author, Type: book.TypeFanfiction, Language: "ru", Summary: story.Summary,
+					Rating: strings.ToLower(strings.TrimSpace(story.Rating)), Status: story.Status,
+					Series: story.Series, SeriesIndex: story.SeriesIndex, Words: story.Words,
+					Chapters: strconv.Itoa(count), Published: story.Published, Updated: story.Updated,
+					Year: ficbookYear(firstNonEmpty(story.Updated, story.Published)), Source: story.URL,
+					Tags: ficbookWorkTags(story),
+					Extra: map[string]any{
+						"ficbook_id": story.ID, "ficbook_format": "epub", "ficbook_url": story.URL,
+						"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
+					},
+				}
+				scope.applySplitSeries(&partMeta, title)
+				base := ficbookDownloadName(story.ID, author, title) + " - " + run.rangeSuffix()
+				partPath, _ := uniqueDownloadTarget(downloadDestinationDir(req), base+".epub")
+				if err := s.commitDownloadedBook(req, partPath, part.Bytes(), partMeta); err != nil {
+					return fmt.Errorf("save Ficbook EPUB: %w", err)
+				}
+			}
+			if err := os.RemoveAll(checkpointDir); err != nil {
+				logx.Warnf("Ficbook checkpoint cleanup %s: %v", story.ID, err)
+			}
+			summary := fmt.Sprintf("Saved Ficbook work %s in %d file(s) into %s.", title, len(runs), req.Gallery)
+			s.recordRanobeResult("completed", summary, "", req, selectedTotal, selectedTotal)
+			s.jobs.Complete(summary)
+			return nil
 		}
 		var buf bytes.Buffer
 		s.jobs.Update(len(story.Chapters), len(story.Chapters), "Building Ficbook EPUB…")

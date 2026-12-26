@@ -282,6 +282,7 @@
       params.title.push(w.title || "");
       params.chapters.push(String(partCount(w) || ""));
     });
+    Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
     return params;
   }
 

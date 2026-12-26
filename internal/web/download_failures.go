@@ -36,6 +36,10 @@ type downloadFailure struct {
 	Volume          string                 `json:"volume,omitempty"`
 	Chapters        []ranobelib.ChapterKey `json:"chapters,omitempty"`
 	Force           bool                   `json:"force,omitempty"`
+	ChapterStart    int                    `json:"chapter_start,omitempty"`
+	ChapterEnd      int                    `json:"chapter_end,omitempty"`
+	SplitEvery      int                    `json:"split_every,omitempty"`
+	SplitSeries     bool                   `json:"split_series,omitempty"`
 	Error           string                 `json:"error"`
 	FailedAt        time.Time              `json:"failed_at"`
 	Attempts        int                    `json:"attempts"`
@@ -179,7 +183,9 @@ func downloadFailureFor(req downloadRequest, errMsg string) downloadFailure {
 		FFNID: req.FFNID, FFNChapters: req.FFNChapters,
 		WattpadChapters: req.WattpadChapters,
 		Volume:          req.Volume, Chapters: req.Chapters, Force: req.Force,
-		Error: errMsg, FailedAt: time.Now().UTC(), Attempts: 1,
+		ChapterStart: req.ChapterStart, ChapterEnd: req.ChapterEnd, SplitEvery: req.SplitEvery,
+		SplitSeries: req.SplitSeries,
+		Error:       errMsg, FailedAt: time.Now().UTC(), Attempts: 1,
 	}
 }
 
@@ -262,7 +268,9 @@ func (s *Server) downloadRequestFromFailure(f downloadFailure, cx *library.Galle
 		Format: f.Format, AO3ID: f.AO3ID, AO3URL: f.URL, AO3Chapters: f.AO3Chapters,
 		FFNID: f.FFNID, FFNURL: f.URL, FFNChapters: f.FFNChapters, WattpadChapters: f.WattpadChapters,
 		BranchID: f.BranchID, Volume: f.Volume, Chapters: f.Chapters, Force: f.Force,
-		Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
+		ChapterStart: f.ChapterStart, ChapterEnd: f.ChapterEnd, SplitEvery: f.SplitEvery,
+		SplitSeries: f.SplitSeries,
+		Gallery:     s.activeGallery(), GalleryDir: cx.GalleryPath,
 	}
 }
 

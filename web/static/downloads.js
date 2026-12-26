@@ -418,6 +418,7 @@
     var works = Object.keys(state.ao3.selected).map(function (k) { return state.ao3.selected[k]; });
     if (!works.length) { setFlash($('ao3-flash'), 'Select at least one AO3 work.', 'dl-error'); return; }
     var params = { format: $('ao3-format').value, id: [], url: [], title: [], chapters: [] };
+    Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
     works.forEach(function (w) {
       params.id.push(String(w.id));
       params.url.push(w.url || '');
@@ -439,6 +440,7 @@
   });
   function ao3QueueParams(works, format) {
     var params = { format: format, id: [], url: [], title: [], chapters: [] };
+    Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
     works.forEach(function (w) {
       params.id.push(String(w.id));
       params.url.push(w.url || '');
@@ -858,6 +860,7 @@
       branch_id: $('dl-branch').value || '0',
       chapters: selected
     };
+    Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
     $('dl-start').disabled = true;
     try {
       var r = await post('/downloads/start', params);

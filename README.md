@@ -70,6 +70,8 @@ All downloaders feed the same library. Downloaded books are ordinary files in li
 - **RanobeLIB** — novel URL or numeric ID; browser login, translation branches, volume/chapter selection; one EPUB per selected volume; all novel tags; chapter cache/resume; queue/history and forced redownload.
 - **FanFicFare (optional provider)** — Downloads → FanFicFare has its own page, history and live/stored logs. It supports the sites covered by the installed FanFicFare release, with EPUB, HTML or MOBI output. JSON metadata is always captured and imported; the small embedded bridge preserves real lists for authors, fandoms, characters, pairings and tags, retaining source-specific metadata as provenance. Tools include metadata-only preview, chapter ranges, EPUB update, force redownload, progress dots, cookies-file override, pasted URL lists and list-page discovery (`--list --json-meta`, optional `--normalize-list`) with checkboxes to queue selected works. Bookbooru downloads the official FanFicFare package automatically from PyPI into `data/fanficfare/runtime`; **Python 3 with pip** is required but neither Python nor FanFicFare is bundled in the project ([python.org](https://www.python.org/downloads/)). Normal HTTP(S) document requests from FanFicFare for **all sites** use Bookbooru's verified Chrome browser session as their transport through a token-protected loopback relay, so Cloudflare-handled pages and browser cookies work across providers. Cookies from Bookbooru's FFN, AO3 and Ficbook sessions and from the optional cookies-file field are seeded into that browser profile. FanFicFare remains the selected loader doing its own parsing, metadata and EPUB work. FanFicFare handles its own request pacing/rate limits; Bookbooru's shared Loader timers do not control requests inside it.
 
+**Chapter ranges and splitting:** every loader page has optional From chapter / To chapter fields and a chapters-per-file split setting. Only From downloads from that chapter through the last; only To downloads chapters 1 through To. Split files are named with `- Ch start-end` and receive a `series` tag named after the original book. AO3 range/splitting rebuilds EPUB or HTML from AO3's own downloaded HTML. The installed FanFicFare adapter list is shown on its page, and unsupported site hostnames are rejected before queueing.
+
 **Shared downloader reliability:** sequential queue with live progress and cancellation, failure list with Retry, retry-wait countdowns for the native loaders, chapter checkpoints for FFN/Wattpad/Ficbook/RanobeLIB, up-to-date skipping and duplicate-queue protection, forced in-place updates that preserve Work/Edition IDs, per-loader history pages, metadata and source tags stored in the gallery database, and logs retained for FanFicFare downloads. Settings → Loader timers configures a shared per-request random delay range, HTTP 429 fallback and rolling hourly limit for AO3, FFN, Wattpad and Ficbook. The shared contract is documented in [docs/loader-standard.md](docs/loader-standard.md).
 
 ## Download
@@ -78,7 +80,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 [releases page](https://github.com/GideonLovecraft/bookbooru/releases).
 
 - **Windows:** run the installer. It asks for administrator rights and installs under `C:\Program Files\Bookbooru`. The portable ZIP keeps its data in its own folder.
-- **Linux:** `sudo apt install ./bookbooru-v1.7.1-linux-amd64.deb`, then launch **Bookbooru**.
+- **Linux:** `sudo apt install ./bookbooru-v1.8.0-linux-amd64.deb`, then launch **Bookbooru**.
 - First run opens a browser wizard with language and theme pickers.
 
 ## Inspirations
@@ -115,12 +117,12 @@ is embedded. Installer files and the Go Debian-package builder live in [packagin
 Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.7.1" -o bookbooru.exe ./cmd/bookbooru
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.8.0" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.7.1" \
+  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.8.0" \
   -o bookbooru ./cmd/bookbooru
 ```
 

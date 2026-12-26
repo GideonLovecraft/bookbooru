@@ -171,6 +171,8 @@
       body.append("id", String(w.id));
       body.append("title", w.title || "");
     });
+    var scope = window.downloadScopeFields ? window.downloadScopeFields() : {};
+    Object.keys(scope).forEach(function (key) { body.set(key, scope[key]); });
     var button = document.getElementById("ficbook-queue");
     button.disabled = true;
     try {

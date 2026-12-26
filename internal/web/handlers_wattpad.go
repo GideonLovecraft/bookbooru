@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -58,6 +57,11 @@ func (s *Server) downloadsWattpadQueue(w http.ResponseWriter, r *http.Request) {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "unsupported Wattpad format"})
 		return
 	}
+	scope, err := parseDownloadScopeForm(r)
+	if err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
 	ids, titles, chapters := r.Form["id"], r.Form["title"], r.Form["chapters"]
 	var reqs []downloadRequest
 	skipped := 0
@@ -78,6 +82,7 @@ func (s *Server) downloadsWattpadQueue(w http.ResponseWriter, r *http.Request) {
 		reqs = append(reqs, downloadRequest{
 			Source: "wattpad", Slug: id, Title: title, Format: format,
 			WattpadChapters: chapterText, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
+			ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
 		})
 	}
 	if len(reqs) == 0 {
@@ -102,7 +107,7 @@ func (s *Server) downloadsWattpadQueue(w http.ResponseWriter, r *http.Request) {
 		if !dup && s.ranobeCurrent != nil && wattpadQueueMatches(*s.ranobeCurrent, req.Slug, format) {
 			dup = true
 		}
-		if dup || wattpadShouldSkip(s.findWattpadExisting(req.Slug, format, false), req.WattpadChapters) {
+		if dup || (!scope.active() && wattpadShouldSkip(s.findWattpadExisting(req.Slug, format, false), req.WattpadChapters)) {
 			skipped++
 			continue
 		}
@@ -191,8 +196,21 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 		return fmt.Errorf("wattpad story %s has no parts", story.ID)
 	}
 	total := len(story.Parts)
+	scope := req.scope()
+	runs, err := scope.runs(total)
+	if err != nil {
+		return err
+	}
+	selected := map[int]bool{}
+	selectedTotal := 0
+	for _, run := range runs {
+		for i := run.Start; i <= run.End; i++ {
+			selected[i] = true
+			selectedTotal++
+		}
+	}
 	existing := s.findWattpadExisting(story.ID, format, req.Force)
-	if !req.Force && wattpadShouldSkip(existing, strconv.Itoa(total)) {
+	if !req.Force && !scope.active() && wattpadShouldSkip(existing, strconv.Itoa(total)) {
 		summary := fmt.Sprintf("Wattpad story %s is already up to date (%d parts).", firstNonEmpty(story.Title, story.ID), total)
 		s.recordRanobeResult("completed", summary, "", req, total, total)
 		s.jobs.Complete(summary)
@@ -200,7 +218,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 	}
 	author := firstNonEmpty(story.Author, "Unknown")
 	workUID, editionUID := randomUID(), randomUID()
-	updating := len(existing) > 0
+	updating := len(existing) > 0 && !scope.active()
 	var path string
 	if updating {
 		path = existing[0].Path
@@ -226,7 +244,11 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 		Title: story.Title, Author: story.Author, Language: ao3LanguageCode(story.Language),
 		Description: story.Summary, SourceURL: story.URL, SourceID: story.ID, CoverURL: story.CoverURL,
 	}
+	processed := 0
 	for i, part := range story.Parts {
+		if !selected[i+1] {
+			continue
+		}
 		title := part.Title
 		if title == "" {
 			title = fmt.Sprintf("Part %d", i+1)
@@ -234,16 +256,17 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 		html, checkpointErr := readChapterCheckpoint(checkpointDir, int(part.ID))
 		if checkpointErr == nil && html != "" {
 			ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
+			processed++
 			continue
 		}
 		if !isChapterCheckpointMissing(checkpointErr) {
 			return fmt.Errorf("read Wattpad part checkpoint %d: %w", part.ID, checkpointErr)
 		}
-		s.jobs.Update(i, total, fmt.Sprintf("Downloading Wattpad part %d/%d…", i+1, total))
+		s.jobs.Update(processed, selectedTotal, fmt.Sprintf("Downloading Wattpad part %d/%d…", i+1, total))
 		chapterAttempt := 0
 		err = ffnRetry(ctx, ffnRetryAttempts, s.loaderRateLimitDelay(), func(nextAttempt int, wait time.Duration) {
 			s.setRetryWait("wattpad", wait, "Wattpad retry wait")
-			s.jobs.Update(i, total, fmt.Sprintf("Wattpad part %d/%d failed; retrying in %ds (attempt %d/%d)…",
+			s.jobs.Update(processed, selectedTotal, fmt.Sprintf("Wattpad part %d/%d failed; retrying in %ds (attempt %d/%d)…",
 				i+1, total, ffnRetrySeconds(wait), nextAttempt, ffnRetryAttempts))
 		}, func() error {
 			chapterAttempt++
@@ -261,39 +284,64 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 			return fmt.Errorf("save Wattpad part %d checkpoint: %w", part.ID, err)
 		}
 		ebook.Chapters = append(ebook.Chapters, ranobelib.EbookChapter{Title: title, HTML: html})
-		s.jobs.Update(i+1, total, fmt.Sprintf("Downloaded Wattpad part %d/%d…", i+1, total))
+		processed++
+		s.jobs.Update(processed, selectedTotal, fmt.Sprintf("Downloaded Wattpad part %d/%d…", i+1, total))
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	var output []byte
-	if format == "epub" {
-		var buf bytes.Buffer
-		s.jobs.Update(total, total, "Building Wattpad EPUB…")
-		if err := ranobelib.BuildEPUB(ctx, s.wattpad, ebook, &buf); err != nil {
-			return fmt.Errorf("build Wattpad EPUB: %w", err)
-		}
-		output = buf.Bytes()
-	} else {
-		output = buildWattpadHTML(story, ebook)
-	}
 	title := firstNonEmpty(story.Title, "Untitled Wattpad story")
-	meta := book.Metadata{
-		WorkUID: workUID, EditionUID: editionUID, IsOriginal: true,
-		Title: title, Author: author, Type: book.TypeFanfiction, Language: ao3LanguageCode(story.Language), Summary: story.Summary,
-		Rating: story.Rating, Status: story.Status, Characters: story.Length,
-		Chapters: strconv.Itoa(len(story.Parts)), Kudos: story.Votes, Hits: story.Reads,
-		Comments: story.Comments, Published: story.Published, Updated: story.Updated,
-		Year: wattpadYear(story.Published), Source: story.URL, Tags: wattpadWorkTags(story),
-		Extra: map[string]any{
-			"wattpad_id":     story.ID,
-			"wattpad_format": format,
-			"wattpad_url":    story.URL,
-			"downloaded_at":  time.Now().UTC().Format(time.RFC3339Nano),
-		},
+	partRuns := runs
+	if !scope.active() {
+		partRuns = []chapterRun{{Start: 1, End: total}}
 	}
-	if err := s.commitDownloadedBook(req, path, output, meta); err != nil {
-		return fmt.Errorf("save Wattpad %s: %w", format, err)
+	offset := 0
+	for _, run := range partRuns {
+		runEbook := ebook
+		count := run.End - run.Start + 1
+		runEbook.Chapters = ebook.Chapters[offset : offset+count]
+		offset += count
+		runTitle := title
+		if scope.active() {
+			runTitle = scope.partTitle(title, run)
+			runEbook.Title = runTitle
+		}
+		var output []byte
+		if format == "epub" {
+			var buf bytes.Buffer
+			s.jobs.Update(total, total, "Building Wattpad EPUB…")
+			if err := ranobelib.BuildEPUB(ctx, s.wattpad, runEbook, &buf); err != nil {
+				return fmt.Errorf("build Wattpad EPUB: %w", err)
+			}
+			output = buf.Bytes()
+		} else {
+			output = buildWattpadHTML(story, runEbook)
+		}
+		partUID, editionUID := workUID, editionUID
+		if scope.active() {
+			partUID, editionUID = randomUID(), randomUID()
+		}
+		meta := book.Metadata{
+			WorkUID: partUID, EditionUID: editionUID, IsOriginal: true,
+			Title: runTitle, Author: author, Type: book.TypeFanfiction, Language: ao3LanguageCode(story.Language), Summary: story.Summary,
+			Rating: story.Rating, Status: story.Status, Characters: story.Length,
+			Chapters: strconv.Itoa(count), Kudos: story.Votes, Hits: story.Reads,
+			Comments: story.Comments, Published: story.Published, Updated: story.Updated,
+			Year: wattpadYear(story.Published), Source: story.URL, Tags: wattpadWorkTags(story),
+			Extra: map[string]any{
+				"wattpad_id": story.ID, "wattpad_format": format, "wattpad_url": story.URL,
+				"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
+			},
+		}
+		scope.applySplitSeries(&meta, title)
+		partPath := path
+		if scope.active() {
+			base := wattpadDownloadName(story.ID, author, title) + " - " + run.rangeSuffix()
+			partPath, _ = uniqueDownloadTarget(downloadDestinationDir(req), base+"."+format)
+		}
+		if err := s.commitDownloadedBook(req, partPath, output, meta); err != nil {
+			return fmt.Errorf("save Wattpad %s: %w", format, err)
+		}
 	}
 	if err := os.RemoveAll(checkpointDir); err != nil {
 		logx.Warnf("Wattpad checkpoint cleanup %s: %v", story.ID, err)
@@ -303,8 +351,8 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 		verb = "Updated"
 	}
 	summary := fmt.Sprintf("%s Wattpad story %s into %s.", verb, title, req.Gallery)
-	s.recordRanobeResult("completed", summary, "", req, total, total)
+	s.recordRanobeResult("completed", summary, "", req, selectedTotal, selectedTotal)
 	s.jobs.Complete(summary)
-	logx.Infof("Wattpad downloaded story %s: %s", story.ID, filepath.Base(path))
+	logx.Infof("Wattpad downloaded story %s (%d file(s))", story.ID, len(partRuns))
 	return nil
 }

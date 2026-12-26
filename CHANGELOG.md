@@ -2,6 +2,14 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.8.0] - 2026-12-26
+
+### Added
+- Shared chapter range controls for AO3, FanFiction.net, Wattpad, Ficbook, RanobeLIB and FanFicFare: choose a starting chapter, an ending chapter, or both; leaving the end empty downloads through the last chapter.
+- Optional file splitting for every loader. Chapter-built formats accept a chapters-per-file count and emit separate files named with `- Ch start-end`; the original title is added as the `series` tag.
+- FanFicFare now displays the supported-site list from its installed adapters and rejects URLs whose hostname is not supported before queueing.
+- Chapter range and split settings survive failed-download retries.
+
 ## [v1.7.1] - 2026-12-23
 
 ### Fixed
