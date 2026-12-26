@@ -125,7 +125,7 @@ func Open(path string) (*DB, error) {
 	}
 	rd.SetMaxOpenConns(8)
 	rd.SetMaxIdleConns(8)
-	rd.SetConnMaxIdleTime(5 * time.Minute)
+	rd.SetConnMaxIdleTime(time.Minute)
 
 	// Immediate: a transaction that reads before it writes gets SQLITE_BUSY at
 	// once, busy_timeout or not, when another connection holds the write
@@ -137,7 +137,7 @@ func Open(path string) (*DB, error) {
 	}
 	wr.SetMaxOpenConns(1)
 	wr.SetMaxIdleConns(1)
-	wr.SetConnMaxIdleTime(5 * time.Minute)
+	wr.SetConnMaxIdleTime(time.Minute)
 
 	db := &DB{Read: rd, Write: wr}
 
