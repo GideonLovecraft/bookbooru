@@ -1,6 +1,6 @@
 # FanFicFare as a Bookbooru download provider — research memo
 
-Date: 2026-12-22  
+Date: 2026-12-22; implementation status updated 2026-12-26 for v1.8.0  
 Status: research and design, followed by the first implementation pass. The
 implemented baseline uses the stock CLI in staging with a tiny lossless JSON
 metadata bridge (formats, chapter range, preview/list discovery, Netscape
@@ -11,6 +11,17 @@ do not control its requests. The page also notes the Python 3 + pip requirement
 and links to python.org. Normal document requests for every FanFicFare site are
 relayed through Bookbooru's verified Chrome session, with native session cookies
 and the cookies-file override seeded into that browser profile. This is part of v1.7.x.
+
+v1.8.0 adds shared chapter-range and split-file controls to every loader.
+Chapter-built downloads slice their chapter list before fetching/building;
+AO3 range/split mode rebuilds EPUB or HTML from AO3's own downloaded HTML
+chapter blocks. Split files use `Name - Ch start-end` names and the original
+book title becomes their `series` tag. FanFicFare splitting probes the chapter
+count, runs the selected ranges as separate CLI jobs, and commits each output
+as a scoped part. The FanFicFare page now lists the domains from the installed
+adapters (`adapters.getSiteExamples()`), caches that list per runtime version,
+and rejects URLs whose hostname is not covered before queueing. Range and split
+settings are persisted with failed-download records so Retry keeps them.
 
 Inspection target: FanFicFare git `639a1fefbd9fbd9c04b109715f9e360620fe9369`
 (version 4.63.4, 2026-11-10). The practical release available from PyPI at
