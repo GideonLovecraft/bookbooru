@@ -146,6 +146,15 @@ func (s *Server) tagsSidebarLoad(typeFilter string, full bool) tagsSidebarCounts
 func (s *Server) tagsHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	q := r.URL.Query()
+	if q.Get("view") == "cloud" {
+		q.Del("view")
+		target := "/tag-cloud"
+		if len(q) > 0 {
+			target += "?" + q.Encode()
+		}
+		http.Redirect(w, r, target, http.StatusSeeOther)
+		return
+	}
 	catIDStr := q.Get("cat")
 	prefix := q.Get("q")
 	if catIDStr == "" && prefix != "" && strings.HasSuffix(prefix, ":") && strings.Count(prefix, ":") == 1 {

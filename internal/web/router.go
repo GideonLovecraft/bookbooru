@@ -655,6 +655,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("DELETE /images/{id}/aliases/{pathID}", s.deleteAlias)
 
 	rt.read("GET /tags", s.tagsHandler)
+	rt.read("GET /tag-cloud", s.tagCloudHandler)
 	rt.read("GET /tags/{id}", s.tagDetailHandler)
 	rt.read("GET /tags/{id}/usage", s.tagUsagePanelHandler)
 	rt.free("GET /tags/{id}/rules", s.tagRulesPanel)
