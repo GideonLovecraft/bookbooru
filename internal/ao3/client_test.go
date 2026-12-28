@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -203,4 +204,95 @@ func TestClientWaitInfo(t *testing.T) {
 	cancel()
 	<-done
 	t.Fatal("wait info was never set")
+}
+
+func TestChangingFallback429WaitReleasesExistingCooldown(t *testing.T) {
+	var requests atomic.Int32
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+	c := NewClient()
+	c.BaseURL = srv.URL
+	c.HTTP = srv.Client()
+	c.SetTimers(0, 0, 300*time.Millisecond, 0)
+
+	_, err := c.FetchSearch(context.Background(), srv.URL+"/works/search")
+	var limited *RateLimitError
+	if !errors.As(err, &limited) || requests.Load() != 1 {
+		t.Fatalf("first request: err=%v requests=%d", err, requests.Load())
+	}
+	c.SetTimers(0, 0, 20*time.Millisecond, 0)
+	time.Sleep(30 * time.Millisecond)
+	_, _ = c.FetchSearch(context.Background(), srv.URL+"/works/search")
+	if requests.Load() != 2 {
+		t.Fatalf("requests=%d after shortening the wait; the old 300ms cooldown is still blocking", requests.Load())
+	}
+}
+
+func TestRaisingHourlyCapReleasesSleepingRequest(t *testing.T) {
+	var requests atomic.Int32
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		_, _ = w.Write([]byte(searchFixture))
+	}))
+	defer srv.Close()
+	c := NewClient()
+	c.BaseURL = srv.URL
+	c.HTTP = srv.Client()
+	c.SetTimers(0, 0, time.Second, 1)
+	if _, err := c.FetchSearch(context.Background(), srv.URL+"/works/search"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.FetchSearch(context.Background(), srv.URL+"/works/search")
+		done <- err
+	}()
+	deadline := time.Now().Add(time.Second)
+	for c.WaitInfo().Kind != "hourly" && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if c.WaitInfo().Kind != "hourly" {
+		t.Fatal("second request did not enter the hourly-cap wait")
+	}
+	c.SetTimers(0, 0, time.Second, 0)
+	select {
+	case err := <-done:
+		if err != nil || requests.Load() != 2 {
+			t.Fatalf("raised cap: err=%v requests=%d", err, requests.Load())
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("hourly-cap sleep ignored the raised cap")
+	}
+}
+
+func TestBotChallengeRetriesWithoutStartingFallbackCooldown(t *testing.T) {
+	var requests atomic.Int32
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte("The bot servers are currently overloaded, please try again later."))
+			return
+		}
+		_, _ = w.Write([]byte(searchFixture))
+	}))
+	defer srv.Close()
+	c := NewClient()
+	c.BaseURL = srv.URL
+	c.HTTP = srv.Client()
+	c.SetTimers(0, 0, 5*time.Minute, 0)
+	c.SetBotRetry(50*time.Millisecond, 3)
+	started := time.Now()
+	if _, err := c.FetchSearch(context.Background(), srv.URL+"/works/search"); err != nil {
+		t.Fatal(err)
+	}
+	elapsed := time.Since(started)
+	if requests.Load() != 2 || elapsed < 50*time.Millisecond || elapsed > 20*time.Second {
+		t.Fatalf("requests=%d elapsed=%v; challenge retry did not use configured spacing", requests.Load(), elapsed)
+	}
+	if wait := c.WaitInfo(); !wait.Until.IsZero() {
+		t.Fatalf("bot challenge started a cooldown: %+v", wait)
+	}
 }

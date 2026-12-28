@@ -4,6 +4,7 @@ import "time"
 
 func (s *Server) setRetryWait(source string, wait time.Duration, reason string) {
 	if wait <= 0 {
+		s.clearRetryWait(source)
 		return
 	}
 	s.retryWaitMu.Lock()

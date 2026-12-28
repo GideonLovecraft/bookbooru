@@ -135,6 +135,8 @@ type Server struct {
 	ficbookAuth            *ao3.Auth
 	fanficfare             *fanficFareManager
 	ranobeQueueMu          sync.Mutex
+	crawlsMu               sync.Mutex
+	crawls                 map[string]bool
 	ranobeQueue            []downloadRequest
 	ranobeCurrent          *downloadRequest
 	queueSeq               int64
@@ -538,6 +540,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /downloads/auth/window/status", s.downloadsAuthWindowStatus)
 	rt.write("POST /downloads/auth/window/cancel", s.downloadsAuthWindowCancel)
 	rt.write("POST /downloads/ao3/search", s.downloadsAO3Search)
+	rt.write("POST /downloads/queue-all", s.downloadsQueueAll)
 	rt.write("POST /downloads/ao3/queue", s.downloadsAO3Queue)
 	rt.write("POST /downloads/ffn/search", s.downloadsFFNSearch)
 	rt.write("POST /downloads/ffn/queue", s.downloadsFFNQueue)

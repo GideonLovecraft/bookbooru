@@ -5,12 +5,7 @@ import (
 	"time"
 )
 
-const (
-	ffnRetryAttempts  = 4
-	ffnRetryBaseDelay = 30 * time.Second
-)
-
-func ffnRetry(ctx context.Context, attempts int, base time.Duration, onRetry func(nextAttempt int, wait time.Duration), fn func() error) error {
+func ffnRetry(ctx context.Context, attempts int, base func() time.Duration, onRetry func(nextAttempt int, wait time.Duration), fn func() error) error {
 	var err error
 	for i := 0; i < attempts; i++ {
 		err = fn()
@@ -23,13 +18,15 @@ func ffnRetry(ctx context.Context, attempts int, base time.Duration, onRetry fun
 		if i == attempts-1 {
 			return err
 		}
-		wait := base * time.Duration(1<<i)
+		started := time.Now()
+		wait := base() * time.Duration(1<<i)
 		if onRetry != nil {
 			onRetry(i+2, wait)
 		}
-		deadline := time.Now().Add(wait)
 		for {
-			remaining := time.Until(deadline)
+			// Re-read the configured limit so a settings save shortens (or
+			// lengthens) a sleep that is already in progress.
+			remaining := started.Add(base() * time.Duration(1<<i)).Sub(time.Now())
 			if remaining <= 0 {
 				break
 			}
@@ -44,7 +41,7 @@ func ffnRetry(ctx context.Context, attempts int, base time.Duration, onRetry fun
 				return ctx.Err()
 			case <-t.C:
 			}
-			remaining = time.Until(deadline)
+			remaining = started.Add(base() * time.Duration(1<<i)).Sub(time.Now())
 			if remaining > 0 && onRetry != nil {
 				onRetry(i+2, remaining)
 			}

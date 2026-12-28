@@ -24,12 +24,20 @@ func (s *Server) loaderTimersLegacy(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
-func (s *Server) loaderRateLimitDelay() time.Duration {
-	seconds := s.cfgSnapshot().Loaders.RateLimitSeconds
+func (s *Server) loaderDownloadRetryDelay() time.Duration {
+	seconds := s.cfgSnapshot().Loaders.FFNRetrySeconds
 	if seconds <= 0 {
-		seconds = config.DefaultLoaderRateLimitSeconds
+		seconds = config.DefaultLoaderFFNRetrySeconds
 	}
 	return time.Duration(seconds) * time.Second
+}
+
+func (s *Server) loaderDownloadRetryAttempts() int {
+	n := s.cfgSnapshot().Loaders.FFNRetryAttempts
+	if n <= 0 {
+		return config.DefaultLoaderFFNRetryAttempts
+	}
+	return n
 }
 
 func (s *Server) applyLoaderTimers(timers config.LoaderTimersConfig) {
@@ -38,6 +46,17 @@ func (s *Server) applyLoaderTimers(timers config.LoaderTimersConfig) {
 	rateLimit := time.Duration(timers.RateLimitSeconds) * time.Second
 	if s.ao3 != nil {
 		s.ao3.SetTimers(delay, maxDelay, rateLimit, timers.MaxPerHour)
+		botWait, botAttempts := timers.BotRetryWaitSeconds, timers.BotRetryAttempts
+		if botWait <= 0 {
+			botWait = config.DefaultLoaderBotRetryWaitSeconds
+		}
+		if botAttempts <= 0 {
+			botAttempts = config.DefaultLoaderBotRetryAttempts
+		}
+		s.ao3.SetBotRetry(time.Duration(botWait)*time.Second, botAttempts)
+		s.ao3.SetRetryPolicy(timers.AO3RetryAttempts,
+			time.Duration(timers.AO3NetworkRetrySeconds)*time.Second,
+			time.Duration(timers.AO3ServerRetrySeconds)*time.Second)
 	}
 	if s.ffn != nil {
 		s.ffn.SetTimers(delay, maxDelay, timers.MaxPerHour)
@@ -47,6 +66,9 @@ func (s *Server) applyLoaderTimers(timers config.LoaderTimersConfig) {
 	}
 	if s.ficbook != nil {
 		s.ficbook.SetTimers(delay, maxDelay, rateLimit, timers.MaxPerHour)
+		s.ficbook.SetRetryPolicy(timers.FicbookRetryAttempts,
+			time.Duration(timers.FicbookRetrySeconds)*time.Second,
+			time.Duration(timers.FicbookMaxRetrySeconds)*time.Second)
 	}
 }
 
@@ -86,9 +108,56 @@ func parseLoaderTimersForm(r *http.Request) (config.LoaderTimersConfig, error) {
 	if err != nil {
 		return config.LoaderTimersConfig{}, err
 	}
+	botRetryWait, err := read("bot_retry_wait_seconds", 1, 3600)
+	if err != nil {
+		return config.LoaderTimersConfig{}, err
+	}
+	botRetryAttempts, err := read("bot_retry_attempts", 1, 20)
+	if err != nil {
+		return config.LoaderTimersConfig{}, err
+	}
+	ao3Attempts, err := read("ao3_retry_attempts", 1, 20)
+	if err != nil {
+		return config.LoaderTimersConfig{}, err
+	}
+	ao3Network, err := read("ao3_network_retry_seconds", 1, 3600)
+	if err != nil {
+		return config.LoaderTimersConfig{}, err
+	}
+	ao3Server, err := read("ao3_server_retry_seconds", 1, 3600)
+	if err != nil {
+		return config.LoaderTimersConfig{}, err
+	}
+	ffnAttempts, err := read("ffn_retry_attempts", 1, 20)
+	if err != nil {
+		return config.LoaderTimersConfig{}, err
+	}
+	ffnWait, err := read("ffn_retry_seconds", 1, 3600)
+	if err != nil {
+		return config.LoaderTimersConfig{}, err
+	}
+	ficbookAttempts, err := read("ficbook_retry_attempts", 1, 20)
+	if err != nil {
+		return config.LoaderTimersConfig{}, err
+	}
+	ficbookWait, err := read("ficbook_retry_seconds", 1, 3600)
+	if err != nil {
+		return config.LoaderTimersConfig{}, err
+	}
+	ficbookMax, err := read("ficbook_max_retry_seconds", 1, 86400)
+	if err != nil {
+		return config.LoaderTimersConfig{}, err
+	}
+	if ficbookMax < ficbookWait {
+		return config.LoaderTimersConfig{}, fmt.Errorf("ficbook_max_retry_seconds must be at least ficbook_retry_seconds")
+	}
 	return config.LoaderTimersConfig{
 		RequestDelayMinSeconds: delayMin, RequestDelayMaxSeconds: delayMax,
 		RateLimitSeconds: rateLimit, MaxPerHour: maxPerHour,
+		BotRetryWaitSeconds: botRetryWait, BotRetryAttempts: botRetryAttempts,
+		AO3RetryAttempts: ao3Attempts, AO3NetworkRetrySeconds: ao3Network, AO3ServerRetrySeconds: ao3Server,
+		FFNRetryAttempts: ffnAttempts, FFNRetrySeconds: ffnWait,
+		FicbookRetryAttempts: ficbookAttempts, FicbookRetrySeconds: ficbookWait, FicbookMaxRetrySeconds: ficbookMax,
 	}, nil
 }
 

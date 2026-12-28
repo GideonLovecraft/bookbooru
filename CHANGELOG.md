@@ -2,6 +2,22 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.9.1] - 2026-12-28
+
+### Added
+- **Download all from URL** for AO3, FFN, Wattpad and Ficbook. A server-side background crawl follows every result page from the pasted URL, applies the selected format and chapter scope, and queues each page through the normal download queue. The page can be closed; the scan keeps running until the last page.
+- Loader timers now expose every retry wait and attempt count: AO3 bot-page retry wait/attempts, AO3 transient attempts plus network and HTTP 5xx retry waits, FFN/Wattpad retry wait/attempts, and Ficbook retry wait/max wait/attempts.
+
+### Changed
+- Loader timer changes now take effect during an existing wait. Request spacing and rolling hourly limits are rechecked while waiting; an active 429 fallback is recalculated from its original start. A server-provided `Retry-After` is left untouched.
+- AO3 bot-protection pages are retried as bot challenges rather than starting the long HTTP 429 fallback cooldown, even when AO3 sends that page with status 429. Bot retries use their own timer/attempt settings, share request spacing and count toward the hourly budget.
+- Saves to the Loader timers page now reset or shorten running spacing, retry backoff, hourly-cap and fallback-429 waits without a restart.
+
+### Fixed
+- Changing **Wait after HTTP 429** from 300 seconds to 15 no longer leaves an existing cooldown at the old duration.
+- Lowering or disabling **Requests per hour** releases a waiting request immediately when the new limit allows it; lowering it below current use waits only until enough old request starts expire.
+- AO3 tag sync, list loading, downloads and background scans share the AO3 queue and limits; FFN/Wattpad and Ficbook retry waits are no longer hardcoded and no longer borrow the 429 setting.
+
 ## [v1.9.0] - 2026-12-27
 
 ### Added

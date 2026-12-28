@@ -23,8 +23,48 @@
         <input type="number" name="max_per_hour" value="{{.Timers.MaxPerHour}}" min="0" max="1000000" step="1" required>
         <span class="field-hint">{{t "settings.loaders.maxPerHourHint"}}</span>
       </label>
+      <label>{{t "settings.loaders.botRetryWait"}}
+        <input type="number" name="bot_retry_wait_seconds" value="{{.Timers.BotRetryWaitSeconds}}" min="1" max="3600" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.botRetryWaitHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.botRetryAttempts"}}
+        <input type="number" name="bot_retry_attempts" value="{{.Timers.BotRetryAttempts}}" min="1" max="20" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.botRetryAttemptsHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.ao3RetryAttempts"}}
+        <input type="number" name="ao3_retry_attempts" value="{{.Timers.AO3RetryAttempts}}" min="1" max="20" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.ao3RetryAttemptsHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.ao3NetworkRetry"}}
+        <input type="number" name="ao3_network_retry_seconds" value="{{.Timers.AO3NetworkRetrySeconds}}" min="1" max="3600" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.ao3NetworkRetryHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.ao3ServerRetry"}}
+        <input type="number" name="ao3_server_retry_seconds" value="{{.Timers.AO3ServerRetrySeconds}}" min="1" max="3600" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.ao3ServerRetryHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.ffnRetryAttempts"}}
+        <input type="number" name="ffn_retry_attempts" value="{{.Timers.FFNRetryAttempts}}" min="1" max="20" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.ffnRetryAttemptsHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.ffnRetryWait"}}
+        <input type="number" name="ffn_retry_seconds" value="{{.Timers.FFNRetrySeconds}}" min="1" max="3600" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.ffnRetryWaitHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.ficbookRetryAttempts"}}
+        <input type="number" name="ficbook_retry_attempts" value="{{.Timers.FicbookRetryAttempts}}" min="1" max="20" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.ficbookRetryAttemptsHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.ficbookRetryWait"}}
+        <input type="number" name="ficbook_retry_seconds" value="{{.Timers.FicbookRetrySeconds}}" min="1" max="3600" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.ficbookRetryWaitHint"}}</span>
+      </label>
+      <label>{{t "settings.loaders.ficbookRetryMax"}}
+        <input type="number" name="ficbook_max_retry_seconds" value="{{.Timers.FicbookMaxRetrySeconds}}" min="1" max="86400" step="1" required>
+        <span class="field-hint">{{t "settings.loaders.ficbookRetryMaxHint"}}</span>
+      </label>
     </div>
-    <p class="field-hint">{{t "settings.loaders.defaultsHint" .Defaults.RequestDelayMinSeconds .Defaults.RequestDelayMaxSeconds .Defaults.RateLimitSeconds .Defaults.MaxPerHour}}</p>
+    <p class="field-hint">{{t "settings.loaders.defaultsHint" .Defaults.RequestDelayMinSeconds .Defaults.RequestDelayMaxSeconds .Defaults.RateLimitSeconds .Defaults.MaxPerHour .Defaults.BotRetryWaitSeconds .Defaults.BotRetryAttempts}}</p>
     <div class="settings-actions loader-timers-actions">
       <span class="settings-dirty-indicator settings-dirty-inline" role="status" hidden>{{t "settings.unsavedChanges"}}</span>
       <button type="button" class="btn-sm" hx-post="/downloads/timers/reset{{.BackQuery}}" hx-target="#loader-timers-flash" hx-swap="innerHTML">{{t "settings.loaders.restoreDefaults"}}</button>

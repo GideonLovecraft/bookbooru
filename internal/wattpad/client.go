@@ -18,9 +18,10 @@ import (
 )
 
 const (
-	BaseURL     = "https://www.wattpad.com"
-	defaultUA   = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
-	searchLimit = 20
+	BaseURL      = "https://www.wattpad.com"
+	defaultUA    = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
+	searchLimit  = 20
+	timerRecheck = 250 * time.Millisecond
 )
 
 type Client struct {
@@ -79,37 +80,52 @@ func (c *Client) get(ctx context.Context, rawURL string) ([]byte, error) {
 }
 
 func (c *Client) waitTurn(ctx context.Context) error {
-	c.timerMu.RLock()
-	delay, maxDelay, maxPerHour := c.Delay, c.MaxDelay, c.MaxPerHour
-	c.timerMu.RUnlock()
-	now := time.Now()
-	var wait time.Duration
-	if delay > 0 && !c.lastFetch.IsZero() {
-		if d := wattpadRequestGapRange(delay, maxDelay) - now.Sub(c.lastFetch); d > wait {
-			wait = d
+	var gap time.Duration
+	var gapDelay, gapMax time.Duration
+	for {
+		c.timerMu.RLock()
+		delay, maxDelay, maxPerHour := c.Delay, c.MaxDelay, c.MaxPerHour
+		c.timerMu.RUnlock()
+		if gapDelay != delay || gapMax != maxDelay || gap == 0 {
+			gap, gapDelay, gapMax = wattpadRequestGapRange(delay, maxDelay), delay, maxDelay
 		}
-	}
-	cutoff := now.Add(-time.Hour)
-	for len(c.fetches) > 0 && !c.fetches[0].After(cutoff) {
-		c.fetches = c.fetches[1:]
-	}
-	if maxPerHour > 0 && len(c.fetches) >= maxPerHour {
-		if d := c.fetches[0].Add(time.Hour).Sub(now); d > wait {
-			wait = d
+		now := time.Now()
+		var wait time.Duration
+		if delay > 0 && !c.lastFetch.IsZero() {
+			if d := gap - now.Sub(c.lastFetch); d > wait {
+				wait = d
+			}
 		}
-	}
-	if wait > 0 {
-		t := time.NewTimer(wait)
-		defer t.Stop()
+		cutoff := now.Add(-time.Hour)
+		for len(c.fetches) > 0 && !c.fetches[0].After(cutoff) {
+			c.fetches = c.fetches[1:]
+		}
+		if maxPerHour > 0 && len(c.fetches) >= maxPerHour {
+			index := len(c.fetches) - maxPerHour
+			if index < 0 {
+				index = 0
+			}
+			if d := c.fetches[index].Add(time.Hour).Sub(now); d > wait {
+				wait = d
+			}
+		}
+		if wait <= 0 {
+			c.lastFetch = now
+			c.fetches = append(c.fetches, now)
+			return nil
+		}
+		step := wait
+		if step > timerRecheck {
+			step = timerRecheck
+		}
+		t := time.NewTimer(step)
 		select {
 		case <-ctx.Done():
+			t.Stop()
 			return ctx.Err()
 		case <-t.C:
 		}
 	}
-	c.lastFetch = time.Now()
-	c.fetches = append(c.fetches, c.lastFetch)
-	return nil
 }
 
 func wattpadRequestGap(base time.Duration) time.Duration {

@@ -71,6 +71,16 @@ const (
 	DefaultLoaderRequestDelayMaxSeconds = 15
 	DefaultLoaderRateLimitSeconds       = 300
 	DefaultLoaderMaxPerHour             = 240
+	DefaultLoaderBotRetryWaitSeconds    = 2
+	DefaultLoaderBotRetryAttempts       = 3
+	DefaultLoaderAO3RetryAttempts       = 3
+	DefaultLoaderAO3NetworkRetrySeconds = 1
+	DefaultLoaderAO3ServerRetrySeconds  = 2
+	DefaultLoaderFFNRetryAttempts       = 4
+	DefaultLoaderFFNRetrySeconds        = 300
+	DefaultLoaderFicbookRetryAttempts   = 5
+	DefaultLoaderFicbookRetrySeconds    = 2
+	DefaultLoaderFicbookMaxRetrySeconds = 120
 )
 
 type LoaderTimersConfig struct {
@@ -81,6 +91,16 @@ type LoaderTimersConfig struct {
 	RequestDelayMaxSeconds int  `toml:"request_delay_max_seconds"`
 	RateLimitSeconds       int  `toml:"rate_limit_seconds"`
 	MaxPerHour             int  `toml:"max_per_hour"`
+	BotRetryWaitSeconds    int  `toml:"bot_retry_wait_seconds"`
+	BotRetryAttempts       int  `toml:"bot_retry_attempts"`
+	AO3RetryAttempts       int  `toml:"ao3_retry_attempts"`
+	AO3NetworkRetrySeconds int  `toml:"ao3_network_retry_seconds"`
+	AO3ServerRetrySeconds  int  `toml:"ao3_server_retry_seconds"`
+	FFNRetryAttempts       int  `toml:"ffn_retry_attempts"`
+	FFNRetrySeconds        int  `toml:"ffn_retry_seconds"`
+	FicbookRetryAttempts   int  `toml:"ficbook_retry_attempts"`
+	FicbookRetrySeconds    int  `toml:"ficbook_retry_seconds"`
+	FicbookMaxRetrySeconds int  `toml:"ficbook_max_retry_seconds"`
 }
 
 type FanFicFareConfig struct {
@@ -94,6 +114,16 @@ func DefaultLoaderTimers() LoaderTimersConfig {
 		RequestDelayMaxSeconds: DefaultLoaderRequestDelayMaxSeconds,
 		RateLimitSeconds:       DefaultLoaderRateLimitSeconds,
 		MaxPerHour:             DefaultLoaderMaxPerHour,
+		BotRetryWaitSeconds:    DefaultLoaderBotRetryWaitSeconds,
+		BotRetryAttempts:       DefaultLoaderBotRetryAttempts,
+		AO3RetryAttempts:       DefaultLoaderAO3RetryAttempts,
+		AO3NetworkRetrySeconds: DefaultLoaderAO3NetworkRetrySeconds,
+		AO3ServerRetrySeconds:  DefaultLoaderAO3ServerRetrySeconds,
+		FFNRetryAttempts:       DefaultLoaderFFNRetryAttempts,
+		FFNRetrySeconds:        DefaultLoaderFFNRetrySeconds,
+		FicbookRetryAttempts:   DefaultLoaderFicbookRetryAttempts,
+		FicbookRetrySeconds:    DefaultLoaderFicbookRetrySeconds,
+		FicbookMaxRetrySeconds: DefaultLoaderFicbookMaxRetrySeconds,
 	}
 }
 
@@ -1100,6 +1130,61 @@ func validate(cfg *Config) error {
 		cfg.Loaders.MaxPerHour = 0
 	} else if cfg.Loaders.MaxPerHour > 1_000_000 {
 		cfg.Loaders.MaxPerHour = 1_000_000
+	}
+	if cfg.Loaders.BotRetryWaitSeconds <= 0 {
+		cfg.Loaders.BotRetryWaitSeconds = DefaultLoaderBotRetryWaitSeconds
+	} else if cfg.Loaders.BotRetryWaitSeconds > 3600 {
+		cfg.Loaders.BotRetryWaitSeconds = 3600
+	}
+	if cfg.Loaders.BotRetryAttempts <= 0 {
+		cfg.Loaders.BotRetryAttempts = DefaultLoaderBotRetryAttempts
+	} else if cfg.Loaders.BotRetryAttempts > 20 {
+		cfg.Loaders.BotRetryAttempts = 20
+	}
+	if cfg.Loaders.AO3RetryAttempts <= 0 {
+		cfg.Loaders.AO3RetryAttempts = DefaultLoaderAO3RetryAttempts
+	} else if cfg.Loaders.AO3RetryAttempts > 20 {
+		cfg.Loaders.AO3RetryAttempts = 20
+	}
+	if cfg.Loaders.AO3NetworkRetrySeconds <= 0 {
+		cfg.Loaders.AO3NetworkRetrySeconds = DefaultLoaderAO3NetworkRetrySeconds
+	} else if cfg.Loaders.AO3NetworkRetrySeconds > 3600 {
+		cfg.Loaders.AO3NetworkRetrySeconds = 3600
+	}
+	if cfg.Loaders.AO3ServerRetrySeconds <= 0 {
+		cfg.Loaders.AO3ServerRetrySeconds = DefaultLoaderAO3ServerRetrySeconds
+	} else if cfg.Loaders.AO3ServerRetrySeconds > 3600 {
+		cfg.Loaders.AO3ServerRetrySeconds = 3600
+	}
+	if cfg.Loaders.FFNRetryAttempts <= 0 {
+		cfg.Loaders.FFNRetryAttempts = DefaultLoaderFFNRetryAttempts
+	} else if cfg.Loaders.FFNRetryAttempts > 20 {
+		cfg.Loaders.FFNRetryAttempts = 20
+	}
+	if cfg.Loaders.FFNRetrySeconds <= 0 {
+		// Before ffn_retry_seconds existed, FFN/Wattpad retries used the
+		// configured HTTP 429 wait. Preserve that choice for old config files.
+		cfg.Loaders.FFNRetrySeconds = cfg.Loaders.RateLimitSeconds
+	} else if cfg.Loaders.FFNRetrySeconds > 3600 {
+		cfg.Loaders.FFNRetrySeconds = 3600
+	}
+	if cfg.Loaders.FicbookRetryAttempts <= 0 {
+		cfg.Loaders.FicbookRetryAttempts = DefaultLoaderFicbookRetryAttempts
+	} else if cfg.Loaders.FicbookRetryAttempts > 20 {
+		cfg.Loaders.FicbookRetryAttempts = 20
+	}
+	if cfg.Loaders.FicbookRetrySeconds <= 0 {
+		cfg.Loaders.FicbookRetrySeconds = DefaultLoaderFicbookRetrySeconds
+	} else if cfg.Loaders.FicbookRetrySeconds > 3600 {
+		cfg.Loaders.FicbookRetrySeconds = 3600
+	}
+	if cfg.Loaders.FicbookMaxRetrySeconds <= 0 {
+		cfg.Loaders.FicbookMaxRetrySeconds = DefaultLoaderFicbookMaxRetrySeconds
+	} else if cfg.Loaders.FicbookMaxRetrySeconds > 86400 {
+		cfg.Loaders.FicbookMaxRetrySeconds = 86400
+	}
+	if cfg.Loaders.FicbookMaxRetrySeconds < cfg.Loaders.FicbookRetrySeconds {
+		cfg.Loaders.FicbookMaxRetrySeconds = cfg.Loaders.FicbookRetrySeconds
 	}
 	if cfg.Tagger.PrepareParallel < 0 {
 		logx.Warnf("config: tagger.prepare_parallel %d is negative; using 0", cfg.Tagger.PrepareParallel)

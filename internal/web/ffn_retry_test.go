@@ -11,7 +11,7 @@ func TestFFNRetry(t *testing.T) {
 	failures := 2
 	attempts := 0
 	var waits []time.Duration
-	err := ffnRetry(context.Background(), 4, time.Millisecond, func(next int, wait time.Duration) {
+	err := ffnRetry(context.Background(), 4, func() time.Duration { return time.Millisecond }, func(next int, wait time.Duration) {
 		waits = append(waits, wait)
 	}, func() error {
 		attempts++
@@ -32,7 +32,7 @@ func TestFFNRetry(t *testing.T) {
 func TestFFNRetryCancelledDuringSleep(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	attempts := 0
-	err := ffnRetry(ctx, 3, time.Hour, func(int, time.Duration) { cancel() }, func() error {
+	err := ffnRetry(ctx, 3, func() time.Duration { return time.Hour }, func(int, time.Duration) { cancel() }, func() error {
 		attempts++
 		return errors.New("temporary")
 	})

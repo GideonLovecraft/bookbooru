@@ -408,6 +408,18 @@
   $("wattpad-queue").addEventListener("click", queueSelected);
   $("wattpad-load-all").addEventListener("click", loadAllPages);
   $("wattpad-queue-all").addEventListener("click", queueAllPages);
+  $("wattpad-queue-all-url").addEventListener("click", async function () {
+    var url = $("wattpad-url").value.trim();
+    if (!url) { setFlash("Paste a Wattpad URL.", "error"); return; }
+    var params = { source: "wattpad", url: url, format: $("wattpad-format").value || "epub" };
+    Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
+    this.disabled = true;
+    try {
+      await post("/downloads/queue-all", bodyFor(params));
+      setFlash("Downloading every Wattpad result page in the background. Stories will appear in Download → Queue.", "ok");
+    } catch (error) { setFlash(error.message, "error"); }
+    finally { this.disabled = false; }
+  });
   if (window.location.hash) $("wattpad-url").value = decodeURIComponent(window.location.hash.slice(1));
   restore();
 })();

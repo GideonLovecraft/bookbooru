@@ -169,15 +169,21 @@ func TestFetchRetryWaitHonorsCancel(t *testing.T) {
 	}
 }
 
-func TestRetryDelayBacksOffWithoutRetryAfter(t *testing.T) {
-	resp := &http.Response{StatusCode: http.StatusTooManyRequests, Header: make(http.Header)}
-	if wait := ficbookRetryDelay(0, resp); wait != 30*time.Second {
-		t.Fatalf("first 429 wait=%v", wait)
+func TestRetryDelayUsesPolicyWithoutRetryAfter(t *testing.T) {
+	c := NewClient()
+	limited := &http.Response{StatusCode: http.StatusTooManyRequests, Header: make(http.Header)}
+	if wait := c.retryDelay(4, limited); wait != 30*time.Second {
+		t.Fatalf("429 fallback wait=%v", wait)
 	}
-	if wait := ficbookRetryDelay(1, resp); wait != time.Minute {
-		t.Fatalf("second 429 wait=%v", wait)
+	c.SetRetryPolicy(5, 2*time.Second, 5*time.Second)
+	serverError := &http.Response{StatusCode: http.StatusBadGateway, Header: make(http.Header)}
+	if wait := c.retryDelay(0, serverError); wait != 2*time.Second {
+		t.Fatalf("first transient wait=%v", wait)
 	}
-	if wait := ficbookRetryDelay(4, resp); wait != 2*time.Minute {
-		t.Fatalf("429 wait was not capped: %v", wait)
+	if wait := c.retryDelay(1, serverError); wait != 4*time.Second {
+		t.Fatalf("second transient wait=%v", wait)
+	}
+	if wait := c.retryDelay(4, serverError); wait != 5*time.Second {
+		t.Fatalf("transient wait was not capped: %v", wait)
 	}
 }

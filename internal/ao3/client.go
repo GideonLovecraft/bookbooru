@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -21,11 +22,11 @@ const (
 	browserUA      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 	requestTimeout = 60 * time.Second
 	maxBodyBytes   = 128 << 20
-	maxRetries     = 3
 	// AO3's checked-in Rack::Attack default is 300 requests per 300 seconds
 	// per IP (config/config.yml). Stay far below it, and use an hourly cap so
 	// long tag crawls cannot turn into a sustained scrape.
 	DefaultMaxPerHour = 240
+	timerRecheck      = 250 * time.Millisecond
 )
 
 // WaitInfo is the current pacer delay, if any, exposed to the UI.
@@ -48,6 +49,15 @@ type Client struct {
 	MaxPerHour int
 	// RateLimitDelay is the fallback wait on a 429 without Retry-After.
 	RateLimitDelay time.Duration
+	// BotRetryDelay is the base wait before retrying AO3's bot-protection page.
+	// BotRetryAttempts is the total number of attempts for that page.
+	BotRetryDelay    time.Duration
+	BotRetryAttempts int
+	// RetryAttempts bounds transient network/server failures. The two delays
+	// are the first retry waits; each later retry doubles its wait.
+	RetryAttempts     int
+	NetworkRetryDelay time.Duration
+	ServerRetryDelay  time.Duration
 	// Cookie is an optional AO3 browser session cookie for restricted works.
 	Cookie string
 	// UserAgent is the browser user agent captured with that session.
@@ -58,6 +68,11 @@ type Client struct {
 	mu           sync.Mutex
 	lastRequest  time.Time
 	blockedUntil time.Time
+	// blockedAt and blockedBySetting remember enough to recalculate a fallback
+	// 429 wait when the configured delay changes. A Retry-After wait is not ours to shorten.
+	blockedAt        time.Time
+	blockedBySetting bool
+	blockedNano      atomic.Int64
 
 	paceMu       sync.Mutex
 	timerMu      sync.RWMutex
@@ -68,12 +83,63 @@ type Client struct {
 func NewClient() *Client {
 	jar, _ := cookiejar.New(nil)
 	return &Client{
-		BaseURL:        BaseURL,
-		HTTP:           &http.Client{Timeout: requestTimeout, Jar: jar},
-		Delay:          5 * time.Second,
-		MaxDelay:       15 * time.Second,
-		RateLimitDelay: 5 * time.Minute,
-		MaxPerHour:     DefaultMaxPerHour,
+		BaseURL:           BaseURL,
+		HTTP:              &http.Client{Timeout: requestTimeout, Jar: jar},
+		Delay:             5 * time.Second,
+		MaxDelay:          15 * time.Second,
+		RateLimitDelay:    5 * time.Minute,
+		MaxPerHour:        DefaultMaxPerHour,
+		BotRetryDelay:     2 * time.Second,
+		BotRetryAttempts:  3,
+		RetryAttempts:     3,
+		NetworkRetryDelay: time.Second,
+		ServerRetryDelay:  2 * time.Second,
+	}
+}
+
+func (c *Client) SetBotRetry(delay time.Duration, attempts int) {
+	c.timerMu.Lock()
+	c.BotRetryDelay = delay
+	c.BotRetryAttempts = attempts
+	c.timerMu.Unlock()
+}
+
+func (c *Client) SetRetryPolicy(attempts int, networkDelay, serverDelay time.Duration) {
+	c.timerMu.Lock()
+	c.RetryAttempts = attempts
+	c.NetworkRetryDelay = networkDelay
+	c.ServerRetryDelay = serverDelay
+	c.timerMu.Unlock()
+}
+
+func (c *Client) retryPolicy() (attempts int, networkDelay, serverDelay time.Duration) {
+	c.timerMu.RLock()
+	attempts, networkDelay, serverDelay = c.RetryAttempts, c.NetworkRetryDelay, c.ServerRetryDelay
+	c.timerMu.RUnlock()
+	if attempts <= 0 {
+		attempts = 3
+	}
+	if networkDelay <= 0 {
+		networkDelay = time.Second
+	}
+	if serverDelay <= 0 {
+		serverDelay = 2 * time.Second
+	}
+	return
+}
+
+func (c *Client) waitTransientRetry(ctx context.Context, started time.Time, retry int, delay func() time.Duration) error {
+	for {
+		remaining := started.Add(delay() * time.Duration(1<<retry)).Sub(time.Now())
+		if remaining <= 0 {
+			return nil
+		}
+		if remaining > timerRecheck {
+			remaining = timerRecheck
+		}
+		if err := sleepContext(ctx, remaining); err != nil {
+			return err
+		}
 	}
 }
 
@@ -84,6 +150,18 @@ func (c *Client) SetTimers(delay, maxDelay, rateLimit time.Duration, maxPerHour 
 	c.RateLimitDelay = rateLimit
 	c.MaxPerHour = maxPerHour
 	c.timerMu.Unlock()
+	c.mu.Lock()
+	if c.blockedBySetting && !c.blockedAt.IsZero() {
+		c.blockedUntil = c.blockedAt.Add(rateLimit)
+		if !c.blockedUntil.After(time.Now()) {
+			c.blockedUntil = time.Time{}
+			c.blockedAt = time.Time{}
+			c.blockedBySetting = false
+		}
+		c.storeBlockedLocked()
+		c.saveCooldownLocked()
+	}
+	c.mu.Unlock()
 }
 
 // SetCooldownPath installs a persistent 429 deadline and loads any still-live
@@ -106,21 +184,34 @@ func (c *Client) loadCooldown() {
 		return
 	}
 	var state struct {
-		Until time.Time `json:"until"`
+		Until    time.Time `json:"until"`
+		Fallback bool      `json:"fallback,omitempty"`
+		At       time.Time `json:"at,omitempty"`
 	}
 	if json.Unmarshal(raw, &state) != nil || !time.Now().Before(state.Until) {
 		return
 	}
 	c.blockedUntil = state.Until
+	c.blockedNano.Store(state.Until.UnixNano())
+	c.blockedBySetting = state.Fallback && !state.At.IsZero()
+	if c.blockedBySetting {
+		c.blockedAt = state.At
+	}
 }
 
 func (c *Client) saveCooldownLocked() {
-	if c.CooldownPath == "" || c.blockedUntil.IsZero() {
+	if c.CooldownPath == "" {
+		return
+	}
+	if c.blockedUntil.IsZero() || !time.Now().Before(c.blockedUntil) {
+		_ = os.Remove(c.CooldownPath)
 		return
 	}
 	raw, err := json.Marshal(struct {
-		Until time.Time `json:"until"`
-	}{Until: c.blockedUntil})
+		Until    time.Time `json:"until"`
+		Fallback bool      `json:"fallback,omitempty"`
+		At       time.Time `json:"at,omitempty"`
+	}{Until: c.blockedUntil, Fallback: c.blockedBySetting, At: c.blockedAt})
 	if err != nil {
 		return
 	}
@@ -194,7 +285,9 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 	if hc == nil {
 		hc = &http.Client{Timeout: requestTimeout}
 	}
-	for attempt := 0; attempt < maxRetries; attempt++ {
+	botTries := 0
+	transientTries := 0
+	for {
 		if err := c.pace(ctx); err != nil {
 			return nil, err
 		}
@@ -223,10 +316,16 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			if attempt < maxRetries-1 {
-				if err := sleepContext(ctx, time.Duration(attempt+1)*time.Second); err != nil {
+			attempts, _, _ := c.retryPolicy()
+			if transientTries+1 < attempts {
+				started := time.Now()
+				if err := c.waitTransientRetry(ctx, started, transientTries, func() time.Duration {
+					_, d, _ := c.retryPolicy()
+					return d
+				}); err != nil {
 					return nil, err
 				}
+				transientTries++
 				continue
 			}
 			return nil, err
@@ -234,17 +333,60 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
 		_ = resp.Body.Close()
 		if readErr != nil {
-			if attempt < maxRetries-1 {
-				if err := sleepContext(ctx, time.Duration(attempt+1)*time.Second); err != nil {
+			attempts, _, _ := c.retryPolicy()
+			if transientTries+1 < attempts {
+				started := time.Now()
+				if err := c.waitTransientRetry(ctx, started, transientTries, func() time.Duration {
+					_, d, _ := c.retryPolicy()
+					return d
+				}); err != nil {
 					return nil, err
 				}
+				transientTries++
 				continue
 			}
 			return nil, readErr
 		}
 		status := resp.StatusCode
+		// AO3 can wrap "bot servers are overloaded" in HTTP 429. Refreshing
+		// often clears it, so retry instead of starting the separate 429
+		// fallback cooldown. The next loop uses the configured request spacing
+		// and hourly request budget.
+		if isBotChallenge(string(body)) {
+			c.timerMu.RLock()
+			delay, attempts := c.BotRetryDelay, c.BotRetryAttempts
+			c.timerMu.RUnlock()
+			if attempts <= 0 {
+				attempts = 3
+			}
+			if botTries+1 >= attempts {
+				return nil, errors.New("AO3 returned its bot-protection page after retrying; try again shortly or use a browser session")
+			}
+			if delay <= 0 {
+				delay = 0
+			}
+			started := time.Now()
+			for {
+				c.timerMu.RLock()
+				delay = c.BotRetryDelay
+				c.timerMu.RUnlock()
+				remaining := started.Add(delay * time.Duration(1<<botTries)).Sub(time.Now())
+				if remaining <= 0 {
+					break
+				}
+				if remaining > timerRecheck {
+					remaining = timerRecheck
+				}
+				if err := sleepContext(ctx, remaining); err != nil {
+					return nil, err
+				}
+			}
+			botTries++
+			continue
+		}
 		if status == http.StatusTooManyRequests {
 			pause := retryAfter(resp.Header.Get("Retry-After"))
+			fromSetting := pause <= 0
 			if pause <= 0 {
 				c.timerMu.RLock()
 				pause = c.RateLimitDelay
@@ -253,63 +395,90 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 					pause = 5 * time.Minute
 				}
 			}
-			c.blockedUntil = time.Now().Add(pause)
+			c.blockedAt = time.Now()
+			c.blockedBySetting = fromSetting
+			c.blockedUntil = c.blockedAt.Add(pause)
+			c.blockedNano.Store(c.blockedUntil.UnixNano())
 			c.saveCooldownLocked()
 			return nil, &RateLimitError{RetryAfter: pause}
 		}
-		if isBotChallenge(string(body)) {
-			return nil, errors.New("AO3 returned its bot-protection page; wait or use a browser session")
-		}
-		if status >= 500 && status != http.StatusNotImplemented && attempt < maxRetries-1 {
-			if err := sleepContext(ctx, time.Duration(attempt+1)*2*time.Second); err != nil {
-				return nil, err
+		if status >= 500 && status != http.StatusNotImplemented {
+			attempts, _, _ := c.retryPolicy()
+			if transientTries+1 < attempts {
+				started := time.Now()
+				if err := c.waitTransientRetry(ctx, started, transientTries, func() time.Duration {
+					_, _, d := c.retryPolicy()
+					return d
+				}); err != nil {
+					return nil, err
+				}
+				transientTries++
+				continue
 			}
-			continue
 		}
 		if status < 200 || status >= 300 {
 			return nil, fmt.Errorf("AO3 returned HTTP %d", status)
 		}
 		return body, nil
 	}
-	return nil, errors.New("AO3 request failed")
 }
 
 func (c *Client) pace(ctx context.Context) error {
-	c.timerMu.RLock()
-	delay, maxDelay, maxPerHour := c.Delay, c.MaxDelay, c.MaxPerHour
-	c.timerMu.RUnlock()
-	now := time.Now()
-	var wait time.Duration
-	kind, reason := "", ""
-	if delay > 0 && !c.lastRequest.IsZero() {
-		if d := requestGapRange(delay, maxDelay) - now.Sub(c.lastRequest); d > wait {
-			wait = d
-			kind, reason = "spacing", "AO3 request spacing"
+	defer func() {
+		c.paceMu.Lock()
+		c.wait = WaitInfo{}
+		c.paceMu.Unlock()
+	}()
+	var gap time.Duration
+	var gapDelay, gapMax time.Duration
+	for {
+		c.timerMu.RLock()
+		delay, maxDelay, maxPerHour := c.Delay, c.MaxDelay, c.MaxPerHour
+		c.timerMu.RUnlock()
+		if gapDelay != delay || gapMax != maxDelay || gap == 0 {
+			gap, gapDelay, gapMax = requestGapRange(delay, maxDelay), delay, maxDelay
+		}
+		now := time.Now()
+		var wait time.Duration
+		kind, reason := "", ""
+		if delay > 0 && !c.lastRequest.IsZero() {
+			if d := gap - now.Sub(c.lastRequest); d > wait {
+				wait = d
+				kind, reason = "spacing", "AO3 request spacing"
+			}
+		}
+		c.paceMu.Lock()
+		cutoff := now.Add(-time.Hour)
+		for len(c.requestTimes) > 0 && !c.requestTimes[0].After(cutoff) {
+			c.requestTimes = c.requestTimes[1:]
+		}
+		if maxPerHour > 0 && len(c.requestTimes) >= maxPerHour {
+			// Lowering the cap can leave more than maxPerHour older requests in
+			// the window; wait until enough have expired, not just the oldest.
+			index := len(c.requestTimes) - maxPerHour
+			if index < 0 {
+				index = 0
+			}
+			if d := c.requestTimes[index].Add(time.Hour).Sub(now); d > wait {
+				wait = d
+				kind, reason = "hourly", "AO3 hourly request cap"
+			}
+		}
+		c.paceMu.Unlock()
+		if wait <= 0 {
+			return nil
+		}
+		c.paceMu.Lock()
+		c.wait = WaitInfo{Until: now.Add(wait), Kind: kind, Reason: reason}
+		c.paceMu.Unlock()
+		step := wait
+		if step > timerRecheck {
+			step = timerRecheck
+		}
+		if err := sleepContext(ctx, step); err != nil {
+			return err
 		}
 	}
-	c.paceMu.Lock()
-	cutoff := now.Add(-time.Hour)
-	for len(c.requestTimes) > 0 && !c.requestTimes[0].After(cutoff) {
-		c.requestTimes = c.requestTimes[1:]
-	}
-	if maxPerHour > 0 && len(c.requestTimes) >= maxPerHour {
-		if d := c.requestTimes[0].Add(time.Hour).Sub(now); d > wait {
-			wait = d
-			kind, reason = "hourly", "AO3 hourly request cap"
-		}
-	}
-	c.paceMu.Unlock()
-	if wait <= 0 {
-		return nil
-	}
-	c.paceMu.Lock()
-	c.wait = WaitInfo{Until: now.Add(wait), Kind: kind, Reason: reason}
-	c.paceMu.Unlock()
-	err := sleepContext(ctx, wait)
-	c.paceMu.Lock()
-	c.wait = WaitInfo{}
-	c.paceMu.Unlock()
-	return err
 }
 
 func (c *Client) recordRequest(at time.Time) {
@@ -320,9 +489,21 @@ func (c *Client) recordRequest(at time.Time) {
 
 // WaitInfo reports the pacer delay the status UI should show, if any.
 func (c *Client) WaitInfo() WaitInfo {
+	until := time.Unix(0, c.blockedNano.Load())
+	if until.After(time.Now()) {
+		return WaitInfo{Until: until, Kind: "rate limit", Reason: "AO3 rate limit"}
+	}
 	c.paceMu.Lock()
 	defer c.paceMu.Unlock()
 	return c.wait
+}
+
+func (c *Client) storeBlockedLocked() {
+	if c.blockedUntil.IsZero() {
+		c.blockedNano.Store(0)
+		return
+	}
+	c.blockedNano.Store(c.blockedUntil.UnixNano())
 }
 
 // HourUsage reports request starts in the rolling last hour.

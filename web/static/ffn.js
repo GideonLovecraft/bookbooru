@@ -466,6 +466,18 @@
   $("ffn-queue").addEventListener("click", queueSelected);
   $("ffn-load-all").addEventListener("click", loadAllPages);
   $("ffn-queue-all").addEventListener("click", queueAllPages);
+  $("ffn-queue-all-url").addEventListener("click", async function () {
+    var url = $("ffn-url").value.trim();
+    if (!url) { setFlash("Paste an FFN URL.", "error"); return; }
+    var params = { source: "ffn", url: url, format: $("ffn-format").value || "epub" };
+    Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
+    this.disabled = true;
+    try {
+      await post("/downloads/queue-all", bodyFor(params));
+      setFlash("Downloading every FFN result page in the background. Stories will appear in Download → Queue.", "ok");
+    } catch (error) { setFlash(error.message, "error"); }
+    finally { this.disabled = false; }
+  });
   if (window.location.hash) $("ffn-url").value = decodeURIComponent(window.location.hash.slice(1));
   restore();
 })();

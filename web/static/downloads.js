@@ -364,24 +364,26 @@
     }
   }
 
-  function ao3SleepMessage(seconds, prefix) {
-    return new Promise(function (resolve) {
-      var until = Date.now() + seconds * 1000;
-      var timer = null;
-      function tick() {
-        var left = (until - Date.now()) / 1000;
-        if (left <= 0) {
-          if (timer) clearInterval(timer);
-          resolve();
-          return;
+  async function ao3SleepMessage(seconds, prefix) {
+    var fallbackUntil = Date.now() + seconds * 1000;
+    for (;;) {
+      var until = fallbackUntil;
+      try {
+        var res = await fetch('/downloads/ao3/tags/status', { cache: 'no-store' });
+        var st = await res.json();
+        if (st && st.ok) {
+          // The server recalculates its wait when loader timers change.
+          if (!st.wait_until) return;
+          until = Number(st.wait_until) || Date.now();
         }
-        var secs = Math.ceil(left);
-        setFlash($('ao3-flash'), prefix + ' in ' + Math.floor(secs / 60) + ':' +
-          ((secs % 60) < 10 ? '0' : '') + (secs % 60) + '…', 'dl-hint');
-      }
-      timer = setInterval(tick, 500);
-      tick();
-    });
+      } catch (e) { /* keep the response's fallback countdown */ }
+      var left = (until - Date.now()) / 1000;
+      if (left <= 0) return;
+      var secs = Math.ceil(left);
+      setFlash($('ao3-flash'), prefix + ' in ' + Math.floor(secs / 60) + ':' +
+        ((secs % 60) < 10 ? '0' : '') + (secs % 60) + '…', 'dl-hint');
+      await new Promise(function (resolve) { setTimeout(resolve, 500); });
+    }
   }
 
   async function ao3SearchRetry(url) {
@@ -399,6 +401,19 @@
   if ($('ao3-load')) {
   $('ao3-load').addEventListener('click', function () {
     ao3Load($('ao3-url').value.trim(), true);
+  });
+  $('ao3-queue-all-url').addEventListener('click', async function () {
+    var url = $('ao3-url').value.trim();
+    if (!url) { setFlash($('ao3-flash'), 'Paste an AO3 URL.', 'dl-error'); return; }
+    var params = { source: 'ao3', url: url, format: $('ao3-format').value || 'auto' };
+    Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
+    if ($('ao3-include-series') && $('ao3-include-series').checked) params.include_series = '1';
+    this.disabled = true;
+    try {
+      await post('/downloads/queue-all', params);
+      setFlash($('ao3-flash'), 'Downloading every AO3 result page in the background. Works will appear in Download → Queue.', 'dl-ok');
+    } catch (e) { setFlash($('ao3-flash'), e.message, 'dl-error'); }
+    finally { this.disabled = false; }
   });
   $('ao3-prev').addEventListener('click', function () {
     if (state.ao3.page && state.ao3.page.prev_url) ao3Navigate(state.ao3.page.prev_url);

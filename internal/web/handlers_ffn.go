@@ -377,19 +377,20 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 	s.clearRetryWait("ffn")
 	var story *ffn.Story
 	storyAttempt := 0
-	err := ffnRetry(ctx, ffnRetryAttempts, s.loaderRateLimitDelay(), func(nextAttempt int, wait time.Duration) {
+	err := ffnRetry(ctx, s.loaderDownloadRetryAttempts(), s.loaderDownloadRetryDelay, func(nextAttempt int, wait time.Duration) {
 		s.setRetryWait("ffn", wait, "FFN retry wait")
 		s.jobs.Update(0, 1, fmt.Sprintf("FFN story fetch failed; retrying in %ds (attempt %d/%d)…",
-			ffnRetrySeconds(wait), nextAttempt, ffnRetryAttempts))
+			ffnRetrySeconds(wait), nextAttempt, s.loaderDownloadRetryAttempts()))
 	}, func() error {
 		storyAttempt++
 		var err error
 		story, err = s.ffn.FetchStory(ctx, req.FFNURL)
 		if err != nil {
-			logx.Warnf("FFN story fetch failed (attempt %d/%d): %v", storyAttempt, ffnRetryAttempts, err)
+			logx.Warnf("FFN story fetch failed (attempt %d/%d): %v", storyAttempt, s.loaderDownloadRetryAttempts(), err)
 		}
 		return err
 	})
+	s.clearRetryWait("ffn")
 	if err != nil {
 		return err
 	}
@@ -476,19 +477,20 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 		}
 		s.jobs.Update(processed, selectedTotal, fmt.Sprintf("Downloading FFN chapter %d/%d…", i+1, total))
 		chapterAttempt := 0
-		err = ffnRetry(ctx, ffnRetryAttempts, s.loaderRateLimitDelay(), func(nextAttempt int, wait time.Duration) {
+		err = ffnRetry(ctx, s.loaderDownloadRetryAttempts(), s.loaderDownloadRetryDelay, func(nextAttempt int, wait time.Duration) {
 			s.setRetryWait("ffn", wait, "FFN retry wait")
 			s.jobs.Update(processed, selectedTotal, fmt.Sprintf("FFN chapter %d/%d failed; retrying in %ds (attempt %d/%d)…",
-				i+1, total, ffnRetrySeconds(wait), nextAttempt, ffnRetryAttempts))
+				i+1, total, ffnRetrySeconds(wait), nextAttempt, s.loaderDownloadRetryAttempts()))
 		}, func() error {
 			chapterAttempt++
 			var fetchErr error
 			html, fetchErr = s.ffn.FetchChapter(ctx, chapter.URL)
 			if fetchErr != nil {
-				logx.Warnf("FFN chapter %d/%d failed (attempt %d/%d): %v", i+1, total, chapterAttempt, ffnRetryAttempts, fetchErr)
+				logx.Warnf("FFN chapter %d/%d failed (attempt %d/%d): %v", i+1, total, chapterAttempt, s.loaderDownloadRetryAttempts(), fetchErr)
 			}
 			return fetchErr
 		})
+		s.clearRetryWait("ffn")
 		if err != nil {
 			return fmt.Errorf("FFN paused at chapter %d/%d; progress is saved and Retry resumes at chapter %d: %w", i+1, total, i+1, err)
 		}

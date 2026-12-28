@@ -150,12 +150,27 @@
     } catch (error) { setFlash(flash, error.message, "error"); }
     finally { button.disabled = false; }
   }
+  async function downloadAllFromURL() {
+    var raw = document.getElementById("ficbook-url").value.trim();
+    if (!raw) { setFlash(flash, "Paste a Ficbook URL.", "error"); return; }
+    var button = document.getElementById("ficbook-download-all");
+    button.disabled = true;
+    var body = new URLSearchParams({ source: "ficbook", url: raw });
+    var scope = window.downloadScopeFields ? window.downloadScopeFields() : {};
+    Object.keys(scope).forEach(function (key) { body.set(key, scope[key]); });
+    try {
+      await post("/downloads/queue-all", body);
+      setFlash(flash, "Downloading every Ficbook result page in the background. Works will appear in Download → Queue.", "ok");
+    } catch (error) { setFlash(flash, error.message, "error"); }
+    finally { button.disabled = false; }
+  }
   document.getElementById("ficbook-load").addEventListener("click", function () {
     load(document.getElementById("ficbook-url").value.trim());
   });
   document.getElementById("ficbook-next").addEventListener("click", function () {
     if (current && current.next_url) load(current.next_url, true);
   });
+  document.getElementById("ficbook-download-all").addEventListener("click", downloadAllFromURL);
   document.getElementById("ficbook-all").addEventListener("change", function () {
     var on = this.checked;
     results.querySelectorAll("input[type=checkbox]").forEach(function (cb) {
