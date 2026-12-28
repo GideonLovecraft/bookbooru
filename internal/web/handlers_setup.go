@@ -35,6 +35,8 @@ type setupData struct {
 	Languages    []i18n.Locale
 	ThemeNames   []string
 	ActiveTheme  string
+	OldGalleries []oldGalleryCandidate
+	SelectedOld  map[string]bool
 }
 
 func (s *Server) setupPending() bool {
@@ -93,10 +95,11 @@ func (s *Server) setupPage(w http.ResponseWriter, r *http.Request) {
 	bind := s.cfg.Server.BindAddress
 	s.cfgMu.RUnlock()
 	s.renderSetup(w, r, setupData{
-		GalleryPath: galleryPath,
-		LAN:         !desktop.IsLoopbackAddr(bind),
-		Menu:        true,
-		Autostart:   true,
+		GalleryPath:  galleryPath,
+		LAN:          !desktop.IsLoopbackAddr(bind),
+		Menu:         true,
+		Autostart:    true,
+		OldGalleries: s.discoverOldGalleries(),
 	})
 }
 
@@ -197,35 +200,73 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 	if !parseFormOK(w, r) {
 		return
 	}
+	oldGalleries := s.discoverOldGalleries()
 	form := setupData{
-		GalleryPath: strings.TrimSpace(r.FormValue("gallery_path")),
-		LAN:         r.FormValue("reach") == "lan",
-		Menu:        r.FormValue("menu_entry") == "on",
-		Autostart:   r.FormValue("start_at_login") == "on",
+		GalleryPath:  strings.TrimSpace(r.FormValue("gallery_path")),
+		LAN:          r.FormValue("reach") == "lan",
+		Menu:         r.FormValue("menu_entry") == "on",
+		Autostart:    r.FormValue("start_at_login") == "on",
+		OldGalleries: oldGalleries,
+		SelectedOld:  map[string]bool{},
+	}
+	for _, path := range r.Form["old_gallery"] {
+		form.SelectedOld[path] = true
+	}
+	picked := selectOldGalleries(r.Form["old_gallery"], oldGalleries)
+	for _, old := range picked {
+		if samePath(old.LibraryPath, form.GalleryPath) {
+			form.Err = i18n.T("setup.sameLibrary", old.Name)
+			s.renderSetup(w, r, form)
+			return
+		}
+	}
+	cfgNow := s.cfgSnapshot()
+	bind := cfgNow.Server.BindAddress
+	pinned := s.envPinned("server.bind_address") != ""
+	if !pinned {
+		_, port, splitErr := net.SplitHostPort(bind)
+		if splitErr != nil {
+			form.Err = fmt.Sprintf("server.bind_address %q is not a host:port", bind)
+			s.renderSetup(w, r, form)
+			return
+		}
+		host := "127.0.0.1"
+		if form.LAN {
+			host = "0.0.0.0"
+		}
+		bind = net.JoinHostPort(host, port)
 	}
 	if err := s.repointGallery(s.defaultGallery(), form.GalleryPath); err != nil {
 		form.Err = err.Error()
 		s.renderSetup(w, r, form)
 		return
 	}
-	var bind string
-	err := s.withConfig(func(c *config.Config) error {
-		if c.EnvPinned("server.bind_address") == "" {
-			_, port, splitErr := net.SplitHostPort(c.Server.BindAddress)
-			if splitErr != nil {
-				return fmt.Errorf("server.bind_address %q is not a host:port", c.Server.BindAddress)
-			}
-			host := "127.0.0.1"
-			if form.LAN {
-				host = "0.0.0.0"
-			}
-			c.Server.BindAddress = net.JoinHostPort(host, port)
+	var added []config.Gallery
+	rollback := func() {}
+	if len(picked) > 0 {
+		var adoptErr error
+		added, rollback, adoptErr = s.adoptOldGalleries(picked)
+		if adoptErr != nil {
+			form.Err = "Could not copy the selected old galleries: " + adoptErr.Error()
+			s.renderSetup(w, r, form)
+			return
 		}
-		bind = c.Server.BindAddress
+	}
+	err := s.withConfig(func(c *config.Config) error {
+		if !pinned {
+			c.Server.BindAddress = bind
+		}
+		if len(added) > 0 {
+			c.Galleries = append(c.Galleries, added...)
+			c.DefaultGallery = added[0].Name
+		}
 		c.SetupDone = true
 		return nil
 	})
 	if err != nil {
+		if len(added) > 0 {
+			rollback()
+		}
 		form.Err = "Could not save: " + err.Error()
 		s.renderSetup(w, r, form)
 		return
@@ -233,6 +274,23 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 	for _, f := range s.desktopHook().Apply(form.Menu, form.Autostart) {
 		logx.Warnf("setup: could not write %s", f)
 	}
+	if len(added) > 0 {
+		names := make([]string, 0, len(added))
+		for _, g := range added {
+			names = append(names, g.Name)
+		}
+		logx.Infof("setup: old galleries adopted as separate libraries: %s", strings.Join(names, ", "))
+		s.stopAfterRender(w, r, map[string]any{
+			"Heading": i18n.T("setup.restarting", s.booruName()),
+			"Hint":    i18n.T("setup.oldGalleriesCopied"),
+			"Poll":    true,
+		}, "restart", s.requestRestart)
+		return
+	}
 	logx.Infof("setup: done, reachable from %s", map[bool]string{true: "the network", false: "this computer"}[!desktop.IsLoopbackAddr(bind)])
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (s *Server) discoverOldGalleries() []oldGalleryCandidate {
+	return discoverOldGalleries(s.dataPath())
 }

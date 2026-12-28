@@ -295,7 +295,6 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 	}()
 	go s.pool.Run(poolCtx, workerRefresh)
 	s.themes = s.newThemes()
-	s.seedThemesDir()
 	plugins.EnsureDir(s.pluginsDir())
 	s.ensureImportDir()
 	s.peers.StartManaged(s.effectivePlugins())

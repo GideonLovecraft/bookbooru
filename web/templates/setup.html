@@ -48,6 +48,28 @@
       <p class="field-hint">{{t "setup.laterFolders"}}</p>
     </div>
 
+    {{if .OldGalleries}}
+    <h2>{{t "setup.oldGalleries"}}</h2>
+    <p class="field-hint">{{t "setup.oldGalleriesHint"}}</p>
+    <div class="setup-old-galleries">
+      {{range .OldGalleries}}
+      <label class="setup-old-gallery{{if eq .Note "empty"}} is-empty{{end}}">
+        <input type="checkbox" name="old_gallery" value="{{.DBPath}}"{{if eq .Note "empty"}} disabled{{end}}{{if index $.SelectedOld .DBPath}} checked{{end}}>
+        <span class="setup-old-gallery-body">
+          <span class="setup-old-gallery-head">
+            <strong>{{.Name}}</strong>
+            {{if eq .Note "older"}}<span class="setup-old-gallery-note">{{t "setup.oldGalleryOlder"}}</span>{{end}}
+            {{if eq .Note "newer"}}<span class="setup-old-gallery-note">{{t "setup.oldGalleryNewest"}}</span>{{end}}
+            {{if eq .Note "empty"}}<span class="setup-old-gallery-note">{{t "setup.oldGalleryEmpty"}}</span>{{end}}
+          </span>
+          <span class="setup-old-gallery-meta">{{tp "footer.books" .Books}} · {{tp "footer.tags" .Tags}}</span>
+          {{if .LibraryPath}}<span class="setup-old-gallery-path">{{.LibraryPath}}</span>{{end}}
+        </span>
+      </label>
+      {{end}}
+    </div>
+    {{end}}
+
     <h2>{{t "setup.whoCanOpen" .BooruName}}</h2>
     <div class="field">
       <label><input type="radio" name="reach" value="local" {{if not .LAN}}checked{{end}}{{if .BindPinned}} disabled{{end}}> {{t "setup.onlyThisComputer"}}</label>

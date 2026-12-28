@@ -1,5 +1,5 @@
 #define MyAppName "Bookbooru"
-#define MyAppVersion "1.9.1"
+#define MyAppVersion "1.9.2"
 #define MyAppPublisher "GideonLovecraft"
 #define MyAppURL "https://github.com/GideonLovecraft/bookbooru"
 #define MyAppExeName "bookbooru.exe"
@@ -14,9 +14,11 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
 AppComments=Local tag-first booru for books
-DefaultDirName={autopf}\{#MyAppName}
+DefaultDirName={code:GetDefaultDir}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
+UsePreviousAppDir=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
@@ -59,7 +61,7 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Parameters: "-d
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Parameters: "-desktop"; WorkingDir: "{app}"; IconFilename: "{app}\bookbooru.ico"; Comment: "Open {#MyAppName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Parameters: "install-paths -config ""{code:GetConfigPath}"" -data ""{code:GetDataDir}"" -library ""{code:GetLibraryDir}"" -plugins ""{code:GetPluginsDir}"""; Flags: runhidden waituntilterminated runasoriginaluser; Check: ShouldApplyPaths; StatusMsg: "Saving Bookbooru folder settings..."
+Filename: "{app}\{#MyAppExeName}"; Parameters: "install-paths -portable -config ""{code:GetConfigPath}"" -data ""{code:GetDataDir}"" -library ""{code:GetLibraryDir}"" -logs ""{code:GetLogsDir}"" -plugins ""{code:GetPluginsDir}"""; Flags: runhidden waituntilterminated runasoriginaluser; Check: ShouldApplyPaths; StatusMsg: "Saving Bookbooru folder settings..."
 Filename: "{app}\{#MyAppExeName}"; Parameters: "-desktop"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
@@ -71,11 +73,21 @@ var
   ConfigDir, ConfigPath: String;
   ExistingConfig, ApplyPaths, ParsedConfig: Boolean;
   DeleteAppData: Boolean;
-  UninstallConfigDir, UninstallConfigPath, UninstallDataDir, UninstallLibraryDir, UninstallPluginsDir: String;
+  UninstallConfigDir, UninstallConfigPath, UninstallDataDir, UninstallLibraryDir, UninstallLogsDir, UninstallPluginsDir, UninstallThemesDir: String;
   GalleryPathList: String;
 
 const
   InstallRegKey = 'Software\Bookbooru\Install';
+
+function GetDefaultDir(Param: String): String;
+var
+  Previous: String;
+begin
+  if RegQueryStringValue(HKLM, InstallRegKey, 'InstallDir', Previous) and (Previous <> '') then
+    Result := Previous
+  else
+    Result := ExpandConstant('{userprofile}\Bookbooru');
+end;
 
 function NormalizePath(const S: String): String;
 var
@@ -201,24 +213,36 @@ begin
   Result := S;
 end;
 
+function ResolveConfigPath(const Base, P: String): String;
+begin
+  Result := Trim(P);
+  if Result = '' then
+    Exit;
+  if ((Length(Result) >= 2) and (Result[2] = ':')) or (Copy(Result, 1, 2) = '\\') then
+    Exit;
+  Result := AddBackslash(Base) + Result;
+end;
+
 // Reads the handful of path keys this installer needs. The full TOML file is
 // never rewritten here: bookbooru install-paths does that through the app's
 // own config loader, preserving every other setting.
-function ReadConfigPaths(const FileName, FallbackData, FallbackLibrary, FallbackPlugins: String;
-  var DataDir, LibraryDir, PluginsDir: String): Boolean;
+function ReadConfigPaths(const FileName, FallbackData, FallbackLibrary, FallbackLogs, FallbackPlugins: String;
+  var DataDir, LibraryDir, LogsDir, PluginsDir: String): Boolean;
 var
   Lines: TArrayOfString;
   I, P: Integer;
-  Line, Key, Val, Section, DefaultGallery, FirstGallery, CurName, CurPath: String;
-  HaveData, HavePlugins, FoundLibrary: Boolean;
+  Line, Key, Val, Section, DefaultGallery, FirstGallery, CurName, CurPath, Base: String;
+  HaveData, HaveLogs, HavePlugins, FoundLibrary: Boolean;
 begin
   Result := False;
   GalleryPathList := '';
   DataDir := FallbackData;
   LibraryDir := FallbackLibrary;
+  LogsDir := FallbackLogs;
   PluginsDir := FallbackPlugins;
   if not LoadStringsFromFile(FileName, Lines) then
     Exit;
+  Base := ExtractFileDir(FileName);
 
   DefaultGallery := '';
   Section := '';
@@ -253,6 +277,7 @@ begin
   CurName := '';
   CurPath := '';
   HaveData := False;
+  HaveLogs := False;
   HavePlugins := False;
   FoundLibrary := False;
   for I := 0 to GetArrayLength(Lines) - 1 do
@@ -281,12 +306,17 @@ begin
     begin
       if Key = 'data_path' then
       begin
-        DataDir := Val;
+        DataDir := ResolveConfigPath(Base, Val);
         HaveData := True;
+      end
+      else if Key = 'logs_path' then
+      begin
+        LogsDir := ResolveConfigPath(Base, Val);
+        HaveLogs := True;
       end
       else if Key = 'plugins_path' then
       begin
-        PluginsDir := Val;
+        PluginsDir := ResolveConfigPath(Base, Val);
         HavePlugins := True;
       end;
     end
@@ -296,7 +326,7 @@ begin
         CurName := Val
       else if Key = 'gallery_path' then
       begin
-        CurPath := Val;
+        CurPath := ResolveConfigPath(Base, Val);
         GalleryPathList := GalleryPathList + CurPath + #13#10;
       end;
       if CurPath <> '' then
@@ -315,31 +345,33 @@ begin
     LibraryDir := FirstGallery;
   if not HaveData then
     DataDir := FallbackData;
+  if not HaveLogs then
+    LogsDir := FallbackLogs;
   if not HavePlugins then
     PluginsDir := FallbackPlugins;
   Result := True;
 end;
 
-function ValidateFolders(const DataDir, LibraryDir, PluginsDir: String): Boolean;
+function ValidateFolders(const DataDir, LibraryDir, LogsDir, PluginsDir: String): Boolean;
 begin
   Result := False;
-  if (Trim(DataDir) = '') or (Trim(LibraryDir) = '') or (Trim(PluginsDir) = '') then
+  if (Trim(DataDir) = '') or (Trim(LibraryDir) = '') or (Trim(LogsDir) = '') or (Trim(PluginsDir) = '') then
   begin
-    MsgBox('Choose a data folder, a library folder and a plugins folder.', mbError, MB_OK);
+    MsgBox('Choose a data folder, a library folder, a logs folder and a plugins folder.', mbError, MB_OK);
     Exit;
   end;
   if SameOrInside(LibraryDir, DataDir) or SameOrInside(DataDir, LibraryDir) or
-     SameOrInside(LibraryDir, PluginsDir) or SameOrInside(PluginsDir, LibraryDir) or
-     SameOrInside(LibraryDir, ConfigDir) or SameOrInside(ConfigDir, LibraryDir) then
+     SameOrInside(LibraryDir, LogsDir) or SameOrInside(LogsDir, LibraryDir) or
+     SameOrInside(LibraryDir, PluginsDir) or SameOrInside(PluginsDir, LibraryDir) then
   begin
-    MsgBox('The library folder must be separate from the data, plugins and configuration folders.' + #13#10 +
+    MsgBox('The library folder must be separate from the data, logs and plugins folders.' + #13#10 +
       'The uninstaller cleans the application folders and can only keep a library that is not inside them.',
       mbError, MB_OK);
     Exit;
   end;
-  if GalleryListOverlaps(DataDir) or GalleryListOverlaps(PluginsDir) or GalleryListOverlaps(ConfigDir) then
+  if GalleryListOverlaps(DataDir) or GalleryListOverlaps(LogsDir) or GalleryListOverlaps(PluginsDir) then
   begin
-    MsgBox('One of the configured gallery folders overlaps the data, plugins or configuration folder.' + #13#10 +
+    MsgBox('One of the configured gallery folders overlaps the data, logs or plugins folder.' + #13#10 +
       'Choose folders outside the galleries so the uninstaller can clean application data without touching books.',
       mbError, MB_OK);
     Exit;
@@ -395,9 +427,14 @@ begin
   Result := PathsPage.Values[1];
 end;
 
-function GetPluginsDir(Param: String): String;
+function GetLogsDir(Param: String): String;
 begin
   Result := PathsPage.Values[2];
+end;
+
+function GetPluginsDir(Param: String): String;
+begin
+  Result := PathsPage.Values[3];
 end;
 
 function ShouldApplyPaths: Boolean;
@@ -405,63 +442,59 @@ begin
   Result := ApplyPaths;
 end;
 
-procedure InitializeWizard;
+function LoadPathsForRoot(const Root: String): Boolean;
 var
-  DataDir, LibraryDir, PluginsDir, DefaultData, DefaultLibrary, DefaultPlugins: String;
-  Previous: String;
+  DataDir, LibraryDir, LogsDir, PluginsDir: String;
 begin
-  ConfigDir := ExpandConstant('{userappdata}\bookbooru');
-  ConfigPath := AddBackslash(ConfigDir) + 'bookbooru.toml';
-  DefaultData := ExpandConstant('{localappdata}\bookbooru');
-  DefaultLibrary := ExpandConstant('{userdocs}\bookbooru');
-  DefaultPlugins := AddBackslash(ConfigDir) + 'plugins';
+  ConfigDir := Root;
+  ConfigPath := AddBackslash(Root) + 'bookbooru.toml';
   ExistingConfig := FileExists(ConfigPath);
   ApplyPaths := True;
   ParsedConfig := True;
-  DataDir := DefaultData;
-  LibraryDir := DefaultLibrary;
-  PluginsDir := DefaultPlugins;
+  DataDir := AddBackslash(Root) + 'data';
+  LibraryDir := AddBackslash(Root) + 'library';
+  LogsDir := AddBackslash(Root) + 'logs';
+  PluginsDir := AddBackslash(Root) + 'plugins';
   if ExistingConfig then
   begin
-    ParsedConfig := ReadConfigPaths(ConfigPath, DefaultData, DefaultLibrary, DefaultPlugins,
-      DataDir, LibraryDir, PluginsDir);
+    ParsedConfig := ReadConfigPaths(ConfigPath, DataDir, LibraryDir, LogsDir, PluginsDir,
+      DataDir, LibraryDir, LogsDir, PluginsDir);
     if not ParsedConfig then
     begin
       ApplyPaths := False;
-      MsgBox('An existing Bookbooru configuration was found but could not be read.' + #13#10 +
-        'Setup will leave the configured data, library and plugin folders unchanged.' + #13#10 +
-        'You can edit bookbooru.toml later to change them.', mbInformation, MB_OK);
+      if not WizardSilent then
+        MsgBox('An existing Bookbooru configuration was found but could not be read.' + #13#10 +
+          'Setup will leave the configured folders unchanged.', mbInformation, MB_OK);
     end;
-  end
-  else
-  begin
-    Previous := GetPreviousData('DataDir', '');
-    if Previous <> '' then DataDir := Previous;
-    Previous := GetPreviousData('LibraryDir', '');
-    if Previous <> '' then LibraryDir := Previous;
-    Previous := GetPreviousData('PluginsDir', '');
-    if Previous <> '' then PluginsDir := Previous;
   end;
+  PathsPage.Values[0] := DataDir;
+  PathsPage.Values[1] := LibraryDir;
+  PathsPage.Values[2] := LogsDir;
+  PathsPage.Values[3] := PluginsDir;
+  Result := ParsedConfig;
+end;
 
+procedure InitializeWizard;
+begin
   PathsPage := CreateInputDirPage(wpSelectDir,
     'Bookbooru Folders',
     'Where should Bookbooru keep its files?',
-    'Data holds the database, covers, caches and download history. The library is your books folder; ' +
-    'the uninstaller never removes it. Plugins holds installed plugins.',
+    'Everything defaults inside the Bookbooru folder you choose. Data holds the database, covers and caches; ' +
+    'logs and plugins stay with the program. The library is your books folder and is never removed by uninstall.',
     False, 'New Folder');
   PathsPage.Add('Data folder (database, covers, caches):');
   PathsPage.Add('Library folder (your books):');
+  PathsPage.Add('Logs folder:');
   PathsPage.Add('Plugins folder:');
-  PathsPage.Values[0] := DataDir;
-  PathsPage.Values[1] := LibraryDir;
-  PathsPage.Values[2] := PluginsDir;
+  LoadPathsForRoot(GetDefaultDir(''));
 end;
 
 procedure RegisterPreviousData(PreviousDataKey: Integer);
 begin
   SetPreviousData(PreviousDataKey, 'DataDir', PathsPage.Values[0]);
   SetPreviousData(PreviousDataKey, 'LibraryDir', PathsPage.Values[1]);
-  SetPreviousData(PreviousDataKey, 'PluginsDir', PathsPage.Values[2]);
+  SetPreviousData(PreviousDataKey, 'LogsDir', PathsPage.Values[2]);
+  SetPreviousData(PreviousDataKey, 'PluginsDir', PathsPage.Values[3]);
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -474,9 +507,22 @@ var
   DB: String;
 begin
   Result := True;
+  if CurPageID = wpSelectDir then
+  begin
+    if SameOrInside(WizardForm.DirEdit.Text, ExpandConstant('{autopf}')) then
+    begin
+      MsgBox('Bookbooru keeps its data beside the program, so it must be installed in a folder you can write to.' + #13#10 +
+        'Program Files is protected by Windows. Choose another folder, for example inside your user folder or on another drive.',
+        mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
+    LoadPathsForRoot(WizardForm.DirEdit.Text);
+    Exit;
+  end;
   if CurPageID <> PathsPage.ID then
     Exit;
-  if not ValidateFolders(PathsPage.Values[0], PathsPage.Values[1], PathsPage.Values[2]) then
+  if not ValidateFolders(PathsPage.Values[0], PathsPage.Values[1], PathsPage.Values[2], PathsPage.Values[3]) then
   begin
     Result := False;
     Exit;
@@ -492,32 +538,49 @@ begin
       'A new database will be created there.', mbInformation, MB_OK);
 end;
 
+// The old and new builds both use bookbooru.exe and the same port. Stop the
+// running app before files are replaced or paths are applied; the old
+// database is WAL-safe, and the greeting's SQLite backup reads a consistent
+// snapshot even if a writer was interrupted.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(500);
+  Result := '';
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
+    RegWriteStringValue(HKLM, InstallRegKey, 'InstallDir', ExpandConstant('{app}'));
     RegWriteStringValue(HKLM, InstallRegKey, 'DataDir', PathsPage.Values[0]);
     RegWriteStringValue(HKLM, InstallRegKey, 'LibraryDir', PathsPage.Values[1]);
-    RegWriteStringValue(HKLM, InstallRegKey, 'PluginsDir', PathsPage.Values[2]);
+    RegWriteStringValue(HKLM, InstallRegKey, 'LogsDir', PathsPage.Values[2]);
+    RegWriteStringValue(HKLM, InstallRegKey, 'PluginsDir', PathsPage.Values[3]);
     RegWriteStringValue(HKLM, InstallRegKey, 'ConfigPath', ConfigPath);
   end;
 end;
 
 procedure LoadUninstallPaths;
 var
-  DefaultData, DefaultLibrary, DefaultPlugins, Value: String;
+  DefaultData, DefaultLibrary, DefaultLogs, DefaultPlugins, Value: String;
 begin
-  UninstallConfigDir := ExpandConstant('{userappdata}\bookbooru');
+  UninstallConfigDir := ExpandConstant('{app}');
   UninstallConfigPath := AddBackslash(UninstallConfigDir) + 'bookbooru.toml';
-  DefaultData := ExpandConstant('{localappdata}\bookbooru');
-  DefaultLibrary := ExpandConstant('{userdocs}\bookbooru');
+  DefaultData := AddBackslash(UninstallConfigDir) + 'data';
+  DefaultLibrary := AddBackslash(UninstallConfigDir) + 'library';
+  DefaultLogs := AddBackslash(UninstallConfigDir) + 'logs';
   DefaultPlugins := AddBackslash(UninstallConfigDir) + 'plugins';
   UninstallDataDir := DefaultData;
   UninstallLibraryDir := DefaultLibrary;
+  UninstallLogsDir := DefaultLogs;
   UninstallPluginsDir := DefaultPlugins;
   if FileExists(UninstallConfigPath) and
-     ReadConfigPaths(UninstallConfigPath, DefaultData, DefaultLibrary, DefaultPlugins,
-       UninstallDataDir, UninstallLibraryDir, UninstallPluginsDir) then
+     ReadConfigPaths(UninstallConfigPath, DefaultData, DefaultLibrary, DefaultLogs, DefaultPlugins,
+       UninstallDataDir, UninstallLibraryDir, UninstallLogsDir, UninstallPluginsDir) then
   begin
     // The current configuration is authoritative, including a library moved
     // after installation.
@@ -530,10 +593,13 @@ begin
       UninstallDataDir := Value;
     if RegQueryStringValue(HKLM, InstallRegKey, 'LibraryDir', Value) and (Value <> '') then
       UninstallLibraryDir := Value;
+    if RegQueryStringValue(HKLM, InstallRegKey, 'LogsDir', Value) and (Value <> '') then
+      UninstallLogsDir := Value;
     if RegQueryStringValue(HKLM, InstallRegKey, 'PluginsDir', Value) and (Value <> '') then
       UninstallPluginsDir := Value;
   end;
   UninstallConfigDir := ExtractFileDir(UninstallConfigPath);
+  UninstallThemesDir := AddBackslash(UninstallConfigDir) + 'themes';
 end;
 
 function CanRemoveFolder(const Dir, Library: String): Boolean;
@@ -552,8 +618,8 @@ begin
     LoadUninstallPaths;
     if UninstallSilent then
       Exit;
-    DeleteAppData := MsgBox('Delete Bookbooru application data and plugins?' + #13#10#13#10 +
-      'This removes the database (including download and tag history), caches, settings, themes and plugins.' + #13#10 +
+    DeleteAppData := MsgBox('Delete Bookbooru application data, logs and plugins?' + #13#10#13#10 +
+      'This removes the database (including download and tag history), caches, logs, settings, themes and plugins.' + #13#10 +
       'Your books library is kept:' + #13#10 + UninstallLibraryDir + #13#10#13#10 +
       'Choose No to keep the application data.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
   end
@@ -584,17 +650,33 @@ begin
         MsgBox('The plugins folder overlaps the library folder, so it was not deleted:' + #13#10 +
           UninstallPluginsDir, mbError, MB_OK);
       end;
-      if CanRemoveFolder(UninstallConfigDir, UninstallLibraryDir) then
+      if CanRemoveFolder(UninstallLogsDir, UninstallLibraryDir) then
       begin
-        if DirExists(UninstallConfigDir) and not DelTree(UninstallConfigDir, True, True, True) then
+        if DirExists(UninstallLogsDir) and not DelTree(UninstallLogsDir, True, True, True) then
           Removed := False;
       end
       else
       begin
         Removed := False;
-        MsgBox('The configuration folder overlaps the library folder, so it was not deleted:' + #13#10 +
-          UninstallConfigDir, mbError, MB_OK);
+        MsgBox('The logs folder overlaps the library folder, so it was not deleted:' + #13#10 +
+          UninstallLogsDir, mbError, MB_OK);
       end;
+      if CanRemoveFolder(UninstallThemesDir, UninstallLibraryDir) then
+      begin
+        if DirExists(UninstallThemesDir) and not DelTree(UninstallThemesDir, True, True, True) then
+          Removed := False;
+      end
+      else
+      begin
+        Removed := False;
+        MsgBox('The themes folder overlaps the library folder, so it was not deleted:' + #13#10 +
+          UninstallThemesDir, mbError, MB_OK);
+      end;
+      if FileExists(UninstallConfigPath) and not DeleteFile(UninstallConfigPath) then
+        Removed := False;
+      if FileExists(AddBackslash(UninstallConfigDir) + 'state.toml') and
+         not DeleteFile(AddBackslash(UninstallConfigDir) + 'state.toml') then
+        Removed := False;
       if not Removed then
         MsgBox('Some Bookbooru application data could not be removed. Close Bookbooru and delete the folders manually.',
           mbError, MB_OK);

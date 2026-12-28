@@ -120,8 +120,26 @@ func main() {
 	if layout.Portable {
 		portableGallery(layout, cfg)
 	}
-	if !*desktopMode && cfg.Paths.DataPath != "" {
-		profile.LogDir = filepath.Join(cfg.Paths.DataPath, "logs")
+	logDir := ""
+	if *desktopMode {
+		logDir = layout.LogDir
+		if cfg.Paths.LogsPath != "" {
+			logDir = cfg.Paths.LogsPath
+		}
+		if logDir != layout.LogDir {
+			profile.LogDir = logDir
+			if f, err := desktop.OpenLog(logDir, appName); err != nil {
+				logx.Warnf("could not open a log file under %s: %v", logDir, err)
+			} else {
+				defer func() { _ = f.Close() }()
+			}
+		}
+	} else if cfg.Paths.DataPath != "" {
+		logDir = cfg.Paths.LogsPath
+		if logDir == "" {
+			logDir = filepath.Join(cfg.Paths.DataPath, "logs")
+		}
+		profile.LogDir = logDir
 		if f, err := desktop.OpenLog(profile.LogDir, appName); err != nil {
 			logx.Warnf("could not open a log file under %s: %v", profile.LogDir, err)
 		} else {

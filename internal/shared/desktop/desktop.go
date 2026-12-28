@@ -48,6 +48,11 @@ func Resolve(app, explicitConfig string) (Layout, error) {
 	}
 	l.ConfigDir = filepath.Dir(l.ConfigPath)
 	l.LogDir = filepath.Join(l.DataDir, "logs")
+	if l.Portable {
+		// A self-contained install keeps its log beside the program, not in
+		// the database folder; the database folder can be pointed elsewhere.
+		l.LogDir = filepath.Join(l.ConfigDir, "logs")
+	}
 	return l, nil
 }
 

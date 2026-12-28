@@ -2,16 +2,21 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
-## [Unreleased]
+## [v1.9.2] - 2026-12-29
 
 ### Added
-- The Windows installer now asks for a **data folder**, **library folder**, and **plugins folder**, shows whether the selected data folder already contains a `bookbooru.db`, and stores the choices for later updates. Existing configuration is read and preserved.
-- `paths.plugins_path` makes the plugins folder configurable.
-- Uninstall now offers to remove Bookbooru application data, settings, themes and plugins while keeping the books library.
+- **Self-contained Windows install:** the installer lets you choose the install folder (default `C:\Users\<you>\Bookbooru`) and keeps the config, data, logs, plugins and default library inside it by default. No AppData/LocalAppData paths are used for these files unless you explicitly choose one. The installer's folder page can still point data, library, logs and plugins elsewhere, shows whether the chosen data folder already contains a `bookbooru.db`, and stores the choices for updates. Existing configuration is read and preserved.
+- `paths.logs_path` (and `BOOKBOORU_PATHS_LOGS_PATH`) makes the logs folder configurable; the Windows installer includes a logs folder field.
+- **Old galleries on the greeting page:** the first-run page finds inactive old Bookbooru galleries, shows their book/tag counts, library folder and whether a copy is older, newest or empty, and asks which ones to use. The currently configured live gallery is skipped before its database is opened and is never offered as an old gallery. Selected old galleries are copied into the new data folder and become separate libraries; originals are left untouched. The first selected gallery becomes the main library. Matching AO3 browser session/cache, tag-sync state, download log and download history from the selected old data root are carried over, and the app restarts.
+- The installer Welcome page is enabled, matching the app's own greeting on a fresh install.
+- The installer stops a running Bookbooru before replacing files and applying paths.
+- Uninstall offers to remove Bookbooru application data, logs, settings, themes and plugins while keeping configured libraries.
 
 ### Changed
+- Gallery databases are copied with SQLite's online backup, so even an interrupted old app leaves a consistent copy; partial copies are rolled back if setup or the config save fails.
 - AO3 download log, AO3 tag-sync state and per-work tag-sync history, download-history visibility, and download-failure entries now live in the gallery database. Existing `ao3/download-log.jsonl`, `ao3/tag-sync.json`, `download-history.json`, and `download-failures.json` files are imported automatically and removed.
 - Exporting or importing `bookbooru.db` now carries download and tag history with the library. Moving a portable data folder to an installed copy no longer drops it.
+- A fresh install no longer creates or seeds a `themes` folder; built-in themes stay embedded in the app. Custom-theme loading code remains for existing setups.
 
 ## [v1.9.1] - 2026-12-28
 

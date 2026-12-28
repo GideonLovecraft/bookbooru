@@ -284,6 +284,7 @@ func (cfg *Config) FindPlugin(name string) *PluginConfig {
 type PathsConfig struct {
 	DataPath    string `toml:"data_path"`
 	ModelPath   string `toml:"model_path"`
+	LogsPath    string `toml:"logs_path,omitempty"`
 	PluginsPath string `toml:"plugins_path,omitempty"`
 }
 
@@ -727,6 +728,7 @@ const (
 func portableDefaults(cfg *Config) {
 	cfg.Paths.DataPath = portableDataDir
 	cfg.Paths.ModelPath = filepath.Join(portableDataDir, "models")
+	cfg.Paths.LogsPath = "logs"
 	cfg.Galleries[0].GalleryPath = portableGalleryDir
 }
 
@@ -747,6 +749,9 @@ func absent(path string, portable bool) (bool, error) {
 func resolveIn(cfg *Config, base string) {
 	cfg.Paths.DataPath = fsx.AbsIn(cfg.Paths.DataPath, base)
 	cfg.Paths.ModelPath = fsx.AbsIn(cfg.Paths.ModelPath, base)
+	if cfg.Paths.LogsPath != "" {
+		cfg.Paths.LogsPath = fsx.AbsIn(cfg.Paths.LogsPath, base)
+	}
 	if cfg.Paths.PluginsPath != "" {
 		cfg.Paths.PluginsPath = fsx.AbsIn(cfg.Paths.PluginsPath, base)
 	}
@@ -831,6 +836,9 @@ func portableForm(cfg *Config) *Config {
 	out := *cfg
 	out.Paths.DataPath = fsx.RelIn(cfg.Paths.DataPath, cfg.portableBase)
 	out.Paths.ModelPath = fsx.RelIn(cfg.Paths.ModelPath, cfg.portableBase)
+	if cfg.Paths.LogsPath != "" {
+		out.Paths.LogsPath = fsx.RelIn(cfg.Paths.LogsPath, cfg.portableBase)
+	}
 	if cfg.Paths.PluginsPath != "" {
 		out.Paths.PluginsPath = fsx.RelIn(cfg.Paths.PluginsPath, cfg.portableBase)
 	}
@@ -972,6 +980,7 @@ func applyEnvOverrides(cfg *Config) {
 	envOverride(cfg, "server.monloader_url", func(c *Config) *string { return &c.Server.MonloaderURL }, parseString)
 	envOverride(cfg, "paths.data_path", func(c *Config) *string { return &c.Paths.DataPath }, parseString)
 	envOverride(cfg, "paths.model_path", func(c *Config) *string { return &c.Paths.ModelPath }, parseString)
+	envOverride(cfg, "paths.logs_path", func(c *Config) *string { return &c.Paths.LogsPath }, parseString)
 	envOverride(cfg, "paths.plugins_path", func(c *Config) *string { return &c.Paths.PluginsPath }, parseString)
 	envOverride(cfg, "gallery.watch_enabled", func(c *Config) *bool { return &c.Gallery.WatchEnabled }, strconv.ParseBool)
 	envOverride(cfg, "gallery.max_file_size_mb", func(c *Config) *int { return &c.Gallery.MaxFileSizeMB }, strconv.Atoi)
@@ -1052,6 +1061,11 @@ func validate(cfg *Config) error {
 	if cfg.Paths.ModelPath != "" {
 		if cfg.Paths.ModelPath, err = filepath.Abs(cfg.Paths.ModelPath); err != nil {
 			return fmt.Errorf("paths.model_path: %w", err)
+		}
+	}
+	if cfg.Paths.LogsPath != "" {
+		if cfg.Paths.LogsPath, err = filepath.Abs(cfg.Paths.LogsPath); err != nil {
+			return fmt.Errorf("paths.logs_path: %w", err)
 		}
 	}
 	if cfg.Paths.PluginsPath != "" {
