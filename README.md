@@ -2,6 +2,8 @@
 
 ![Bookbooru](web/static/logo.png)
 
+English · [Русский](README.ru.md)
+
 **A local, tag-first book library, multi-format reader, and fanfiction/web-novel downloader.** EPUB, MOBI, AZW3, FB2, PDF and HTML.
 
 Bookbooru is a fork of [monbooru](https://github.com/monbooru/monbooru) (AGPL-3.0) that keeps the booru spine and replaces images with books, then adds an in-browser reader and native downloaders for AO3, FanFiction.net, Wattpad, Ficbook and RanobeLIB plus an optional FanFicFare provider for many more sites. Tags, aliases, implications, global tags and search are the base. Books are ordinary files in ordinary folders; each library is one SQLite database. One Go binary, one embedded web UI, no Docker/Postgres/Redis/Node stack.
