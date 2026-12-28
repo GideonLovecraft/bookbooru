@@ -38,15 +38,25 @@
   <form method="post" action="/setup">
     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
 
-    <h2>{{t "setup.whereBooks"}}</h2>
-    <div class="field">
-      <div class="path-row">
-        <input type="text" name="gallery_path" id="setup-gallery-path" value="{{.GalleryPath}}" required>
-        <button type="button" class="setup-button dir-picker-open" data-into="setup-gallery-path"
-                hx-get="/internal/browse?into=setup-gallery-path" hx-vals='js:{path: document.getElementById("setup-gallery-path").value}' hx-target="#dir-picker-body">{{t "setup.browse"}}</button>
-      </div>
-      <p class="field-hint">{{t "setup.laterFolders"}}</p>
+    {{if .CurrentGalleries}}
+    <h2>{{t "setup.currentGalleries"}}</h2>
+    <p class="field-hint">{{t "setup.currentGalleriesHint"}}</p>
+    <div class="setup-old-galleries">
+      {{range .CurrentGalleries}}
+      <label class="setup-old-gallery">
+        <input type="checkbox" name="current_gallery" value="{{.DBPath}}"{{if index $.SelectedCurrent .DBPath}} checked{{end}}>
+        <span class="setup-old-gallery-body">
+          <span class="setup-old-gallery-head">
+            <strong>{{.Name}}</strong>
+            {{if eq .Note "empty"}}<span class="setup-old-gallery-note">{{t "setup.oldGalleryEmpty"}}</span>{{end}}
+          </span>
+          <span class="setup-old-gallery-meta">{{tp "footer.books" .Books}} · {{tp "footer.tags" .Tags}}</span>
+          {{if .LibraryPath}}<span class="setup-old-gallery-path">{{.LibraryPath}}</span>{{end}}
+        </span>
+      </label>
+      {{end}}
     </div>
+    {{end}}
 
     {{if .OldGalleries}}
     <h2>{{t "setup.oldGalleries"}}</h2>
@@ -69,6 +79,16 @@
       {{end}}
     </div>
     {{end}}
+
+    <h2>{{if .CurrentGalleries}}{{t "setup.newLibrary"}}{{else}}{{t "setup.whereBooks"}}{{end}}</h2>
+    <div class="field">
+      <div class="path-row">
+        <input type="text" name="gallery_path" id="setup-gallery-path" value="{{.GalleryPath}}" required>
+        <button type="button" class="setup-button dir-picker-open" data-into="setup-gallery-path"
+                hx-get="/internal/browse?into=setup-gallery-path" hx-vals='js:{path: document.getElementById("setup-gallery-path").value}' hx-target="#dir-picker-body">{{t "setup.browse"}}</button>
+      </div>
+      <p class="field-hint">{{if .CurrentGalleries}}{{t "setup.newLibraryHint"}}{{else}}{{t "setup.laterFolders"}}{{end}}</p>
+    </div>
 
     <h2>{{t "setup.whoCanOpen" .BooruName}}</h2>
     <div class="field">

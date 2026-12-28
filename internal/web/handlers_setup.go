@@ -18,25 +18,27 @@ type setupData struct {
 	BooruName string
 	CSRFToken string
 	// The rest of what partials/head.html reads.
-	Title        string
-	BooruFavicon string
-	BooruLogo    string
-	Theme        bool
-	ColorScheme  string
-	Lang         string
-	Err          string
-	GalleryPath  string
-	LAN          bool
-	Menu         bool
-	Autostart    bool
-	Port         string
-	BindPinned   string
-	Integration  desktop.Integration
-	Languages    []i18n.Locale
-	ThemeNames   []string
-	ActiveTheme  string
-	OldGalleries []oldGalleryCandidate
-	SelectedOld  map[string]bool
+	Title            string
+	BooruFavicon     string
+	BooruLogo        string
+	Theme            bool
+	ColorScheme      string
+	Lang             string
+	Err              string
+	GalleryPath      string
+	LAN              bool
+	Menu             bool
+	Autostart        bool
+	Port             string
+	BindPinned       string
+	Integration      desktop.Integration
+	Languages        []i18n.Locale
+	ThemeNames       []string
+	ActiveTheme      string
+	CurrentGalleries []oldGalleryCandidate
+	SelectedCurrent  map[string]bool
+	OldGalleries     []oldGalleryCandidate
+	SelectedOld      map[string]bool
 }
 
 func (s *Server) setupPending() bool {
@@ -94,12 +96,19 @@ func (s *Server) setupPage(w http.ResponseWriter, r *http.Request) {
 	}
 	bind := s.cfg.Server.BindAddress
 	s.cfgMu.RUnlock()
+	current, old := s.setupGalleries()
+	selectedCurrent := map[string]bool{}
+	for _, candidate := range current {
+		selectedCurrent[candidate.DBPath] = true
+	}
 	s.renderSetup(w, r, setupData{
-		GalleryPath:  galleryPath,
-		LAN:          !desktop.IsLoopbackAddr(bind),
-		Menu:         true,
-		Autostart:    true,
-		OldGalleries: s.discoverOldGalleries(),
+		GalleryPath:      galleryPath,
+		LAN:              !desktop.IsLoopbackAddr(bind),
+		Menu:             true,
+		Autostart:        true,
+		CurrentGalleries: current,
+		SelectedCurrent:  selectedCurrent,
+		OldGalleries:     old,
 	})
 }
 
@@ -200,20 +209,26 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 	if !parseFormOK(w, r) {
 		return
 	}
-	oldGalleries := s.discoverOldGalleries()
+	currentGalleries, oldGalleries := s.setupGalleries()
 	form := setupData{
-		GalleryPath:  strings.TrimSpace(r.FormValue("gallery_path")),
-		LAN:          r.FormValue("reach") == "lan",
-		Menu:         r.FormValue("menu_entry") == "on",
-		Autostart:    r.FormValue("start_at_login") == "on",
-		OldGalleries: oldGalleries,
-		SelectedOld:  map[string]bool{},
+		GalleryPath:      strings.TrimSpace(r.FormValue("gallery_path")),
+		LAN:              r.FormValue("reach") == "lan",
+		Menu:             r.FormValue("menu_entry") == "on",
+		Autostart:        r.FormValue("start_at_login") == "on",
+		CurrentGalleries: currentGalleries,
+		SelectedCurrent:  map[string]bool{},
+		OldGalleries:     oldGalleries,
+		SelectedOld:      map[string]bool{},
+	}
+	for _, path := range r.Form["current_gallery"] {
+		form.SelectedCurrent[path] = true
 	}
 	for _, path := range r.Form["old_gallery"] {
 		form.SelectedOld[path] = true
 	}
+	pickedCurrent := selectCurrentGalleries(r.Form["current_gallery"], currentGalleries)
 	picked := selectOldGalleries(r.Form["old_gallery"], oldGalleries)
-	for _, old := range picked {
+	for _, old := range append(append([]oldGalleryCandidate{}, pickedCurrent...), picked...) {
 		if samePath(old.LibraryPath, form.GalleryPath) {
 			form.Err = i18n.T("setup.sameLibrary", old.Name)
 			s.renderSetup(w, r, form)
@@ -236,6 +251,16 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 		}
 		bind = net.JoinHostPort(host, port)
 	}
+	imported := append(append([]oldGalleryCandidate{}, pickedCurrent...), picked...)
+	importNames := make([]string, 0, len(imported))
+	for _, candidate := range imported {
+		importNames = append(importNames, candidate.Name)
+	}
+	if err := s.freeGalleryNamesForImport(importNames); err != nil {
+		form.Err = "Could not prepare the library names: " + err.Error()
+		s.renderSetup(w, r, form)
+		return
+	}
 	if err := s.repointGallery(s.defaultGallery(), form.GalleryPath); err != nil {
 		form.Err = err.Error()
 		s.renderSetup(w, r, form)
@@ -243,11 +268,15 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 	}
 	var added []config.Gallery
 	rollback := func() {}
-	if len(picked) > 0 {
+	if len(imported) > 0 {
 		var adoptErr error
-		added, rollback, adoptErr = s.adoptOldGalleries(picked)
+		ao3Root := ""
+		if len(pickedCurrent) > 0 {
+			ao3Root = pickedCurrent[0].DataRoot
+		}
+		added, rollback, adoptErr = s.adoptGalleries(imported, ao3Root)
 		if adoptErr != nil {
-			form.Err = "Could not copy the selected old galleries: " + adoptErr.Error()
+			form.Err = "Could not copy the selected galleries: " + adoptErr.Error()
 			s.renderSetup(w, r, form)
 			return
 		}
@@ -271,6 +300,25 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 		s.renderSetup(w, r, form)
 		return
 	}
+	// Setup is now committed. Earlier databases the user left unchecked are
+	// removed; current galleries and selected old copies stay readable.
+	selectedOld := map[string]bool{}
+	for _, candidate := range picked {
+		selectedOld[strings.ToLower(candidate.DBPath)] = true
+	}
+	protected := append([]oldGalleryCandidate{}, currentGalleries...)
+	protected = append(protected, pickedCurrent...)
+	protected = append(protected, picked...)
+	for _, candidate := range oldGalleries {
+		if selectedOld[strings.ToLower(candidate.DBPath)] {
+			continue
+		}
+		if err := removeUnselectedOldGallery(candidate, protected, s.dataPath(), form.GalleryPath); err != nil {
+			logx.Warnf("setup: could not remove unselected old gallery %q: %v", candidate.Name, err)
+		} else {
+			logx.Infof("setup: removed unselected old gallery database %q", candidate.Name)
+		}
+	}
 	for _, f := range s.desktopHook().Apply(form.Menu, form.Autostart) {
 		logx.Warnf("setup: could not write %s", f)
 	}
@@ -279,7 +327,7 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 		for _, g := range added {
 			names = append(names, g.Name)
 		}
-		logx.Infof("setup: old galleries adopted as separate libraries: %s", strings.Join(names, ", "))
+		logx.Infof("setup: galleries adopted as separate libraries: %s", strings.Join(names, ", "))
 		s.stopAfterRender(w, r, map[string]any{
 			"Heading": i18n.T("setup.restarting", s.booruName()),
 			"Hint":    i18n.T("setup.oldGalleriesCopied"),
@@ -291,6 +339,29 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-func (s *Server) discoverOldGalleries() []oldGalleryCandidate {
-	return discoverOldGalleries(s.dataPath())
+func (s *Server) setupGalleries() (current, old []oldGalleryCandidate) {
+	return discoverSetupGalleries(s.dataPath())
+}
+
+// freeGalleryNamesForImport moves the new installation's empty placeholder
+// aside when an imported gallery already uses that name (commonly "default").
+// The imported database then keeps its real name and AO3 state target.
+func (s *Server) freeGalleryNamesForImport(names []string) error {
+	for _, name := range names {
+		if s.set == nil || s.set.Get(name) == nil {
+			continue
+		}
+		taken := map[string]bool{}
+		for _, g := range s.galleries() {
+			taken[strings.ToLower(g.Name)] = true
+		}
+		for _, imported := range names {
+			taken[strings.ToLower(imported)] = true
+		}
+		newName := uniqueGalleryName("new_library", taken, s.dataPath())
+		if err := s.renameGallery(name, newName); err != nil {
+			return err
+		}
+	}
+	return nil
 }

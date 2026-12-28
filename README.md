@@ -87,10 +87,10 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 [releases page](https://github.com/GideonLovecraft/bookbooru/releases).
 
 - **Windows:** run the installer. It asks for administrator rights and lets you choose the **install folder**; the default is `C:\Users\<you>\Bookbooru`, not Program Files. Everything the app owns defaults inside that folder: `bookbooru.toml`, `state.toml`, `data\` (gallery databases, thumbnails, covers, caches and browser sessions), `logs\`, `plugins\` and `library\`. The installer also lets you point **data**, **library**, **logs** and **plugins** somewhere else. Choices are remembered for updates. Bookbooru does not use AppData/LocalAppData for these files by default. Updating does not delete data.
-- **Old galleries:** on the first run after installation, the greeting page lists **inactive** old galleries it finds under previous Bookbooru data locations, with book/tag counts and folder paths. The currently configured live gallery is skipped before its database is opened and is never offered as an old gallery. Tick the old copies you want to keep: the selected databases, thumbnails and matching AO3 session/cache/history are copied into the new data folder and become separate libraries; the originals are left untouched. The first selected gallery becomes the main library, and Bookbooru restarts. The live installation's own AO3 session is not read or moved by this list; moving it requires a separate explicit action after closing the old app.
+- **Current and old galleries:** on the first run, the greeting reads the previous Bookbooru configuration and **preselects the galleries that configuration actually uses**, whatever their names. Their real databases, thumbnails and library paths are copied into the new data folder, along with the current AO3 session, tag-sync state and download history; book files are not moved, and the first selected current gallery becomes the main library. Earlier databases found on disk are listed separately and left unchecked: tick any you also want as extra libraries. After setup succeeds, unchecked old databases and their thumbnails are **deleted**, while current databases and selected old copies are kept. If a current gallery has the same name as the new empty placeholder library, the placeholder is renamed so the real database keeps its name.
 - **Uninstall:** runs from the chosen install folder. It asks before removing Bookbooru's data, logs, plugins and settings; configured library folders are always kept.
 - The portable ZIP keeps its data in its own folder; point the installer at its folders if you want to migrate it.
-- **Linux:** `sudo apt install ./bookbooru-v1.9.3-linux-amd64.deb`, then launch **Bookbooru**.
+- **Linux:** `sudo apt install ./bookbooru-v1.9.4-linux-amd64.deb`, then launch **Bookbooru**.
 - First run opens the browser greeting page with language and theme pickers.
 
 ## Inspirations
@@ -127,12 +127,12 @@ is embedded. Installer files and the Go Debian-package builder live in [packagin
 Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.3" -o bookbooru.exe ./cmd/bookbooru
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.4" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.3" \
+  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.4" \
   -o bookbooru ./cmd/bookbooru
 ```
 

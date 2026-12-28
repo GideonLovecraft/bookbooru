@@ -2,6 +2,18 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.9.4] - 2026-12-29
+
+### Added
+- **Current galleries are carried by default.** Setup reads the previous Bookbooru configuration and preselects every gallery it actually uses, whatever the gallery names are. The real database, thumbnails and original library paths are copied into the new data folder; book files are not moved. The previous default gallery stays the main library.
+- Current AO3 session/cache, paused tag-sync state and download log are carried from the previous data root when current galleries are selected.
+- Old databases found on disk are listed separately with their book/tag counts and library folders, unchecked by default. Selecting one keeps it as an extra library; current databases already using the same books are marked so the older copy is identifiable.
+
+### Changed
+- **Unselected old databases are deleted after setup succeeds**, together with their thumbnails. Setup failures delete nothing. Current galleries, selected old copies, library folders and the new data folder are protected from this cleanup.
+- If an imported current gallery is named `default` and the new installation's empty placeholder already has that name, the placeholder is renamed to `new_library` so the real gallery keeps its name and AO3 state target.
+- The greeting now distinguishes current galleries, optional old galleries and the new empty library, and states the old-database deletion rule before submission.
+
 ## [v1.9.3] - 2026-12-29
 
 ### Added

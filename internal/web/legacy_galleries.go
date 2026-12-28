@@ -20,9 +20,9 @@ import (
 	"bookbooru/internal/shared/logx"
 )
 
-// oldGalleryCandidate is a gallery database from an earlier Bookbooru data
-// root. The greeting offers these so an upgrade can bring an old library
-// forward without silently merging it (or losing it) during installation.
+// oldGalleryCandidate is a gallery database found during setup. Current
+// galleries come from the previous configuration and are carried by default;
+// old galleries are earlier databases found beside them and are optional.
 type oldGalleryCandidate struct {
 	DBPath      string
 	DataRoot    string
@@ -35,13 +35,23 @@ type oldGalleryCandidate struct {
 	Note        string // "empty", "older", "newer"
 }
 
-// discoverOldGalleries scans the standard old data locations and the data
-// root named by the old config. The new root is skipped so the greeting never
-// offers the placeholder gallery created for the new installation.
+// discoverSetupGalleries separates the galleries the previous configuration
+// is actually using from earlier databases found on disk. The new root is
+// skipped so the greeting never offers the placeholder created for the new
+// installation as an old copy.
+func discoverSetupGalleries(newDataRoot string) (current, old []oldGalleryCandidate) {
+	legacy := readLegacyOldConfig(activeLegacyConfigPath())
+	current = currentGalleriesFromLegacy(legacy)
+	old = discoverOldGalleriesExcluding(legacyGalleryRoots(), newDataRoot, legacy.activeDBs())
+	labelOldGalleryCopies(old, current)
+	return current, old
+}
+
+// discoverOldGalleries returns only the inactive copies. Setup uses
+// discoverSetupGalleries so it can offer the current galleries first.
 func discoverOldGalleries(newDataRoot string) []oldGalleryCandidate {
-	// The currently configured live galleries are not "old": never inspect or
-	// offer them from the greeting. Only unconfigured leftovers are candidates.
-	return discoverOldGalleriesExcluding(legacyGalleryRoots(), newDataRoot, activeLegacyGalleryDBs())
+	_, old := discoverSetupGalleries(newDataRoot)
+	return old
 }
 
 func discoverOldGalleriesIn(roots []string, newDataRoot string) []oldGalleryCandidate {
@@ -107,7 +117,7 @@ func discoverOldGalleriesExcluding(roots []string, newDataRoot string, skipDBs m
 		}
 		return strings.ToLower(out[i].DBPath) < strings.ToLower(out[j].DBPath)
 	})
-	labelOldGalleryCopies(out)
+	labelOldGalleryCopies(out, nil)
 	return out
 }
 
@@ -133,24 +143,31 @@ func legacyGalleryRoots() []string {
 		add(filepath.Join(cache, "bookbooru"))
 	}
 	if configDir, err := os.UserConfigDir(); err == nil {
-		oldConfig := filepath.Join(configDir, "bookbooru", "bookbooru.toml")
 		add(filepath.Join(configDir, "bookbooru"))
-		if legacy := readLegacyOldConfig(oldConfig); legacy.DataPath != "" {
+		if legacy := readLegacyOldConfig(filepath.Join(configDir, "bookbooru", "bookbooru.toml")); legacy.DataPath != "" {
 			add(legacy.DataPath)
 		}
 	}
 	return out
 }
 
+type legacyConfiguredGallery struct {
+	Name        string
+	GalleryPath string
+}
+
 type legacyOldConfig struct {
-	DataPath  string
-	Galleries []string
+	DataPath       string
+	DefaultGallery string
+	Galleries      []legacyConfiguredGallery
 }
 
 func readLegacyOldConfig(path string) legacyOldConfig {
 	var raw struct {
-		Galleries []struct {
-			Name string `toml:"name"`
+		DefaultGallery string `toml:"default_gallery"`
+		Galleries      []struct {
+			Name        string `toml:"name"`
+			GalleryPath string `toml:"gallery_path"`
 		} `toml:"galleries"`
 		Paths struct {
 			DataPath string `toml:"data_path"`
@@ -167,33 +184,80 @@ func readLegacyOldConfig(path string) legacyOldConfig {
 		dataPath = filepath.Join(filepath.Dir(path), dataPath)
 	}
 	out := legacyOldConfig{DataPath: filepath.Clean(dataPath)}
+	out.DefaultGallery = strings.TrimSpace(raw.DefaultGallery)
 	for _, gallery := range raw.Galleries {
-		if name := strings.TrimSpace(gallery.Name); name != "" {
-			out.Galleries = append(out.Galleries, name)
+		name := strings.TrimSpace(gallery.Name)
+		if name == "" {
+			continue
 		}
+		galleryPath := strings.TrimSpace(gallery.GalleryPath)
+		if galleryPath != "" && !filepath.IsAbs(galleryPath) {
+			galleryPath = filepath.Join(filepath.Dir(path), galleryPath)
+		}
+		if galleryPath != "" {
+			galleryPath = filepath.Clean(galleryPath)
+		}
+		out.Galleries = append(out.Galleries, legacyConfiguredGallery{Name: name, GalleryPath: galleryPath})
 	}
 	return out
 }
 
-func activeLegacyGalleryDBs() map[string]bool {
+func activeLegacyConfigPath() string {
 	configDir, err := os.UserConfigDir()
 	if err != nil {
-		return nil
+		return ""
 	}
-	return activeLegacyGalleryDBsFrom(filepath.Join(configDir, "bookbooru", "bookbooru.toml"))
+	return filepath.Join(configDir, "bookbooru", "bookbooru.toml")
 }
 
-func activeLegacyGalleryDBsFrom(configPath string) map[string]bool {
-	legacy := readLegacyOldConfig(configPath)
+func (legacy legacyOldConfig) activeDBs() map[string]bool {
 	if legacy.DataPath == "" {
 		return nil
 	}
 	active := map[string]bool{}
-	for _, name := range legacy.Galleries {
-		db := filepath.Join(legacy.DataPath, name, "bookbooru.db")
+	for _, gallery := range legacy.Galleries {
+		db := filepath.Join(legacy.DataPath, gallery.Name, "bookbooru.db")
 		active[strings.ToLower(filepath.Clean(db))] = true
 	}
 	return active
+}
+
+// currentGalleriesFromLegacy takes the galleries named by the previous
+// configuration. Their gallery paths and names are authoritative, and their
+// order puts the previous default gallery first so it stays the main one.
+func currentGalleriesFromLegacy(legacy legacyOldConfig) []oldGalleryCandidate {
+	if legacy.DataPath == "" || len(legacy.Galleries) == 0 {
+		return nil
+	}
+	var out []oldGalleryCandidate
+	for _, gallery := range legacy.Galleries {
+		db := filepath.Join(legacy.DataPath, gallery.Name, "bookbooru.db")
+		candidate, ok := inspectOldGallery(db, gallery.Name, legacy.DataPath)
+		if !ok {
+			logx.Warnf("old configuration gallery %q: database %s is missing or unreadable", gallery.Name, db)
+			continue
+		}
+		if gallery.GalleryPath != "" {
+			candidate.LibraryPath = gallery.GalleryPath
+		}
+		if candidate.Books == 0 {
+			candidate.Note = "empty"
+		}
+		out = append(out, candidate)
+	}
+	defaultName := strings.ToLower(legacy.DefaultGallery)
+	sort.SliceStable(out, func(i, j int) bool {
+		return strings.ToLower(out[i].Name) == defaultName && strings.ToLower(out[j].Name) != defaultName
+	})
+	return out
+}
+
+func activeLegacyGalleryDBs() map[string]bool {
+	return activeLegacyGalleryDBsFrom(activeLegacyConfigPath())
+}
+
+func activeLegacyGalleryDBsFrom(configPath string) map[string]bool {
+	return readLegacyOldConfig(configPath).activeDBs()
 }
 
 func inspectOldGallery(dbPath, name, dataRoot string) (oldGalleryCandidate, bool) {
@@ -321,10 +385,13 @@ func commonAncestor(a, b string) string {
 	}
 }
 
-func labelOldGalleryCopies(candidates []oldGalleryCandidate) {
+// labelOldGalleryCopies marks old copies relative to every other database
+// for the same library, including the currently configured galleries. That
+// is what lets an older BOOKS database say so while MAIN stays the current one.
+func labelOldGalleryCopies(candidates, current []oldGalleryCandidate) {
 	newest := map[string]time.Time{}
 	counts := map[string]int{}
-	for _, c := range candidates {
+	for _, c := range append(append([]oldGalleryCandidate{}, candidates...), current...) {
 		if c.Books > 0 && c.LibraryPath != "" {
 			key := strings.ToLower(filepath.Clean(c.LibraryPath))
 			counts[key]++
@@ -385,10 +452,68 @@ func selectOldGalleries(selected []string, candidates []oldGalleryCandidate) []o
 	return picked
 }
 
-// adoptOldGalleries copies the picked galleries into the new data root. The
-// old data root is never modified. The returned galleries are not yet in the
-// config; the caller appends them and restarts so the new set opens them.
-func (s *Server) adoptOldGalleries(picked []oldGalleryCandidate) ([]config.Gallery, func(), error) {
+// selectCurrentGalleries honors the preselected current galleries. An empty
+// current database is still a real gallery, unlike an old UI placeholder.
+func selectCurrentGalleries(selected []string, candidates []oldGalleryCandidate) []oldGalleryCandidate {
+	want := map[string]bool{}
+	for _, path := range selected {
+		want[strings.ToLower(filepath.Clean(strings.TrimSpace(path)))] = true
+	}
+	var picked []oldGalleryCandidate
+	for _, c := range candidates {
+		if c.LibraryPath == "" {
+			continue
+		}
+		if want[strings.ToLower(filepath.Clean(c.DBPath))] {
+			picked = append(picked, c)
+		}
+	}
+	return picked
+}
+
+// removeUnselectedOldGallery deletes only the database and thumbnails of an
+// old gallery the user left unchecked. The folder itself is removed only when
+// nothing else remains, so unrelated files in a shared directory are kept.
+// Current galleries, selected old galleries, libraries and the new data root
+// are protected from this cleanup.
+func removeUnselectedOldGallery(old oldGalleryCandidate, protected []oldGalleryCandidate, newDataRoot, newLibrary string) error {
+	dir := filepath.Dir(old.DBPath)
+	if !strings.EqualFold(filepath.Base(old.DBPath), "bookbooru.db") {
+		return fmt.Errorf("not a gallery database: %s", old.DBPath)
+	}
+	for _, keep := range protected {
+		if keep.DBPath != "" && pathSitsUnder(keep.DBPath, dir) {
+			return fmt.Errorf("old gallery folder %s also holds gallery %q", dir, keep.Name)
+		}
+		if keep.LibraryPath != "" && (pathSitsUnder(keep.LibraryPath, dir) || pathSitsUnder(dir, keep.LibraryPath)) {
+			return fmt.Errorf("old gallery folder %s overlaps library %q", dir, keep.Name)
+		}
+	}
+	if samePath(dir, newDataRoot) || pathSitsUnder(newDataRoot, dir) ||
+		(newLibrary != "" && (samePath(dir, newLibrary) || pathSitsUnder(newLibrary, dir) || pathSitsUnder(dir, newLibrary))) {
+		return fmt.Errorf("old gallery folder %s overlaps the new installation", dir)
+	}
+	for _, name := range []string{"bookbooru.db", "bookbooru.db-wal", "bookbooru.db-shm", "bookbooru.db-journal"} {
+		path := filepath.Join(dir, name)
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "thumbnails")); err != nil {
+		return err
+	}
+	if entries, err := os.ReadDir(dir); err == nil && len(entries) == 0 {
+		_ = os.Remove(dir)
+	}
+	return nil
+}
+
+// adoptGalleries copies the picked current and old galleries into the new data
+// root. The source data roots are never modified. The returned galleries are
+// not yet in the config; the caller appends them and restarts so the new set
+// opens them. ao3Root selects which old data root supplies the AO3 state; when
+// empty, the newest selected old data root is used.
+func (s *Server) adoptGalleries(picked []oldGalleryCandidate, ao3Root string) ([]config.Gallery, func(), error) {
 	if len(picked) == 0 {
 		return nil, func() {}, nil
 	}
@@ -419,7 +544,7 @@ func (s *Server) adoptOldGalleries(picked []oldGalleryCandidate) ([]config.Galle
 	}()
 	var added []config.Gallery
 	for _, old := range picked {
-		if old.Books <= 0 || old.LibraryPath == "" {
+		if old.LibraryPath == "" {
 			continue
 		}
 		if info, err := os.Stat(old.LibraryPath); err != nil || !info.IsDir() {
@@ -434,7 +559,11 @@ func (s *Server) adoptOldGalleries(picked []oldGalleryCandidate) ([]config.Galle
 		created = append(created, targetDir)
 		added = append(added, config.Gallery{Name: name, GalleryPath: old.LibraryPath})
 	}
-	if src := newestAO3Root(picked); src != "" {
+	src := ao3Root
+	if src == "" {
+		src = newestAO3Root(picked)
+	}
+	if src != "" {
 		cleanup, err := copyOldAO3Data(src, dataRoot)
 		if err != nil {
 			return nil, func() {}, fmt.Errorf("copy old AO3 data from %s: %w", src, err)

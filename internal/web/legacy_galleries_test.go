@@ -175,7 +175,7 @@ func TestAdoptOldGalleriesSnapshotsDatabaseAndCanRollBack(t *testing.T) {
 	cfg.Galleries = []config.Gallery{{Name: "default", GalleryPath: newLibrary}}
 	cfg.Paths.DataPath = newRoot
 	s := &Server{cfg: cfg}
-	added, rollback, err := s.adoptOldGalleries(candidates)
+	added, rollback, err := s.adoptGalleries(candidates, oldRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,10 +234,10 @@ func TestAdoptOldGalleriesRejectsMissingLibrary(t *testing.T) {
 	cfg := config.Default()
 	cfg.Paths.DataPath = newRoot
 	s := &Server{cfg: cfg}
-	added, _, err := s.adoptOldGalleries([]oldGalleryCandidate{{
+	added, _, err := s.adoptGalleries([]oldGalleryCandidate{{
 		Name: "MAIN", DataRoot: t.TempDir(), Books: 2,
 		LibraryPath: filepath.Join(t.TempDir(), "gone"),
-	}})
+	}}, "")
 	if err == nil {
 		t.Fatal("missing old library was accepted")
 	}
@@ -254,15 +254,23 @@ func TestDiscoverOldGalleriesSkipsConfiguredLiveGallery(t *testing.T) {
 	closeLegacyTestDB(t, mainDB)
 	oldDB, _ := openLegacyTestDB(t, filepath.Join(oldRoot, "data", "BOOKS"), []string{filepath.Join(library, "a.epub")}, 1, 1, true)
 	closeLegacyTestDB(t, oldDB)
+	mainPath := filepath.Join(oldRoot, "MAIN", "bookbooru.db")
+	now := time.Now()
+	if err := os.Chtimes(mainPath, now, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(filepath.Join(oldRoot, "data", "BOOKS", "bookbooru.db"), now.Add(-time.Hour), now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
 
 	configPath := filepath.Join(t.TempDir(), "bookbooru.toml")
 	legacy := "default_gallery = \"MAIN\"\n\n[[galleries]]\n  name = \"MAIN\"\n  gallery_path = \"Z:/Books\"\n\n[paths]\n  data_path = \"" +
 		filepath.ToSlash(oldRoot) + "\"\n"
+	legacy = strings.Replace(legacy, "Z:/Books", filepath.ToSlash(library), 1)
 	if err := os.WriteFile(configPath, []byte(legacy), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	active := activeLegacyGalleryDBsFrom(configPath)
-	mainPath := filepath.Join(oldRoot, "MAIN", "bookbooru.db")
 	if !active[strings.ToLower(mainPath)] {
 		t.Fatalf("active DBs = %v, want %s", active, mainPath)
 	}
@@ -274,5 +282,165 @@ func TestDiscoverOldGalleriesSkipsConfiguredLiveGallery(t *testing.T) {
 		if samePath(candidate.DBPath, mainPath) {
 			t.Fatal("the live gallery was offered as an old gallery")
 		}
+	}
+	current := currentGalleriesFromLegacy(readLegacyOldConfig(configPath))
+	if len(current) != 1 || current[0].Name != "MAIN" || !samePath(current[0].LibraryPath, library) {
+		t.Fatalf("current galleries = %+v, want MAIN at %s", current, library)
+	}
+	labelOldGalleryCopies(got, current)
+	if got[0].Note != "older" {
+		t.Fatalf("BOOKS note = %q, want older relative to current MAIN", got[0].Note)
+	}
+}
+
+func TestCurrentGalleriesUseConfiguredNamesAndDatabases(t *testing.T) {
+	oldRoot := t.TempDir()
+	libraryMain := filepath.Join(t.TempDir(), "Main Books")
+	librarySecond := filepath.Join(t.TempDir(), "Second Books")
+	mainDB, _ := openLegacyTestDB(t, filepath.Join(oldRoot, "MAIN"), []string{filepath.Join(libraryMain, "a.epub")}, 3, 4, false)
+	closeLegacyTestDB(t, mainDB)
+	secondDB, _ := openLegacyTestDB(t, filepath.Join(oldRoot, "SECOND"), []string{filepath.Join(librarySecond, "b.epub")}, 2, 2, false)
+	closeLegacyTestDB(t, secondDB)
+	configPath := filepath.Join(t.TempDir(), "bookbooru.toml")
+	legacy := "default_gallery = \"SECOND\"\n\n[[galleries]]\n  name = \"MAIN\"\n  gallery_path = \"" +
+		filepath.ToSlash(libraryMain) + "\"\n\n[[galleries]]\n  name = \"SECOND\"\n  gallery_path = \"" +
+		filepath.ToSlash(librarySecond) + "\"\n\n[paths]\n  data_path = \"" + filepath.ToSlash(oldRoot) + "\"\n"
+	if err := os.WriteFile(configPath, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := currentGalleriesFromLegacy(readLegacyOldConfig(configPath))
+	if len(got) != 2 {
+		t.Fatalf("current galleries = %+v, want 2", got)
+	}
+	if got[0].Name != "SECOND" || !samePath(got[0].LibraryPath, librarySecond) {
+		t.Fatalf("default gallery not first or wrong path: %+v", got[0])
+	}
+	if got[1].Name != "MAIN" || !samePath(got[1].LibraryPath, libraryMain) {
+		t.Fatalf("second gallery = %+v", got[1])
+	}
+	for _, c := range got {
+		if c.DataRoot != oldRoot {
+			t.Fatalf("gallery %q data root = %q, want %q", c.Name, c.DataRoot, oldRoot)
+		}
+	}
+	if got[0].Books != 1 || got[0].Tags != 2 || got[0].Links != 2 {
+		t.Fatalf("SECOND counts = %+v", got[0])
+	}
+}
+
+func TestSelectCurrentGalleriesAllowsEmptyConfiguredGallery(t *testing.T) {
+	current := []oldGalleryCandidate{
+		{DBPath: filepath.Join(t.TempDir(), "EMPTY", "bookbooru.db"), Name: "EMPTY", Books: 0, LibraryPath: t.TempDir()},
+		{DBPath: filepath.Join(t.TempDir(), "OTHER", "bookbooru.db"), Name: "OTHER", Books: 4, LibraryPath: t.TempDir()},
+	}
+	got := selectCurrentGalleries([]string{current[0].DBPath}, current)
+	if len(got) != 1 || got[0].Name != "EMPTY" {
+		t.Fatalf("selected current = %+v, want empty configured gallery", got)
+	}
+}
+
+func TestRemoveUnselectedOldGalleryDeletesOnlyItsDatabase(t *testing.T) {
+	oldRoot := t.TempDir()
+	newRoot := t.TempDir()
+	library := t.TempDir()
+	oldDB, oldPath := openLegacyTestDB(t, filepath.Join(oldRoot, "data", "BOOKS"), []string{filepath.Join(library, "a.epub")}, 1, 1, false)
+	closeLegacyTestDB(t, oldDB)
+	mainDB, mainPath := openLegacyTestDB(t, filepath.Join(oldRoot, "MAIN"), []string{filepath.Join(library, "a.epub")}, 2, 2, false)
+	closeLegacyTestDB(t, mainDB)
+	if err := os.MkdirAll(filepath.Join(oldRoot, "data", "BOOKS", "thumbnails"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(oldRoot, "data", "BOOKS", "thumbnails", "a.jpg"), []byte("thumb"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := oldGalleryCandidate{Name: "BOOKS", DBPath: oldPath, DataRoot: filepath.Join(oldRoot, "data"), LibraryPath: library}
+	protected := []oldGalleryCandidate{{Name: "MAIN", DBPath: mainPath, LibraryPath: library}}
+	if err := removeUnselectedOldGallery(old, protected, newRoot, filepath.Join(newRoot, "library")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(oldRoot, "data", "BOOKS")); !os.IsNotExist(err) {
+		t.Fatalf("unselected old gallery folder still exists: %v", err)
+	}
+	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
+		t.Fatalf("unselected old database still exists: %v", err)
+	}
+	if _, err := os.Stat(mainPath); err != nil {
+		t.Fatalf("current MAIN database was touched: %v", err)
+	}
+	// The protected gallery itself can never be removed, even if passed in.
+	main := oldGalleryCandidate{Name: "MAIN", DBPath: mainPath, DataRoot: oldRoot, LibraryPath: library}
+	if err := removeUnselectedOldGallery(main, protected, newRoot, filepath.Join(newRoot, "library")); err == nil {
+		t.Fatal("protected current gallery was accepted for removal")
+	}
+	if _, err := os.Stat(mainPath); err != nil {
+		t.Fatalf("protected current database was removed: %v", err)
+	}
+}
+
+func TestFreeGalleryNamesForImportMovesPlaceholder(t *testing.T) {
+	s, _ := openStateTestServer(t, t.TempDir())
+	if err := s.freeGalleryNamesForImport([]string{"default"}); err != nil {
+		t.Fatal(err)
+	}
+	if s.set.Get("default") != nil {
+		t.Fatal("placeholder still occupies the imported default name")
+	}
+	if s.set.Get("new_library") == nil {
+		t.Fatalf("placeholder was not moved aside: %v", s.set.Names())
+	}
+	if s.defaultGallery() != "new_library" {
+		t.Fatalf("default gallery after moving placeholder = %q", s.defaultGallery())
+	}
+	if _, err := os.Stat(filepath.Join(s.dataPath(), "new_library", "bookbooru.db")); err != nil {
+		t.Fatalf("placeholder database not moved with its name: %v", err)
+	}
+	if err := s.renameGallery("new_library", "default"); err != nil {
+		t.Fatalf("imported default name should be free now: %v", err)
+	}
+}
+
+func TestAdoptGalleriesUsesChosenCurrentAO3Root(t *testing.T) {
+	currentRoot := t.TempDir()
+	oldRoot := t.TempDir()
+	newRoot := t.TempDir()
+	library := t.TempDir()
+	currentDB, currentPath := openLegacyTestDB(t, filepath.Join(currentRoot, "MAIN"), []string{filepath.Join(library, "a.epub")}, 2, 2, false)
+	closeLegacyTestDB(t, currentDB)
+	oldDB, oldPath := openLegacyTestDB(t, filepath.Join(oldRoot, "data", "BOOKS"), []string{filepath.Join(library, "a.epub")}, 1, 1, false)
+	closeLegacyTestDB(t, oldDB)
+	for root, body := range map[string]string{
+		filepath.Join(currentRoot, "ao3", "session.json"):     "current-session",
+		filepath.Join(oldRoot, "data", "ao3", "session.json"): "old-session",
+	} {
+		if err := os.MkdirAll(filepath.Dir(root), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(root, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.Default()
+	cfg.DefaultGallery = "default"
+	cfg.Galleries = []config.Gallery{{Name: "default", GalleryPath: filepath.Join(newRoot, "library")}}
+	cfg.Paths.DataPath = newRoot
+	s := &Server{cfg: cfg}
+	picked := []oldGalleryCandidate{
+		{Name: "MAIN", DBPath: currentPath, DataRoot: currentRoot, LibraryPath: library, Books: 1},
+		{Name: "BOOKS", DBPath: oldPath, DataRoot: filepath.Join(oldRoot, "data"), LibraryPath: library, Books: 1},
+	}
+	added, rollback, err := s.adoptGalleries(picked, currentRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rollback()
+	if len(added) != 2 || added[0].Name != "MAIN" || added[1].Name != "BOOKS" {
+		t.Fatalf("added = %+v", added)
+	}
+	body, err := os.ReadFile(filepath.Join(newRoot, "ao3", "session.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "current-session" {
+		t.Fatalf("AO3 session = %q, want current root state", body)
 	}
 }
