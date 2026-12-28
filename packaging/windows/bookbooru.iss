@@ -81,12 +81,19 @@ const
 
 function GetDefaultDir(Param: String): String;
 var
-  Previous: String;
+  Previous, Profile: String;
 begin
   if RegQueryStringValue(HKLM, InstallRegKey, 'InstallDir', Previous) and (Previous <> '') then
     Result := Previous
   else
-    Result := ExpandConstant('{userprofile}\Bookbooru');
+  begin
+    // Inno Setup has no userprofile constant; its userpf constant is the
+    // per-user Program Files folder, not the profile. Read the environment.
+    Profile := GetEnv('USERPROFILE');
+    if Profile = '' then
+      Profile := ExtractFileDir(ExpandConstant('{userdocs}'));
+    Result := AddBackslash(Profile) + 'Bookbooru';
+  end;
 end;
 
 function NormalizePath(const S: String): String;
@@ -546,6 +553,11 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
 begin
+  // Silent installs skip the directory page's NextButtonClick. Reload the
+  // folder defaults for the selected /DIR, unless the interactive path
+  // page already loaded the same root (possibly with custom overrides).
+  if NormalizePath(ConfigDir) <> NormalizePath(WizardForm.DirEdit.Text) then
+    LoadPathsForRoot(WizardForm.DirEdit.Text);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(500);
   Result := '';

@@ -18,6 +18,10 @@ First public release. Earlier monbooru and pre-release history is not published.
 - Exporting or importing `bookbooru.db` now carries download and tag history with the library. Moving a portable data folder to an installed copy no longer drops it.
 - A fresh install no longer creates or seeds a `themes` folder; built-in themes stay embedded in the app. Custom-theme loading code remains for existing setups.
 
+### Fixed
+- The installer no longer stops at startup with `Unknown constant "userprofile"`; its default install folder is derived from `%USERPROFILE%\Bookbooru`.
+- Silent installs with `/DIR=` now keep the config, data, logs, plugins and library under the selected install folder instead of the profile default.
+
 ## [v1.9.1] - 2026-12-28
 
 ### Added
