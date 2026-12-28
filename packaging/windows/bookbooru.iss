@@ -1,5 +1,5 @@
 #define MyAppName "Bookbooru"
-#define MyAppVersion "1.9.2"
+#define MyAppVersion "1.9.3"
 #define MyAppPublisher "GideonLovecraft"
 #define MyAppURL "https://github.com/GideonLovecraft/bookbooru"
 #define MyAppExeName "bookbooru.exe"
@@ -79,23 +79,6 @@ var
 const
   InstallRegKey = 'Software\Bookbooru\Install';
 
-function GetDefaultDir(Param: String): String;
-var
-  Previous, Profile: String;
-begin
-  if RegQueryStringValue(HKLM, InstallRegKey, 'InstallDir', Previous) and (Previous <> '') then
-    Result := Previous
-  else
-  begin
-    // Inno Setup has no userprofile constant; its userpf constant is the
-    // per-user Program Files folder, not the profile. Read the environment.
-    Profile := GetEnv('USERPROFILE');
-    if Profile = '' then
-      Profile := ExtractFileDir(ExpandConstant('{userdocs}'));
-    Result := AddBackslash(Profile) + 'Bookbooru';
-  end;
-end;
-
 function NormalizePath(const S: String): String;
 var
   P: String;
@@ -114,6 +97,24 @@ begin
   C := NormalizePath(Child);
   P := NormalizePath(Parent);
   Result := (C = P) or (Copy(C, 1, Length(P) + 1) = P + '\');
+end;
+
+function GetDefaultDir(Param: String): String;
+var
+  Previous, Profile: String;
+begin
+  if RegQueryStringValue(HKLM, InstallRegKey, 'InstallDir', Previous) and
+     (Previous <> '') and not SameOrInside(Previous, ExpandConstant('{autopf}')) then
+    Result := Previous
+  else
+  begin
+    // Inno Setup has no userprofile constant; its userpf constant is the
+    // per-user Program Files folder, not the profile. Read the environment.
+    Profile := GetEnv('USERPROFILE');
+    if Profile = '' then
+      Profile := ExtractFileDir(ExpandConstant('{userdocs}'));
+    Result := AddBackslash(Profile) + 'Bookbooru';
+  end;
 end;
 
 function GalleryListOverlaps(const Dir: String): Boolean;
@@ -493,7 +494,12 @@ begin
   PathsPage.Add('Library folder (your books):');
   PathsPage.Add('Logs folder:');
   PathsPage.Add('Plugins folder:');
-  LoadPathsForRoot(GetDefaultDir(''));
+  // Inno can prefill the old same-AppId installation directory (the old
+  // build lived in Program Files), ignoring UsePreviousAppDir=no. That path
+  // cannot hold the new app's writable data, so start in the user folder.
+  if SameOrInside(WizardForm.DirEdit.Text, ExpandConstant('{autopf}')) then
+    WizardForm.DirEdit.Text := GetDefaultDir('');
+  LoadPathsForRoot(WizardForm.DirEdit.Text);
 end;
 
 procedure RegisterPreviousData(PreviousDataKey: Integer);

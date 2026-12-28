@@ -2,7 +2,7 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
-## [v1.9.2] - 2026-12-29
+## [v1.9.3] - 2026-12-29
 
 ### Added
 - **Self-contained Windows install:** the installer lets you choose the install folder (default `C:\Users\<you>\Bookbooru`) and keeps the config, data, logs, plugins and default library inside it by default. No AppData/LocalAppData paths are used for these files unless you explicitly choose one. The installer's folder page can still point data, library, logs and plugins elsewhere, shows whether the chosen data folder already contains a `bookbooru.db`, and stores the choices for updates. Existing configuration is read and preserved.
@@ -20,6 +20,7 @@ First public release. Earlier monbooru and pre-release history is not published.
 
 ### Fixed
 - The installer no longer stops at startup with `Unknown constant "userprofile"`; its default install folder is derived from `%USERPROFILE%\Bookbooru`.
+- Upgrading from the old Program Files install now starts the wizard in `%USERPROFILE%\Bookbooru` instead of prefilling the legacy Program Files path.
 - Silent installs with `/DIR=` now keep the config, data, logs, plugins and library under the selected install folder instead of the profile default.
 
 ## [v1.9.1] - 2026-12-28
