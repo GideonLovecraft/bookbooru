@@ -1649,6 +1649,8 @@ dialog select { max-width: 100%; }
 .tag-marker { font-size: 10px; color: var(--fg-dim); flex-shrink: 0; cursor: help; }
 .tag-marker-conf { color: var(--tagger); }
 .tag-marker-stale { color: var(--warning); }
+.tag-implied-mark { font-size: 11px; line-height: 1; flex-shrink: 0; color: var(--fg-dim); cursor: help; }
+.tag-implied-mark-both { color: var(--warning); }
 .tag-entry[data-depth="2"] { padding-left: calc(var(--row-inset) + 12px); }
 .tag-entry[data-depth="3"] { padding-left: calc(var(--row-inset) + 24px); }
 .tag-entry-implied { opacity: 0.6; }

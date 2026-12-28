@@ -555,6 +555,10 @@ func (s *Server) gallerySidebar(w http.ResponseWriter, r *http.Request) {
 	if len(ids) == 1 {
 		singleID = ids[0]
 	}
+	tagStates := map[int64]sidebarTagState{}
+	if singleID != 0 {
+		tagStates = s.sidebarTagStates(singleID)
+	}
 
 	s.renderTemplate(w, "partials/sidebar_content.html", map[string]any{
 		"Query":             queryStr,
@@ -566,6 +570,7 @@ func (s *Server) gallerySidebar(w http.ResponseWriter, r *http.Request) {
 		"ActiveTagTerms":    computeActiveTagTerms(queryStr),
 		"ExcludedTagTerms":  computeExcludedTagTerms(queryStr),
 		"SingleFileID":      singleID,
+		"TagStates":         tagStates,
 	})
 }
 

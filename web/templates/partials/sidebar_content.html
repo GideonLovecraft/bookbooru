@@ -26,6 +26,7 @@
           {{$q := printf "%s:%s" .CategoryName .Name}}
           {{$active := or (index $.ActiveTagTerms $q) (index $.ActiveTagTerms .Name)}}
           {{$excluded := or (index $.ExcludedTagTerms $q) (index $.ExcludedTagTerms .Name)}}
+          {{$state := index $.TagStates .ID}}
           <li class="tag-entry" data-name="{{.Name}}">
             <a href="/tags/{{.ID}}" class="tag-wiki" title="Tag details" aria-label="Tag details">
               <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.1v3.6M8 5.1v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -34,9 +35,10 @@
             <button class="tag-add-btn btn-tag-add{{if $active}} active{{end}}" data-tag="{{$q}}" title="{{if $active}}{{t "gallery.tagRemovePositive"}}{{else}}{{t "gallery.tagAddPositive"}}{{end}}" aria-pressed="{{if $active}}true{{else}}false{{end}}">+</button>
             <button class="tag-add-btn tag-exclude-btn btn-tag-add{{if $excluded}} active{{end}}" data-tag="{{$q}}" title="{{if $excluded}}{{t "gallery.tagUnexclude"}}{{else}}{{t "gallery.tagExclude"}}{{end}}" aria-pressed="{{if $excluded}}true{{else}}false{{end}}">−</button>
             <span class="tag-count" title="{{.UsageCount}} images in the library with this tag">{{abbrevCount .UsageCount}}</span>
-            {{if $.SingleFileID}}
+            {{if $state.Implied}}<span class="tag-implied-mark{{if $state.Direct}} tag-implied-mark-both{{end}}" title="{{if $state.Direct}}Added directly, and also implied by {{$state.Parents}}{{else}}Implied by {{$state.Parents}}{{end}}" aria-label="Implied tag">↳</span>{{end}}
+            {{if and $.SingleFileID (or (not $state.Implied) $state.Direct)}}
             <button class="tag-remove-btn sidebar-tag-remove"
-                    title="Remove this tag"
+                    title="{{if $state.Implied}}Remove this tag (it stays while implied by {{$state.Parents}}){{else}}Remove this tag{{end}}"
                     hx-delete="/images/{{$.SingleFileID}}/tags/{{.ID}}?slim=1"
                     hx-swap="none"
                     hx-on:htmx:after-request="if (event.detail.successful) this.closest('.tag-entry').remove()">×</button>

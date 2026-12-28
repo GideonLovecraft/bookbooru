@@ -296,6 +296,7 @@ func (s *Server) renderTagList(w http.ResponseWriter, r *http.Request, id int64,
 		"Filename":         filename,
 		"ExtraPaths":       extraPaths,
 		"RewrittenBy":      gallery.RewrittenBy(s.db().Read, id),
+		"PlaceFolder":      s.folderPicker("place-image"),
 		"TagCount":         tagCount,
 	})
 }
@@ -424,9 +425,13 @@ func (s *Server) removeTagFromImage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if removed, err := s.tagSvc().RemoveTagFromImage(id, tagID); err != nil {
-			flashStatus(w, http.StatusInternalServerError, err.Error())
+			if errors.Is(err, tags.ErrTagImplied) {
+				s.refuseImpliedTagDelete(w, id, tagID, false)
+			} else {
+				flashStatus(w, http.StatusInternalServerError, err.Error())
+			}
 		} else if removed == 0 {
-			flashStatus(w, http.StatusBadRequest, "This tag is implied by another; remove the parent instead.")
+			s.refuseImpliedTagDelete(w, id, tagID, true)
 		} else {
 			w.Header().Set("HX-Trigger", "tags-changed")
 			w.WriteHeader(http.StatusNoContent)
@@ -458,6 +463,42 @@ func (s *Server) removeTagFromImage(w http.ResponseWriter, r *http.Request) {
 		}
 		return fmt.Sprintf("kept: %s (%s %s it)", name, strings.Join(parents, ", "), verb), nil
 	})
+}
+
+func (s *Server) impliedParentNames(fileID, tagID int64) []string {
+	rows, err := s.db().Read.Query(`SELECT p.name FROM tag_implications ti
+		JOIN work_tags it ON it.file_id = ? AND it.tag_id = ti.parent_tag_id
+		JOIN tags p ON p.id = ti.parent_tag_id
+		WHERE ti.implied_tag_id = ? ORDER BY p.name`, fileID, tagID)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	var names []string
+	for rows.Next() {
+		var name string
+		if rows.Scan(&name) == nil {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// A refused implied-tag delete is a normal conflict, not a server failure:
+// answer with readable plain text so the sidebar can show the reason.
+func (s *Server) refuseImpliedTagDelete(w http.ResponseWriter, fileID, tagID int64, demoted bool) {
+	parents := s.impliedParentNames(fileID, tagID)
+	msg := "This tag is implied by another tag; remove the parent tag or its implication first."
+	if len(parents) > 0 {
+		if demoted {
+			msg = "This tag is also implied by " + strings.Join(parents, ", ") + "; it stays on the book. Remove the parent tag or its implication first."
+		} else {
+			msg = "This tag is implied by " + strings.Join(parents, ", ") + ". Remove the parent tag or its implication first."
+		}
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusBadRequest)
+	_, _ = w.Write([]byte(msg))
 }
 
 // Always category-qualified: a miss is usually a wrong category.

@@ -36,6 +36,77 @@ type tagSidebarRow struct {
 	ImpliedBy string
 }
 
+// sidebarTagState describes how a tag on a single work got there: direct,
+// implied by a parent on the same work, or both.
+type sidebarTagState struct {
+	Direct  bool
+	Implied bool
+	Parents string
+}
+
+// sidebarTagStates finds the parents that imply tags on one work. It reports
+// own+implied rows too: work_tags stores those as direct rows, so the stored
+// IsImplied flag alone cannot tell the two states apart.
+func (s *Server) sidebarTagStates(fileID int64) map[int64]sidebarTagState {
+	_, workTags, err := s.tagSvc().GetWorkTags(fileID)
+	if err != nil {
+		logx.Warnf("sidebar tag states: %v", err)
+		return nil
+	}
+	onImage := make(map[int64]models.WorkTag, len(workTags))
+	names := make(map[int64]string, len(workTags))
+	ids := make([]int64, 0, len(workTags))
+	for _, t := range workTags {
+		onImage[t.TagID] = t
+		names[t.TagID] = t.TagName
+		ids = append(ids, t.TagID)
+	}
+	edges, err := s.tagSvc().ImplicationsForParents(ids)
+	if err != nil {
+		logx.Warnf("sidebar tag states: %v", err)
+		return nil
+	}
+	parents := make(map[int64]map[string]bool)
+	implied := make(map[int64][]int64)
+	for parent, list := range edges {
+		if _, ok := onImage[parent]; !ok {
+			continue
+		}
+		for _, im := range list {
+			if _, ok := onImage[im.ImpliedID]; !ok {
+				continue
+			}
+			implied[parent] = append(implied[parent], im.ImpliedID)
+			if parents[im.ImpliedID] == nil {
+				parents[im.ImpliedID] = map[string]bool{}
+			}
+			parents[im.ImpliedID][names[parent]] = true
+		}
+	}
+	justified := tags.JustifiedImplied(workTags, implied)
+	out := make(map[int64]sidebarTagState, len(parents))
+	for tagID, set := range parents {
+		// An orphaned implied row is removable (same rule as the tag
+		// sidebar): only an implication reached from an own row counts.
+		if onImage[tagID].IsImplied && !justified[tagID] {
+			continue
+		}
+		ps := make([]string, 0, len(set))
+		for name := range set {
+			ps = append(ps, name)
+		}
+		sort.Slice(ps, func(i, j int) bool {
+			return gallery.NaturalLess(strings.ToLower(ps[i]), strings.ToLower(ps[j]))
+		})
+		out[tagID] = sidebarTagState{
+			Direct:  !onImage[tagID].IsImplied,
+			Implied: true,
+			Parents: strings.Join(ps, ", "),
+		}
+	}
+	return out
+}
+
 // An implied row goes with its parent, so it gets a button only once orphaned.
 func (r tagSidebarRow) Removable() bool { return !r.IsImplied || r.Orphaned }
 
