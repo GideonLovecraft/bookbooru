@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -31,23 +29,30 @@ type ao3TagSyncState struct {
 	BeforeReady map[string]map[string]bool `json:"before_ready,omitempty"`
 }
 
-func (s *Server) ao3TagStatePath() string {
-	return filepath.Join(s.dataPath(), "ao3", "tag-sync.json")
+func (s *Server) loadAO3TagState() ao3TagSyncState {
+	return s.loadAO3TagStateFor(s.active())
 }
 
-func (s *Server) loadAO3TagState() ao3TagSyncState {
+func (s *Server) loadAO3TagStateFor(cx *library.Gallery) ao3TagSyncState {
 	s.ao3TagMu.Lock()
 	defer s.ao3TagMu.Unlock()
-	return s.loadAO3TagStateLocked()
+	return s.loadAO3TagStateLockedFor(cx)
 }
 
 func (s *Server) loadAO3TagStateLocked() ao3TagSyncState {
+	return s.loadAO3TagStateLockedFor(s.active())
+}
+
+func (s *Server) loadAO3TagStateLockedFor(cx *library.Gallery) ao3TagSyncState {
 	st := ao3TagSyncState{Pages: map[string]*ao3.TagPage{}}
-	raw, err := os.ReadFile(s.ao3TagStatePath())
-	if err != nil {
+	if cx == nil || cx.DB == nil {
 		return st
 	}
-	if json.Unmarshal(raw, &st) != nil {
+	var raw string
+	if err := cx.DB.Read.QueryRow(`SELECT state FROM ao3_tag_sync_state WHERE id = 1`).Scan(&raw); err != nil {
+		return st
+	}
+	if json.Unmarshal([]byte(raw), &st) != nil {
 		return ao3TagSyncState{Pages: map[string]*ao3.TagPage{}}
 	}
 	if st.Pages == nil {
@@ -65,40 +70,30 @@ func (s *Server) loadAO3TagStateLocked() ao3TagSyncState {
 }
 
 func (s *Server) saveAO3TagState(st ao3TagSyncState) error {
+	return s.saveAO3TagStateFor(s.active(), st)
+}
+
+func (s *Server) saveAO3TagStateFor(cx *library.Gallery, st ao3TagSyncState) error {
 	s.ao3TagMu.Lock()
 	defer s.ao3TagMu.Unlock()
-	return s.saveAO3TagStateLocked(st)
+	return s.saveAO3TagStateLockedFor(cx, st)
 }
 
 func (s *Server) saveAO3TagStateLocked(st ao3TagSyncState) error {
+	return s.saveAO3TagStateLockedFor(s.active(), st)
+}
+
+func (s *Server) saveAO3TagStateLockedFor(cx *library.Gallery, st ao3TagSyncState) error {
+	if cx == nil || cx.DB == nil {
+		return errors.New("no active library")
+	}
 	raw, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
 		return err
 	}
-	path := s.ao3TagStatePath()
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, "tag-sync-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }()
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	_ = os.Remove(path)
-	return os.Rename(tmpName, path)
+	_, err = cx.DB.Write.Exec(`INSERT INTO ao3_tag_sync_state (id, state) VALUES (1, ?)
+		ON CONFLICT(id) DO UPDATE SET state = excluded.state`, string(raw))
+	return err
 }
 
 func (s *Server) beginAO3TagSync(cx *library.Gallery, workID int64, force bool) error {
@@ -106,7 +101,7 @@ func (s *Server) beginAO3TagSync(cx *library.Gallery, workID int64, force bool) 
 }
 
 func (s *Server) resumeAO3TagSync(cx *library.Gallery) error {
-	st := s.loadAO3TagState()
+	st := s.loadAO3TagStateFor(cx)
 	if !st.InProgress {
 		return errors.New("no paused AO3 tag sync")
 	}
@@ -118,7 +113,7 @@ func (s *Server) startAO3TagSyncJob(cx *library.Gallery, workID int64, force, re
 		return err
 	}
 	s.ao3TagMu.Lock()
-	st := s.loadAO3TagStateLocked()
+	st := s.loadAO3TagStateLockedFor(cx)
 	st.InProgress = true
 	st.Gallery = cx.Name
 	st.WorkID = workID
@@ -127,7 +122,7 @@ func (s *Server) startAO3TagSyncJob(cx *library.Gallery, workID int64, force, re
 	if !resume {
 		st.BeforeReady = nil
 	}
-	if err := s.saveAO3TagStateLocked(st); err != nil {
+	if err := s.saveAO3TagStateLockedFor(cx, st); err != nil {
 		logx.Warnf("AO3 tag sync: save resume state: %v", err)
 	}
 	s.ao3TagMu.Unlock()
@@ -154,10 +149,10 @@ func (s *Server) runAO3TagSyncJob(ctx context.Context, cx *library.Gallery, work
 			}
 			if !stopping {
 				s.ao3TagMu.Lock()
-				st := s.loadAO3TagStateLocked()
+				st := s.loadAO3TagStateLockedFor(cx)
 				st.InProgress = false
 				st.BeforeReady = nil
-				_ = s.saveAO3TagStateLocked(st)
+				_ = s.saveAO3TagStateLockedFor(cx, st)
 				s.ao3TagMu.Unlock()
 			}
 			s.jobs.Complete("AO3 tag sync cancelled")
@@ -171,7 +166,7 @@ func (s *Server) runAO3TagSyncJob(ctx context.Context, cx *library.Gallery, work
 func (s *Server) recordAO3TagFailure(cx *library.Gallery, workID int64, message string) {
 	s.ao3TagMu.Lock()
 	defer s.ao3TagMu.Unlock()
-	state := s.loadAO3TagStateLocked()
+	state := s.loadAO3TagStateLockedFor(cx)
 	works, _ := ao3DownloadedWorksDB(cx.DB)
 	if state.History == nil {
 		state.History = map[string]ao3WorkTagHistory{}
@@ -190,7 +185,7 @@ func (s *Server) recordAO3TagFailure(cx *library.Gallery, workID int64, message 
 	}
 	state.InProgress = false
 	state.BeforeReady = nil
-	if err := s.saveAO3TagStateLocked(state); err != nil {
+	if err := s.saveAO3TagStateLockedFor(cx, state); err != nil {
 		logx.Warnf("AO3 tag sync: save failure state: %v", err)
 	}
 }
@@ -470,10 +465,10 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 	}
 	used := ao3UniqueWorkTags(works)
 	if len(used) == 0 {
-		st := s.loadAO3TagState()
+		st := s.loadAO3TagStateFor(cx)
 		st.InProgress = false
 		st.BeforeReady = nil
-		_ = s.saveAO3TagState(st)
+		_ = s.saveAO3TagStateFor(cx, st)
 		s.jobs.Complete("No AO3 tags were found on downloaded works.")
 		return nil
 	}
@@ -483,7 +478,7 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 	}
 	s.jobs.Update(0, len(used), progressMessage)
 
-	state := s.loadAO3TagState()
+	state := s.loadAO3TagStateFor(cx)
 	if state.Pages == nil {
 		state.Pages = map[string]*ao3.TagPage{}
 	}
@@ -499,7 +494,7 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 			}
 			state.BeforeReady[ao3WorkHistoryKey(work.ID)] = ready
 		}
-		if err := s.saveAO3TagState(state); err != nil {
+		if err := s.saveAO3TagStateFor(cx, state); err != nil {
 			logx.Warnf("AO3 tag sync: save readiness snapshot: %v", err)
 		}
 	}
@@ -563,7 +558,7 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 			}
 			state.Pages[key] = page
 			state.Pages[ao3TagKey(page.Name)] = page
-			if err := s.saveAO3TagState(state); err != nil {
+			if err := s.saveAO3TagStateFor(cx, state); err != nil {
 				logx.Warnf("AO3 tag sync: save cached page %q: %v", name, err)
 			}
 			networkFetches++
@@ -650,7 +645,7 @@ func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID 
 	}
 	state.BeforeReady = nil
 	state.InProgress = false
-	if err := s.saveAO3TagState(state); err != nil {
+	if err := s.saveAO3TagStateFor(cx, state); err != nil {
 		logx.Warnf("AO3 tag sync: clear resume state: %v", err)
 	}
 	s.jobs.Update(processed, processed, "AO3 tag hierarchy applied.")

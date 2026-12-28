@@ -1,14 +1,9 @@
 package web
 
-import (
-	"testing"
-
-	"bookbooru/internal/config"
-)
+import "testing"
 
 func TestAO3DownloadLog(t *testing.T) {
-	dir := t.TempDir()
-	s := &Server{cfg: &config.Config{Paths: config.PathsConfig{DataPath: dir}}}
+	s, _ := newStateTestServer(t)
 	s.appendAO3DownloadLog(downloadRequest{Source: "ao3", AO3ID: 1, Title: "First", Format: "epub", AO3URL: "https://archiveofourown.org/works/1", AO3Chapters: "1/2"}, "completed", "Saved", "")
 	s.appendAO3DownloadLog(downloadRequest{Source: "ranobelib", Slug: "other", Title: "Not AO3"}, "completed", "Should not be logged", "")
 	s.appendAO3DownloadLog(downloadRequest{Source: "ao3", AO3ID: 2, Title: "Second", AO3Chapters: "2/2"}, "failed", "AO3 returned 429", "rate limited")

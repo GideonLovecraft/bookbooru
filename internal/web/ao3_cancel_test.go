@@ -6,16 +6,10 @@ import (
 	"testing"
 
 	"bookbooru/internal/ao3"
-	"bookbooru/internal/config"
-	"bookbooru/internal/jobs"
 )
 
 func TestAO3TagCancelClearsPausedState(t *testing.T) {
-	dir := t.TempDir()
-	s := &Server{
-		cfg:  &config.Config{Paths: config.PathsConfig{DataPath: dir}},
-		jobs: jobs.NewManager(),
-	}
+	s, _ := newStateTestServer(t)
 	if err := s.saveAO3TagState(ao3TagSyncState{
 		InProgress: true,
 		Pages:      map[string]*ao3.TagPage{"humor": {Name: "Humor"}},

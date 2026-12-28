@@ -6,7 +6,18 @@ import (
 	"bookbooru/internal/plugins"
 )
 
-func (s *Server) pluginsDir() string { return s.configSubdir("plugins") }
+func (s *Server) pluginsDir() string {
+	s.cfgMu.RLock()
+	dir := s.cfg.Paths.PluginsPath
+	s.cfgMu.RUnlock()
+	if dir == "" {
+		return s.configSubdir("plugins")
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		return abs
+	}
+	return dir
+}
 
 // Absolute: a plugin runs with its folder as cwd, where a relative path
 // would resolve against the folder.

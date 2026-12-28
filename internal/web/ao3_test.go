@@ -66,8 +66,7 @@ func TestAO3UsedTags(t *testing.T) {
 }
 
 func TestAO3TagStateRoundTrip(t *testing.T) {
-	dir := t.TempDir()
-	s := &Server{cfg: &config.Config{Paths: config.PathsConfig{DataPath: dir}}}
+	s, _ := newStateTestServer(t)
 	page := &ao3.TagPage{Name: "Harry Potter", Category: "Fandom", Parents: []string{"Books"}}
 	want := ao3TagSyncState{
 		InProgress: true,
@@ -214,18 +213,17 @@ func TestDownloadHistoryPaginationAndHidden(t *testing.T) {
 	if historyTimeHidden(nil, now, "b", now.Add(time.Second)) {
 		t.Fatal("new download after clear should appear")
 	}
-	dir := t.TempDir()
-	s := &Server{cfg: &config.Config{Paths: config.PathsConfig{DataPath: dir}}}
+	s, cx := newStateTestServer(t)
 	st := downloadHistoryState{
 		AO3Hidden:       map[string]time.Time{"7": now},
 		AO3ClearedAt:    now,
 		RanobeHidden:    map[string]time.Time{"u": now},
 		RanobeClearedAt: now,
 	}
-	if err := s.saveDownloadHistoryState(st); err != nil {
+	if err := s.saveDownloadHistoryState(cx, st); err != nil {
 		t.Fatal(err)
 	}
-	got := s.loadDownloadHistoryState()
+	got := s.loadDownloadHistoryState(cx)
 	if got.AO3Hidden["7"].IsZero() || got.RanobeHidden["u"].IsZero() || got.AO3ClearedAt.IsZero() || got.RanobeClearedAt.IsZero() {
 		t.Fatalf("history state = %+v", got)
 	}
@@ -406,7 +404,7 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if kept != 3 {
 		t.Fatalf("work tags kept = %d, want the download tags plus the merged canonical", kept)
 	}
-	state := s.loadAO3TagState()
+	state := s.loadAO3TagStateFor(cx)
 	h := state.History["7"]
 	if h.Total != 3 || h.Downloaded != 3 || h.Skipped != 0 || h.Failed != 0 {
 		t.Fatalf("history = %+v", h)
@@ -424,7 +422,7 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if requests != 4 {
 		t.Fatalf("second pass refetched pages: requests = %d", requests)
 	}
-	h = s.loadAO3TagState().History["7"]
+	h = s.loadAO3TagStateFor(cx).History["7"]
 	if h.Downloaded != 0 || h.Skipped != 3 {
 		t.Fatalf("second history = %+v", h)
 	}
@@ -435,12 +433,12 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if len(rows) != 1 || rows[0].Synced != 0 || rows[0].Skipped != 3 {
 		t.Fatalf("second-pass additions readiness = %+v", rows)
 	}
-	resumed := s.loadAO3TagState()
+	resumed := s.loadAO3TagStateFor(cx)
 	resumed.InProgress = true
 	resumed.BeforeReady = map[string]map[string]bool{"7": {
 		"old fandom": false, "character a": false, "old merger": false,
 	}}
-	if err := s.saveAO3TagState(resumed); err != nil {
+	if err := s.saveAO3TagStateFor(cx, resumed); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.runAO3TagSync(context.Background(), cx, 7, false); err != nil {
@@ -449,7 +447,7 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if requests != 4 {
 		t.Fatalf("resumed pass refetched pages: requests = %d", requests)
 	}
-	h = s.loadAO3TagState().History["7"]
+	h = s.loadAO3TagStateFor(cx).History["7"]
 	if len(h.AddedTags) != 3 {
 		t.Fatalf("resumed additions = %v", h.AddedTags)
 	}
@@ -463,7 +461,7 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if requests != 8 {
 		t.Fatalf("force pass refetched pages: requests = %d", requests)
 	}
-	h = s.loadAO3TagState().History["7"]
+	h = s.loadAO3TagStateFor(cx).History["7"]
 	if h.Downloaded != 3 || h.Skipped != 0 || h.Failed != 0 {
 		t.Fatalf("forced history = %+v", h)
 	}
@@ -481,12 +479,12 @@ func TestAO3TagSyncUsesSiteDefinitionsAndHistory(t *testing.T) {
 	if !strings.Contains(rows[0].PendingCachedReasons["Old Fandom"], "Fandom Alias") {
 		t.Fatalf("missing alias reason = %+v", rows[0].PendingCachedReasons)
 	}
-	failedState := s.loadAO3TagState()
+	failedState := s.loadAO3TagStateFor(cx)
 	failedHistory := failedState.History["7"]
 	failedHistory.Failed = 1
 	failedHistory.FailedTags = []string{"Old Fandom"}
 	failedState.History["7"] = failedHistory
-	if err := s.saveAO3TagState(failedState); err != nil {
+	if err := s.saveAO3TagStateFor(cx, failedState); err != nil {
 		t.Fatal(err)
 	}
 	rows = s.ao3HistoryRows(cx)
@@ -621,7 +619,7 @@ func TestAO3TagSyncScopesDependenciesAndStreams(t *testing.T) {
 	if err != nil || len(implied) != 1 || implied[0].ParentID != rel.ID {
 		t.Fatalf("Char One implications = %+v, err = %v", implied, err)
 	}
-	h := s.loadAO3TagState().History["8"]
+	h := s.loadAO3TagStateFor(cx).History["8"]
 	if h.Total != 2 || h.Downloaded != 2 || h.Skipped != 0 || h.Failed != 0 {
 		t.Fatalf("history = %+v", h)
 	}
@@ -640,11 +638,11 @@ func TestAO3TagSyncScopesDependenciesAndStreams(t *testing.T) {
 	if strings.Join(order, "|") != strings.Join(wantOrder, "|") {
 		t.Fatalf("force fetch order = %v, want %v", order, wantOrder)
 	}
-	liveState := s.loadAO3TagState()
+	liveState := s.loadAO3TagStateFor(cx)
 	liveState.InProgress = true
 	liveState.BeforeReady = map[string]map[string]bool{"8": {"a rel": false, "z gen": false}}
 	liveState.History["8"] = ao3WorkTagHistory{WorkID: 8, Title: "Work R", Total: 2}
-	if err := s.saveAO3TagState(liveState); err != nil {
+	if err := s.saveAO3TagStateFor(cx, liveState); err != nil {
 		t.Fatal(err)
 	}
 	rows = s.ao3HistoryRows(cx)

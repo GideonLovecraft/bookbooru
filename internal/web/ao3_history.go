@@ -363,10 +363,8 @@ func (s *Server) ao3HistoryRows(cx *library.Gallery) []ao3HistoryRow {
 		return nil
 	}
 	works, _ := ao3DownloadedWorksDB(cx.DB)
-	s.downloadHistoryMu.Lock()
-	historyState := s.loadDownloadHistoryState()
-	s.downloadHistoryMu.Unlock()
-	state := s.loadAO3TagState()
+	historyState := s.loadDownloadHistoryState(cx)
+	state := s.loadAO3TagStateFor(cx)
 	readiness := newAO3TagReadiness(cx)
 	rows := make([]ao3HistoryRow, 0, len(works))
 	for _, work := range works {

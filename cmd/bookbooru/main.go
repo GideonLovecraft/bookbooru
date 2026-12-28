@@ -32,6 +32,9 @@ func main() {
 		runHealthcheck(os.Args[2:])
 		return
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "install-paths" {
+		os.Exit(runInstallPaths(os.Args[2:]))
+	}
 
 	configPath := flag.String("config", "./bookbooru.toml", "path to bookbooru.toml config file")
 	hashPassword := flag.String("hash-password", "", "print bcrypt hash of the given password and exit")

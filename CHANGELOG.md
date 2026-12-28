@@ -2,6 +2,17 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [Unreleased]
+
+### Added
+- The Windows installer now asks for a **data folder**, **library folder**, and **plugins folder**, shows whether the selected data folder already contains a `bookbooru.db`, and stores the choices for later updates. Existing configuration is read and preserved.
+- `paths.plugins_path` makes the plugins folder configurable.
+- Uninstall now offers to remove Bookbooru application data, settings, themes and plugins while keeping the books library.
+
+### Changed
+- AO3 download log, AO3 tag-sync state and per-work tag-sync history, download-history visibility, and download-failure entries now live in the gallery database. Existing `ao3/download-log.jsonl`, `ao3/tag-sync.json`, `download-history.json`, and `download-failures.json` files are imported automatically and removed.
+- Exporting or importing `bookbooru.db` now carries download and tag history with the library. Moving a portable data folder to an installed copy no longer drops it.
+
 ## [v1.9.1] - 2026-12-28
 
 ### Added

@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -22,18 +20,27 @@ type downloadHistoryState struct {
 	RanobeClearedAt time.Time            `json:"ranobe_cleared_at,omitempty"`
 }
 
-func (s *Server) downloadHistoryStatePath() string {
-	return filepath.Join(s.dataPath(), "download-history.json")
+func emptyDownloadHistoryState() downloadHistoryState {
+	return downloadHistoryState{
+		AO3Hidden:    map[string]time.Time{},
+		RanobeHidden: map[string]time.Time{},
+	}
 }
 
-func (s *Server) loadDownloadHistoryState() downloadHistoryState {
+func (s *Server) loadDownloadHistoryState(cx *library.Gallery) downloadHistoryState {
+	if cx == nil || cx.DB == nil {
+		return emptyDownloadHistoryState()
+	}
+	var raw string
+	if err := cx.DB.Read.QueryRow(`SELECT state FROM download_history_state WHERE id = 1`).Scan(&raw); err != nil {
+		return emptyDownloadHistoryState()
+	}
 	st := downloadHistoryState{
 		AO3Hidden:    map[string]time.Time{},
 		RanobeHidden: map[string]time.Time{},
 	}
-	raw, err := os.ReadFile(s.downloadHistoryStatePath())
-	if err != nil || json.Unmarshal(raw, &st) != nil {
-		return downloadHistoryState{AO3Hidden: map[string]time.Time{}, RanobeHidden: map[string]time.Time{}}
+	if json.Unmarshal([]byte(raw), &st) != nil {
+		return emptyDownloadHistoryState()
 	}
 	if st.AO3Hidden == nil {
 		st.AO3Hidden = map[string]time.Time{}
@@ -44,35 +51,17 @@ func (s *Server) loadDownloadHistoryState() downloadHistoryState {
 	return st
 }
 
-func (s *Server) saveDownloadHistoryState(st downloadHistoryState) error {
+func (s *Server) saveDownloadHistoryState(cx *library.Gallery, st downloadHistoryState) error {
+	if cx == nil || cx.DB == nil {
+		return fmt.Errorf("no active library")
+	}
 	raw, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
 		return err
 	}
-	path := s.downloadHistoryStatePath()
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, "download-history-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }()
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	_ = os.Remove(path)
-	return os.Rename(tmpName, path)
+	_, err = cx.DB.Write.Exec(`INSERT INTO download_history_state (id, state) VALUES (1, ?)
+		ON CONFLICT(id) DO UPDATE SET state = excluded.state`, string(raw))
+	return err
 }
 
 func historyTimeHidden(hidden map[string]time.Time, cleared time.Time, key string, at time.Time) bool {
@@ -138,14 +127,19 @@ func (s *Server) downloadsHistoryDelete(w http.ResponseWriter, r *http.Request) 
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid history entry"})
 		return
 	}
+	cx := s.active()
+	if cx == nil {
+		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "no active library"})
+		return
+	}
 	s.downloadHistoryMu.Lock()
-	st := s.loadDownloadHistoryState()
+	st := s.loadDownloadHistoryState(cx)
 	if source == "ao3" {
 		st.AO3Hidden[key] = time.Now()
 	} else {
 		st.RanobeHidden[key] = time.Now()
 	}
-	err := s.saveDownloadHistoryState(st)
+	err := s.saveDownloadHistoryState(cx, st)
 	s.downloadHistoryMu.Unlock()
 	if err != nil {
 		writeDownloadJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
@@ -164,8 +158,13 @@ func (s *Server) downloadsHistoryClear(w http.ResponseWriter, r *http.Request) {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid history source"})
 		return
 	}
+	cx := s.active()
+	if cx == nil {
+		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "no active library"})
+		return
+	}
 	s.downloadHistoryMu.Lock()
-	st := s.loadDownloadHistoryState()
+	st := s.loadDownloadHistoryState(cx)
 	now := time.Now()
 	if source == "ao3" {
 		st.AO3Hidden = map[string]time.Time{}
@@ -174,7 +173,7 @@ func (s *Server) downloadsHistoryClear(w http.ResponseWriter, r *http.Request) {
 		st.RanobeHidden = map[string]time.Time{}
 		st.RanobeClearedAt = now
 	}
-	err := s.saveDownloadHistoryState(st)
+	err := s.saveDownloadHistoryState(cx, st)
 	s.downloadHistoryMu.Unlock()
 	if err != nil {
 		writeDownloadJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})

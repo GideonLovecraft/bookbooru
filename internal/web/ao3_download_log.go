@@ -1,16 +1,15 @@
 package web
 
 import (
-	"bufio"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"time"
+
+	"bookbooru/internal/library"
+	"bookbooru/internal/shared/logx"
 )
 
 // ao3DownloadLogEntry is one finished AO3 download attempt (including skips,
 // failures and cancellations). It is deliberately narrow: the download queue
-// has the live state, this file is the searchable trail after the fact.
+// has the live state, this table is the searchable trail after the fact.
 type ao3DownloadLogEntry struct {
 	Time     time.Time `json:"time"`
 	WorkID   int64     `json:"work_id"`
@@ -23,70 +22,70 @@ type ao3DownloadLogEntry struct {
 	Error    string    `json:"error,omitempty"`
 }
 
-func (s *Server) ao3DownloadLogPath() string {
-	if s.dataPath() == "" {
-		return ""
+func (s *Server) ao3DownloadLogTarget(req downloadRequest) *library.Gallery {
+	if req.Gallery != "" {
+		if cx := s.get(req.Gallery); cx != nil && cx.DB != nil {
+			return cx
+		}
 	}
-	return filepath.Join(s.dataPath(), "ao3", "download-log.jsonl")
+	if cx := s.active(); cx != nil && cx.DB != nil {
+		return cx
+	}
+	return nil
 }
 
 func (s *Server) appendAO3DownloadLog(req downloadRequest, status, summary, errMsg string) {
 	if req.Source != "ao3" || req.AO3ID == 0 {
 		return
 	}
-	path := s.ao3DownloadLogPath()
-	if path == "" {
+	cx := s.ao3DownloadLogTarget(req)
+	if cx == nil {
 		return
 	}
 	entry := ao3DownloadLogEntry{
 		Time: time.Now().UTC(), WorkID: req.AO3ID, Title: req.Title, Format: req.Format,
 		URL: req.AO3URL, Chapters: req.AO3Chapters, Status: status, Summary: summary, Error: errMsg,
 	}
-	line, err := json.Marshal(entry)
-	if err != nil {
-		return
-	}
 	s.ao3LogMu.Lock()
 	defer s.ao3LogMu.Unlock()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return
+	if _, err := cx.DB.Write.Exec(`INSERT INTO ao3_download_log
+		(logged_at, work_id, title, format, url, chapters, status, summary, error)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		entry.Time.Format(time.RFC3339Nano), entry.WorkID, entry.Title, entry.Format, entry.URL,
+		entry.Chapters, entry.Status, entry.Summary, entry.Error); err != nil {
+		logx.Warnf("AO3 download log: save: %v", err)
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	_, _ = f.Write(append(line, '\n'))
 }
 
 func (s *Server) loadAO3DownloadLog(limit int) []ao3DownloadLogEntry {
 	if limit <= 0 {
 		return nil
 	}
-	path := s.ao3DownloadLogPath()
-	if path == "" {
+	cx := s.active()
+	if cx == nil || cx.DB == nil {
 		return nil
 	}
-	f, err := os.Open(path)
+	rows, err := cx.DB.Read.Query(`SELECT logged_at, work_id, title, format, url, chapters, status, summary, error
+		FROM ao3_download_log ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = rows.Close() }()
 	entries := make([]ao3DownloadLogEntry, 0, limit)
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 4096), 1<<20)
-	for scanner.Scan() {
+	for rows.Next() {
 		var entry ao3DownloadLogEntry
-		if json.Unmarshal(scanner.Bytes(), &entry) != nil || entry.WorkID == 0 {
+		var at string
+		if rows.Scan(&at, &entry.WorkID, &entry.Title, &entry.Format, &entry.URL,
+			&entry.Chapters, &entry.Status, &entry.Summary, &entry.Error) != nil {
 			continue
 		}
+		if entry.WorkID == 0 {
+			continue
+		}
+		if t, err := time.Parse(time.RFC3339Nano, at); err == nil {
+			entry.Time = t
+		}
 		entries = append(entries, entry)
-	}
-	if len(entries) > limit {
-		entries = entries[len(entries)-limit:]
-	}
-	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
-		entries[i], entries[j] = entries[j], entries[i]
 	}
 	return entries
 }

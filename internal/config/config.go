@@ -282,8 +282,9 @@ func (cfg *Config) FindPlugin(name string) *PluginConfig {
 }
 
 type PathsConfig struct {
-	DataPath  string `toml:"data_path"`
-	ModelPath string `toml:"model_path"`
+	DataPath    string `toml:"data_path"`
+	ModelPath   string `toml:"model_path"`
+	PluginsPath string `toml:"plugins_path,omitempty"`
 }
 
 type Gallery struct {
@@ -746,6 +747,9 @@ func absent(path string, portable bool) (bool, error) {
 func resolveIn(cfg *Config, base string) {
 	cfg.Paths.DataPath = fsx.AbsIn(cfg.Paths.DataPath, base)
 	cfg.Paths.ModelPath = fsx.AbsIn(cfg.Paths.ModelPath, base)
+	if cfg.Paths.PluginsPath != "" {
+		cfg.Paths.PluginsPath = fsx.AbsIn(cfg.Paths.PluginsPath, base)
+	}
 	for i := range cfg.Galleries {
 		cfg.Galleries[i].GalleryPath = fsx.AbsIn(cfg.Galleries[i].GalleryPath, base)
 	}
@@ -827,6 +831,9 @@ func portableForm(cfg *Config) *Config {
 	out := *cfg
 	out.Paths.DataPath = fsx.RelIn(cfg.Paths.DataPath, cfg.portableBase)
 	out.Paths.ModelPath = fsx.RelIn(cfg.Paths.ModelPath, cfg.portableBase)
+	if cfg.Paths.PluginsPath != "" {
+		out.Paths.PluginsPath = fsx.RelIn(cfg.Paths.PluginsPath, cfg.portableBase)
+	}
 	out.Galleries = slices.Clone(cfg.Galleries)
 	for i := range out.Galleries {
 		out.Galleries[i].GalleryPath = fsx.RelIn(out.Galleries[i].GalleryPath, cfg.portableBase)
@@ -965,6 +972,7 @@ func applyEnvOverrides(cfg *Config) {
 	envOverride(cfg, "server.monloader_url", func(c *Config) *string { return &c.Server.MonloaderURL }, parseString)
 	envOverride(cfg, "paths.data_path", func(c *Config) *string { return &c.Paths.DataPath }, parseString)
 	envOverride(cfg, "paths.model_path", func(c *Config) *string { return &c.Paths.ModelPath }, parseString)
+	envOverride(cfg, "paths.plugins_path", func(c *Config) *string { return &c.Paths.PluginsPath }, parseString)
 	envOverride(cfg, "gallery.watch_enabled", func(c *Config) *bool { return &c.Gallery.WatchEnabled }, strconv.ParseBool)
 	envOverride(cfg, "gallery.max_file_size_mb", func(c *Config) *int { return &c.Gallery.MaxFileSizeMB }, strconv.Atoi)
 	envOverride(cfg, "gallery.auto_meta_tags", func(c *Config) *bool { return &c.Gallery.AutoMetaTags }, strconv.ParseBool)
@@ -1044,6 +1052,11 @@ func validate(cfg *Config) error {
 	if cfg.Paths.ModelPath != "" {
 		if cfg.Paths.ModelPath, err = filepath.Abs(cfg.Paths.ModelPath); err != nil {
 			return fmt.Errorf("paths.model_path: %w", err)
+		}
+	}
+	if cfg.Paths.PluginsPath != "" {
+		if cfg.Paths.PluginsPath, err = filepath.Abs(cfg.Paths.PluginsPath); err != nil {
+			return fmt.Errorf("paths.plugins_path: %w", err)
 		}
 	}
 	seen := map[string]bool{}

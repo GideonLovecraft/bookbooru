@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"hash/fnv"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -45,61 +43,38 @@ type downloadFailure struct {
 	Attempts        int                    `json:"attempts"`
 }
 
-func (s *Server) downloadFailuresPath() string {
-	return filepath.Join(s.dataPath(), "download-failures.json")
+func (s *Server) downloadFailureGallery(req downloadRequest) *library.Gallery {
+	if req.Gallery != "" {
+		if cx := s.get(req.Gallery); cx != nil && cx.DB != nil {
+			return cx
+		}
+	}
+	if cx := s.active(); cx != nil && cx.DB != nil {
+		return cx
+	}
+	return nil
 }
 
-func (s *Server) loadDownloadFailuresLocked() {
-	if s.downloadFailuresLoaded {
-		return
+func (s *Server) loadDownloadFailures(cx *library.Gallery) []downloadFailure {
+	if cx == nil || cx.DB == nil {
+		return nil
 	}
-	s.downloadFailuresLoaded = true
-	raw, err := os.ReadFile(s.downloadFailuresPath())
+	rows, err := cx.DB.Read.Query(`SELECT payload FROM download_failures`)
 	if err != nil {
-		return
+		return nil
 	}
-	if err := json.Unmarshal(raw, &s.downloadFailures); err != nil {
-		logx.Warnf("download failures: read saved failures: %v", err)
-		s.downloadFailures = nil
+	defer func() { _ = rows.Close() }()
+	var out []downloadFailure
+	for rows.Next() {
+		var raw string
+		if rows.Scan(&raw) != nil {
+			continue
+		}
+		var failure downloadFailure
+		if json.Unmarshal([]byte(raw), &failure) == nil && failure.Key != "" {
+			out = append(out, failure)
+		}
 	}
-}
-
-func (s *Server) saveDownloadFailuresLocked() error {
-	raw, err := json.MarshalIndent(s.downloadFailures, "", "  ")
-	if err != nil {
-		return err
-	}
-	path := s.downloadFailuresPath()
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, "download-failures-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }()
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	_ = os.Remove(path)
-	return os.Rename(tmpName, path)
-}
-
-func (s *Server) downloadFailureList() []downloadFailure {
-	s.downloadFailuresMu.Lock()
-	defer s.downloadFailuresMu.Unlock()
-	s.loadDownloadFailuresLocked()
-	out := append([]downloadFailure(nil), s.downloadFailures...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if !out[i].FailedAt.Equal(out[j].FailedAt) {
 			return out[i].FailedAt.After(out[j].FailedAt)
@@ -107,6 +82,35 @@ func (s *Server) downloadFailureList() []downloadFailure {
 		return out[i].Key < out[j].Key
 	})
 	return out
+}
+
+func (s *Server) saveDownloadFailures(cx *library.Gallery, failures []downloadFailure) error {
+	if cx == nil || cx.DB == nil {
+		return fmt.Errorf("no active library")
+	}
+	tx, err := cx.DB.Write.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`DELETE FROM download_failures`); err != nil {
+		return err
+	}
+	for _, failure := range failures {
+		raw, err := json.Marshal(failure)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO download_failures (key, failed_at, payload) VALUES (?, ?, ?)`,
+			failure.Key, failure.FailedAt.UTC().Format(time.RFC3339Nano), string(raw)); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Server) downloadFailureList() []downloadFailure {
+	return s.loadDownloadFailures(s.active())
 }
 
 func downloadFailureKey(req downloadRequest) string {
@@ -191,44 +195,52 @@ func downloadFailureFor(req downloadRequest, errMsg string) downloadFailure {
 
 func (s *Server) recordDownloadFailure(req downloadRequest, errMsg string) {
 	failure := downloadFailureFor(req, errMsg)
+	cx := s.downloadFailureGallery(req)
+	if cx == nil {
+		return
+	}
 	s.downloadFailuresMu.Lock()
 	defer s.downloadFailuresMu.Unlock()
-	s.loadDownloadFailuresLocked()
+	failures := s.loadDownloadFailures(cx)
 	found := false
-	for i := range s.downloadFailures {
-		if s.downloadFailures[i].Key != failure.Key {
+	for i := range failures {
+		if failures[i].Key != failure.Key {
 			continue
 		}
-		failure.Attempts = s.downloadFailures[i].Attempts + 1
-		s.downloadFailures[i] = failure
+		failure.Attempts = failures[i].Attempts + 1
+		failures[i] = failure
 		found = true
 		break
 	}
 	if !found {
-		s.downloadFailures = append([]downloadFailure{failure}, s.downloadFailures...)
+		failures = append([]downloadFailure{failure}, failures...)
 	}
-	sort.SliceStable(s.downloadFailures, func(i, j int) bool {
-		return s.downloadFailures[i].FailedAt.After(s.downloadFailures[j].FailedAt)
+	sort.SliceStable(failures, func(i, j int) bool {
+		return failures[i].FailedAt.After(failures[j].FailedAt)
 	})
-	if len(s.downloadFailures) > 1000 {
-		s.downloadFailures = s.downloadFailures[:1000]
+	if len(failures) > 1000 {
+		failures = failures[:1000]
 	}
-	if err := s.saveDownloadFailuresLocked(); err != nil {
+	if err := s.saveDownloadFailures(cx, failures); err != nil {
 		logx.Warnf("download failures: save: %v", err)
 	}
 }
 
 func (s *Server) clearDownloadFailure(req downloadRequest) {
 	key := downloadFailureKey(req)
+	cx := s.downloadFailureGallery(req)
+	if cx == nil {
+		return
+	}
 	s.downloadFailuresMu.Lock()
 	defer s.downloadFailuresMu.Unlock()
-	s.loadDownloadFailuresLocked()
-	for i := range s.downloadFailures {
-		if s.downloadFailures[i].Key != key {
+	failures := s.loadDownloadFailures(cx)
+	for i := range failures {
+		if failures[i].Key != key {
 			continue
 		}
-		s.downloadFailures = append(s.downloadFailures[:i], s.downloadFailures[i+1:]...)
-		if err := s.saveDownloadFailuresLocked(); err != nil {
+		failures = append(failures[:i], failures[i+1:]...)
+		if err := s.saveDownloadFailures(cx, failures); err != nil {
 			logx.Warnf("download failures: save: %v", err)
 		}
 		return
@@ -236,15 +248,19 @@ func (s *Server) clearDownloadFailure(req downloadRequest) {
 }
 
 func (s *Server) removeDownloadFailure(key string) bool {
+	cx := s.active()
+	if cx == nil {
+		return false
+	}
 	s.downloadFailuresMu.Lock()
 	defer s.downloadFailuresMu.Unlock()
-	s.loadDownloadFailuresLocked()
-	for i := range s.downloadFailures {
-		if s.downloadFailures[i].Key != key {
+	failures := s.loadDownloadFailures(cx)
+	for i := range failures {
+		if failures[i].Key != key {
 			continue
 		}
-		s.downloadFailures = append(s.downloadFailures[:i], s.downloadFailures[i+1:]...)
-		if err := s.saveDownloadFailuresLocked(); err != nil {
+		failures = append(failures[:i], failures[i+1:]...)
+		if err := s.saveDownloadFailures(cx, failures); err != nil {
 			logx.Warnf("download failures: save: %v", err)
 		}
 		return true
@@ -253,11 +269,13 @@ func (s *Server) removeDownloadFailure(key string) bool {
 }
 
 func (s *Server) clearDownloadFailures() {
+	cx := s.active()
+	if cx == nil {
+		return
+	}
 	s.downloadFailuresMu.Lock()
 	defer s.downloadFailuresMu.Unlock()
-	s.downloadFailuresLoaded = true
-	s.downloadFailures = nil
-	if err := s.saveDownloadFailuresLocked(); err != nil {
+	if err := s.saveDownloadFailures(cx, nil); err != nil {
 		logx.Warnf("download failures: save: %v", err)
 	}
 }

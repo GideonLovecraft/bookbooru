@@ -128,9 +128,7 @@ func (s *Server) downloadsRanobeHistoryPage(w http.ResponseWriter, r *http.Reque
 	if cx != nil {
 		works, _ = ranobeDownloadedWorksDB(cx.DB)
 	}
-	s.downloadHistoryMu.Lock()
-	historyState := s.loadDownloadHistoryState()
-	s.downloadHistoryMu.Unlock()
+	historyState := s.loadDownloadHistoryState(cx)
 	rows := make([]ranobeHistoryRow, 0, len(works))
 	for _, work := range works {
 		if historyTimeHidden(historyState.RanobeHidden, historyState.RanobeClearedAt, work.Key, work.DownloadedAt) {

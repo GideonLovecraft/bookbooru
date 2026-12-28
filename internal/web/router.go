@@ -142,8 +142,6 @@ type Server struct {
 	queueSeq               int64
 	ranobeLast             *downloadLastResult
 	downloadFailuresMu     sync.Mutex
-	downloadFailures       []downloadFailure
-	downloadFailuresLoaded bool
 	downloadHistoryMu      sync.Mutex
 	retryWaitMu            sync.Mutex
 	retryWaitSource        string
@@ -258,6 +256,7 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 	if s.set, err = library.OpenSet(setHost{s}, jobManager, cfg.Galleries, cfg.DefaultGallery); err != nil {
 		return nil, err
 	}
+	s.migrateLegacyWebState()
 	s.sched = schedule.New(s.set, jobManager, schedHost{s}, s.ml, filepath.Join(filepath.Dir(configPath), "state.toml"), s.done)
 
 	if cfg.Server.ThemeColor != "" && !tags.IsValidCategoryColor(cfg.Server.ThemeColor) {
@@ -360,11 +359,19 @@ func (s *Server) runMemoryReclaim() {
 
 func (s *Server) activeGallery() string { return s.set.ActiveName() }
 
-func (s *Server) active() *library.Gallery { return s.set.Active() }
+func (s *Server) active() *library.Gallery {
+	if s.set == nil {
+		return nil
+	}
+	return s.set.Active()
+}
 
 // get answers a member an import or a refused rename closed and could not
 // reopen as it does an unknown name.
 func (s *Server) get(name string) *library.Gallery {
+	if s.set == nil {
+		return nil
+	}
 	if cx := s.set.Get(name); cx != nil && !cx.Closed() {
 		return cx
 	}

@@ -518,3 +518,35 @@ CREATE TABLE IF NOT EXISTS edition_progress (
     finished     INTEGER NOT NULL DEFAULT 0,
     updated_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+
+-- Downloader history lives in the gallery database so exporting or importing
+-- bookbooru.db carries it with the books and tags.
+CREATE TABLE IF NOT EXISTS ao3_download_log (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    logged_at TEXT    NOT NULL,
+    work_id   INTEGER NOT NULL,
+    title     TEXT    NOT NULL DEFAULT '',
+    format    TEXT    NOT NULL DEFAULT '',
+    url       TEXT    NOT NULL DEFAULT '',
+    chapters  TEXT    NOT NULL DEFAULT '',
+    status    TEXT    NOT NULL DEFAULT '',
+    summary   TEXT    NOT NULL DEFAULT '',
+    error     TEXT    NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_ao3_download_log_work ON ao3_download_log(work_id);
+
+CREATE TABLE IF NOT EXISTS ao3_tag_sync_state (
+    id    INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS download_history_state (
+    id    INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS download_failures (
+    key       TEXT PRIMARY KEY,
+    failed_at TEXT NOT NULL,
+    payload   TEXT NOT NULL
+) WITHOUT ROWID;
