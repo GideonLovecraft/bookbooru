@@ -750,7 +750,6 @@
   "setup.addMenu": "Add %s to the applications menu",
   "setup.openButton": "Open %s",
   "setup.updateTitle": "Bookbooru %s is ready",
-  "setup.updateHint": "Your libraries are kept as they are. Other old galleries found on this computer can be added as extra libraries; anything you leave unticked is removed from the old data.",
   "setup.changelog": "What's new",
   "setup.changelogLink": "View the full changelog on GitHub",
   "setup.currentLibraries": "Your current libraries",

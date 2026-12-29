@@ -118,6 +118,19 @@ func TestUpdateGreetingKeepsCurrentAndRemovesUncheckedOld(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(lib, "a.epub")); !os.IsNotExist(err) {
 		t.Fatalf("old library book folder was touched: %v", err)
 	}
+	// A greeting tab left open in another window can still refresh or submit
+	// after the first tab acknowledged the update. Send it to the library
+	// instead of showing a 404.
+	getRec := httptest.NewRecorder()
+	s.setupPage(getRec, httptest.NewRequest(http.MethodGet, "/setup", nil))
+	if getRec.Code != http.StatusSeeOther || getRec.Header().Get("Location") != "/" {
+		t.Fatalf("stale greeting GET = %d location %q", getRec.Code, getRec.Header().Get("Location"))
+	}
+	postRec := httptest.NewRecorder()
+	s.setupPost(postRec, httptest.NewRequest(http.MethodPost, "/setup", nil))
+	if postRec.Code != http.StatusSeeOther || postRec.Header().Get("Location") != "/" {
+		t.Fatalf("stale greeting POST = %d location %q", postRec.Code, postRec.Header().Get("Location"))
+	}
 }
 
 func TestUpdateGreetingAdoptsOldGalleryWithoutOverwritingAO3(t *testing.T) {

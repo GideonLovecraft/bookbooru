@@ -2,6 +2,14 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.9.7] - 2026-12-29
+
+### Changed
+- The greeting header is now one compact row: a larger left-aligned logo and title, with the language and theme selectors on the right and the "Bookbooru vX is ready" heading below. The duplicate warning box above the changelog is gone; the old-gallery hint under the gallery list keeps the keep/remove explanation.
+
+### Fixed
+- Opening or submitting `/setup` after the greeting was already acknowledged now redirects to the library instead of showing a 404. A greeting tab left open in another window no longer errors when it refreshes or submits again.
+
 ## [v1.9.6] - 2026-12-29
 
 ### Added

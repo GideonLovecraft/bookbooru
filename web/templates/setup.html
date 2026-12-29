@@ -9,15 +9,13 @@
 </head>
 <body>
 <div id="setup-page">
-  <div class="setup-brand">
-    <img class="setup-logo" src="{{.BooruLogo}}" alt="">
-    <div class="setup-head"><h1>{{wordmark .BooruName}}</h1><span class="setup-tag">{{t "setup.tag"}}</span></div>
-  </div>
-  <div class="setup-panel">
-  {{if .Err}}<div class="flash flash-err">{{.Err}}</div>{{end}}
-
-  <div class="setup-preferences" style="display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 16px;margin-bottom:10px">
-    <form method="post" action="/setup/language" class="setup-language" style="display:flex;align-items:center;gap:8px">
+  <div class="setup-header">
+    <div class="setup-brand">
+      <img class="setup-logo" src="{{.BooruLogo}}" alt="">
+      <div class="setup-head"><h1>{{wordmark .BooruName}}</h1><span class="setup-tag">{{t "setup.tag"}}</span></div>
+    </div>
+    <div class="setup-preferences">
+    <form method="post" action="/setup/language" class="setup-language">
       <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
       <label for="setup-language">{{t "settings.language.label"}}</label>
       <select id="setup-language" name="language" onchange="this.form.submit()">
@@ -25,7 +23,7 @@
       </select>
       <noscript><button type="submit" class="setup-button">{{t "settings.language.apply"}}</button></noscript>
     </form>
-    <form method="post" action="/setup/theme" class="setup-theme" style="display:flex;align-items:center;gap:8px">
+    <form method="post" action="/setup/theme" class="setup-theme">
       <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
       <label for="setup-theme">{{t "setup.theme"}}</label>
       <select id="setup-theme" name="theme" onchange="this.form.submit()">
@@ -33,14 +31,16 @@
       </select>
       <noscript><button type="submit" class="setup-button">{{t "setup.apply"}}</button></noscript>
     </form>
+    </div>
   </div>
+  <div class="setup-panel">
+  {{if .Err}}<div class="flash flash-err">{{.Err}}</div>{{end}}
 
   <form method="post" action="/setup">
     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
 
     {{if .UpdateMode}}
     <h2>{{t "setup.updateTitle" .Version}}</h2>
-    <p class="field-hint setup-update-warning">{{t "setup.updateHint"}}</p>
     {{if .Changelog}}
     <details class="setup-changelog">
       <summary>{{t "setup.changelog"}}</summary>

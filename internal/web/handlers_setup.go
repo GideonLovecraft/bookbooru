@@ -102,7 +102,7 @@ func setupExempt(path string) bool {
 
 func (s *Server) setupPage(w http.ResponseWriter, r *http.Request) {
 	if !s.setupPending() {
-		s.notFoundHandler(w, r)
+		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
 	if s.updateGreetingMode() {
@@ -237,7 +237,7 @@ func (s *Server) setupThemePost(w http.ResponseWriter, r *http.Request) {
 // with the address, so a submit that fails midway leaves the wizard up.
 func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 	if !s.setupPending() {
-		http.NotFound(w, r)
+		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
 	if !parseFormOK(w, r) {
