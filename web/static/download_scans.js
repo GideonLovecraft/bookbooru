@@ -114,7 +114,7 @@
     var stateText = "";
     if (scan.running) {
       if (scan.phase === "cancelling") stateText = "cancelling";
-      else if (scan.phase === "waiting") stateText = "waiting for rate limit";
+    else if (scan.phase === "waiting") stateText = "waiting to retry";
       else if (scan.phase === "queueing") stateText = "queueing page " + (scan.pages + 1);
       else if (scan.phase === "starting") stateText = "starting";
       else stateText = "scanning";

@@ -75,16 +75,65 @@ func ao3Find(n *xhtml.Node, match func(*xhtml.Node) bool) *xhtml.Node {
 	return nil
 }
 
-func parseAO3HTMLChapters(raw []byte) ([]ranobelib.EbookChapter, error) {
+type ao3HTMLDocument struct {
+	Preface   *ranobelib.EbookChapter
+	Chapters  []ranobelib.EbookChapter
+	Afterword *ranobelib.EbookChapter
+}
+
+func ao3HTMLInnerExcept(n *xhtml.Node, skip func(*xhtml.Node) bool) string {
+	var b strings.Builder
+	for child := n.FirstChild; child != nil; child = child.NextSibling {
+		if skip != nil && skip(child) {
+			continue
+		}
+		_ = xhtml.Render(&b, child)
+	}
+	return b.String()
+}
+
+func ao3HTMLOuter(n *xhtml.Node) string {
+	var b strings.Builder
+	_ = xhtml.Render(&b, n)
+	return b.String()
+}
+
+func ao3HTMLMatterPage(n *xhtml.Node, fallback string) *ranobelib.EbookChapter {
+	if n == nil {
+		return nil
+	}
+	title := fallback
+	var titleNode *xhtml.Node
+	for child := n.FirstChild; child != nil; child = child.NextSibling {
+		if child.Type == xhtml.ElementNode && child.Data == "h2" && ao3HasClass(child, "toc-heading") {
+			titleNode = child
+			if text := ao3Text(child); text != "" {
+				title = text
+			}
+			break
+		}
+	}
+	body := ao3HTMLInnerExcept(n, func(child *xhtml.Node) bool { return child == titleNode })
+	if strings.TrimSpace(ao3Text(n)) == "" {
+		return nil
+	}
+	return &ranobelib.EbookChapter{Title: title, HTML: body}
+}
+
+// parseAO3HTMLDocument reads an AO3 HTML download into its title/metadata
+// preface, story chapters, and afterword. Chapter text keeps the chapter
+// summary/notes that precede it and the endnote block that follows it, so
+// links such as #endnotesN still resolve inside the same EPUB page.
+func parseAO3HTMLDocument(raw []byte) (ao3HTMLDocument, error) {
 	doc, err := xhtml.Parse(bytes.NewReader(raw))
 	if err != nil {
-		return nil, err
+		return ao3HTMLDocument{}, err
 	}
-	var nodes []*xhtml.Node
+	var containers []*xhtml.Node
 	var walk func(*xhtml.Node)
 	walk = func(n *xhtml.Node) {
 		if n.Type == xhtml.ElementNode && n.Data == "div" && ao3HTMLAttr(n, "id") == "chapters" {
-			nodes = append(nodes, n)
+			containers = append(containers, n)
 			return
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -92,28 +141,84 @@ func parseAO3HTMLChapters(raw []byte) ([]ranobelib.EbookChapter, error) {
 		}
 	}
 	walk(doc)
-	var chapters []ranobelib.EbookChapter
-	for i, node := range nodes {
-		title := fmt.Sprintf("Chapter %d", i+1)
-		if h := ao3Find(node, func(n *xhtml.Node) bool {
-			return n.Type == xhtml.ElementNode && n.Data == "h2" && (ao3HasClass(n, "heading") || ao3HasClass(n, "toc-heading"))
-		}); h != nil {
-			if text := ao3Text(h); text != "" {
-				title = text
+	chapters := []ranobelib.EbookChapter{}
+	for _, container := range containers {
+		title := ""
+		front := ""
+		before := len(chapters)
+		for child := container.FirstChild; child != nil; child = child.NextSibling {
+			if child.Type != xhtml.ElementNode {
+				continue
+			}
+			switch {
+			case child.Data == "h2" && (ao3HasClass(child, "heading") || ao3HasClass(child, "toc-heading")):
+				if text := ao3Text(child); text != "" {
+					title = text
+				}
+			case child.Data == "div" && ao3HasClass(child, "meta") && ao3HasClass(child, "group"):
+				var titleNode *xhtml.Node
+				if h := ao3Find(child, func(n *xhtml.Node) bool {
+					return n.Type == xhtml.ElementNode && n.Data == "h2" && (ao3HasClass(n, "heading") || ao3HasClass(n, "toc-heading"))
+				}); h != nil {
+					titleNode = h
+					if text := ao3Text(h); text != "" {
+						title = text
+					}
+				}
+				front = ao3HTMLInnerExcept(child, func(n *xhtml.Node) bool { return n == titleNode })
+			case child.Data == "div" && ao3HasClass(child, "userstuff"):
+				chapterTitle := title
+				if strings.TrimSpace(chapterTitle) == "" {
+					chapterTitle = fmt.Sprintf("Chapter %d", len(chapters)+1)
+				}
+				chapters = append(chapters, ranobelib.EbookChapter{
+					Title: chapterTitle,
+					HTML:  front + ao3HTMLInner(child),
+				})
+				title = ""
+				front = ""
+			case child.Data == "div" && ao3HasClass(child, "meta"):
+				// Chapter end notes follow the chapter body as a sibling. Keep
+				// the whole block (including its id) so in-chapter footnote
+				// links target it in the same XHTML page.
+				if len(chapters) > before {
+					chapters[len(chapters)-1].HTML += ao3HTMLOuter(child)
+				}
 			}
 		}
-		body := ao3Find(node, func(n *xhtml.Node) bool {
-			return n != node && n.Type == xhtml.ElementNode && n.Data == "div" && ao3HasClass(n, "userstuff")
-		})
-		if body == nil {
-			body = node
+		// Older or unusual AO3 downloads can put the chapter text directly in
+		// #chapters without the inner userstuff block. Keep that content rather
+		// than dropping the chapter.
+		if len(chapters) == before && strings.TrimSpace(ao3Text(container)) != "" {
+			chapters = append(chapters, ranobelib.EbookChapter{
+				Title: firstNonEmpty(title, fmt.Sprintf("Chapter %d", len(chapters)+1)),
+				HTML:  ao3HTMLInner(container),
+			})
 		}
-		chapters = append(chapters, ranobelib.EbookChapter{Title: title, HTML: ao3HTMLInner(body)})
 	}
 	if len(chapters) == 0 {
-		return nil, errors.New("AO3's HTML download had no chapter blocks to split")
+		return ao3HTMLDocument{}, errors.New("AO3's HTML download had no chapter blocks to split")
 	}
-	return chapters, nil
+	out := ao3HTMLDocument{Chapters: chapters}
+	if n := ao3Find(doc, func(n *xhtml.Node) bool {
+		return n.Type == xhtml.ElementNode && n.Data == "div" && ao3HTMLAttr(n, "id") == "preface"
+	}); n != nil {
+		out.Preface = ao3HTMLMatterPage(n, "Preface")
+	}
+	if n := ao3Find(doc, func(n *xhtml.Node) bool {
+		return n.Type == xhtml.ElementNode && n.Data == "div" && ao3HTMLAttr(n, "id") == "afterword"
+	}); n != nil {
+		out.Afterword = ao3HTMLMatterPage(n, "Afterword")
+	}
+	return out, nil
+}
+
+func parseAO3HTMLChapters(raw []byte) ([]ranobelib.EbookChapter, error) {
+	doc, err := parseAO3HTMLDocument(raw)
+	if err != nil {
+		return nil, err
+	}
+	return doc.Chapters, nil
 }
 
 func buildScopedAO3HTML(wp *ao3.WorkPage, ebook ranobelib.Ebook) []byte {
@@ -141,9 +246,14 @@ func (s *Server) runAO3ScopedDownload(ctx context.Context, req downloadRequest, 
 	s.jobs.Update(0, 1, "Downloading AO3 HTML for chapter selection…")
 	var body []byte
 	var err error
-	if err := s.ao3Retry(ctx, func() error {
+	if err := s.ao3RetryWithTimers(ctx, func() error {
 		body, err = s.ao3.Download(ctx, link)
 		return err
+	}, func(message string) {
+		if message == "" {
+			message = "Downloading AO3 HTML for chapter selection…"
+		}
+		s.jobs.Update(0, 1, message)
 	}); err != nil {
 		return err
 	}

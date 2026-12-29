@@ -346,6 +346,12 @@ func (w *Watcher) claimSelfMove(paths ...string) {
 	}
 }
 
+// ClaimSelfChanges keeps the watcher from ingesting paths this process is
+// changing itself (written files, sidecars, and moved originals).
+func (w *Watcher) ClaimSelfChanges(paths ...string) {
+	w.claimSelfMove(paths...)
+}
+
 func (w *Watcher) schedule(path string, delay time.Duration, run func(string), ingest bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

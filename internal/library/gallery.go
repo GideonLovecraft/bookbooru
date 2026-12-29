@@ -349,6 +349,20 @@ func (cx *Gallery) exportBusy() error {
 func (cx *Gallery) WatcherRunning() bool   { return cx != nil && cx.watcherCancel != nil }
 func (cx *Gallery) ReclaimerRunning() bool { return cx != nil && cx.mangaReclaim != nil }
 
+// ClaimSelfChanges marks paths Bookbooru itself is writing or moving, so the
+// watcher does not ingest them beside the caller's own database update.
+func (cx *Gallery) ClaimSelfChanges(paths ...string) {
+	if cx == nil {
+		return
+	}
+	cx.bgMu.Lock()
+	w := cx.watcher
+	cx.bgMu.Unlock()
+	if w != nil {
+		w.ClaimSelfChanges(paths...)
+	}
+}
+
 // startBackground reads watch once; settings is read again at each ingest.
 func (cx *Gallery) startBackground(settings func() Background, jm *jobs.Manager) {
 	cx.bgMu.Lock()

@@ -35,7 +35,14 @@
   }
   function pollAuth() {
     fetch("/downloads/ficbook/auth/window/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (st) {
-      if (st.error) { setFlash(authMessage, st.error, "error"); return; }
+      if (st.error) {
+        if (st.connected && /browser window closed/i.test(st.error)) {
+          setFlash(authMessage, "Ficbook browser window closed; your saved session is still active.", "");
+          return;
+        }
+        setFlash(authMessage, st.error, "error");
+        return;
+      }
       if (st.connected && !st.running) {
         setFlash(authMessage, "Ficbook browser session saved.", "ok");
         if (authStatus) {

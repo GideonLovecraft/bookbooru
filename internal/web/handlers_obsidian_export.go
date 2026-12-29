@@ -192,7 +192,7 @@ func (s *Server) bookExportObsidian(w http.ResponseWriter, r *http.Request) {
 		fm.WriteString("Издатель: " + obsidianYAML(publisher) + "\n")
 	}
 	if isbn != "" {
-		fm.WriteString("ISNB: " + obsidianYAML(isbn) + "\n")
+		fm.WriteString("ISBN: " + obsidianYAML(isbn) + "\n")
 	}
 	if bm.Year != "" {
 		fm.WriteString("Дата издания: " + obsidianYAML(bm.Year) + "\n")

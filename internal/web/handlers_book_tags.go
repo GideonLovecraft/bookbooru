@@ -61,6 +61,15 @@ func (s *Server) syncWorkDerivedTags(workID int64) error {
 	var remove []int64
 	for _, t := range workTags {
 		if strings.EqualFold(t.Category, "general") {
+			// Format tags are derived metadata tags; keep the canonical copies
+			// in the meta category and drop legacy general copies.
+			for _, f := range bookFormatTags {
+				if strings.EqualFold(t.TagName, f) {
+					remove = append(remove, t.TagID)
+					break
+				}
+			}
+		} else if strings.EqualFold(t.Category, "meta") {
 			for _, f := range bookFormatTags {
 				if strings.EqualFold(t.TagName, f) {
 					if _, ok := formats[strings.ToLower(f)]; !ok {
@@ -105,7 +114,7 @@ func (s *Server) syncWorkDerivedTags(workID int64) error {
 		}
 		return nil
 	}
-	if err := add("general", formats); err != nil {
+	if err := add("meta", formats); err != nil {
 		return err
 	}
 	return add("language", languages)

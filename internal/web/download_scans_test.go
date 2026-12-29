@@ -1,8 +1,10 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"bookbooru/internal/ao3"
 )
 
 func scanStatusForTest(t *testing.T, s *Server) []backgroundScanView {
@@ -147,5 +151,21 @@ func TestBackgroundScanContextIsReleasedWhenFinished(t *testing.T) {
 	case <-ctx.Done():
 	case <-time.After(time.Second):
 		t.Fatal("finishing a scan did not release its context")
+	}
+}
+
+func TestBackgroundScanCompletesOnEmptyAO3Listing(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `<html><body><div id="main" class="works-index region"><h2 class="heading">Search Results</h2><h3 class="heading">0 Found</h3></div></body></html>`)
+	}))
+	defer srv.Close()
+	client := ao3.NewClient()
+	client.BaseURL = srv.URL
+	client.SetTimers(0, 0, time.Second, 0)
+	client.SetRetryPolicy(1, 0, 0)
+	s := &Server{ao3: client}
+	spec := downloadAllSpec{source: "ao3", url: srv.URL + "/works/search?q=none", format: "html", form: url.Values{"format": {"html"}}}
+	if err := s.runDownloadAll(context.Background(), spec, nil); err != nil {
+		t.Fatalf("runDownloadAll on an empty listing: %v", err)
 	}
 }

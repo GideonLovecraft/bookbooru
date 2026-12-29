@@ -44,7 +44,7 @@ Bookbooru combines a tag-first book library, a multi-format in-browser reader, a
 - Settings → Stats shows library book counts and file weight by first-level folder. Keyboard shortcuts cover metadata edit, reader, tag focus, rename/move, shelf add and notes.
 - Download a book's metadata and review as an Obsidian Markdown note; tag categories are exported as metadata, with Bookbooru ID, page URL, source and date added.
 - Click a book's Path in Details to copy its full file path. Collapsed tag categories and a book page's originating search persist across navigation.
-- Library export, maintenance tools, FB2-to-EPUB conversion, and a local-first design: one Go binary with an embedded web UI, no accounts, telemetry, Docker or separate server stack.
+- Library export, maintenance tools, FB2-to-EPUB and AO3 HTML-to-EPUB conversion, and a local-first design: one Go binary with an embedded web UI, no accounts, telemetry, Docker or separate server stack.
 
 ### Supported formats
 
@@ -92,7 +92,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 - **Current and old galleries:** on the first run, the greeting reads the previous Bookbooru configuration and **preselects the galleries that configuration actually uses**, whatever their names. Their real databases, thumbnails and library paths are copied into the new data folder, along with the current AO3 session, tag-sync state and download history; book files are not moved, and the first selected current gallery becomes the main library. Earlier databases found on disk are listed separately and left unchecked: tick any you also want as extra libraries. After setup succeeds, unchecked old databases and their thumbnails are **deleted**, while current databases and selected old copies are kept. If a current gallery has the same name as the new empty placeholder library, the placeholder is renamed so the real database keeps its name.
 - **Uninstall:** runs from the chosen install folder. It asks before removing Bookbooru's data, logs, plugins and settings; configured library folders are always kept.
 - The portable ZIP keeps its data in its own folder; point the installer at its folders if you want to migrate it.
-- **Linux:** `sudo apt install ./bookbooru-v1.9.7-linux-amd64.deb`, then launch **Bookbooru**.
+- **Linux:** `sudo apt install ./bookbooru-v1.9.8-linux-amd64.deb`, then launch **Bookbooru**.
 - First run opens the browser greeting page with language and theme pickers.
 
 ## Inspirations
@@ -129,12 +129,12 @@ is embedded. Installer files and the Go Debian-package builder live in [packagin
 Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.7" -o bookbooru.exe ./cmd/bookbooru
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.8" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.7" \
+  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.8" \
   -o bookbooru ./cmd/bookbooru
 ```
 

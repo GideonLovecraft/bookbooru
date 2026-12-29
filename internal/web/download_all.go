@@ -173,33 +173,30 @@ func (s *Server) runDownloadAll(ctx context.Context, spec downloadAllSpec, scan 
 			form.Set("batch_url", spec.url)
 		}
 		var next string
+		found := 0
 		switch spec.source {
 		case "ao3":
 			var page *ao3.SearchPage
-			for {
-				p, err := s.ao3.FetchListing(ctx, urlCursor, spec.includeSeries)
-				if err == nil {
-					page = p
-					break
-				}
-				var limited *ao3.RateLimitError
-				if !errors.As(err, &limited) {
-					return err
-				}
-				s.updateBackgroundScan(scan, func(st *backgroundScan) { st.Phase = "waiting" })
-				// Recheck often so a timer change or reset takes effect promptly.
-				wait := limited.RetryAfter
-				if wait > time.Second {
-					wait = time.Second
-				}
-				if wait < 200*time.Millisecond {
-					wait = 200 * time.Millisecond
-				}
-				if err := crawlSleep(ctx, wait); err != nil {
-					return err
-				}
+			err := s.ao3RetryWithTimers(ctx, func() error {
+				var fetchErr error
+				page, fetchErr = s.ao3.FetchListing(ctx, urlCursor, spec.includeSeries)
+				return fetchErr
+			}, func(message string) {
+				s.updateBackgroundScan(scan, func(st *backgroundScan) {
+					if message == "" {
+						if st.Phase == "waiting" {
+							st.Phase = "scanning"
+						}
+						return
+					}
+					st.Phase = "waiting"
+				})
+			})
+			if err != nil {
+				return err
 			}
 			for _, work := range page.Works {
+				found++
 				form.Add("id", strconv.FormatInt(work.ID, 10))
 				form.Add("url", work.URL)
 				form.Add("title", work.Title)
@@ -217,6 +214,7 @@ func (s *Server) runDownloadAll(ctx context.Context, spec downloadAllSpec, scan 
 				return err
 			}
 			for _, work := range page.Works {
+				found++
 				form.Add("id", strconv.FormatInt(work.ID, 10))
 				form.Add("url", work.URL)
 				form.Add("title", work.Title)
@@ -236,6 +234,7 @@ func (s *Server) runDownloadAll(ctx context.Context, spec downloadAllSpec, scan 
 				return err
 			}
 			for _, work := range page.Works {
+				found++
 				form.Add("id", work.ID)
 				form.Add("title", work.Title)
 				if work.PartCount > 0 {
@@ -249,6 +248,7 @@ func (s *Server) runDownloadAll(ctx context.Context, spec downloadAllSpec, scan 
 				return err
 			}
 			for _, work := range page.Works {
+				found++
 				form.Add("id", work.ID)
 				form.Add("title", work.Title)
 			}
@@ -256,12 +256,14 @@ func (s *Server) runDownloadAll(ctx context.Context, spec downloadAllSpec, scan 
 		}
 		pages++
 		s.updateBackgroundScan(scan, func(st *backgroundScan) { st.Phase = "queueing" })
-		q, sk, err := s.queueCrawledPage(spec.source, form)
-		if err != nil {
-			return fmt.Errorf("page %d: %w", pages, err)
+		if found > 0 {
+			q, sk, err := s.queueCrawledPage(spec.source, form)
+			if err != nil {
+				return fmt.Errorf("page %d: %w", pages, err)
+			}
+			queued += q
+			skipped += sk
 		}
-		queued += q
-		skipped += sk
 		s.updateBackgroundScan(scan, func(st *backgroundScan) {
 			st.Phase = "scanning"
 			st.Pages, st.Queued, st.Skipped = pages, queued, skipped

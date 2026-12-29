@@ -1091,6 +1091,43 @@ body.toc-open .reader-main-epub {
   font-size: 13px;
 }
 .bookmark-go { min-width: 88px; }
+.annotation-row-location {
+  margin-bottom: 6px;
+  color: var(--fg-dim);
+  font-size: 11px;
+  letter-spacing: .02em;
+}
+.annotation-row-quote {
+  margin-bottom: 8px;
+  padding-left: 10px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--fg-dim);
+  font-style: italic;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.annotation-row-note {
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.annotation-row-label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--fg-dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  font-style: normal;
+}
+.annotation-row-note .annotation-row-label { color: var(--accent); }
+.annotation-row-text { overflow-wrap: anywhere; }
 
 .theme-grid {
   display: grid;
@@ -1155,6 +1192,57 @@ body.toc-open .reader-main-epub {
   color: var(--fg);
   font-size: 11px;
 }
+.annotation-popup {
+  position: fixed;
+  z-index: 95;
+  width: max-content;
+  min-width: min(460px, calc(100vw - 16px));
+  max-width: min(760px, calc(100vw - 16px));
+  max-height: min(70vh, 620px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 38px 14px 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+}
+.annotation-popup[hidden] { display: none; }
+.annotation-popup-quote {
+  margin-bottom: 10px;
+  padding-left: 10px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--fg-dim);
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.annotation-popup-quote[hidden] { display: none; }
+.annotation-popup-note {
+  color: var(--fg);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.annotation-popup-close {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg-dim);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.annotation-popup-close:hover { color: var(--fg); background: var(--border-strong); }
 .reader-toc-head { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-dim); }
 .bookmark-row { border-bottom: 1px solid var(--border); }
 .bookmark-go, .bookmark-del { border-radius: 6px; }

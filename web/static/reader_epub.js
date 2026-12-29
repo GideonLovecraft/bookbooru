@@ -201,11 +201,16 @@ const displayClose = document.getElementById("display-close");
 const themeGrid = document.getElementById("theme-grid");
 const selectionPopup = document.getElementById("selection-popup");
 const selectionNote = document.getElementById("selection-note");
+const annotationPopup = document.getElementById("annotation-popup");
+const annotationPopupQuote = document.getElementById("annotation-popup-quote");
+const annotationPopupNote = document.getElementById("annotation-popup-note");
+const annotationPopupClose = document.getElementById("annotation-popup-close");
 const contextMenu = document.getElementById("reader-context-menu");
 const ctxBookmark = document.getElementById("ctx-bookmark");
 const ctxCopy = document.getElementById("ctx-copy");
 const ctxGoogle = document.getElementById("ctx-google");
 const ctxOxford = document.getElementById("ctx-oxford");
+const ctxGoogleDefine = document.getElementById("ctx-google-define");
 const findToggle = document.getElementById("find-toggle");
 const findBar = document.getElementById("find-bar");
 const findClose = document.getElementById("find-close");
@@ -578,21 +583,111 @@ function drawHighlight(detail) {
   const { draw, annotation } = detail || {};
   if (!draw || !annotation) return;
   const color = annotationColors.get(annotation.value) || "#ffd54f";
+  const noteBacked = !!(annotationForLocator(annotation.value)?.note);
   draw((rects) => {
     const ns = "http://www.w3.org/2000/svg";
-    const g = document.createElementNS(ns, "g");
-    g.setAttribute("fill", color);
-    g.style.opacity = ".38";
+    const root = document.createElementNS(ns, "g");
+    const highlight = document.createElementNS(ns, "g");
+    highlight.setAttribute("fill", color);
+    highlight.style.opacity = ".38";
     for (const r of Array.from(rects)) {
       const el = document.createElementNS(ns, "rect");
       el.setAttribute("x", String(r.left));
       el.setAttribute("y", String(r.top));
       el.setAttribute("width", String(r.width));
       el.setAttribute("height", String(r.height));
-      g.append(el);
+      highlight.append(el);
     }
-    return g;
+    root.append(highlight);
+    if (noteBacked) {
+      const markers = document.createElementNS(ns, "g");
+      markers.setAttribute("fill", color);
+      markers.style.opacity = ".95";
+      for (const r of Array.from(rects)) {
+        const dot = document.createElementNS(ns, "circle");
+        dot.setAttribute("cx", String(r.left + r.width + 4));
+        dot.setAttribute("cy", String(r.top + r.height / 2));
+        dot.setAttribute("r", "3");
+        dot.setAttribute("stroke", "rgba(0,0,0,.55)");
+        dot.setAttribute("stroke-width", ".8");
+        markers.append(dot);
+      }
+      root.append(markers);
+    }
+    return root;
   }, { color });
+}
+
+let annotationPopupPinned = false;
+let annotationPopupHideTimer = 0;
+const annotationPopupHideDelay = 900;
+
+function cancelAnnotationPopupHide() {
+  if (!annotationPopupHideTimer) return;
+  clearTimeout(annotationPopupHideTimer);
+  annotationPopupHideTimer = 0;
+}
+
+function hideAnnotationPopup() {
+  cancelAnnotationPopupHide();
+  if (annotationPopup) {
+    annotationPopup.hidden = true;
+    annotationPopup.scrollTop = 0;
+  }
+  annotationPopupPinned = false;
+}
+
+function scheduleAnnotationPopupHide() {
+  if (annotationPopupPinned) return;
+  cancelAnnotationPopupHide();
+  annotationPopupHideTimer = setTimeout(() => {
+    annotationPopupHideTimer = 0;
+    if (!annotationPopupPinned && annotationPopup) {
+      annotationPopup.hidden = true;
+      annotationPopup.scrollTop = 0;
+    }
+  }, annotationPopupHideDelay);
+}
+
+function annotationForLocator(locator) {
+  for (const a of annotations) {
+    if (a.locator === locator) return a;
+  }
+  return null;
+}
+
+function showAnnotationPopup(annotation, rect, doc, pinned) {
+  if (!annotationPopup || !annotation || !annotation.note) return;
+  cancelAnnotationPopupHide();
+  const popupKey = String(annotation.id || annotation.locator || "");
+  const wasHidden = annotationPopup.hidden;
+  annotationPopupQuote.textContent = annotation.quote || "";
+  annotationPopupQuote.hidden = !annotation.quote;
+  annotationPopupNote.textContent = annotation.note;
+  let x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+  let y = rect ? rect.top : window.innerHeight / 2;
+  if (doc) {
+    try {
+      const fr = doc.defaultView.frameElement.getBoundingClientRect();
+      x += fr.left;
+      y += fr.top;
+    } catch (e) {}
+  }
+  annotationPopup.hidden = false;
+  if (wasHidden || annotationPopup.dataset.annotationKey !== popupKey) {
+    annotationPopup.scrollTop = 0;
+  }
+  annotationPopup.dataset.annotationKey = popupKey;
+  const w = annotationPopup.offsetWidth;
+  const h = annotationPopup.offsetHeight;
+  let left = x - w / 2;
+  left = Math.max(8, Math.min(window.innerWidth - w - 8, left));
+  let top = y - h - 12;
+  if (top < 8) top = y + 16;
+  top = Math.max(8, Math.min(window.innerHeight - h - 8, top));
+  annotationPopup.style.left = left + "px";
+  annotationPopup.style.top = top + "px";
+  annotationPopupPinned = !!pinned;
 }
 
 function addSavedAnnotations() {
@@ -748,6 +843,37 @@ function bindSelection() {
         showSelectionPopup(range.getBoundingClientRect(), doc);
       }, 30);
     });
+    doc.addEventListener("mousedown", hideAnnotationPopup);
+    let hoverTimer = 0;
+    doc.addEventListener("mouseleave", () => {
+      if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = 0; }
+      scheduleAnnotationPopupHide();
+    });
+    doc.addEventListener("mousemove", (e) => {
+      if (hoverTimer) return;
+      hoverTimer = setTimeout(() => {
+        hoverTimer = 0;
+        if (annotationPopupPinned) return;
+        let sel = null;
+        try { sel = doc.defaultView.getSelection(); } catch (err) {}
+        if (sel && !sel.isCollapsed) {
+          scheduleAnnotationPopupHide();
+          return;
+        }
+        const active = view.renderer && view.renderer.getContents();
+        const entry = active && active.find((x) => x.doc === doc);
+        if (!entry || !entry.overlayer) return;
+        const hit = entry.overlayer.hitTest({ x: e.clientX, y: e.clientY });
+        const a = hit && hit[0] ? annotationForLocator(hit[0]) : null;
+        if (!a || !a.note) {
+          scheduleAnnotationPopupHide();
+          return;
+        }
+        let rect = null;
+        try { rect = hit[1] ? hit[1].getBoundingClientRect() : null; } catch (err) {}
+        showAnnotationPopup(a, rect, doc, false);
+      }, 100);
+    });
   }
 }
 
@@ -845,8 +971,104 @@ function renderToc() {
   updateTocActive(lastTocItem);
 }
 
+const annotationLocationCache = new Map();
+
+function docTextFraction(doc, range) {
+  try {
+    const root = doc.body || doc.documentElement;
+    const total = (root.textContent || "").length;
+    if (!total) return 0;
+    const before = doc.createRange();
+    before.setStart(root, 0);
+    before.setEnd(range.startContainer, range.startOffset);
+    return Math.max(0, Math.min(1, before.toString().length / total));
+  } catch (e) {
+    return 0;
+  }
+}
+
+function tocItemForSection(index) {
+  const section = view.book.sections[index];
+  const target = tocHrefKey(section && section.id ? String(section.id) : "").split("#")[0];
+  if (!target) return null;
+  let found = null;
+  const walk = (items) => {
+    for (const item of items || []) {
+      if (found) return;
+      const href = tocHrefKey(item && item.href).split("#")[0];
+      if (href && (href === target || target.endsWith("/" + href) || href.endsWith("/" + target))) {
+        found = item;
+        return;
+      }
+      if (item && item.subitems) walk(item.subitems);
+    }
+  };
+  walk(view.book.toc || []);
+  return found;
+}
+
+async function annotationLocationLabel(locator) {
+  if (!view || !locator) return "";
+  if (annotationLocationCache.has(locator)) return annotationLocationCache.get(locator);
+  let label = "";
+  try {
+    const resolved = view.resolveCFI(locator);
+    const index = resolved && resolved.index;
+    if (Number.isInteger(index) && view.book.sections[index]) {
+      const section = view.book.sections[index];
+      let tocItem = null;
+      let fractionInSection = 0;
+      if (typeof section.createDocument === "function") {
+        const doc = await section.createDocument();
+        const frag = resolved.anchor ? resolved.anchor(doc) : null;
+        let range = null;
+        if (frag && typeof frag.cloneRange === "function") range = frag;
+        else if (frag && frag.nodeType === 1) {
+          range = doc.createRange();
+          range.selectNodeContents(frag);
+        }
+        if (range) {
+          const progress = view.getProgressOf(index, range);
+          if (progress && progress.tocItem) tocItem = progress.tocItem;
+          fractionInSection = docTextFraction(doc, range);
+        }
+      }
+      if (!tocItem) tocItem = tocItemForSection(index);
+      const fractions = view.getSectionFractions ? view.getSectionFractions() : [];
+      const start = Number(fractions[index]) || 0;
+      const end = Number(fractions[index + 1]) || 1;
+      const share = Math.max(0, Math.min(1, start + fractionInSection * Math.max(0, end - start)));
+      const parts = [];
+      if (tocItem && tocItem.label) parts.push(tocItem.label);
+      if (totalLocations > 0) {
+        const page = Math.max(1, Math.min(totalLocations, Math.round(share * totalLocations) + 1));
+        parts.push(`p. ${page} / ${totalLocations}`);
+      } else if (share > 0) {
+        parts.push(`${Math.round(share * 100)}%`);
+      }
+      label = parts.join(" · ");
+    }
+  } catch (e) {}
+  annotationLocationCache.set(locator, label);
+  return label;
+}
+
+function annotationTextBlock(className, label, text) {
+  const block = document.createElement("div");
+  block.className = className;
+  const labelEl = document.createElement("span");
+  labelEl.className = "annotation-row-label";
+  labelEl.textContent = label;
+  const textEl = document.createElement("div");
+  textEl.className = "annotation-row-text";
+  textEl.textContent = text;
+  block.append(labelEl, textEl);
+  return block;
+}
+
 function renderAnnotations() {
   if (!annotationList) return;
+  annotationLocationCache.clear();
   annotationList.innerHTML = "";
   if (!annotations.length) {
     const p = document.createElement("p");
@@ -857,7 +1079,7 @@ function renderAnnotations() {
   }
   for (const a of annotations) {
     const row = document.createElement("div");
-    row.className = "bookmark-row";
+    row.className = "bookmark-row annotation-row";
     const go = document.createElement("button");
     go.type = "button";
     go.className = "bookmark-go";
@@ -866,9 +1088,29 @@ function renderAnnotations() {
       view.goTo(a.locator);
       if (annotationDialog) annotationDialog.close();
     });
-    const text = document.createElement("span");
-    text.className = "bookmark-note";
-    text.textContent = (a.quote || "(highlight)") + (a.note ? " — " + a.note : "");
+    const body = document.createElement("div");
+    body.className = "annotation-row-body";
+    const location = document.createElement("div");
+    location.className = "annotation-row-location";
+    location.hidden = true;
+    body.append(location);
+    if (a.quote) {
+      body.append(annotationTextBlock("annotation-row-quote", a.note ? "Highlighted text" : "Highlight", a.quote));
+    }
+    if (a.note) {
+      body.append(annotationTextBlock("annotation-row-note", "Note", a.note));
+    }
+    if (!a.quote && !a.note) {
+      const empty = document.createElement("p");
+      empty.className = "reader-msg";
+      empty.textContent = "(empty highlight)";
+      body.append(empty);
+    }
+    annotationLocationLabel(a.locator).then((label) => {
+      if (!label) return;
+      location.textContent = label;
+      location.hidden = false;
+    });
     const del = document.createElement("button");
     del.type = "button";
     del.className = "bookmark-del";
@@ -878,7 +1120,7 @@ function renderAnnotations() {
       fetch(cfg.endpoints.annotations + "/" + a.id, { method: "DELETE" })
         .then(loadAnnotations);
     });
-    row.append(go, text, del);
+    row.append(go, body, del);
     annotationList.append(row);
   }
 }
@@ -888,6 +1130,8 @@ function loadAnnotations() {
     .then((r) => r.json())
     .then((rows) => {
       annotations = rows || [];
+      annotationLocationCache.clear();
+      hideAnnotationPopup();
       annotationColors.clear();
       annotations.forEach((a) => annotationColors.set(a.locator, a.color || "#ffd54f"));
       addSavedAnnotations();
@@ -948,11 +1192,13 @@ view.style.cssText = "display:block;width:100%;height:100%";
 viewer.append(view);
 
 view.addEventListener("load", (e) => {
+  hideAnnotationPopup();
   bindSelection();
   if (e.detail && typeof e.detail.index === "number") currentIndex = e.detail.index;
   addSavedAnnotations();
 });
 view.addEventListener("relocate", (e) => {
+  hideAnnotationPopup();
   const d = e.detail || {};
   currentCfi = d.cfi || currentCfi;
   currentIndex = d.section ? d.section.current : currentIndex;
@@ -961,6 +1207,22 @@ view.addEventListener("relocate", (e) => {
   saveProgress();
 });
 view.addEventListener("draw-annotation", (e) => drawHighlight(e.detail));
+view.addEventListener("show-annotation", (e) => {
+  const d = e.detail || {};
+  const a = annotationForLocator(d.value);
+  if (!a || !a.note) {
+    hideAnnotationPopup();
+    return;
+  }
+  let rect = null;
+  try { rect = d.range ? d.range.getBoundingClientRect() : null; } catch (err) {}
+  let doc = null;
+  try {
+    const entry = view.renderer.getContents().find((x) => x.index === d.index);
+    doc = entry && entry.doc;
+  } catch (err) {}
+  showAnnotationPopup(a, rect, doc, true);
+});
 view.addEventListener("error", (e) => {
   console.error("foliate error", e.detail);
   if (viewer) viewer.textContent = "This book could not be opened.";
@@ -1135,6 +1397,14 @@ if (ctxOxford) ctxOxford.addEventListener("click", () => {
   if (q) window.open("https://www.oxfordlearnersdictionaries.com/search/english/?q=" + encodeURIComponent(q), "_blank", "noopener");
   hideContextMenu();
 });
+if (ctxGoogleDefine) ctxGoogleDefine.addEventListener("click", () => {
+  const text = contextTarget && contextTarget.quote ? contextTarget.quote.trim() : "";
+  if (text) {
+    const query = "Give me definition: " + text;
+    window.open("https://www.google.com/search?q=" + encodeURIComponent(query), "_blank", "noopener");
+  }
+  hideContextMenu();
+});
 document.addEventListener("mousedown", (e) => {
   if (contextMenu && !contextMenu.hidden && !contextMenu.contains(e.target)) hideContextMenu();
 });
@@ -1186,6 +1456,18 @@ if (annotationsBtn) annotationsBtn.addEventListener("click", () => {
 });
 if (annotationsClose) annotationsClose.addEventListener("click", () => annotationDialog.close());
 if (annotationAdd) annotationAdd.addEventListener("click", () => saveSelection("#ffd54f", ""));
+if (annotationPopupClose) annotationPopupClose.addEventListener("click", hideAnnotationPopup);
+if (annotationPopup) {
+  annotationPopup.addEventListener("mouseenter", cancelAnnotationPopupHide);
+  annotationPopup.addEventListener("mouseleave", scheduleAnnotationPopupHide);
+  annotationPopup.addEventListener("focusin", cancelAnnotationPopupHide);
+  annotationPopup.addEventListener("focusout", (e) => {
+    if (!annotationPopup.contains(e.relatedTarget)) scheduleAnnotationPopupHide();
+  });
+}
+document.addEventListener("mousedown", (e) => {
+  if (annotationPopup && !annotationPopup.hidden && !annotationPopup.contains(e.target)) hideAnnotationPopup();
+}, true);
 if (displayBtn) displayBtn.addEventListener("click", () => {
   renderThemes();
   displayDialog.showModal();
@@ -1226,6 +1508,7 @@ document.addEventListener("keydown", (e) => {
     if (openDialog) { openDialog.close(); return; }
     if (contextMenu && !contextMenu.hidden) { hideContextMenu(); return; }
     if (selectionPopup && !selectionPopup.hidden) { hideSelectionPopup(); return; }
+    if (annotationPopup && !annotationPopup.hidden) { hideAnnotationPopup(); return; }
     if (findBar && !findBar.hidden) { findBar.hidden = true; return; }
     if (tocPanel && !tocPanel.hidden) { setTocOpen(false); return; }
     window.location.href = "/books/" + cfg.id;

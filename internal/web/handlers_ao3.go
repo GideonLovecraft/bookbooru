@@ -374,9 +374,14 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 	s.jobs.Update(0, 1, "Fetching AO3 work…")
 	var wp *ao3.WorkPage
 	var err error
-	if err := s.ao3Retry(ctx, func() error {
+	if err := s.ao3RetryWithTimers(ctx, func() error {
 		wp, err = s.ao3.FetchWork(ctx, req.AO3URL)
 		return err
+	}, func(message string) {
+		if message == "" {
+			message = "Fetching AO3 work…"
+		}
+		s.jobs.Update(0, 1, message)
 	}); err != nil {
 		return err
 	}
@@ -424,11 +429,17 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 		return nil
 	}
 	updating := len(existing) > 0
-	s.jobs.Update(0, 1, "Downloading AO3 "+strings.ToUpper(format)+"…")
+	downloadMessage := "Downloading AO3 " + strings.ToUpper(format) + "…"
+	s.jobs.Update(0, 1, downloadMessage)
 	var body []byte
-	if err := s.ao3Retry(ctx, func() error {
+	if err := s.ao3RetryWithTimers(ctx, func() error {
 		body, err = s.ao3.Download(ctx, wp.Links[format])
 		return err
+	}, func(message string) {
+		if message == "" {
+			message = downloadMessage
+		}
+		s.jobs.Update(0, 1, message)
 	}); err != nil {
 		return err
 	}

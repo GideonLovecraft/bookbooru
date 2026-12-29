@@ -254,32 +254,33 @@ type bookBookmark struct {
 
 type bookPageData struct {
 	baseData
-	Image            models.File
-	Book             models.BookMetadata
-	Tags             []models.WorkTag
-	Collections      []models.Collection
-	ShelfBooks       []shelfBooks
-	Reviews          []models.WorkReview
-	Bookmarks        []bookBookmark
-	SameAuthor       []relatedBook
-	SameSeries       []relatedBook
-	AuthorTagID      int64
-	AuthorTagForm    string
-	SeriesTagID      int64
-	SeriesTagForm    string
-	Filename         string
-	FileStem         string
-	ProgressPercent  int
-	CoverNotice      string
-	Notice           string
-	SidebarURL       string
-	BackURL          string
-	EditURL          string
-	RedownloadSource string
-	Work             *workPageView
-	ReadFileID       int64
-	ReadProgress     int
-	ReadLabel        string
+	Image             models.File
+	Book              models.BookMetadata
+	Tags              []models.WorkTag
+	Collections       []models.Collection
+	ShelfBooks        []shelfBooks
+	Reviews           []models.WorkReview
+	Bookmarks         []bookBookmark
+	SameAuthor        []relatedBook
+	SameSeries        []relatedBook
+	AuthorTagID       int64
+	AuthorTagForm     string
+	SeriesTagID       int64
+	SeriesTagForm     string
+	Filename          string
+	FileStem          string
+	ProgressPercent   int
+	CoverNotice       string
+	Notice            string
+	SidebarURL        string
+	BackURL           string
+	EditURL           string
+	RedownloadSource  string
+	CanConvertAO3HTML bool
+	Work              *workPageView
+	ReadFileID        int64
+	ReadProgress      int
+	ReadLabel         string
 }
 
 func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *models.File, workTags []models.WorkTag, collections []models.Collection, current ...*works.Work) {
@@ -329,8 +330,13 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 		notice = "Converted to EPUB 3. Original FB2 removed."
 	case "partial":
 		notice = "Converted to EPUB 3, but the original FB2 could not be removed."
+	case "ao3html":
+		notice = "Converted AO3 HTML to EPUB. Original HTML removed to trash."
+	case "ao3html-partial":
+		notice = "Converted AO3 HTML to EPUB, but the original HTML could not be removed."
 	}
 	wk := workOrNil(current)
+	canConvertAO3HTML := img.FileType == "html" && redownloadSource == "AO3"
 	readFileID, readProgress, readLabel := s.continueRead(wk, img.ID)
 	var authorTagID, seriesTagID int64
 	authorTagForm, seriesTagForm := "", ""
@@ -350,33 +356,34 @@ func (s *Server) renderBookPage(w http.ResponseWriter, r *http.Request, img *mod
 	pageBase := s.base(r, "gallery", book.Title+" - "+s.booruName())
 	pageBase.BooksURL = backURL
 	s.renderTemplate(w, "book_detail.html", bookPageData{
-		baseData:         pageBase,
-		Image:            *img,
-		Book:             *book,
-		Work:             s.buildWorkPageView(wk),
-		ReadFileID:       readFileID,
-		ReadProgress:     readProgress,
-		ReadLabel:        readLabel,
-		Tags:             workTags,
-		Collections:      collections,
-		ShelfBooks:       s.relatedShelfBooks(collections, img.ID),
-		Reviews:          s.workReviews(img.ID),
-		Bookmarks:        s.bookBookmarks(img.ID),
-		SameAuthor:       s.relatedBooks("author", book.Author, img.ID),
-		SameSeries:       s.relatedBooks("series", book.Series, img.ID),
-		AuthorTagID:      authorTagID,
-		AuthorTagForm:    authorTagForm,
-		SeriesTagID:      seriesTagID,
-		SeriesTagForm:    seriesTagForm,
-		Filename:         filename,
-		FileStem:         strings.TrimSuffix(filename, filepath.Ext(filename)),
-		ProgressPercent:  int(math.Round(progress * 100)),
-		CoverNotice:      coverNotice,
-		Notice:           notice,
-		SidebarURL:       buildSidebarURL("", []int64{img.ID}) + "&book=1",
-		BackURL:          backURL,
-		EditURL:          editURL,
-		RedownloadSource: redownloadSource,
+		baseData:          pageBase,
+		Image:             *img,
+		Book:              *book,
+		Work:              s.buildWorkPageView(wk),
+		ReadFileID:        readFileID,
+		ReadProgress:      readProgress,
+		ReadLabel:         readLabel,
+		Tags:              workTags,
+		Collections:       collections,
+		ShelfBooks:        s.relatedShelfBooks(collections, img.ID),
+		Reviews:           s.workReviews(img.ID),
+		Bookmarks:         s.bookBookmarks(img.ID),
+		SameAuthor:        s.relatedBooks("author", book.Author, img.ID),
+		SameSeries:        s.relatedBooks("series", book.Series, img.ID),
+		AuthorTagID:       authorTagID,
+		AuthorTagForm:     authorTagForm,
+		SeriesTagID:       seriesTagID,
+		SeriesTagForm:     seriesTagForm,
+		Filename:          filename,
+		FileStem:          strings.TrimSuffix(filename, filepath.Ext(filename)),
+		ProgressPercent:   int(math.Round(progress * 100)),
+		CoverNotice:       coverNotice,
+		Notice:            notice,
+		SidebarURL:        buildSidebarURL("", []int64{img.ID}) + "&book=1",
+		BackURL:           backURL,
+		EditURL:           editURL,
+		RedownloadSource:  redownloadSource,
+		CanConvertAO3HTML: canConvertAO3HTML,
 	})
 }
 

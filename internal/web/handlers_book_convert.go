@@ -21,64 +21,46 @@ import (
 	"bookbooru/internal/shared/logx"
 )
 
-type bookConvertData struct {
-	baseData
-	Image     models.File
-	Book      models.BookMetadata
-	Size      int64
-	SizeLabel string
-	Error     string
-}
-
-func sizeLabel(n int64) string {
-	switch {
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.1f KB", float64(n)/(1<<10))
-	default:
-		return fmt.Sprintf("%d bytes", n)
-	}
-}
-
 func (s *Server) convertStagingPath(id int64) string {
 	return filepath.Join(s.dataPath(), "convert", fmt.Sprintf("%d.epub", id))
 }
 
-func (s *Server) renderConvertPage(w http.ResponseWriter, r *http.Request, img *models.File, bm *models.BookMetadata, msg string, status int) {
-	size := int64(0)
-	if info, err := os.Stat(s.convertStagingPath(img.ID)); err == nil {
-		size = info.Size()
-	}
-	if status != 0 {
-		w.WriteHeader(status)
-	}
-	s.renderTemplate(w, "book_convert.html", bookConvertData{
-		baseData:  s.base(r, "gallery", "Convert to EPUB 3 - "+s.booruName()),
-		Image:     *img,
-		Book:      *bm,
-		Size:      size,
-		SizeLabel: sizeLabel(size),
-		Error:     msg,
-	})
-}
-
-func (s *Server) bookConvertPreview(w http.ResponseWriter, r *http.Request) {
+func (s *Server) bookConvertPost(w http.ResponseWriter, r *http.Request) {
 	img, ok := s.loadBookRecord(w, r)
 	if !ok {
 		return
 	}
-	if img.FileType != "fb2" {
+	switch img.FileType {
+	case "fb2":
+		s.convertFB2(w, r, img)
+	case "html":
+		s.convertAO3HTML(w, r, img)
+	default:
 		s.notFoundHandler(w, r)
+	}
+}
+
+func (s *Server) convertFailed(w http.ResponseWriter, r *http.Request, msg string) {
+	hxErr(w, r, msg, msg, http.StatusBadRequest)
+}
+
+func (s *Server) convertFinished(w http.ResponseWriter, r *http.Request, target string) {
+	if isHTMXRequest(r) {
+		w.Header().Set("HX-Redirect", target)
+		w.WriteHeader(http.StatusOK)
 		return
 	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+func (s *Server) convertFB2(w http.ResponseWriter, r *http.Request, img *models.File) {
 	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
 	if err != nil {
 		s.notFoundHandler(w, r)
 		return
 	}
 	if _, err := os.Stat(img.CanonicalPath); err != nil {
-		s.renderConvertPage(w, r, img, bm, "The FB2 source file is missing.", http.StatusBadRequest)
+		s.convertFailed(w, r, "The FB2 source file is missing.")
 		return
 	}
 	stage := s.convertStagingPath(img.ID)
@@ -87,50 +69,66 @@ func (s *Server) bookConvertPreview(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	if err := fb2convert.Convert(ctx, img.CanonicalPath, stage, filepath.Join(s.dataPath(), "tools")); err != nil {
 		_ = os.Remove(stage)
-		s.renderConvertPage(w, r, img, bm, "Conversion failed: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-	s.renderConvertPage(w, r, img, bm, "", 0)
-}
-
-func (s *Server) bookConvertCancel(w http.ResponseWriter, r *http.Request) {
-	img, ok := s.loadBookRecord(w, r)
-	if !ok {
-		return
-	}
-	_ = os.Remove(s.convertStagingPath(img.ID))
-	http.Redirect(w, r, fmt.Sprintf("/books/%d", img.ID), http.StatusSeeOther)
-}
-
-func (s *Server) bookConvertConfirm(w http.ResponseWriter, r *http.Request) {
-	img, ok := s.loadBookRecord(w, r)
-	if !ok {
-		return
-	}
-	if img.FileType != "fb2" {
-		s.notFoundHandler(w, r)
-		return
-	}
-	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
-	if err != nil {
-		s.notFoundHandler(w, r)
-		return
-	}
-	stage := s.convertStagingPath(img.ID)
-	if _, err := os.Stat(stage); err != nil {
-		s.renderConvertPage(w, r, img, bm, "Converted file expired. Run the conversion again.", http.StatusBadRequest)
+		s.convertFailed(w, r, "Conversion failed: "+err.Error())
 		return
 	}
 	removed, err := s.finalizeConversion(img, bm, stage)
 	if err != nil {
-		s.renderConvertPage(w, r, img, bm, err.Error(), http.StatusBadRequest)
+		_ = os.Remove(stage)
+		s.convertFailed(w, r, err.Error())
 		return
 	}
 	status := "1"
 	if !removed {
 		status = "partial"
 	}
-	http.Redirect(w, r, fmt.Sprintf("/books/%d?converted=%s", img.ID, status), http.StatusSeeOther)
+	s.convertFinished(w, r, fmt.Sprintf("/books/%d?converted=%s", img.ID, status))
+}
+
+func (s *Server) convertAO3HTML(w http.ResponseWriter, r *http.Request, img *models.File) {
+	bm, err := gallery.LoadBookMeta(s.db().Read, img.ID)
+	if err != nil {
+		s.notFoundHandler(w, r)
+		return
+	}
+	extra, ok := s.ao3HTMLConversionExtra(img, bm)
+	if !ok {
+		s.convertFailed(w, r, "This HTML book is not an AO3 work.")
+		return
+	}
+	if _, err := os.Stat(img.CanonicalPath); err != nil {
+		s.convertFailed(w, r, "The AO3 HTML source file is missing.")
+		return
+	}
+	stage := s.convertStagingPath(img.ID)
+	_ = os.Remove(stage)
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+	defer cancel()
+	data, err := s.buildAO3HTMLEpub(ctx, img, bm, extra)
+	if err != nil {
+		s.convertFailed(w, r, "Conversion failed: "+err.Error())
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(stage), 0o755); err != nil {
+		s.convertFailed(w, r, "Could not create the conversion folder: "+err.Error())
+		return
+	}
+	if err := writeFileAtomic(stage, data); err != nil {
+		_ = os.Remove(stage)
+		s.convertFailed(w, r, "Could not save the converted EPUB: "+err.Error())
+		return
+	}
+	removed, err := s.finalizeAO3HTMLConversion(img, bm, extra, stage)
+	if err != nil {
+		_ = os.Remove(stage)
+		s.convertFailed(w, r, err.Error())
+		return
+	}
+	status := "ao3html"
+	if !removed {
+		status = "ao3html-partial"
+	}
+	s.convertFinished(w, r, fmt.Sprintf("/books/%d?converted=%s", img.ID, status))
 }
 
 // finalizeConversion replaces the FB2 with the staged EPUB only after the new
@@ -149,6 +147,7 @@ func (s *Server) finalizeConversion(img *models.File, bm *models.BookMetadata, s
 	// fbc's generated metadata over the operator's metadata.
 	sidecar := book.SidecarPath(target)
 	oldSidecar := book.SidecarPath(original)
+	cx.ClaimSelfChanges(original, target, sidecar, oldSidecar)
 	newImg := *img
 	newImg.CanonicalPath = target
 	newImg.FileType = "epub"
@@ -219,6 +218,7 @@ func (s *Server) finalizeConversion(img *models.File, bm *models.BookMetadata, s
 	// The sidecar was only a temporary handoff during the conversion. The
 	// metadata is already in SQLite and the file row points at the new bytes.
 	defer func() {
+		cx.ClaimSelfChanges(original, target, sidecar, oldSidecar)
 		_ = os.Remove(sidecar)
 		_, _ = s.db().Write.Exec(`UPDATE files SET meta_mtime = 0 WHERE id = ? AND canonical_path = ?`, img.ID, target)
 	}()

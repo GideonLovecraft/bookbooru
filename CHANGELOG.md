@@ -2,6 +2,25 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.9.8] - 2026-12-30
+
+### Added
+- **AO3 HTML → EPUB conversion.** AO3 HTML books now have a **Convert to EPUB 3** button. The EPUB keeps the AO3 preface/title page (rating, archive warnings, categories, fandoms, relationships, characters, additional tags, summary and stats) and the afterword as visible pages along with the story chapters. The metadata remains in the book record. Chapter summaries, chapter notes and endnote blocks are preserved, and in-chapter `#endnotesN` links still jump to their note. The HTML chapter parser now handles AO3's native multi-chapter layout, including chapter-range downloads.
+- **Server-side AO3 page loading.** Loading an AO3 page, another result page or all pages now runs as a tracked server job with progress, **Cancel** and **Retry**. A browser refresh reattaches to the running load, and pages already loaded are kept after a cancel or failure.
+- **Reader notes.** The note bubble is much wider and scrollable, stays open while the pointer moves into it or scrolls, closes after a short grace delay and reopens at the top. The Highlights window separates highlighted text from the personal note and shows chapter/page location; note-backed highlights have a small marker dot. **Oxford Dictionary** replaces the placeholder label, and **Define with Google** opens Google with `Give me definition: <selected text>`.
+
+### Changed
+- **Conversions happen in place.** The preview/confirm subpage is gone. FB2 and AO3 HTML conversions confirm in an in-page popup and convert directly; the original file still moves to the trash.
+- **Format tags are canonical.** Work format tags live under META. Converting removes the old `html`/`fb2` format tag and adds `epub`, including in the temporary sidecar.
+- **AO3 downloads show loader wait timers.** AO3 work fetch, file download, chapter-range download and Download all from URL now report retry waits from the shared loader timers. Empty AO3 search results finish a background scan instead of queueing an empty page.
+- **Download failure retries keep their request.** Batch identity and FanFicFare options survive a retry, and FanFicFare failures are keyed by work URL and format.
+- Removed the dead FB2 reader code and the unused annotation-overlay toggle.
+
+### Fixed
+- **Converted books keep all metadata.** The gallery watcher no longer re-reads a freshly converted EPUB and replaces AO3 rating, warnings, category, status, kudos, dates and origin data with the EPUB's basic metadata. Conversion marks its own paths so the watcher leaves them alone.
+- **AO3/Ficbook session messages.** Closing the browser window before the session is saved is stated clearly, and closing it after a saved session is active no longer reports a login error.
+- **Obsidian export.** The ISBN field is now spelled `ISBN`, not `ISNB`.
+
 ## [v1.9.7] - 2026-12-29
 
 ### Changed

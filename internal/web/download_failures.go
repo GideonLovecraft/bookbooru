@@ -18,29 +18,38 @@ import (
 // downloadFailure is a failed request that can be retried without needing the
 // original search page to still be open. Entries are kept across restarts.
 type downloadFailure struct {
-	Key             string                 `json:"key"`
-	Source          string                 `json:"source,omitempty"`
-	Title           string                 `json:"title,omitempty"`
-	Format          string                 `json:"format,omitempty"`
-	URL             string                 `json:"url,omitempty"`
-	Slug            string                 `json:"slug,omitempty"`
-	Lang            string                 `json:"lang,omitempty"`
-	AO3ID           int64                  `json:"ao3_id,omitempty"`
-	AO3Chapters     string                 `json:"ao3_chapters,omitempty"`
-	FFNID           int64                  `json:"ffn_id,omitempty"`
-	FFNChapters     string                 `json:"ffn_chapters,omitempty"`
-	WattpadChapters string                 `json:"wattpad_chapters,omitempty"`
-	BranchID        int64                  `json:"branch_id,omitempty"`
-	Volume          string                 `json:"volume,omitempty"`
-	Chapters        []ranobelib.ChapterKey `json:"chapters,omitempty"`
-	Force           bool                   `json:"force,omitempty"`
-	ChapterStart    int                    `json:"chapter_start,omitempty"`
-	ChapterEnd      int                    `json:"chapter_end,omitempty"`
-	SplitEvery      int                    `json:"split_every,omitempty"`
-	SplitSeries     bool                   `json:"split_series,omitempty"`
-	Error           string                 `json:"error"`
-	FailedAt        time.Time              `json:"failed_at"`
-	Attempts        int                    `json:"attempts"`
+	Key                string                 `json:"key"`
+	Source             string                 `json:"source,omitempty"`
+	Title              string                 `json:"title,omitempty"`
+	Format             string                 `json:"format,omitempty"`
+	URL                string                 `json:"url,omitempty"`
+	Slug               string                 `json:"slug,omitempty"`
+	Lang               string                 `json:"lang,omitempty"`
+	BatchID            string                 `json:"batch_id,omitempty"`
+	BatchURL           string                 `json:"batch_url,omitempty"`
+	AO3ID              int64                  `json:"ao3_id,omitempty"`
+	AO3Chapters        string                 `json:"ao3_chapters,omitempty"`
+	FFNID              int64                  `json:"ffn_id,omitempty"`
+	FFNChapters        string                 `json:"ffn_chapters,omitempty"`
+	WattpadChapters    string                 `json:"wattpad_chapters,omitempty"`
+	BranchID           int64                  `json:"branch_id,omitempty"`
+	Volume             string                 `json:"volume,omitempty"`
+	Chapters           []ranobelib.ChapterKey `json:"chapters,omitempty"`
+	Force              bool                   `json:"force,omitempty"`
+	ChapterStart       int                    `json:"chapter_start,omitempty"`
+	ChapterEnd         int                    `json:"chapter_end,omitempty"`
+	SplitEvery         int                    `json:"split_every,omitempty"`
+	SplitSeries        bool                   `json:"split_series,omitempty"`
+	FanFicFareUpdate   bool                   `json:"fanficfare_update,omitempty"`
+	FanFicFareDebug    bool                   `json:"fanficfare_debug,omitempty"`
+	FanFicFareBegin    string                 `json:"fanficfare_begin,omitempty"`
+	FanFicFareEnd      string                 `json:"fanficfare_end,omitempty"`
+	FanFicFareCookies  string                 `json:"fanficfare_cookies,omitempty"`
+	FanFicFareProgress bool                   `json:"fanficfare_progress,omitempty"`
+	ExistingFileID     int64                  `json:"existing_file_id,omitempty"`
+	Error              string                 `json:"error"`
+	FailedAt           time.Time              `json:"failed_at"`
+	Attempts           int                    `json:"attempts"`
 }
 
 func (s *Server) downloadFailureGallery(req downloadRequest) *library.Gallery {
@@ -149,6 +158,17 @@ func downloadFailureKey(req downloadRequest) string {
 	if req.Source == "ficbook" {
 		return fmt.Sprintf("ficbook:%s:epub", req.Slug)
 	}
+	if req.Source == "fanficfare" {
+		format := strings.ToLower(strings.TrimSpace(req.Format))
+		if format == "" {
+			format = "epub"
+		}
+		url := strings.TrimSpace(req.FanFicFareURL)
+		if url == "" {
+			url = strings.TrimSpace(req.Slug)
+		}
+		return fmt.Sprintf("fanficfare:%s:%s", url, format)
+	}
 	return req.Source + ":" + req.Title
 }
 
@@ -177,19 +197,30 @@ func downloadFailureFor(req downloadRequest, errMsg string) downloadFailure {
 	if url == "" && req.Source == "ffn" {
 		url = req.FFNURL
 	}
+	if url == "" && req.Source == "fanficfare" {
+		url = strings.TrimSpace(req.FanFicFareURL)
+	}
 	if title == "" && req.Source == "ffn" && req.FFNID > 0 {
 		title = fmt.Sprintf("FFN story %d", req.FFNID)
 	}
 	return downloadFailure{
 		Key: downloadFailureKey(req), Source: req.Source, Title: title,
 		Format: req.Format, URL: url, Slug: req.Slug, Lang: req.Lang,
+		BatchID: req.BatchID, BatchURL: req.BatchURL,
 		AO3ID: req.AO3ID, AO3Chapters: req.AO3Chapters, BranchID: req.BranchID,
 		FFNID: req.FFNID, FFNChapters: req.FFNChapters,
 		WattpadChapters: req.WattpadChapters,
 		Volume:          req.Volume, Chapters: req.Chapters, Force: req.Force,
 		ChapterStart: req.ChapterStart, ChapterEnd: req.ChapterEnd, SplitEvery: req.SplitEvery,
-		SplitSeries: req.SplitSeries,
-		Error:       errMsg, FailedAt: time.Now().UTC(), Attempts: 1,
+		SplitSeries:        req.SplitSeries,
+		FanFicFareUpdate:   req.FanFicFareUpdate,
+		FanFicFareDebug:    req.FanFicFareDebug,
+		FanFicFareBegin:    req.FanFicFareBegin,
+		FanFicFareEnd:      req.FanFicFareEnd,
+		FanFicFareCookies:  req.FanFicFareCookies,
+		FanFicFareProgress: req.FanFicFareProgress,
+		ExistingFileID:     req.ExistingFileID,
+		Error:              errMsg, FailedAt: time.Now().UTC(), Attempts: 1,
 	}
 }
 
@@ -284,11 +315,16 @@ func (s *Server) downloadRequestFromFailure(f downloadFailure, cx *library.Galle
 	return downloadRequest{
 		Source: f.Source, Slug: f.Slug, Lang: f.Lang, Title: f.Title,
 		Format: f.Format, AO3ID: f.AO3ID, AO3URL: f.URL, AO3Chapters: f.AO3Chapters,
+		BatchID: f.BatchID, BatchURL: f.BatchURL,
 		FFNID: f.FFNID, FFNURL: f.URL, FFNChapters: f.FFNChapters, WattpadChapters: f.WattpadChapters,
 		BranchID: f.BranchID, Volume: f.Volume, Chapters: f.Chapters, Force: f.Force,
 		ChapterStart: f.ChapterStart, ChapterEnd: f.ChapterEnd, SplitEvery: f.SplitEvery,
-		SplitSeries: f.SplitSeries,
-		Gallery:     s.activeGallery(), GalleryDir: cx.GalleryPath,
+		SplitSeries:   f.SplitSeries,
+		FanFicFareURL: f.URL, FanFicFareUpdate: f.FanFicFareUpdate, FanFicFareDebug: f.FanFicFareDebug,
+		FanFicFareBegin: f.FanFicFareBegin, FanFicFareEnd: f.FanFicFareEnd,
+		FanFicFareCookies: f.FanFicFareCookies, FanFicFareProgress: f.FanFicFareProgress,
+		ExistingFileID: f.ExistingFileID,
+		Gallery:        s.activeGallery(), GalleryDir: cx.GalleryPath,
 	}
 }
 

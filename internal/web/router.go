@@ -138,6 +138,9 @@ type Server struct {
 	crawlsMu               sync.Mutex
 	crawls                 map[string]*backgroundScan
 	crawlSeq               int64
+	ao3PagesMu             sync.Mutex
+	ao3PageJob             *ao3PageLoadJob
+	ao3PageSeq             int64
 	ranobeQueue            []downloadRequest
 	ranobeCurrent          *downloadRequest
 	queueSeq               int64
@@ -547,6 +550,10 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /downloads/auth/window/status", s.downloadsAuthWindowStatus)
 	rt.write("POST /downloads/auth/window/cancel", s.downloadsAuthWindowCancel)
 	rt.write("POST /downloads/ao3/search", s.downloadsAO3Search)
+	rt.write("POST /downloads/ao3/pages/start", s.downloadsAO3PagesStart)
+	rt.write("POST /downloads/ao3/pages/cancel", s.downloadsAO3PagesCancel)
+	rt.read("GET /downloads/ao3/pages/status", s.downloadsAO3PagesStatus)
+	rt.read("GET /downloads/ao3/pages/result", s.downloadsAO3PagesResult)
 	rt.read("GET /downloads/scans", s.downloadsScansStatus)
 	rt.write("POST /downloads/scans/cancel", s.downloadsScanCancel)
 	rt.write("POST /downloads/queue-all", s.downloadsQueueAll)
@@ -617,9 +624,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /books/{id}/redownload", s.bookRedownload)
 	rt.read("POST /books/{id}/cover", s.bookCoverPost)
 	rt.read("POST /books/{id}/cover/delete", s.bookCoverDelete)
-	rt.read("POST /books/{id}/convert", s.bookConvertPreview)
-	rt.read("POST /books/{id}/convert/confirm", s.bookConvertConfirm)
-	rt.read("POST /books/{id}/convert/cancel", s.bookConvertCancel)
+	rt.read("POST /books/{id}/convert", s.bookConvertPost)
 	rt.read("POST /books/{id}/delete", s.bookDelete)
 	rt.read("POST /books/{id}/delete-ghost", s.bookDeleteGhost)
 	rt.read("POST /books/{id}/inbox", s.toggleInbox)
@@ -899,6 +904,7 @@ func isNoisyPath(path string) bool {
 	case "/internal/job/status", "/internal/monloader-status", "/health",
 		"/internal/workers", "/internal/tagger-stats", "/internal/plugins/pairing", "/api/v1/pair/status",
 		"/logs/data", "/downloads/status", "/downloads/ao3/tags/status",
+		"/downloads/ao3/pages/status", "/downloads/ao3/pages/result",
 		"/downloads/ao3/history/progress", "/downloads/ao3/auth/window/status":
 		return true
 	}

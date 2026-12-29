@@ -215,7 +215,8 @@
     <button id="ctx-bookmark" type="button">{{t "Add bookmark"}}</button>
     <button id="ctx-copy" type="button">{{t "Copy text"}}</button>
     <button id="ctx-google" type="button">{{t "Search Google"}}</button>
-    <button id="ctx-oxford" type="button">{{t "Oxford Dictionary (placeholder)"}}</button>
+    <button id="ctx-google-define" type="button">{{t "Define with Google"}}</button>
+    <button id="ctx-oxford" type="button">{{t "Oxford Dictionary"}}</button>
   </div>
 
   <div id="selection-popup" class="selection-popup" hidden>
@@ -225,6 +226,12 @@
     <button type="button" class="selection-color" data-color="#f2a1c8" title="{{t "Pink highlight"}}"></button>
     <span class="selection-sep"></span>
     <button type="button" id="selection-note" class="selection-note">{{t "Note"}}</button>
+  </div>
+
+  <div id="annotation-popup" class="annotation-popup" role="dialog" aria-label="{{t "Note"}}" hidden>
+    <button id="annotation-popup-close" type="button" class="annotation-popup-close" aria-label="{{t "common.close"}}">×</button>
+    <div id="annotation-popup-quote" class="annotation-popup-quote" hidden></div>
+    <div id="annotation-popup-note" class="annotation-popup-note"></div>
   </div>
 
   {{if or (eq .Image.FileType "epub") (eq .Image.FileType "html") (eq .Image.FileType "fb2") (eq .Image.FileType "mobi") (eq .Image.FileType "azw3")}}

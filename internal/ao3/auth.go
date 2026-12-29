@@ -395,7 +395,7 @@ func (a *Auth) runWindowLogin(w *browserWindow, cmd *exec.Cmd, port int, login b
 			if capture(!login) {
 				return
 			}
-			msg := a.name() + " browser window closed"
+			msg := a.name() + " browser window closed before the session was saved"
 			if err != nil {
 				msg += ": " + err.Error()
 			}
