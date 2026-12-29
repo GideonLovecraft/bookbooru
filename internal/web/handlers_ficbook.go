@@ -107,6 +107,7 @@ func (s *Server) downloadsFicbookQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	var reqs []downloadRequest
 	skippedInputs := 0
+	batchID, batchURL := batchFromForm(r)
 	for i, id := range ids {
 		id = strings.TrimSpace(id)
 		if id == "" {
@@ -119,6 +120,7 @@ func (s *Server) downloadsFicbookQueue(w http.ResponseWriter, r *http.Request) {
 		}
 		reqs = append(reqs, downloadRequest{
 			Source: "ficbook", Slug: id, Title: title, Format: "epub",
+			BatchID: batchID, BatchURL: batchURL,
 			ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
 			Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 		})
@@ -433,6 +435,7 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 						"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
 					},
 				}
+				setDownloadBatchMeta(partMeta.Extra, req)
 				scope.applySplitSeries(&partMeta, title)
 				base := ficbookDownloadName(story.ID, author, title) + " - " + run.rangeSuffix()
 				partPath, _ := uniqueDownloadTarget(downloadDestinationDir(req), base+".epub")
@@ -470,6 +473,7 @@ func (s *Server) runFicbookDownload(ctx context.Context, req downloadRequest) er
 			"downloaded_at":  time.Now().UTC().Format(time.RFC3339Nano),
 		},
 	}
+	setDownloadBatchMeta(meta.Extra, req)
 	if err := s.commitDownloadedBook(req, path, epub, meta); err != nil {
 		return fmt.Errorf("save Ficbook EPUB: %w", err)
 	}

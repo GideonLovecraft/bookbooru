@@ -246,6 +246,8 @@ type fanficFareHistoryRow struct {
 	Site       string
 	StoryID    string
 	Log        string
+	BatchID    string
+	BatchURL   string
 }
 
 type fanficFareHistoryPageData struct {
@@ -266,6 +268,7 @@ func (s *Server) fanficFareHistoryRows(cx *library.Gallery) []fanficFareHistoryR
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
+	historyState := s.loadDownloadHistoryState(cx)
 	var out []fanficFareHistoryRow
 	for rows.Next() {
 		var row fanficFareHistoryRow
@@ -296,6 +299,10 @@ func (s *Server) fanficFareHistoryRows(cx *library.Gallery) []fanficFareHistoryR
 			row.Site = extraStringValue(extra, "fanficfare_site")
 		}
 		row.Log = s.readFanficFareLog(extraStringValue(extra, "fanficfare_log"))
+		row.BatchID, row.BatchURL = downloadBatchFromExtra(extra, "fanficfare")
+		if historyBatchHidden(historyState, "fanficfare", row.BatchID) {
+			continue
+		}
 		out = append(out, row)
 	}
 	return out

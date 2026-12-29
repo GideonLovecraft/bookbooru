@@ -11,19 +11,23 @@ import (
 	"bookbooru/internal/library"
 )
 
-const downloadHistoryPageSize = 25
+// Groups are built per page, so keep enough works on a page for a normal
+// search request to stay together.
+const downloadHistoryPageSize = 100
 
 type downloadHistoryState struct {
 	AO3Hidden       map[string]time.Time `json:"ao3_hidden,omitempty"`
 	AO3ClearedAt    time.Time            `json:"ao3_cleared_at,omitempty"`
 	RanobeHidden    map[string]time.Time `json:"ranobe_hidden,omitempty"`
 	RanobeClearedAt time.Time            `json:"ranobe_cleared_at,omitempty"`
+	BatchHidden     map[string]time.Time `json:"batch_hidden,omitempty"`
 }
 
 func emptyDownloadHistoryState() downloadHistoryState {
 	return downloadHistoryState{
 		AO3Hidden:    map[string]time.Time{},
 		RanobeHidden: map[string]time.Time{},
+		BatchHidden:  map[string]time.Time{},
 	}
 }
 
@@ -38,6 +42,7 @@ func (s *Server) loadDownloadHistoryState(cx *library.Gallery) downloadHistorySt
 	st := downloadHistoryState{
 		AO3Hidden:    map[string]time.Time{},
 		RanobeHidden: map[string]time.Time{},
+		BatchHidden:  map[string]time.Time{},
 	}
 	if json.Unmarshal([]byte(raw), &st) != nil {
 		return emptyDownloadHistoryState()
@@ -47,6 +52,9 @@ func (s *Server) loadDownloadHistoryState(cx *library.Gallery) downloadHistorySt
 	}
 	if st.RanobeHidden == nil {
 		st.RanobeHidden = map[string]time.Time{}
+	}
+	if st.BatchHidden == nil {
+		st.BatchHidden = map[string]time.Time{}
 	}
 	return st
 }
@@ -72,6 +80,18 @@ func historyTimeHidden(hidden map[string]time.Time, cleared time.Time, key strin
 		return true
 	}
 	return false
+}
+
+func historyBatchKey(source, batch string) string {
+	return source + "\x00" + batch
+}
+
+func historyBatchHidden(st downloadHistoryState, source, batch string) bool {
+	if batch == "" {
+		return false
+	}
+	_, ok := st.BatchHidden[historyBatchKey(source, batch)]
+	return ok
 }
 
 func sidecarDownloadedAt(m book.Metadata, fallback time.Time) time.Time {
@@ -173,6 +193,11 @@ func (s *Server) downloadsHistoryClear(w http.ResponseWriter, r *http.Request) {
 		st.RanobeHidden = map[string]time.Time{}
 		st.RanobeClearedAt = now
 	}
+	for key := range st.BatchHidden {
+		if strings.HasPrefix(key, source+"\x00") {
+			delete(st.BatchHidden, key)
+		}
+	}
 	err := s.saveDownloadHistoryState(cx, st)
 	s.downloadHistoryMu.Unlock()
 	if err != nil {
@@ -180,4 +205,43 @@ func (s *Server) downloadsHistoryClear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// downloadsHistoryDeleteGroup hides one download request from history without
+// touching its books, tags or the library. Older entries without a recorded
+// batch share a legacy bucket per source.
+func (s *Server) downloadsHistoryDeleteGroup(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad form data"})
+		return
+	}
+	source := strings.ToLower(strings.TrimSpace(r.FormValue("source")))
+	batch := safeDownloadBatchID(r.FormValue("batch"))
+	if batch == "" || !historyBatchSourceAllowed(source) {
+		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid history group"})
+		return
+	}
+	cx := s.active()
+	if cx == nil {
+		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "no active library"})
+		return
+	}
+	s.downloadHistoryMu.Lock()
+	st := s.loadDownloadHistoryState(cx)
+	st.BatchHidden[historyBatchKey(source, batch)] = time.Now()
+	err := s.saveDownloadHistoryState(cx, st)
+	s.downloadHistoryMu.Unlock()
+	if err != nil {
+		writeDownloadJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func historyBatchSourceAllowed(source string) bool {
+	switch source {
+	case "ao3", "ffn", "wattpad", "ficbook", "ranobelib", "fanficfare":
+		return true
+	}
+	return false
 }

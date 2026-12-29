@@ -2,6 +2,18 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.9.6] - 2026-12-29
+
+### Added
+- **Update greeting on every install/update.** The installer marks the greeting as pending, and a version change also opens it. On desktop the greeting shows the current libraries read-only, other old galleries on the computer with keep/remove checkboxes, a warning that unticked old databases are removed, and a collapsible **What's new** section with the latest changelog plus a GitHub link. Current libraries, their AO3 state and their library folders stay untouched; selected old galleries are copied without overwriting the current AO3 state.
+- **AO3 result pagination and progress.** AO3 search shows the total work count, total page count, current page and how many works/pages are loaded (for example `Found 80 works · 4 pages · page 1 of 4 · showing 20`). Every AO3 page has a button; clicking an unloaded page loads it. A visible progress box covers page loading, loading all pages, queueing selected works, and both download-all actions. Load failures show the error with a **Retry** button.
+- **Grouped loader history.** AO3, FFN, Wattpad, Ficbook, RanobeLIB and FanFicFare history now groups downloaded works by the search or request that queued them, inside collapsible groups. Groups have Open source, Download queue, Redownload all and Delete from history controls; AO3 groups also have Sync tags and Check updates. Old entries without a recorded request appear as an **Earlier … downloads** group. Deleting a group hides only its history; the books and tags stay.
+
+### Changed
+- Redownload and AO3 update checks keep the original request batch, so redownloading or updating works does not split or lose their history group.
+- History pages show up to 100 works at a time so a normal search request stays in one history group.
+- FFN and Wattpad **Download all pages** now start the tracked background scan, like AO3 and Ficbook.
+
 ## [v1.9.5] - 2026-12-29
 
 ### Added

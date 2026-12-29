@@ -19,6 +19,8 @@ type ficbookHistoryRow struct {
 	Downloaded string
 	FileName   string
 	SourceURL  string
+	BatchID    string
+	BatchURL   string
 }
 
 type ficbookHistoryPageData struct {
@@ -40,6 +42,7 @@ func (s *Server) ficbookHistoryRows(cx *library.Gallery) []ficbookHistoryRow {
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
+	historyState := s.loadDownloadHistoryState(cx)
 	var out []ficbookHistoryRow
 	for rows.Next() {
 		var row ficbookHistoryRow
@@ -62,6 +65,10 @@ func (s *Server) ficbookHistoryRows(cx *library.Gallery) []ficbookHistoryRow {
 		}
 		row.FileName = filepath.Base(path)
 		row.SourceURL = extraStringValue(extra, "ficbook_url")
+		row.BatchID, row.BatchURL = downloadBatchFromExtra(extra, "ficbook")
+		if historyBatchHidden(historyState, "ficbook", row.BatchID) {
+			continue
+		}
 		out = append(out, row)
 	}
 	return out

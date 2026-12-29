@@ -38,7 +38,21 @@
   <form method="post" action="/setup">
     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
 
-    {{if .CurrentGalleries}}
+    {{if .UpdateMode}}
+    <h2>{{t "setup.updateTitle" .Version}}</h2>
+    <p class="field-hint setup-update-warning">{{t "setup.updateHint"}}</p>
+    {{if .Changelog}}
+    <details class="setup-changelog">
+      <summary>{{t "setup.changelog"}}</summary>
+      <pre>{{.Changelog}}</pre>
+      {{if .ChangelogLink}}<a href="{{.ChangelogLink}}" target="_blank" rel="noopener">{{t "setup.changelogLink"}}</a>{{end}}
+    </details>
+    {{else if .ChangelogLink}}
+    <p><a href="{{.ChangelogLink}}" target="_blank" rel="noopener">{{t "setup.changelogLink"}}</a></p>
+    {{end}}
+    {{end}}
+
+    {{if and (not .UpdateMode) .CurrentGalleries}}
     <h2>{{t "setup.currentGalleries"}}</h2>
     <p class="field-hint">{{t "setup.currentGalleriesHint"}}</p>
     <div class="setup-old-galleries">
@@ -58,9 +72,28 @@
     </div>
     {{end}}
 
+    {{if and .UpdateMode .CurrentGalleries}}
+    <h2>{{t "setup.currentLibraries"}}</h2>
+    <p class="field-hint">{{t "setup.currentLibrariesHint"}}</p>
+    <div class="setup-old-galleries">
+      {{range .CurrentGalleries}}
+      <div class="setup-old-gallery static">
+        <span class="setup-old-gallery-body">
+          <span class="setup-old-gallery-head">
+            <strong>{{.Name}}</strong>
+            {{if eq .Note "empty"}}<span class="setup-old-gallery-note">{{t "setup.oldGalleryEmpty"}}</span>{{end}}
+          </span>
+          <span class="setup-old-gallery-meta">{{tp "footer.books" .Books}} · {{tp "footer.tags" .Tags}}</span>
+          {{if .LibraryPath}}<span class="setup-old-gallery-path">{{.LibraryPath}}</span>{{end}}
+        </span>
+      </div>
+      {{end}}
+    </div>
+    {{end}}
+
     {{if .OldGalleries}}
-    <h2>{{t "setup.oldGalleries"}}</h2>
-    <p class="field-hint">{{t "setup.oldGalleriesHint"}}</p>
+    <h2>{{if .UpdateMode}}{{t "setup.otherGalleries"}}{{else}}{{t "setup.oldGalleries"}}{{end}}</h2>
+    <p class="field-hint">{{if .UpdateMode}}{{t "setup.updateOldGalleriesHint"}}{{else}}{{t "setup.oldGalleriesHint"}}{{end}}</p>
     <div class="setup-old-galleries">
       {{range .OldGalleries}}
       <label class="setup-old-gallery{{if eq .Note "empty"}} is-empty{{end}}">
@@ -78,8 +111,12 @@
       </label>
       {{end}}
     </div>
+    {{else if .UpdateMode}}
+    <h2>{{t "setup.otherGalleries"}}</h2>
+    <p class="field-hint">{{t "setup.noOtherGalleries"}}</p>
     {{end}}
 
+    {{if not .UpdateMode}}
     <h2>{{if .CurrentGalleries}}{{t "setup.newLibrary"}}{{else}}{{t "setup.whereBooks"}}{{end}}</h2>
     <div class="field">
       <div class="path-row">
@@ -110,8 +147,9 @@
       {{end}}
     </div>
     {{end}}
+    {{end}}
     <div class="setup-actions">
-      <button type="submit" class="setup-button setup-primary">{{t "setup.openButton" .BooruName}}</button>
+      <button type="submit" class="setup-button setup-primary">{{if .UpdateMode}}{{t "setup.continueButton"}}{{else}}{{t "setup.openButton" .BooruName}}{{end}}</button>
     </div>
   </form>
   </div>

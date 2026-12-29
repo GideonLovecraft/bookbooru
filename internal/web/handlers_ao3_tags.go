@@ -20,6 +20,7 @@ type ao3TagSyncState struct {
 	InProgress bool                         `json:"in_progress"`
 	Gallery    string                       `json:"gallery,omitempty"`
 	WorkID     int64                        `json:"work_id,omitempty"`
+	WorkIDs    []int64                      `json:"work_ids,omitempty"`
 	StartedAt  time.Time                    `json:"started_at,omitempty"`
 	Pages      map[string]*ao3.TagPage      `json:"pages,omitempty"`
 	History    map[string]ao3WorkTagHistory `json:"history,omitempty"`
@@ -97,7 +98,15 @@ func (s *Server) saveAO3TagStateLockedFor(cx *library.Gallery, st ao3TagSyncStat
 }
 
 func (s *Server) beginAO3TagSync(cx *library.Gallery, workID int64, force bool) error {
-	return s.startAO3TagSyncJob(cx, workID, force, false)
+	var ids []int64
+	if workID != 0 {
+		ids = []int64{workID}
+	}
+	return s.beginAO3TagSyncIDs(cx, ids, force)
+}
+
+func (s *Server) beginAO3TagSyncIDs(cx *library.Gallery, workIDs []int64, force bool) error {
+	return s.startAO3TagSyncJob(cx, workIDs, force, false)
 }
 
 func (s *Server) resumeAO3TagSync(cx *library.Gallery) error {
@@ -105,10 +114,14 @@ func (s *Server) resumeAO3TagSync(cx *library.Gallery) error {
 	if !st.InProgress {
 		return errors.New("no paused AO3 tag sync")
 	}
-	return s.startAO3TagSyncJob(cx, st.WorkID, st.Force, true)
+	ids := st.WorkIDs
+	if len(ids) == 0 && st.WorkID != 0 {
+		ids = []int64{st.WorkID}
+	}
+	return s.startAO3TagSyncJob(cx, ids, st.Force, true)
 }
 
-func (s *Server) startAO3TagSyncJob(cx *library.Gallery, workID int64, force, resume bool) error {
+func (s *Server) startAO3TagSyncJob(cx *library.Gallery, workIDs []int64, force, resume bool) error {
 	if err := s.jobs.Start(models.JobTypeAO3Tags, cx.Name); err != nil {
 		return err
 	}
@@ -116,7 +129,11 @@ func (s *Server) startAO3TagSyncJob(cx *library.Gallery, workID int64, force, re
 	st := s.loadAO3TagStateLockedFor(cx)
 	st.InProgress = true
 	st.Gallery = cx.Name
-	st.WorkID = workID
+	st.WorkID = 0
+	if len(workIDs) == 1 {
+		st.WorkID = workIDs[0]
+	}
+	st.WorkIDs = append([]int64(nil), workIDs...)
 	st.StartedAt = time.Now().UTC()
 	st.Force = force
 	if !resume {
@@ -127,19 +144,19 @@ func (s *Server) startAO3TagSyncJob(cx *library.Gallery, workID int64, force, re
 	}
 	s.ao3TagMu.Unlock()
 	ctx := s.jobs.Context()
-	go s.runAO3TagSyncJob(ctx, cx, workID, force)
+	go s.runAO3TagSyncJob(ctx, cx, workIDs, force)
 	return nil
 }
 
-func (s *Server) runAO3TagSyncJob(ctx context.Context, cx *library.Gallery, workID int64, force bool) {
+func (s *Server) runAO3TagSyncJob(ctx context.Context, cx *library.Gallery, workIDs []int64, force bool) {
 	defer func() {
 		if v := recover(); v != nil {
 			logx.Errorf("AO3 tag sync panic: %v", v)
-			s.recordAO3TagFailure(cx, workID, "AO3 tag sync failed unexpectedly")
+			s.recordAO3TagFailure(cx, workIDs, "AO3 tag sync failed unexpectedly")
 			s.jobs.Fail("AO3 tag sync failed unexpectedly")
 		}
 	}()
-	if err := s.runAO3TagSync(ctx, cx, workID, force); err != nil {
+	if err := s.runAO3TagSyncIDs(ctx, cx, workIDs, force); err != nil {
 		if ctx.Err() != nil {
 			stopping := false
 			select {
@@ -158,12 +175,12 @@ func (s *Server) runAO3TagSyncJob(ctx context.Context, cx *library.Gallery, work
 			s.jobs.Complete("AO3 tag sync cancelled")
 			return
 		}
-		s.recordAO3TagFailure(cx, workID, err.Error())
+		s.recordAO3TagFailure(cx, workIDs, err.Error())
 		s.jobs.Fail(err.Error())
 	}
 }
 
-func (s *Server) recordAO3TagFailure(cx *library.Gallery, workID int64, message string) {
+func (s *Server) recordAO3TagFailure(cx *library.Gallery, workIDs []int64, message string) {
 	s.ao3TagMu.Lock()
 	defer s.ao3TagMu.Unlock()
 	state := s.loadAO3TagStateLockedFor(cx)
@@ -172,8 +189,12 @@ func (s *Server) recordAO3TagFailure(cx *library.Gallery, workID int64, message 
 		state.History = map[string]ao3WorkTagHistory{}
 	}
 	now := time.Now().UTC()
+	want := map[int64]bool{}
+	for _, id := range workIDs {
+		want[id] = true
+	}
 	for _, work := range works {
-		if workID != 0 && work.ID != workID {
+		if len(want) > 0 && !want[work.ID] {
 			continue
 		}
 		key := ao3WorkHistoryKey(work.ID)
@@ -191,7 +212,7 @@ func (s *Server) recordAO3TagFailure(cx *library.Gallery, workID int64, message 
 }
 
 func (s *Server) downloadsAO3TagsStart(w http.ResponseWriter, r *http.Request) {
-	s.startAO3TagSync(w, r, 0)
+	s.startAO3TagSync(w, r, nil)
 }
 
 func (s *Server) downloadsAO3TagsResume(w http.ResponseWriter, r *http.Request) {
@@ -225,7 +246,7 @@ func (s *Server) downloadsAO3TagsResume(w http.ResponseWriter, r *http.Request) 
 	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true})
 }
 
-func (s *Server) startAO3TagSync(w http.ResponseWriter, r *http.Request, workID int64) {
+func (s *Server) startAO3TagSync(w http.ResponseWriter, r *http.Request, workIDs []int64) {
 	if s.ao3Auth == nil {
 		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "AO3 session unavailable"})
 		return
@@ -239,26 +260,25 @@ func (s *Server) startAO3TagSync(w http.ResponseWriter, r *http.Request, workID 
 		writeDownloadJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "no active library"})
 		return
 	}
-	if workID != 0 {
+	if len(workIDs) > 0 {
 		works, err := ao3DownloadedWorksDB(cx.DB)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
-		found := false
+		known := map[int64]bool{}
 		for _, work := range works {
-			if work.ID == workID {
-				found = true
-				break
-			}
+			known[work.ID] = true
 		}
-		if !found {
-			writeDownloadJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "AO3 work not found in downloaded sidecars"})
-			return
+		for _, workID := range workIDs {
+			if !known[workID] {
+				writeDownloadJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "AO3 work not found in downloaded sidecars"})
+				return
+			}
 		}
 	}
 	force := strings.TrimSpace(r.FormValue("force")) == "1"
-	if err := s.beginAO3TagSync(cx, workID, force); err != nil {
+	if err := s.beginAO3TagSyncIDs(cx, workIDs, force); err != nil {
 		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "another job is already running"})
 		return
 	}
@@ -272,6 +292,9 @@ func (s *Server) downloadsAO3TagsStatus(w http.ResponseWriter, r *http.Request) 
 		out["cached_pages"] = len(state.Pages)
 		if state.WorkID != 0 {
 			out["work_id"] = state.WorkID
+		}
+		if len(state.WorkIDs) > 1 {
+			out["work_ids"] = state.WorkIDs
 		}
 	} else {
 		out["resumable"] = false
@@ -447,20 +470,35 @@ func (s *Server) ao3AliasOrMerge(cx *library.Gallery, name string, catID, canoni
 }
 
 func (s *Server) runAO3TagSync(ctx context.Context, cx *library.Gallery, workID int64, force bool) error {
+	var ids []int64
+	if workID != 0 {
+		ids = []int64{workID}
+	}
+	return s.runAO3TagSyncIDs(ctx, cx, ids, force)
+}
+
+func (s *Server) runAO3TagSyncIDs(ctx context.Context, cx *library.Gallery, workIDs []int64, force bool) error {
 	works, err := ao3DownloadedWorksDB(cx.DB)
 	if err != nil {
 		return err
 	}
-	if workID != 0 {
+	if len(workIDs) > 0 {
+		want := map[int64]bool{}
+		for _, id := range workIDs {
+			want[id] = true
+		}
 		target := works[:0]
 		for _, work := range works {
-			if work.ID == workID {
+			if want[work.ID] {
 				target = append(target, work)
 			}
 		}
 		works = target
 		if len(works) == 0 {
-			return fmt.Errorf("AO3 work %d was not found in downloaded sidecars", workID)
+			if len(workIDs) == 1 {
+				return fmt.Errorf("AO3 work %d was not found in downloaded sidecars", workIDs[0])
+			}
+			return fmt.Errorf("the selected AO3 works were not found in downloaded sidecars")
 		}
 	}
 	used := ao3UniqueWorkTags(works)

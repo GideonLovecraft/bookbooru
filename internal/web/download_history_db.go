@@ -120,6 +120,7 @@ func ao3DownloadedWorksDB(database *db.DB) ([]ao3DownloadedWork, error) {
 			DownloadedAt: extraDownloadedAt(f.extra, f.ingestedAt), Chapters: f.chapters,
 			Tags: tags, WorkUID: f.workUID,
 		}
+		work.BatchID, work.BatchURL = downloadBatchFromExtra(f.extra, "ao3")
 		if existing := byID[id]; existing != nil {
 			if existing.Title == "" {
 				existing.Title = work.Title
@@ -135,6 +136,11 @@ func ao3DownloadedWorksDB(database *db.DB) ([]ao3DownloadedWork, error) {
 			}
 			if existing.WorkUID == "" {
 				existing.WorkUID = work.WorkUID
+			}
+			if strings.HasPrefix(existing.BatchID, "legacy-") || existing.BatchID == "" {
+				if work.BatchID != "" && !strings.HasPrefix(work.BatchID, "legacy-") {
+					existing.BatchID, existing.BatchURL = work.BatchID, work.BatchURL
+				}
 			}
 			if work.DownloadedAt.After(existing.DownloadedAt) {
 				existing.DownloadedAt = work.DownloadedAt
@@ -251,6 +257,7 @@ func ranobeDownloadedWorksDB(database *db.DB) ([]ranobeDownloadedWork, error) {
 		if key == "" {
 			key = "file:" + strconv.FormatInt(fileID, 10)
 		}
+		batchID, batchURL := downloadBatchFromExtra(extra, "ranobelib")
 		works = append(works, ranobeDownloadedWork{
 			Key: key, WorkUID: workUID, RanobeID: id, Title: title, Author: author,
 			Format:    strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), "."),
@@ -258,6 +265,7 @@ func ranobeDownloadedWorksDB(database *db.DB) ([]ranobeDownloadedWork, error) {
 			Branch:   extraStringValue(extra, "ranobelib_branch"),
 			BranchID: extraInt64Value(extra, "ranobelib_branch_id"),
 			Chapters: chapters, Language: language, DownloadedAt: extraDownloadedAt(extra, ingestedAt),
+			BatchID: batchID, BatchURL: batchURL,
 		})
 	}
 	if err := rows.Err(); err != nil {

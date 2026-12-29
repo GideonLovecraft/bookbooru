@@ -197,8 +197,8 @@ func TestDownloadHistoryPaginationAndHidden(t *testing.T) {
 	if _, _, pages, page := historyPage(0, 0); pages != 0 || page != 1 {
 		t.Fatalf("empty pagination pages=%d page=%d", pages, page)
 	}
-	start, end, pages, page := historyPage(51, 9)
-	if pages != 3 || page != 3 || start != 50 || end != 51 {
+	start, end, pages, page := historyPage(251, 9)
+	if pages != 3 || page != 3 || start != 200 || end != 251 {
 		t.Fatalf("pagination start=%d end=%d pages=%d page=%d", start, end, pages, page)
 	}
 	if !historyTimeHidden(map[string]time.Time{"a": now}, time.Time{}, "a", now.Add(-time.Second)) {

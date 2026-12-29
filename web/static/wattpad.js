@@ -283,6 +283,7 @@
       params.chapters.push(String(partCount(w) || ""));
     });
     Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
+    if (state.rootURL || state.url) params.batch_url = state.rootURL || state.url;
     return params;
   }
 
@@ -339,33 +340,20 @@
 
   function queueAllPages() {
     if (!state.page) { setFlash("Load a Wattpad page first.", "error"); return; }
-    showConfirm("Queue every story in this Wattpad search? This loads any missing result pages from the start and queues all stories.", doQueueAllPages);
+    showConfirm("Queue every story in this Wattpad search? This starts a background scan that loads every result page and queues all stories.", doQueueAllPages);
   }
 
   async function doQueueAllPages() {
     if (!state.page) { setFlash("Load a Wattpad page first.", "error"); return; }
     var button = $("wattpad-queue-all");
     button.disabled = true;
-    var queued = 0, skipped = 0, queuedPages = 0;
     try {
-      await walkAllPages(async function (page) {
-        var works = page.works || [];
-        if (!works.length) return;
-        setFlash("Queueing Wattpad page " + (page.page || (queuedPages + 1)) + " (" + works.length + " stories)…", "");
-        var r = await post("/downloads/wattpad/queue", bodyFor(queueParams(works)));
-        queued += r.queued || 0;
-        skipped += r.skipped || 0;
-        queuedPages++;
-      });
-      renderPagesBar();
-      saveState();
-      setFlash("Queued " + queued + " Wattpad stor" + (queued === 1 ? "y" : "ies") +
-        (skipped ? "; skipped " + skipped + " already present/queued" : "") + " from " +
-        state.pages.length + " loaded page" + (state.pages.length === 1 ? "" : "s") + ".",
-        "ok");
+      var params = { source: "wattpad", url: state.rootURL || state.page.url || state.url, format: $("wattpad-format").value || "epub" };
+      Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
+      await post("/downloads/queue-all", bodyFor(params));
+      setFlash("Background scan started for every Wattpad result page. Watch Background scans for live pages and queued stories.", "ok");
     } catch (error) {
-      setFlash("Stopped after queueing " + queued + " stor" + (queued === 1 ? "y" : "ies") + " from " +
-        queuedPages + " page" + (queuedPages === 1 ? "" : "s") + ": " + error.message, "error");
+      setFlash(error.message, "error");
     } finally {
       button.disabled = false;
     }

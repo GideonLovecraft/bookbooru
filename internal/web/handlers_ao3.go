@@ -209,6 +209,7 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 	}
 	var reqs []downloadRequest
 	skipped := 0
+	batchID, batchURL := batchFromForm(r)
 	for i, rawID := range ids {
 		id, err := strconv.ParseInt(strings.TrimSpace(rawID), 10, 64)
 		if err != nil || id <= 0 {
@@ -229,6 +230,7 @@ func (s *Server) downloadsAO3Queue(w http.ResponseWriter, r *http.Request) {
 		}
 		reqs = append(reqs, downloadRequest{
 			Source: "ao3", Title: title, Format: format, AO3ID: id, AO3URL: workURL,
+			BatchID: batchID, BatchURL: batchURL,
 			AO3Chapters:  chapterCount,
 			ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
 			Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
@@ -489,6 +491,7 @@ func (s *Server) runAO3Download(ctx context.Context, req downloadRequest) error 
 		},
 	}
 	meta.Extra["ao3_tags"] = ao3SidecarTagNames(meta)
+	setDownloadBatchMeta(meta.Extra, req)
 	if err := s.commitDownloadedBook(req, path, body, meta); err != nil {
 		return fmt.Errorf("save AO3 download: %w", err)
 	}

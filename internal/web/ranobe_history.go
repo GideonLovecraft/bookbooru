@@ -29,6 +29,8 @@ type ranobeDownloadedWork struct {
 	Chapters     string
 	Language     string
 	DownloadedAt time.Time
+	BatchID      string
+	BatchURL     string
 }
 
 func ranobeDownloadedWorks(galleryPath string) ([]ranobeDownloadedWork, error) {
@@ -85,6 +87,7 @@ func ranobeDownloadedWorks(galleryPath string) ([]ranobeDownloadedWork, error) {
 			BranchID: extraInt64Value(m.Extra, "ranobelib_branch_id"),
 			Chapters: m.Chapters, Language: m.Language, DownloadedAt: sidecarDownloadedAt(m, info.ModTime()),
 		})
+		works[len(works)-1].BatchID, works[len(works)-1].BatchURL = downloadBatchFromExtra(m.Extra, "ranobelib")
 		return nil
 	})
 	if err != nil {
@@ -111,6 +114,8 @@ type ranobeHistoryRow struct {
 	Chapters     string
 	Language     string
 	DownloadedAt time.Time
+	BatchID      string
+	BatchURL     string
 }
 
 type ranobeHistoryPageData struct {
@@ -134,10 +139,14 @@ func (s *Server) downloadsRanobeHistoryPage(w http.ResponseWriter, r *http.Reque
 		if historyTimeHidden(historyState.RanobeHidden, historyState.RanobeClearedAt, work.Key, work.DownloadedAt) {
 			continue
 		}
+		if historyBatchHidden(historyState, "ranobelib", work.BatchID) {
+			continue
+		}
 		row := ranobeHistoryRow{
 			Key: work.Key, Title: work.Title, Author: work.Author, Format: work.Format,
 			SourceURL: work.SourceURL, Volume: work.Volume, Branch: work.Branch,
 			Chapters: work.Chapters, Language: work.Language, DownloadedAt: work.DownloadedAt,
+			BatchID: work.BatchID, BatchURL: work.BatchURL,
 		}
 		if row.Title == "" {
 			row.Title = "RanobeLIB work " + strconv.FormatInt(work.RanobeID, 10)
@@ -187,7 +196,7 @@ func (s *Server) downloadsRanobeHistoryRedownload(w http.ResponseWriter, r *http
 		if work.Key != key {
 			continue
 		}
-		queued, err := s.startRanobeRedownload(cx, work.RanobeID, work.Slug, work.Language, work.Title, work.Volume, work.BranchID)
+		queued, err := s.startRanobeRedownload(cx, work.RanobeID, work.Slug, work.Language, work.Title, work.Volume, work.BranchID, work.BatchID, work.BatchURL)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return

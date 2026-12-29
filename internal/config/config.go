@@ -29,21 +29,25 @@ type Config struct {
 	DefaultGallery string `toml:"default_gallery"`
 	// SetupDone gates the desktop first-run wizard; a file without the
 	// key loads as true, so an upgrade skips it.
-	SetupDone  bool               `toml:"setup_done"`
-	Galleries  []Gallery          `toml:"galleries,omitempty"`
-	Server     ServerConfig       `toml:"server"`
-	Monloader  MonloaderConfig    `toml:"monloader"`
-	Paths      PathsConfig        `toml:"paths"`
-	Gallery    GalleryConfig      `toml:"gallery"`
-	Tagger     TaggerConfig       `toml:"tagger"`
-	Auth       AuthConfig         `toml:"auth"`
-	UI         UIConfig           `toml:"ui"`
-	Covers     CoverConfig        `toml:"covers"`
-	Loaders    LoaderTimersConfig `toml:"loaders"`
-	FanFicFare FanFicFareConfig   `toml:"fanficfare"`
-	Log        LogConfig          `toml:"log"`
-	Schedule   ScheduleConfig     `toml:"schedule"`
-	Desktop    DesktopConfig      `toml:"desktop"`
+	SetupDone bool `toml:"setup_done"`
+	// GreetingPending is set by the installer on every install/update.
+	// LastGreetingVersion also shows the greeting after a manual update.
+	GreetingPending     bool               `toml:"greeting_pending,omitempty"`
+	LastGreetingVersion string             `toml:"last_greeting_version,omitempty"`
+	Galleries           []Gallery          `toml:"galleries,omitempty"`
+	Server              ServerConfig       `toml:"server"`
+	Monloader           MonloaderConfig    `toml:"monloader"`
+	Paths               PathsConfig        `toml:"paths"`
+	Gallery             GalleryConfig      `toml:"gallery"`
+	Tagger              TaggerConfig       `toml:"tagger"`
+	Auth                AuthConfig         `toml:"auth"`
+	UI                  UIConfig           `toml:"ui"`
+	Covers              CoverConfig        `toml:"covers"`
+	Loaders             LoaderTimersConfig `toml:"loaders"`
+	FanFicFare          FanFicFareConfig   `toml:"fanficfare"`
+	Log                 LogConfig          `toml:"log"`
+	Schedule            ScheduleConfig     `toml:"schedule"`
+	Desktop             DesktopConfig      `toml:"desktop"`
 	// Omitted when empty: TOML refuses a hand-added [[plugin]] block once
 	// `plugin = []` is written.
 	Plugins []PluginConfig `toml:"plugin,omitempty"`

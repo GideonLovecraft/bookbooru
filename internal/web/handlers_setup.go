@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"bookbooru/internal/config"
@@ -36,6 +38,10 @@ type setupData struct {
 	Languages        []i18n.Locale
 	ThemeNames       []string
 	ActiveTheme      string
+	UpdateMode       bool
+	Version          string
+	Changelog        string
+	ChangelogLink    string
 	CurrentGalleries []oldGalleryCandidate
 	SelectedCurrent  map[string]bool
 	OldGalleries     []oldGalleryCandidate
@@ -48,7 +54,16 @@ func (s *Server) setupPending() bool {
 	}
 	s.cfgMu.RLock()
 	defer s.cfgMu.RUnlock()
-	return !s.cfg.SetupDone
+	if !s.cfg.SetupDone || s.cfg.GreetingPending {
+		return true
+	}
+	return Version != "" && s.cfg.LastGreetingVersion != Version
+}
+
+func (s *Server) updateGreetingMode() bool {
+	s.cfgMu.RLock()
+	defer s.cfgMu.RUnlock()
+	return s.cfg.SetupDone
 }
 
 func (s *Server) setupMiddleware(next http.Handler) http.Handler {
@@ -88,6 +103,16 @@ func setupExempt(path string) bool {
 func (s *Server) setupPage(w http.ResponseWriter, r *http.Request) {
 	if !s.setupPending() {
 		s.notFoundHandler(w, r)
+		return
+	}
+	if s.updateGreetingMode() {
+		current := s.currentGreetingGalleries()
+		s.renderSetup(w, r, setupData{
+			UpdateMode:       true,
+			CurrentGalleries: current,
+			OldGalleries:     s.updateGreetingOldGalleries(current),
+			SelectedOld:      map[string]bool{},
+		})
 		return
 	}
 	s.cfgMu.RLock()
@@ -138,6 +163,13 @@ func (s *Server) renderSetup(w http.ResponseWriter, r *http.Request, d setupData
 	cluster := s.themes.Cluster()
 	d.ThemeNames = cluster.Names
 	d.ActiveTheme = cluster.Active
+	d.UpdateMode = d.UpdateMode || s.updateGreetingMode()
+	d.Version = Version
+	d.Changelog = s.latestChangelogText()
+	d.ChangelogLink = strings.TrimRight(RepoURL, "/")
+	if d.ChangelogLink != "" {
+		d.ChangelogLink += "/blob/main/CHANGELOG.md"
+	}
 	s.renderTemplate(w, "setup.html", d)
 }
 
@@ -209,6 +241,10 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !parseFormOK(w, r) {
+		return
+	}
+	if s.updateGreetingMode() {
+		s.setupUpdatePost(w, r)
 		return
 	}
 	currentGalleries, oldGalleries := s.setupGalleries()
@@ -292,6 +328,8 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 			c.DefaultGallery = added[0].Name
 		}
 		c.SetupDone = true
+		c.GreetingPending = false
+		c.LastGreetingVersion = Version
 		return nil
 	})
 	if err != nil {
@@ -343,6 +381,159 @@ func (s *Server) setupPost(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) setupGalleries() (current, old []oldGalleryCandidate) {
 	return discoverSetupGalleries(s.dataPath())
+}
+
+// currentGreetingGalleries lists the libraries this installation is already
+// using. Update greetings keep them untouched and only offer other databases
+// found on the computer as optional extra libraries.
+func (s *Server) currentGreetingGalleries() []oldGalleryCandidate {
+	cfg := s.cfgSnapshot()
+	out := make([]oldGalleryCandidate, 0, len(cfg.Galleries))
+	for _, g := range cfg.Galleries {
+		candidate := oldGalleryCandidate{
+			Name: g.Name, LibraryPath: g.GalleryPath, DBPath: g.DBPath, DataRoot: cfg.Paths.DataPath,
+		}
+		if cx := s.get(g.Name); cx != nil && cx.DB != nil {
+			_ = cx.DB.Read.QueryRow(`SELECT COUNT(*) FROM files`).Scan(&candidate.Books)
+			_ = cx.DB.Read.QueryRow(`SELECT COUNT(*) FROM tags`).Scan(&candidate.Tags)
+		} else if candidate.DBPath != "" {
+			if inspected, ok := inspectOldGallery(candidate.DBPath, candidate.Name, candidate.DataRoot); ok {
+				candidate.Books, candidate.Tags = inspected.Books, inspected.Tags
+			}
+		}
+		if candidate.Books == 0 {
+			candidate.Note = "empty"
+		}
+		out = append(out, candidate)
+	}
+	return out
+}
+
+func (s *Server) updateGreetingOldGalleries(current []oldGalleryCandidate) []oldGalleryCandidate {
+	skip := map[string]bool{}
+	for _, c := range current {
+		if c.DBPath != "" {
+			skip[strings.ToLower(filepath.Clean(c.DBPath))] = true
+		}
+	}
+	old := discoverOldGalleriesExcluding(legacyGalleryRoots(), s.dataPath(), skip)
+	labelOldGalleryCopies(old, current)
+	return old
+}
+
+// setupUpdatePost handles the greeting shown after an install or update. The
+// current libraries stay configured and in place; older copies are optional
+// extra libraries, and unchecked copies are removed exactly as in first setup.
+func (s *Server) setupUpdatePost(w http.ResponseWriter, r *http.Request) {
+	current := s.currentGreetingGalleries()
+	old := s.updateGreetingOldGalleries(current)
+	cfg := s.cfgSnapshot()
+	form := setupData{
+		UpdateMode:       true,
+		CurrentGalleries: current,
+		SelectedOld:      map[string]bool{},
+		OldGalleries:     old,
+	}
+	if gallery := cfg.FindGallery(cfg.DefaultGallery); gallery != nil {
+		form.GalleryPath = gallery.GalleryPath
+	}
+	for _, path := range r.Form["old_gallery"] {
+		form.SelectedOld[path] = true
+	}
+	picked := selectOldGalleries(r.Form["old_gallery"], old)
+	var added []config.Gallery
+	rollback := func() {}
+	if len(picked) > 0 {
+		var adoptErr error
+		added, rollback, adoptErr = s.adoptGalleriesWithoutAO3(picked)
+		if adoptErr != nil {
+			form.Err = "Could not copy the selected galleries: " + adoptErr.Error()
+			s.renderSetup(w, r, form)
+			return
+		}
+	}
+	err := s.withConfig(func(c *config.Config) error {
+		if len(added) > 0 {
+			c.Galleries = append(c.Galleries, added...)
+		}
+		c.GreetingPending = false
+		c.LastGreetingVersion = Version
+		return nil
+	})
+	if err != nil {
+		if len(added) > 0 {
+			rollback()
+		}
+		form.Err = "Could not save: " + err.Error()
+		s.renderSetup(w, r, form)
+		return
+	}
+	selectedOld := map[string]bool{}
+	for _, candidate := range picked {
+		selectedOld[strings.ToLower(candidate.DBPath)] = true
+	}
+	protected := append(append([]oldGalleryCandidate{}, current...), picked...)
+	for _, candidate := range old {
+		if selectedOld[strings.ToLower(candidate.DBPath)] {
+			continue
+		}
+		if err := removeUnselectedOldGallery(candidate, protected, s.dataPath(), form.GalleryPath); err != nil {
+			logx.Warnf("greeting: could not remove unselected old gallery %q: %v", candidate.Name, err)
+		} else {
+			logx.Infof("greeting: removed unselected old gallery database %q", candidate.Name)
+		}
+	}
+	if len(added) > 0 {
+		names := make([]string, 0, len(added))
+		for _, g := range added {
+			names = append(names, g.Name)
+		}
+		logx.Infof("greeting: galleries adopted as separate libraries: %s", strings.Join(names, ", "))
+		s.stopAfterRender(w, r, map[string]any{
+			"Heading": i18n.T("setup.restarting", s.booruName()),
+			"Hint":    i18n.T("setup.oldGalleriesCopied"),
+			"Poll":    true,
+		}, "restart", s.requestRestart)
+		return
+	}
+	logx.Infof("greeting: acknowledged update to %s", Version)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (s *Server) latestChangelogText() string {
+	var paths []string
+	if s.configPath != "" {
+		paths = append(paths, filepath.Join(filepath.Dir(s.configPath), "CHANGELOG.md"))
+	}
+	if exe, err := os.Executable(); err == nil {
+		paths = append(paths, filepath.Join(filepath.Dir(exe), "CHANGELOG.md"))
+	}
+	if wd, err := os.Getwd(); err == nil {
+		paths = append(paths, filepath.Join(wd, "CHANGELOG.md"))
+	}
+	for _, path := range paths {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		if text := latestChangelogSection(string(raw)); text != "" {
+			return text
+		}
+	}
+	return ""
+}
+
+func latestChangelogSection(raw string) string {
+	raw = strings.ReplaceAll(raw, "\r\n", "\n")
+	start := strings.Index(raw, "## [")
+	if start < 0 {
+		return ""
+	}
+	section := raw[start:]
+	if end := strings.Index(section[1:], "\n## ["); end >= 0 {
+		section = section[:end+1]
+	}
+	return strings.TrimSpace(section)
 }
 
 // freeGalleryNamesForImport moves the new installation's empty placeholder

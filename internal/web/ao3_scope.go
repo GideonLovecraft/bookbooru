@@ -201,6 +201,7 @@ func (s *Server) runAO3ScopedDownload(ctx context.Context, req downloadRequest, 
 			},
 		}
 		meta.Extra["ao3_tags"] = ao3SidecarTagNames(meta)
+		setDownloadBatchMeta(meta.Extra, req)
 		scope.applySplitSeries(&meta, title)
 		base := ao3DownloadName(wp.ID, author, title) + " - " + run.rangeSuffix()
 		path, _ := uniqueDownloadTarget(downloadDestinationDir(req), base+"."+format)

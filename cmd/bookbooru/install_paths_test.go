@@ -100,6 +100,9 @@ func TestApplyInstallPathsKeepsOtherSettings(t *testing.T) {
 	if got.Paths.DataPath != data || got.Paths.LogsPath != logs || got.Paths.PluginsPath != plugins {
 		t.Fatalf("paths = %+v", got.Paths)
 	}
+	if !got.GreetingPending {
+		t.Fatal("install/update must mark the greeting pending even when setup is done")
+	}
 }
 
 func TestApplyInstallPathsRejectsLibraryInsideData(t *testing.T) {

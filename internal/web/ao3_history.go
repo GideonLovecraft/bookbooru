@@ -30,6 +30,8 @@ type ao3DownloadedWork struct {
 	Chapters     string
 	Tags         []string
 	WorkUID      string
+	BatchID      string
+	BatchURL     string
 }
 
 type ao3TagCount struct {
@@ -127,9 +129,11 @@ func ao3WorkFromSidecar(path string, m book.Metadata, info fs.FileInfo) (ao3Down
 		url = strings.TrimRight(ao3.BaseURL, "/") + "/works/" + strconv.FormatInt(id, 10)
 	}
 	tags := ao3SidecarTagNames(m)
+	batchID, batchURL := downloadBatchFromExtra(m.Extra, "ao3")
 	return ao3DownloadedWork{
 		ID: id, Title: m.Title, Author: m.Author, Format: format, URL: url,
 		DownloadedAt: sidecarDownloadedAt(m, info.ModTime()), Chapters: m.Chapters, Tags: tags, WorkUID: m.WorkUID,
+		BatchID: batchID, BatchURL: batchURL,
 	}, true
 }
 
@@ -346,6 +350,8 @@ type ao3HistoryRow struct {
 	UpdatedAt            time.Time
 	Status               string
 	Error                string
+	BatchID              string
+	BatchURL             string
 }
 
 type ao3HistoryPageData struct {
@@ -372,10 +378,13 @@ func (s *Server) ao3HistoryRows(cx *library.Gallery) []ao3HistoryRow {
 		if historyTimeHidden(historyState.AO3Hidden, historyState.AO3ClearedAt, key, work.DownloadedAt) {
 			continue
 		}
+		if historyBatchHidden(historyState, "ao3", work.BatchID) {
+			continue
+		}
 		row := ao3HistoryRow{
 			WorkID: work.ID, Title: work.Title, Author: work.Author, Format: work.Format,
 			URL: work.URL, SourceURL: work.URL, DownloadedAt: work.DownloadedAt, Chapters: work.Chapters, Total: len(work.Tags),
-			BookURL: s.localWorkURL(cx, work.WorkUID),
+			BookURL: s.localWorkURL(cx, work.WorkUID), BatchID: work.BatchID, BatchURL: work.BatchURL,
 		}
 		if row.Title == "" {
 			row.Title = "AO3 work " + strconv.FormatInt(work.ID, 10)
@@ -515,12 +524,24 @@ func (s *Server) downloadsAO3HistoryRetry(w http.ResponseWriter, r *http.Request
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad form data"})
 		return
 	}
-	id, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("work_id")), 10, 64)
-	if err != nil || id <= 0 {
+	var ids []int64
+	seen := map[int64]bool{}
+	for _, raw := range r.Form["work_id"] {
+		id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+		if err != nil || id <= 0 {
+			writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid AO3 work"})
+			return
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
 		writeDownloadJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid AO3 work"})
 		return
 	}
-	s.startAO3TagSync(w, r, id)
+	s.startAO3TagSync(w, r, ids)
 }
 
 func (s *Server) downloadsAO3HistoryRedownload(w http.ResponseWriter, r *http.Request) {
@@ -540,6 +561,7 @@ func (s *Server) downloadsAO3HistoryRedownload(w http.ResponseWriter, r *http.Re
 	}
 	format := strings.TrimSpace(r.FormValue("format"))
 	title, sourceURL := "", ""
+	batchID, batchURL := "", ""
 	if works, err := ao3DownloadedWorksDB(cx.DB); err == nil {
 		for _, work := range works {
 			if work.ID != id {
@@ -554,10 +576,11 @@ func (s *Server) downloadsAO3HistoryRedownload(w http.ResponseWriter, r *http.Re
 			if format == "" {
 				format = work.Format
 			}
+			batchID, batchURL = work.BatchID, work.BatchURL
 			break
 		}
 	}
-	queued, err := s.startAO3Redownload(cx, id, format, title, sourceURL)
+	queued, err := s.startAO3Redownload(cx, id, format, title, sourceURL, batchID, batchURL)
 	if err != nil {
 		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 		return
@@ -611,7 +634,7 @@ func (s *Server) downloadsAO3HistoryUpdate(w http.ResponseWriter, r *http.Reques
 		writeDownloadJSON(w, http.StatusOK, map[string]any{"ok": true, "up_to_date": true, "message": message})
 		return
 	}
-	queued, err := s.startAO3Redownload(cx, id, work.Format, firstNonEmpty(wp.Title, work.Title), wp.URL)
+	queued, err := s.startAO3Redownload(cx, id, work.Format, firstNonEmpty(wp.Title, work.Title), wp.URL, work.BatchID, work.BatchURL)
 	if err != nil {
 		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 		return

@@ -583,6 +583,7 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.write("POST /downloads/ao3/history/update", s.downloadsAO3HistoryUpdate)
 	rt.write("POST /downloads/ranobelib/history/redownload", s.downloadsRanobeHistoryRedownload)
 	rt.write("POST /downloads/history/delete", s.downloadsHistoryDelete)
+	rt.write("POST /downloads/history/delete-group", s.downloadsHistoryDeleteGroup)
 	rt.write("POST /downloads/history/clear", s.downloadsHistoryClear)
 	rt.read("GET /logs", s.logsPage)
 	rt.read("GET /logs/data", s.logsData)

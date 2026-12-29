@@ -168,6 +168,10 @@ func (s *Server) runDownloadAll(ctx context.Context, spec downloadAllSpec, scan 
 	for urlCursor != "" && !seen[urlCursor] {
 		seen[urlCursor] = true
 		form := cloneDownloadForm(spec.form)
+		if scan != nil && scan.BatchID != "" {
+			form.Set("batch_id", scan.BatchID)
+			form.Set("batch_url", spec.url)
+		}
 		var next string
 		switch spec.source {
 		case "ao3":

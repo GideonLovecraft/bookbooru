@@ -6,7 +6,7 @@
   var csrf = page.getAttribute('data-csrf') || '';
   var state = {
     novel: null, url: '', slug: '', payload: null, polling: false,
-    ao3: { page: null, pages: [], rootURL: '', url: '', selected: {}, format: 'auto', retryTimer: null, waitTimer: null }
+    ao3: { page: null, pages: [], rootURL: '', url: '', selected: {}, format: 'auto', retryTimer: null, waitTimer: null, progressRetry: null }
   };
   var STORAGE = 'bookbooru.downloads.v1';
   var AO3_STORAGE = 'bookbooru.ao3.v1';
@@ -109,12 +109,86 @@
   function ao3UpdateSummary() {
     var page = state.ao3.page;
     if (!page) return;
+    var totalPages = ao3TotalPages(page);
     var text = 'Found ' + page.total + ' work' + (page.total === 1 ? '' : 's') +
-      ' · page ' + page.page;
+      (totalPages > 1 ? ' · ' + totalPages + ' pages' : '') +
+      ' · page ' + page.page + ' of ' + totalPages;
     if (page.works && page.works.length) text += ' · showing ' + page.works.length;
-    text += ' · ' + state.ao3.pages.length + ' page' + (state.ao3.pages.length === 1 ? '' : 's') +
-      ' loaded (' + ao3LoadedWorkCount() + ' works)';
+    text += ' · ' + state.ao3.pages.length + ' of ' + totalPages + ' pages loaded (' + ao3LoadedWorkCount() + ' works)';
     $('ao3-summary').textContent = text;
+  }
+
+  function ao3TotalPages(page) {
+    var p = Number(page && page.page) || 1;
+    var total = Number(page && page.total) || 0;
+    var pages = total > 0 ? Math.ceil(total / 20) : 0;
+    if (page && page.next_url && pages <= p) pages = p + 1;
+    if (pages < p) pages = p;
+    if (pages < state.ao3.pages.length) pages = state.ao3.pages.length;
+    return Math.max(1, pages);
+  }
+
+  function ao3PageURL(n) {
+    var raw = state.ao3.rootURL || (state.ao3.page && state.ao3.page.url) || state.ao3.url;
+    if (!raw) return '';
+    try {
+      var u = new URL(raw, window.location.origin);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+      u.searchParams.set('page', String(n));
+      return u.toString();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function ao3SetProgress(text, kind, pct, retry) {
+    var box = $('ao3-progress');
+    if (!box) return;
+    if (!text) {
+      box.hidden = true;
+      state.ao3.progressRetry = null;
+      return;
+    }
+    box.hidden = false;
+    var textEl = $('ao3-progress-text');
+    if (textEl) {
+      textEl.textContent = text;
+      textEl.className = 'dl-hint' + (kind === 'error' ? ' dl-error' : kind === 'ok' ? ' dl-ok' : '');
+    }
+    var bar = $('ao3-progress-bar');
+    if (bar) bar.style.width = (pct == null ? 0 : Math.max(0, Math.min(100, Number(pct) || 0))) + '%';
+    var progress = box.querySelector('.dl-progress');
+    if (progress) progress.hidden = pct == null;
+    state.ao3.progressRetry = typeof retry === 'function' ? retry : null;
+    var retryButton = $('ao3-progress-retry');
+    if (retryButton) retryButton.hidden = !state.ao3.progressRetry;
+  }
+
+  function ao3FindPage(n) {
+    for (var i = 0; i < state.ao3.pages.length; i++) {
+      if (String(state.ao3.pages[i].page) === String(n)) return state.ao3.pages[i];
+    }
+    return null;
+  }
+
+  async function ao3OpenPage(n, button) {
+    var loaded = ao3FindPage(n);
+    if (loaded) { ao3ShowPage(loaded); return; }
+    var url = ao3PageURL(n);
+    if (!url) { ao3SetProgress('Could not build the URL for page ' + n + '.', 'error'); return; }
+    if (button) button.disabled = true;
+    ao3WaitStart();
+    ao3SetProgress('Loading page ' + n + ' of ' + ao3TotalPages(state.ao3.page) + '…', '', 0);
+    try {
+      var page = await ao3GetPage(url);
+      ao3ShowPage(page);
+      ao3SetProgress('Loaded page ' + n + ' of ' + ao3TotalPages(page) + ' — showing ' + (page.works || []).length + ' works.', 'ok', 100);
+    } catch (e) {
+      ao3SetProgress('Could not load page ' + n + ': ' + e.message, 'error', null, function () { ao3OpenPage(n); });
+    } finally {
+      ao3WaitStop();
+      if (button) button.disabled = false;
+    }
   }
 
   function ao3RenderPagesBar() {
@@ -127,16 +201,24 @@
       return;
     }
     bar.hidden = false;
-    state.ao3.pages.forEach(function (p) {
+    var totalPages = ao3TotalPages(state.ao3.page);
+    for (var n = 1; n <= totalPages; n++) {
+      var loaded = ao3FindPage(n);
       var button = document.createElement('button');
       button.type = 'button';
-      button.className = 'ao3-page-btn' + (state.ao3.page && String(p.page) === String(state.ao3.page.page) ? ' active' : '');
-      if (state.ao3.page && String(p.page) === String(state.ao3.page.page)) button.setAttribute('aria-current', 'page');
-      button.textContent = 'Page ' + p.page + (p.works && p.works.length ? ' · ' + p.works.length : '');
-      button.title = 'Show this loaded result page' + (p.url ? ' — ' + p.url : '');
-      button.addEventListener('click', function () { ao3ShowPage(p); });
+      var current = state.ao3.page && String(state.ao3.page.page) === String(n);
+      button.className = 'ao3-page-btn' + (current ? ' active' : '') + (loaded ? '' : ' unloaded');
+      if (current) button.setAttribute('aria-current', 'page');
+      button.textContent = 'Page ' + n + (loaded && loaded.works && loaded.works.length ? ' · ' + loaded.works.length : '');
+      button.title = loaded ? 'Show this loaded result page' + (loaded.url ? ' — ' + loaded.url : '') : 'Load page ' + n;
+      (function (pageNumber, pageButton) {
+        pageButton.addEventListener('click', function () {
+          if (ao3FindPage(pageNumber)) ao3ShowPage(ao3FindPage(pageNumber));
+          else ao3OpenPage(pageNumber, pageButton);
+        });
+      })(n, button);
       bar.appendChild(button);
-    });
+    }
     ao3UpdateSummary();
   }
 
@@ -170,9 +252,6 @@
       var seen = {}, url = start, count = 0;
       while (url && !seen[url]) {
         seen[url] = true;
-        if (!ao3FindLoadedURL(url)) {
-          setFlash($('ao3-flash'), 'Loading AO3 search page ' + (state.ao3.pages.length + 1) + '…', 'dl-hint');
-        }
         var page = await ao3GetPage(url);
         count++;
         await onPage(page, count);
@@ -320,8 +399,10 @@
       if ($('ao3-summary')) $('ao3-summary').textContent = '';
       if ($('ao3-results')) $('ao3-results').textContent = '';
       if ($('ao3-controls')) $('ao3-controls').hidden = true;
+      ao3SetProgress('');
     }
     setFlash($('ao3-flash'), 'Loading AO3…', 'dl-hint');
+    ao3SetProgress('Loading AO3…', '', null);
     $('ao3-load').disabled = true;
     ao3WaitStart();
     try {
@@ -334,6 +415,14 @@
       $('ao3-url').value = url;
       ao3Render(r.page);
       ao3Save();
+      var totalPages = ao3TotalPages(r.page);
+      var shown = (r.page.works || []).length;
+      if (totalPages > 1) {
+        ao3SetProgress('Loaded page ' + r.page.page + ' of ' + totalPages + ' — showing ' + shown + ' of ' + r.page.total +
+          ' works. Use the page buttons or Load all pages for the rest.', 'ok', Math.round(100 * state.ao3.pages.length / totalPages));
+      } else {
+        ao3SetProgress('Loaded ' + shown + ' works.', 'ok', 100);
+      }
       setFlash($('ao3-flash'), 'Loaded AO3 works.', 'dl-ok');
     } catch (e) {
       if (e.retryAfter > 0) {
@@ -351,12 +440,17 @@
           var secs = Math.ceil(left);
           var mm = Math.floor(secs / 60);
           var ss = secs % 60;
-          setFlash($('ao3-flash'), 'AO3 rate-limited; retrying in ' + mm + ':' + (ss < 10 ? '0' : '') + ss + '…', 'dl-hint');
+          var waitText = 'AO3 rate-limited; retrying in ' + mm + ':' + (ss < 10 ? '0' : '') + ss + '…';
+          setFlash($('ao3-flash'), waitText, 'dl-hint');
+          ao3SetProgress(waitText, '', null);
         };
         tick();
         state.ao3.retryTimer = setInterval(tick, 500);
       } else {
         setFlash($('ao3-flash'), e.message, 'dl-error');
+        ao3SetProgress('Could not load AO3: ' + e.message, 'error', null, function () {
+          ao3Load(url, resetSelection);
+        });
       }
     } finally {
       ao3WaitStop();
@@ -398,6 +492,19 @@
     }
   }
 
+  var ao3ProgressRetry = $('ao3-progress-retry');
+  if (ao3ProgressRetry) {
+    ao3ProgressRetry.addEventListener('click', function () {
+      var retry = state.ao3.progressRetry;
+      if (!retry) return;
+      ao3ProgressRetry.disabled = true;
+      ao3SetProgress('Retrying…', '', null);
+      try { retry(); } finally {
+        setTimeout(function () { ao3ProgressRetry.disabled = false; }, 400);
+      }
+    });
+  }
+
   if ($('ao3-load')) {
   $('ao3-load').addEventListener('click', function () {
     ao3Load($('ao3-url').value.trim(), true);
@@ -412,7 +519,11 @@
     try {
       await post('/downloads/queue-all', params);
       setFlash($('ao3-flash'), 'Downloading every AO3 result page in the background. Works will appear in Download → Queue.', 'dl-ok');
-    } catch (e) { setFlash($('ao3-flash'), e.message, 'dl-error'); }
+      ao3SetProgress('Background scan started for the whole AO3 URL. Watch Background scans for live pages and queued works.', 'ok');
+    } catch (e) {
+      setFlash($('ao3-flash'), e.message, 'dl-error');
+      ao3SetProgress(e.message, 'error');
+    }
     finally { this.disabled = false; }
   });
   $('ao3-prev').addEventListener('click', function () {
@@ -432,7 +543,8 @@
   $('ao3-queue').addEventListener('click', async function () {
     var works = Object.keys(state.ao3.selected).map(function (k) { return state.ao3.selected[k]; });
     if (!works.length) { setFlash($('ao3-flash'), 'Select at least one AO3 work.', 'dl-error'); return; }
-    var params = { format: $('ao3-format').value, id: [], url: [], title: [], chapters: [] };
+    var params = { format: $('ao3-format').value, id: [], url: [], title: [], chapters: [],
+      batch_url: state.ao3.rootURL || state.ao3.url || '' };
     Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
     works.forEach(function (w) {
       params.id.push(String(w.id));
@@ -446,47 +558,35 @@
       setFlash($('ao3-flash'), 'Queued ' + r.queued + ' AO3 work' + (r.queued === 1 ? '' : 's') +
         (r.skipped ? '; skipped ' + r.skipped + ' already present/queued' : '') +
         '. Use Download → Queue to see failures and retry them.', 'dl-ok');
+      ao3SetProgress('Queued ' + r.queued + ' AO3 work' + (r.queued === 1 ? '' : 's') +
+        (r.skipped ? '; skipped ' + r.skipped + ' already present/queued' : '') + '.', 'ok', 100);
       startPolling();
     } catch (e) {
       setFlash($('ao3-flash'), e.message, 'dl-error');
+      ao3SetProgress('Could not queue the selected AO3 works: ' + e.message, 'error', null, function () {
+        $('ao3-queue').click();
+      });
     } finally {
       $('ao3-queue').disabled = false;
     }
   });
-  function ao3QueueParams(works, format) {
-    var params = { format: format, id: [], url: [], title: [], chapters: [] };
-    Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
-    works.forEach(function (w) {
-      params.id.push(String(w.id));
-      params.url.push(w.url || '');
-      params.title.push(w.title || '');
-      params.chapters.push(w.chapters || '');
-    });
-    return params;
-  }
   async function ao3QueueAllPages() {
     if (!state.ao3.page) { setFlash($('ao3-flash'), 'Load an AO3 page first.', 'dl-error'); return; }
     var button = $('ao3-queue-all');
     button.disabled = true;
-    var queued = 0, skipped = 0, queuedPages = 0;
+    var url = state.ao3.rootURL || state.ao3.page.url || state.ao3.url;
     try {
-      await ao3WalkAllPages(async function (page) {
-        var works = page.works || [];
-        if (works.length) {
-          setFlash($('ao3-flash'), 'Queueing AO3 page ' + page.page + ' (' + works.length + ' works)…', 'dl-hint');
-          var r = await post('/downloads/ao3/queue', ao3QueueParams(works, $('ao3-format').value));
-          queued += r.queued || 0;
-          skipped += r.skipped || 0;
-          queuedPages++;
-        }
-      });
-      setFlash($('ao3-flash'), 'Queued ' + queued + ' AO3 work' + (queued === 1 ? '' : 's') +
-        (skipped ? '; skipped ' + skipped + ' already up to date/queued' : '') +
-        ' from ' + state.ao3.pages.length + ' loaded page' + (state.ao3.pages.length === 1 ? '' : 's') +
-        '. Check Download → Queue for failed works and retry.', 'dl-ok');
+      var params = { source: 'ao3', url: url, format: $('ao3-format').value || 'auto' };
+      Object.assign(params, window.downloadScopeFields ? window.downloadScopeFields() : {});
+      if ($('ao3-include-series') && $('ao3-include-series').checked) params.include_series = '1';
+      await post('/downloads/queue-all', params);
+      setFlash($('ao3-flash'), 'Background scan started for every AO3 result page. Watch Background scans for live pages and queued works.', 'dl-ok');
+      ao3SetProgress('Background scan started for every AO3 result page. Watch Background scans for live pages and queued works.', 'ok');
     } catch (e) {
-      setFlash($('ao3-flash'), 'Stopped after queueing ' + queued + ' work' + (queued === 1 ? '' : 's') +
-        ' from ' + queuedPages + ' page' + (queuedPages === 1 ? '' : 's') + ': ' + e.message, 'dl-error');
+      setFlash($('ao3-flash'), e.message, 'dl-error');
+      ao3SetProgress('Could not start the AO3 background scan: ' + e.message, 'error', null, function () {
+        ao3QueueAllPages();
+      });
     } finally {
       button.disabled = false;
     }
@@ -495,19 +595,28 @@
     $('ao3-queue-all').addEventListener('click', function () {
       if (!state.ao3.page) { setFlash($('ao3-flash'), 'Load an AO3 page first.', 'dl-error'); return; }
       showConfirm('Queue every result in this AO3 search (' + state.ao3.page.total +
-        ' works)? This loads any missing result pages from the start of the search and queues all works.', ao3QueueAllPages);
+        ' works)? This starts a background scan that loads every result page and queues all works.', ao3QueueAllPages);
     });
   }
   async function ao3LoadAllPages() {
     if (!state.ao3.page) { setFlash($('ao3-flash'), 'Load an AO3 page first.', 'dl-error'); return; }
     var button = $('ao3-load-all');
     button.disabled = true;
+    var total = ao3TotalPages(state.ao3.page);
+    ao3SetProgress('Loading AO3 pages… 0 of ' + total, '', 0);
     try {
-      await ao3WalkAllPages(function () {});
+      await ao3WalkAllPages(function (page, count) {
+        var pages = ao3TotalPages(page);
+        ao3SetProgress('Loading page ' + count + ' of ' + pages + '…', '', Math.round(100 * count / Math.max(1, pages)));
+      });
+      total = ao3TotalPages(state.ao3.page);
+      ao3SetProgress('Loaded ' + state.ao3.pages.length + ' of ' + total + ' pages (' + ao3LoadedWorkCount() + ' works).', 'ok', 100);
       setFlash($('ao3-flash'), 'Loaded ' + state.ao3.pages.length + ' AO3 page' +
         (state.ao3.pages.length === 1 ? '' : 's') + ' (' + ao3LoadedWorkCount() +
         ' works). Click a page button to inspect it. Nothing was queued.', 'dl-ok');
     } catch (e) {
+      ao3SetProgress('Stopped after ' + state.ao3.pages.length + ' of ' + total + ' pages: ' + e.message, 'error',
+        Math.round(100 * state.ao3.pages.length / Math.max(1, total)), function () { ao3LoadAllPages(); });
       setFlash($('ao3-flash'), 'Stopped after ' + state.ao3.pages.length + ' loaded page' +
         (state.ao3.pages.length === 1 ? '' : 's') + ': ' + e.message, 'dl-error');
     } finally {

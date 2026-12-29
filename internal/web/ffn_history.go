@@ -20,6 +20,8 @@ type ffnHistoryRow struct {
 	Downloaded string
 	FileName   string
 	SourceURL  string
+	BatchID    string
+	BatchURL   string
 }
 
 type ffnHistoryPageData struct {
@@ -41,6 +43,7 @@ func (s *Server) ffnHistoryRows(cx *library.Gallery) []ffnHistoryRow {
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
+	historyState := s.loadDownloadHistoryState(cx)
 	var out []ffnHistoryRow
 	for rows.Next() {
 		var row ffnHistoryRow
@@ -66,6 +69,10 @@ func (s *Server) ffnHistoryRows(cx *library.Gallery) []ffnHistoryRow {
 		}
 		row.FileName = filepath.Base(path)
 		row.SourceURL = extraStringValue(extra, "ffn_url")
+		row.BatchID, row.BatchURL = downloadBatchFromExtra(extra, "ffn")
+		if historyBatchHidden(historyState, "ffn", row.BatchID) {
+			continue
+		}
 		out = append(out, row)
 	}
 	return out

@@ -7,7 +7,7 @@
   {{if .Rows}}
   <div class="download-history-list fanficfare-history-list">
     {{range .Rows}}
-    <article class="download-history-card fanficfare-history-card">
+    <article class="download-history-card fanficfare-history-card" data-history-source="fanficfare" data-history-batch="{{.BatchID}}" data-history-url="{{.BatchURL}}" data-history-at="{{.Downloaded}}">
       <div class="download-history-row">
         <div class="download-history-main">
           <h2 class="download-history-title"><a href="/books/{{.FileID}}{{$.BackQuery}}">{{.Title}}</a></h2>
@@ -26,5 +26,6 @@
   {{else}}
   <p class="download-history-sub">{{t "fanficfare.noHistory"}}</p>
   {{end}}
+<script src="/static/history_groups.js"></script>
 <script src="/static/fanficfare_history.js"></script>
 {{end}}

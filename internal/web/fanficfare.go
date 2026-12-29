@@ -302,7 +302,7 @@ func (s *Server) findFanficFareExisting(cx *library.Gallery, fileID int64, url, 
 	return nil
 }
 
-func (s *Server) startFanficFareRedownload(cx *library.Gallery, url, format, title string, fileID int64, cookies string) (bool, error) {
+func (s *Server) startFanficFareRedownload(cx *library.Gallery, url, format, title string, fileID int64, cookies, batchID, batchURL string) (bool, error) {
 	url = strings.TrimSpace(url)
 	if url == "" {
 		return false, errors.New("FanFicFare work has no recorded source URL")
@@ -313,6 +313,7 @@ func (s *Server) startFanficFareRedownload(cx *library.Gallery, url, format, tit
 	return s.queueDownloadRequest(downloadRequest{
 		Source: "fanficfare", Slug: url, Title: title, Format: format, FanFicFareURL: url,
 		FanFicFareCookies: cookies, FanFicFareProgress: true,
+		BatchID: batchID, BatchURL: batchURL,
 		Force: true, ExistingFileID: fileID, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	})
 }
@@ -755,6 +756,7 @@ func (s *Server) runFanFicFareDownload(ctx context.Context, req downloadRequest)
 		}
 		return err
 	}
+	setDownloadBatchMeta(converted.Extra, req)
 	if converted.Title != "" {
 		jobTitle = converted.Title
 	}

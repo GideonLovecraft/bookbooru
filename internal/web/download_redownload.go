@@ -117,7 +117,7 @@ func downloadSourceLabelMap(extra map[string]any) string {
 	return ""
 }
 
-func (s *Server) startAO3Redownload(cx *library.Gallery, id int64, format, title, sourceURL string) (bool, error) {
+func (s *Server) startAO3Redownload(cx *library.Gallery, id int64, format, title, sourceURL, batchID, batchURL string) (bool, error) {
 	if id <= 0 {
 		return false, errors.New("invalid AO3 work")
 	}
@@ -134,11 +134,12 @@ func (s *Server) startAO3Redownload(cx *library.Gallery, id int64, format, title
 	}
 	return s.queueDownloadRequest(downloadRequest{
 		Source: "ao3", AO3ID: id, AO3URL: sourceURL, Title: title, Format: format,
+		BatchID: batchID, BatchURL: batchURL,
 		Force: true, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	})
 }
 
-func (s *Server) startRanobeRedownload(cx *library.Gallery, id int64, slug, lang, title, volume string, branchID int64) (bool, error) {
+func (s *Server) startRanobeRedownload(cx *library.Gallery, id int64, slug, lang, title, volume string, branchID int64, batchID, batchURL string) (bool, error) {
 	if id <= 0 || strings.TrimSpace(slug) == "" {
 		return false, errors.New("invalid RanobeLIB work")
 	}
@@ -148,11 +149,12 @@ func (s *Server) startRanobeRedownload(cx *library.Gallery, id int64, slug, lang
 	}
 	return s.queueDownloadRequest(downloadRequest{
 		Source: "ranobelib", Slug: slug, Lang: lang, Title: title, Volume: volume, BranchID: branchID,
+		BatchID: batchID, BatchURL: batchURL,
 		Force: true, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	})
 }
 
-func (s *Server) startFFNRedownload(cx *library.Gallery, id int64, format, title, sourceURL string) (bool, error) {
+func (s *Server) startFFNRedownload(cx *library.Gallery, id int64, format, title, sourceURL, batchID, batchURL string) (bool, error) {
 	if id <= 0 {
 		return false, errors.New("invalid FFN story")
 	}
@@ -169,11 +171,12 @@ func (s *Server) startFFNRedownload(cx *library.Gallery, id int64, format, title
 	}
 	return s.queueDownloadRequest(downloadRequest{
 		Source: "ffn", FFNID: id, FFNURL: sourceURL, Title: title, Format: format,
+		BatchID: batchID, BatchURL: batchURL,
 		Force: true, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	})
 }
 
-func (s *Server) startWattpadRedownload(cx *library.Gallery, id, format, title string) (bool, error) {
+func (s *Server) startWattpadRedownload(cx *library.Gallery, id, format, title, batchID, batchURL string) (bool, error) {
 	if strings.TrimSpace(id) == "" {
 		return false, errors.New("invalid Wattpad story")
 	}
@@ -183,16 +186,18 @@ func (s *Server) startWattpadRedownload(cx *library.Gallery, id, format, title s
 	}
 	return s.queueDownloadRequest(downloadRequest{
 		Source: "wattpad", Slug: id, Title: title, Format: format,
+		BatchID: batchID, BatchURL: batchURL,
 		Force: true, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	})
 }
 
-func (s *Server) startFicbookRedownload(cx *library.Gallery, id, title string) (bool, error) {
+func (s *Server) startFicbookRedownload(cx *library.Gallery, id, title, batchID, batchURL string) (bool, error) {
 	if strings.TrimSpace(id) == "" {
 		return false, errors.New("invalid Ficbook work")
 	}
 	return s.queueDownloadRequest(downloadRequest{
 		Source: "ficbook", Slug: id, Title: title, Format: "epub",
+		BatchID: batchID, BatchURL: batchURL,
 		Force: true, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 	})
 }
@@ -236,7 +241,8 @@ func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 		if format == "" {
 			format = img.FileType
 		}
-		queued, err := s.startAO3Redownload(cx, id, format, bm.Title, extraStringValue(extra, "ao3_url"))
+		batchID, batchURL := downloadBatchFromExtra(extra, "ao3")
+		queued, err := s.startAO3Redownload(cx, id, format, bm.Title, extraStringValue(extra, "ao3_url"), batchID, batchURL)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return
@@ -245,9 +251,10 @@ func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if id := extraInt64Value(extra, "ranobelib_id"); id > 0 {
+		batchID, batchURL := downloadBatchFromExtra(extra, "ranobelib")
 		queued, err := s.startRanobeRedownload(cx, id,
 			extraStringValue(extra, "ranobelib_slug"), bm.Language, bm.Title,
-			extraStringValue(extra, "ranobelib_volume"), extraInt64Value(extra, "ranobelib_branch_id"))
+			extraStringValue(extra, "ranobelib_volume"), extraInt64Value(extra, "ranobelib_branch_id"), batchID, batchURL)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return
@@ -263,7 +270,8 @@ func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 		if !ffnValidFormat(format) {
 			format = "epub"
 		}
-		queued, err := s.startFFNRedownload(cx, id, format, bm.Title, extraStringValue(extra, "ffn_url"))
+		batchID, batchURL := downloadBatchFromExtra(extra, "ffn")
+		queued, err := s.startFFNRedownload(cx, id, format, bm.Title, extraStringValue(extra, "ffn_url"), batchID, batchURL)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return
@@ -279,7 +287,8 @@ func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 		if !wattpadValidFormat(wattpadNormalizeFormat(format)) {
 			format = "epub"
 		}
-		queued, err := s.startWattpadRedownload(cx, id, format, bm.Title)
+		batchID, batchURL := downloadBatchFromExtra(extra, "wattpad")
+		queued, err := s.startWattpadRedownload(cx, id, format, bm.Title, batchID, batchURL)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return
@@ -288,7 +297,8 @@ func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if id := extraStringValue(extra, "ficbook_id"); id != "" {
-		queued, err := s.startFicbookRedownload(cx, id, bm.Title)
+		batchID, batchURL := downloadBatchFromExtra(extra, "ficbook")
+		queued, err := s.startFicbookRedownload(cx, id, bm.Title, batchID, batchURL)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return
@@ -301,7 +311,8 @@ func (s *Server) bookRedownload(w http.ResponseWriter, r *http.Request) {
 		if !fanficFareValidFormat(format) {
 			format = img.FileType
 		}
-		queued, err := s.startFanficFareRedownload(cx, extraStringValue(extra, "fanficfare_url"), format, bm.Title, id, extraStringValue(extra, "fanficfare_cookies"))
+		batchID, batchURL := downloadBatchFromExtra(extra, "fanficfare")
+		queued, err := s.startFanficFareRedownload(cx, extraStringValue(extra, "fanficfare_url"), format, bm.Title, id, extraStringValue(extra, "fanficfare_cookies"), batchID, batchURL)
 		if err != nil {
 			writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
 			return

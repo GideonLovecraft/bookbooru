@@ -12,7 +12,7 @@
   {{template "partials/pagination.html" (dict "Base" .Base "Page" .Page "Total" .TotalPages)}}
   <div class="download-history-list rh-list">
     {{range .Rows}}
-    <section class="download-history-card rh-card">
+    <section class="download-history-card rh-card" data-history-source="ranobelib" data-history-batch="{{.BatchID}}" data-history-url="{{.BatchURL}}" data-history-at="{{if not .DownloadedAt.IsZero}}{{.DownloadedAt.Format "2006-01-02 15:04"}}{{end}}">
       <div class="download-history-row rh-row">
         <div class="download-history-main rh-main">
           <h2 class="download-history-title">{{if .BookURL}}<a href="{{.BookURL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
@@ -33,5 +33,6 @@
   {{else}}
   <div class="download-history-sub rh-empty">{{t "No RanobeLIB downloads in history."}}</div>
   {{end}}
+<script src="/static/history_groups.js"></script>
 <script src="/static/ranobe_history.js"></script>
 {{end}}

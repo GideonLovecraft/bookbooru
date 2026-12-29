@@ -749,6 +749,16 @@
   "setup.launching": "Launching %s",
   "setup.addMenu": "Add %s to the applications menu",
   "setup.openButton": "Open %s",
+  "setup.updateTitle": "Bookbooru %s is ready",
+  "setup.updateHint": "Your libraries are kept as they are. Other old galleries found on this computer can be added as extra libraries; anything you leave unticked is removed from the old data.",
+  "setup.changelog": "What's new",
+  "setup.changelogLink": "View the full changelog on GitHub",
+  "setup.currentLibraries": "Your current libraries",
+  "setup.currentLibrariesHint": "These stay configured and in place. Their databases, thumbnails, and AO3 state are not copied or changed here.",
+  "setup.otherGalleries": "Other galleries found on this computer",
+  "setup.updateOldGalleriesHint": "Optional: tick any old gallery you also want to keep as an extra library. Unticked old databases are removed; selected ones are copied and their originals stay untouched.",
+  "setup.noOtherGalleries": "No other old galleries were found on this computer. Continue to open your library.",
+  "setup.continueButton": "Continue to library",
   "taxonomy.authorsCount": {
     "one": "%d author",
     "other": "%d authors"

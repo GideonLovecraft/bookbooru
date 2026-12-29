@@ -20,6 +20,8 @@ type wattpadHistoryRow struct {
 	Downloaded string
 	FileName   string
 	SourceURL  string
+	BatchID    string
+	BatchURL   string
 }
 
 type wattpadHistoryPageData struct {
@@ -41,6 +43,7 @@ func (s *Server) wattpadHistoryRows(cx *library.Gallery) []wattpadHistoryRow {
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
+	historyState := s.loadDownloadHistoryState(cx)
 	var out []wattpadHistoryRow
 	for rows.Next() {
 		var row wattpadHistoryRow
@@ -66,6 +69,10 @@ func (s *Server) wattpadHistoryRows(cx *library.Gallery) []wattpadHistoryRow {
 		}
 		row.FileName = filepath.Base(path)
 		row.SourceURL = extraStringValue(extra, "wattpad_url")
+		row.BatchID, row.BatchURL = downloadBatchFromExtra(extra, "wattpad")
+		if historyBatchHidden(historyState, "wattpad", row.BatchID) {
+			continue
+		}
 		out = append(out, row)
 	}
 	return out

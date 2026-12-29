@@ -79,6 +79,7 @@ func applyInstallPaths(configPath, dataPath, libraryPath, logsPath, pluginsPath 
 		return errors.New("configuration has no gallery to point at the library")
 	}
 	gallery.GalleryPath = libraryPath
+	cfg.GreetingPending = true
 	if err := validateGalleryLayout(cfg.Galleries, dataPath, logsPath, pluginsPath); err != nil {
 		return err
 	}

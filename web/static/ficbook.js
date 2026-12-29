@@ -188,6 +188,8 @@
     });
     var scope = window.downloadScopeFields ? window.downloadScopeFields() : {};
     Object.keys(scope).forEach(function (key) { body.set(key, scope[key]); });
+    var batchURL = (current && current.url) || document.getElementById("ficbook-url").value.trim();
+    if (batchURL) body.set("batch_url", batchURL);
     var button = document.getElementById("ficbook-queue");
     button.disabled = true;
     try {

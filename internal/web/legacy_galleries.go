@@ -514,6 +514,16 @@ func removeUnselectedOldGallery(old oldGalleryCandidate, protected []oldGalleryC
 // opens them. ao3Root selects which old data root supplies the AO3 state; when
 // empty, the newest selected old data root is used.
 func (s *Server) adoptGalleries(picked []oldGalleryCandidate, ao3Root string) ([]config.Gallery, func(), error) {
+	return s.adoptGalleriesMode(picked, ao3Root, true)
+}
+
+// adoptGalleriesWithoutAO3 is the update-greeting path: the running install
+// already has its AO3 state, so copying an old AO3 folder would overwrite it.
+func (s *Server) adoptGalleriesWithoutAO3(picked []oldGalleryCandidate) ([]config.Gallery, func(), error) {
+	return s.adoptGalleriesMode(picked, "", false)
+}
+
+func (s *Server) adoptGalleriesMode(picked []oldGalleryCandidate, ao3Root string, copyAO3 bool) ([]config.Gallery, func(), error) {
 	if len(picked) == 0 {
 		return nil, func() {}, nil
 	}
@@ -559,16 +569,18 @@ func (s *Server) adoptGalleries(picked []oldGalleryCandidate, ao3Root string) ([
 		created = append(created, targetDir)
 		added = append(added, config.Gallery{Name: name, GalleryPath: old.LibraryPath})
 	}
-	src := ao3Root
-	if src == "" {
-		src = newestAO3Root(picked)
-	}
-	if src != "" {
-		cleanup, err := copyOldAO3Data(src, dataRoot)
-		if err != nil {
-			return nil, func() {}, fmt.Errorf("copy old AO3 data from %s: %w", src, err)
+	if copyAO3 {
+		src := ao3Root
+		if src == "" {
+			src = newestAO3Root(picked)
 		}
-		ao3Rollback = cleanup
+		if src != "" {
+			cleanup, err := copyOldAO3Data(src, dataRoot)
+			if err != nil {
+				return nil, func() {}, fmt.Errorf("copy old AO3 data from %s: %w", src, err)
+			}
+			ao3Rollback = cleanup
+		}
 	}
 	ok = true
 	return added, rollback, nil

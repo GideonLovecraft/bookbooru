@@ -7,7 +7,7 @@
   {{if .Rows}}
   <div class="download-history-list ffn-history-list">
     {{range .Rows}}
-    <article class="download-history-card">
+    <article class="download-history-card" data-history-source="ffn" data-history-batch="{{.BatchID}}" data-history-url="{{.BatchURL}}" data-history-at="{{.Downloaded}}">
       <div class="download-history-row ffn-history-row">
         <div class="download-history-main ffn-history-main">
           <h2 class="download-history-title ffn-history-title"><a href="/books/{{.FileID}}{{$.BackQuery}}">{{.Title}}</a></h2>
@@ -25,5 +25,6 @@
   {{else}}
   <p class="download-history-sub">{{t "No FFN downloads in this library."}}</p>
   {{end}}
+<script src="/static/history_groups.js"></script>
 <script src="/static/ffn_history.js"></script>
 {{end}}

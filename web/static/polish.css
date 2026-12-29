@@ -61,6 +61,9 @@
 .download-page .dl-chapter input { flex: 0 0 auto; }
 .download-page .dl-progress { height: 9px; background: color-mix(in srgb, var(--fg) 9%, transparent); border-radius: 999px; overflow: hidden; margin: .55rem 0 .7rem; }
 .download-page .dl-progress > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--link)); transition: width .2s ease; }
+.download-page .ao3-progress { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .75rem; margin: .45rem 0 .2rem; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: 8px; background: color-mix(in srgb, var(--accent) 4%, var(--bg-surface)); }
+.download-page .ao3-progress .dl-progress { flex: 1 1 100%; margin: 0; }
+.download-page .ao3-progress .btn-secondary { min-height: 30px; padding: 0 10px; font-size: 12px; }
 .download-page .dl-job-work { display: flex; flex-direction: column; gap: .2rem; margin: .1rem 0 .65rem; padding-left: 10px; border-left: 2px solid var(--accent); }
 .download-page .dl-work-title { font-weight: 600; overflow-wrap: anywhere; }
 .download-page .dl-work-meta { font-size: .8rem; color: var(--fg-dim); opacity: 1; }
@@ -107,6 +110,7 @@
 .download-page .ao3-current-tags summary { cursor: pointer; font-size: .88rem; }
 .download-page :is(.ffn-pages, .wattpad-pages, .ao3-pages) { display: flex; flex-wrap: wrap; gap: .35rem; margin: .55rem 0 .2rem; }
 .download-page :is(.ffn-page-btn, .wattpad-page-btn, .ao3-page-btn) { min-height: 30px; padding: 5px 10px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--fg-dim); cursor: pointer; }
+.download-page :is(.ffn-page-btn, .wattpad-page-btn, .ao3-page-btn).unloaded { border-style: dashed; }
 .download-page :is(.ffn-page-btn, .wattpad-page-btn, .ao3-page-btn):hover { border-color: var(--accent); color: var(--fg); }
 .download-page :is(.ffn-page-btn, .wattpad-page-btn, .ao3-page-btn).active { background: var(--accent); border-color: transparent; color: #fff; }
 
@@ -124,6 +128,21 @@
 .download-history-list { display: flex; flex-direction: column; gap: .8rem; margin-top: .65rem; }
 .download-history-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: .9rem 1rem; }
 .download-history-card:hover { border-color: var(--border-strong); }
+.history-group { border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--bg-surface) 55%, var(--bg)); }
+.history-group > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .8rem; padding: .75rem 1rem; }
+.history-group > summary::-webkit-details-marker { display: none; }
+.history-group > summary::before { content: "▸"; flex: none; color: var(--fg-dim); font-size: 11px; }
+.history-group[open] > summary::before { content: "▾"; }
+.history-group-title { color: var(--fg); font-weight: 650; }
+.history-group-count, .history-group-date { color: var(--fg-dim); font-size: .8rem; }
+.history-group-url { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-dim); font-family: var(--font-mono); font-size: .76rem; }
+.history-group-body { display: flex; flex-direction: column; gap: .8rem; padding: .75rem 1rem 1rem; border-top: 1px solid var(--border); }
+.history-group-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem .9rem; }
+.history-group-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.history-group-actions .btn-secondary { min-height: 30px; padding: 0 10px; font-size: 12px; text-decoration: none; }
+.history-group-status { flex: 1 1 100%; min-height: 1.1rem; color: var(--fg-dim); font-size: .8rem; }
+.history-group-status.error { color: var(--error); }
+.history-group-status.ok { color: var(--success); }
 .download-history-row { display: flex; gap: .9rem; align-items: flex-start; justify-content: space-between; }
 .download-history-main { flex: 1; min-width: 0; }
 .download-history-title { margin: 0 0 .2rem; font-size: 1.05rem; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }

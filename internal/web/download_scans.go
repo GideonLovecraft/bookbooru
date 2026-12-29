@@ -18,6 +18,7 @@ import (
 // refused.
 type backgroundScan struct {
 	ID            int64
+	BatchID       string
 	Source        string
 	URL           string
 	Format        string
@@ -110,7 +111,7 @@ func (s *Server) beginBackgroundScan(spec downloadAllSpec) (scan *backgroundScan
 	s.crawlSeq++
 	ctx, cancel := context.WithCancel(context.Background())
 	scan = &backgroundScan{
-		ID: s.crawlSeq, Source: spec.source, URL: spec.url, Format: spec.format,
+		ID: s.crawlSeq, BatchID: newDownloadBatchID(), Source: spec.source, URL: spec.url, Format: spec.format,
 		IncludeSeries: spec.includeSeries, Started: now, Running: true, Phase: "starting", cancel: cancel,
 	}
 	s.crawls[key] = scan

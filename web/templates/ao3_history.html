@@ -69,7 +69,7 @@
   {{template "partials/pagination.html" (dict "Base" .Base "Page" .Page "Total" .TotalPages)}}
   <div class="download-history-list ao3h-list">
     {{range .Rows}}
-    <section class="download-history-card ao3h-card" data-ao3-work="{{.WorkID}}">
+    <section class="download-history-card ao3h-card" data-ao3-work="{{.WorkID}}" data-history-source="ao3" data-history-batch="{{.BatchID}}" data-history-url="{{.BatchURL}}" data-history-at="{{if not .DownloadedAt.IsZero}}{{.DownloadedAt.Format "2006-01-02 15:04"}}{{end}}">
       <div class="download-history-row ao3h-row">
         <div class="download-history-main ao3h-main">
           <h2 class="download-history-title">{{if .BookURL}}<a href="{{.BookURL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
@@ -143,5 +143,6 @@
     </details>
   </section>
   <div id="ao3-flash" data-action-flash role="status"></div>
+<script src="/static/history_groups.js"></script>
 <script src="/static/ao3_history.js"></script>
 {{end}}

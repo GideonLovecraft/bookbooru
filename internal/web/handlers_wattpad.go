@@ -65,6 +65,7 @@ func (s *Server) downloadsWattpadQueue(w http.ResponseWriter, r *http.Request) {
 	ids, titles, chapters := r.Form["id"], r.Form["title"], r.Form["chapters"]
 	var reqs []downloadRequest
 	skipped := 0
+	batchID, batchURL := batchFromForm(r)
 	for i, rawID := range ids {
 		id := strings.TrimSpace(rawID)
 		if id == "" {
@@ -81,6 +82,7 @@ func (s *Server) downloadsWattpadQueue(w http.ResponseWriter, r *http.Request) {
 		}
 		reqs = append(reqs, downloadRequest{
 			Source: "wattpad", Slug: id, Title: title, Format: format,
+			BatchID: batchID, BatchURL: batchURL,
 			WattpadChapters: chapterText, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 			ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
 		})
@@ -335,6 +337,7 @@ func (s *Server) runWattpadDownload(ctx context.Context, req downloadRequest) er
 				"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
 			},
 		}
+		setDownloadBatchMeta(meta.Extra, req)
 		scope.applySplitSeries(&meta, title)
 		partPath := path
 		if scope.active() {

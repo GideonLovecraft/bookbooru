@@ -561,6 +561,8 @@ func (s *Server) downloadsQueueRemove(w http.ResponseWriter, r *http.Request) {
 type downloadRequest struct {
 	ID                 int64
 	Source             string
+	BatchID            string
+	BatchURL           string
 	Slug               string
 	Lang               string
 	Title              string
@@ -596,6 +598,12 @@ type downloadRequest struct {
 // queueDownloadRequest adds a request to the single download lane. It queues
 // behind a download but refuses to displace another kind of job.
 func (s *Server) queueDownloadRequest(req downloadRequest) (bool, error) {
+	if safeDownloadBatchID(req.BatchID) == "" {
+		req.BatchID = newDownloadBatchID()
+	}
+	if strings.TrimSpace(req.BatchURL) == "" {
+		req.BatchURL = downloadBatchURLForRequest(req)
+	}
 	s.ranobeQueueMu.Lock()
 	defer s.ranobeQueueMu.Unlock()
 	st := s.jobs.Get()
@@ -727,8 +735,10 @@ func (s *Server) downloadsStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	branchID, _ := strconv.ParseInt(strings.TrimSpace(r.FormValue("branch_id")), 10, 64)
+	batchID, batchURL := batchFromForm(r)
 	req := downloadRequest{
 		Source: "ranobelib", Slug: slug, Lang: lang, Title: strings.TrimSpace(r.FormValue("title")),
+		BatchID: batchID, BatchURL: batchURL,
 		BranchID: branchID, Chapters: keys,
 		ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
 		Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
@@ -1129,6 +1139,7 @@ func (s *Server) runRanobeDownload(ctx context.Context, req downloadRequest) err
 				"downloaded_at":       time.Now().UTC().Format(time.RFC3339Nano),
 			},
 		}
+		setDownloadBatchMeta(meta.Extra, req)
 		if err := s.commitDownloadedBook(req, epubPath, epub.Bytes(), meta); err != nil {
 			return fmt.Errorf("save RanobeLIB EPUB: %w", err)
 		}

@@ -161,6 +161,7 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	var reqs []downloadRequest
 	skipped := 0
+	batchID, batchURL := batchFromForm(r)
 	for i, rawID := range ids {
 		id, err := strconv.ParseInt(strings.TrimSpace(rawID), 10, 64)
 		if err != nil || id <= 0 {
@@ -184,6 +185,7 @@ func (s *Server) downloadsFFNQueue(w http.ResponseWriter, r *http.Request) {
 		}
 		req := downloadRequest{
 			Source: "ffn", FFNID: id, FFNURL: url, FFNChapters: chapterText,
+			BatchID: batchID, BatchURL: batchURL,
 			Title: title, Format: format, Gallery: s.activeGallery(), GalleryDir: cx.GalleryPath,
 			ChapterStart: scope.Start, ChapterEnd: scope.End, SplitEvery: scope.SplitEvery,
 		}
@@ -547,6 +549,7 @@ func (s *Server) runFFNDownload(ctx context.Context, req downloadRequest) error 
 				"downloaded_at": time.Now().UTC().Format(time.RFC3339Nano),
 			},
 		}
+		setDownloadBatchMeta(meta.Extra, req)
 		scope.applySplitSeries(&meta, story.Title)
 		partPath := path
 		if scope.active() {
