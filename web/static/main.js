@@ -2933,13 +2933,6 @@ document.addEventListener('click', function(e) {
   ta.setSelectionRange(caret, caret);
 });
 
-function toggleAnnotations(btn) {
-  var media = btn.closest('.detail-media');
-  if (!media) return;
-  var hidden = media.classList.toggle('annotations-hidden');
-  btn.textContent = hidden ? '[show annotations]' : '[hide annotations]';
-}
-
 // The form's _gallery field is for a page without JS; postForm sends the header.
 function extractReaderPage(form) {
   postForm(form.action, null, {
