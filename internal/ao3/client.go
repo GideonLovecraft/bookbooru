@@ -130,7 +130,7 @@ func (c *Client) retryPolicy() (attempts int, networkDelay, serverDelay time.Dur
 
 func (c *Client) waitTransientRetry(ctx context.Context, started time.Time, retry int, delay func() time.Duration) error {
 	for {
-		remaining := started.Add(delay() * time.Duration(1<<retry)).Sub(time.Now())
+		remaining := time.Until(started.Add(delay() * time.Duration(1<<retry)))
 		if remaining <= 0 {
 			return nil
 		}
@@ -354,7 +354,7 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 		// and hourly request budget.
 		if isBotChallenge(string(body)) {
 			c.timerMu.RLock()
-			delay, attempts := c.BotRetryDelay, c.BotRetryAttempts
+			attempts := c.BotRetryAttempts
 			c.timerMu.RUnlock()
 			if attempts <= 0 {
 				attempts = 3
@@ -362,15 +362,12 @@ func (c *Client) request(ctx context.Context, rawURL string) ([]byte, error) {
 			if botTries+1 >= attempts {
 				return nil, errors.New("AO3 returned its bot-protection page after retrying; try again shortly or use a browser session")
 			}
-			if delay <= 0 {
-				delay = 0
-			}
 			started := time.Now()
 			for {
 				c.timerMu.RLock()
-				delay = c.BotRetryDelay
+				delay := c.BotRetryDelay
 				c.timerMu.RUnlock()
-				remaining := started.Add(delay * time.Duration(1<<botTries)).Sub(time.Now())
+				remaining := time.Until(started.Add(delay * time.Duration(1<<botTries)))
 				if remaining <= 0 {
 					break
 				}

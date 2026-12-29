@@ -192,7 +192,7 @@ func (c *Client) waitRetryBackoff(ctx context.Context, attempt int) error {
 		if wait > maxDelay {
 			wait = maxDelay
 		}
-		remaining := started.Add(wait).Sub(time.Now())
+		remaining := time.Until(started.Add(wait))
 		if remaining <= 0 {
 			return nil
 		}

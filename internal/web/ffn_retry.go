@@ -26,7 +26,7 @@ func ffnRetry(ctx context.Context, attempts int, base func() time.Duration, onRe
 		for {
 			// Re-read the configured limit so a settings save shortens (or
 			// lengthens) a sleep that is already in progress.
-			remaining := started.Add(base() * time.Duration(1<<i)).Sub(time.Now())
+			remaining := time.Until(started.Add(base() * time.Duration(1<<i)))
 			if remaining <= 0 {
 				break
 			}
@@ -41,7 +41,7 @@ func ffnRetry(ctx context.Context, attempts int, base func() time.Duration, onRe
 				return ctx.Err()
 			case <-t.C:
 			}
-			remaining = started.Add(base() * time.Duration(1<<i)).Sub(time.Now())
+			remaining = time.Until(started.Add(base() * time.Duration(1<<i)))
 			if remaining > 0 && onRetry != nil {
 				onRetry(i+2, remaining)
 			}
