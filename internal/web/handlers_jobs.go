@@ -20,6 +20,7 @@ type jobStatusView struct {
 	Job       *models.JobState
 	Notices   []jobNotice
 	Downloads []*activeDownload
+	Scans     []backgroundScanView
 	Mascot    string
 	PairKey   string
 }
@@ -41,7 +42,7 @@ func (s *Server) jobStatusHandler(w http.ResponseWriter, r *http.Request) {
 	s.jobs.MarkViewed()
 	n, auto := s.pairNotice(), s.autoPairNotice()
 	key := n.Key() + auto.Key()
-	s.renderTemplate(w, "partials/job_status.html", jobStatusView{Job: s.jobs.Get(), Notices: s.recentJobNotices(), Downloads: s.downloads.snapshot(), Mascot: s.themes.Mascots(s.themes.Active())["sparkle-head"], PairKey: key})
+	s.renderTemplate(w, "partials/job_status.html", jobStatusView{Job: s.jobs.Get(), Notices: s.recentJobNotices(), Downloads: s.downloads.snapshot(), Scans: s.activeBackgroundScans(), Mascot: s.themes.Mascots(s.themes.Active())["sparkle-head"], PairKey: key})
 	// The poll sends the key it last rendered, so an unchanged notice is
 	// not swapped under a pointer reading its title.
 	if r.FormValue("pair") != key {

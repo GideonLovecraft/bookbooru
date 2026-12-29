@@ -2,6 +2,9 @@
 
 Status: normative reliability and quality bar. Date: 2026-12-19.
 Applies to RanobeLIB, AO3, FFN, Wattpad, Ficbook, and every loader added later.
+The downloader pages list sources in this order: AO3, FanFiction.net, Wattpad,
+Ficbook, RanobeLIB, FanFicFare. `/downloads` opens AO3. Keep Source, History
+and the landing page in the same order.
 
 The point of this memo is that reliability must be a shared contract, not
 something rediscovered source by source. A new loader is not finished when its

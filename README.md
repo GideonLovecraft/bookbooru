@@ -81,7 +81,7 @@ All downloaders feed the same library. Downloaded books are ordinary files in li
 
 **Chapter ranges and splitting:** every loader page has optional From chapter / To chapter fields and a chapters-per-file split setting. Only From downloads from that chapter through the last; only To downloads chapters 1 through To. Split files are named with `- Ch start-end` and receive a `series` tag named after the original book. AO3 range/splitting rebuilds EPUB or HTML from AO3's own downloaded HTML. The installed FanFicFare adapter list is shown on its page, and unsupported site hostnames are rejected before queueing.
 
-**Shared downloader reliability:** sequential queue with live progress and cancellation, failure list with Retry, retry-wait countdowns for the native loaders, chapter checkpoints for FFN/Wattpad/Ficbook/RanobeLIB, up-to-date skipping and duplicate-queue protection, forced in-place updates that preserve Work/Edition IDs, per-loader history pages, metadata and source tags stored in the gallery database, and logs retained for FanFicFare downloads. Download history, retry failures, the AO3 download log and AO3 tag-sync state/history are stored in the gallery database too, so they travel with an exported or imported `bookbooru.db`. **Download all from URL** starts a server-side crawl that queues every result page for AO3, FFN, Wattpad or Ficbook in the background, so the browser can be closed. Settings → Loader timers configures the shared per-request delay range, HTTP 429 fallback, rolling hourly limit and every retry wait/attempt count for AO3, FFN, Wattpad and Ficbook; changes apply to running waits without a restart. The shared contract is documented in [docs/loader-standard.md](docs/loader-standard.md).
+**Shared downloader reliability:** sequential queue with live progress and cancellation, failure list with Retry, retry-wait countdowns for the native loaders, chapter checkpoints for FFN/Wattpad/Ficbook/RanobeLIB, up-to-date skipping and duplicate-queue protection, forced in-place updates that preserve Work/Edition IDs, per-loader history pages, metadata and source tags stored in the gallery database, and logs retained for FanFicFare downloads. Download history, retry failures, the AO3 download log and AO3 tag-sync state/history are stored in the gallery database too, so they travel with an exported or imported `bookbooru.db`. **Download all from URL** starts a server-side crawl that queues every result page for AO3, FFN, Wattpad or Ficbook in the background, so the browser can be closed. **Background scans** appear on each downloader page and the shared Download queue with phase, pages scanned, queued/skipped counts, recent results and Cancel; the top bar links to them. Downloader sources and history are ordered AO3, FanFiction.net, Wattpad, Ficbook, RanobeLIB, FanFicFare, and `/downloads` opens AO3. Settings → Loader timers configures the shared per-request delay range, HTTP 429 fallback, rolling hourly limit and every retry wait/attempt count for AO3, FFN, Wattpad and Ficbook; changes apply to running waits without a restart. The shared contract is documented in [docs/loader-standard.md](docs/loader-standard.md).
 
 ## Download
 
@@ -92,7 +92,7 @@ Windows installer, Windows portable ZIP and a Linux `amd64` `.deb` are on the
 - **Current and old galleries:** on the first run, the greeting reads the previous Bookbooru configuration and **preselects the galleries that configuration actually uses**, whatever their names. Their real databases, thumbnails and library paths are copied into the new data folder, along with the current AO3 session, tag-sync state and download history; book files are not moved, and the first selected current gallery becomes the main library. Earlier databases found on disk are listed separately and left unchecked: tick any you also want as extra libraries. After setup succeeds, unchecked old databases and their thumbnails are **deleted**, while current databases and selected old copies are kept. If a current gallery has the same name as the new empty placeholder library, the placeholder is renamed so the real database keeps its name.
 - **Uninstall:** runs from the chosen install folder. It asks before removing Bookbooru's data, logs, plugins and settings; configured library folders are always kept.
 - The portable ZIP keeps its data in its own folder; point the installer at its folders if you want to migrate it.
-- **Linux:** `sudo apt install ./bookbooru-v1.9.4-linux-amd64.deb`, then launch **Bookbooru**.
+- **Linux:** `sudo apt install ./bookbooru-v1.9.5-linux-amd64.deb`, then launch **Bookbooru**.
 - First run opens the browser greeting page with language and theme pickers.
 
 ## Inspirations
@@ -129,12 +129,12 @@ is embedded. Installer files and the Go Debian-package builder live in [packagin
 Release artifacts are kept in `dist/v<version>/`.
 
 ```powershell
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.4" -o bookbooru.exe ./cmd/bookbooru
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.5" -o bookbooru.exe ./cmd/bookbooru
 ```
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.4" \
+  -ldflags "-s -w -X main.defaultDesktop=true -X bookbooru/internal/web.Version=v1.9.5" \
   -o bookbooru ./cmd/bookbooru
 ```
 

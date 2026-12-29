@@ -14,7 +14,6 @@ import (
 
 	"bookbooru/internal/ao3"
 	"bookbooru/internal/ffn"
-	"bookbooru/internal/shared/logx"
 	"bookbooru/internal/wattpad"
 )
 
@@ -96,29 +95,19 @@ func (s *Server) downloadsQueueAll(w http.ResponseWriter, r *http.Request) {
 	}
 	spec := downloadAllSpec{source: source, url: raw, format: format, form: form,
 		includeSeries: strings.TrimSpace(r.FormValue("include_series")) == "1"}
-	key := source + "\x00" + raw + "\x00" + format
-	s.crawlsMu.Lock()
-	if s.crawls == nil {
-		s.crawls = map[string]bool{}
-	}
-	if s.crawls[key] {
-		s.crawlsMu.Unlock()
-		writeDownloadJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "that download is already being scanned in the background"})
+	scan, ctx, started := s.beginBackgroundScan(spec)
+	if !started {
+		writeDownloadJSON(w, http.StatusConflict, map[string]any{
+			"ok":    false,
+			"error": "that download is already being scanned in the background — see Background scans",
+			"scan":  s.backgroundScanSnapshot(scan),
+		})
 		return
 	}
-	s.crawls[key] = true
-	s.crawlsMu.Unlock()
-	go func() {
-		defer func() {
-			s.crawlsMu.Lock()
-			delete(s.crawls, key)
-			s.crawlsMu.Unlock()
-		}()
-		if err := s.runDownloadAll(context.Background(), spec); err != nil {
-			logx.Warnf("background download scan %s %s: %v", source, raw, err)
-		}
-	}()
-	writeDownloadJSON(w, http.StatusAccepted, map[string]any{"ok": true, "background": true})
+	go s.runBackgroundScan(ctx, spec, scan)
+	writeDownloadJSON(w, http.StatusAccepted, map[string]any{
+		"ok": true, "background": true, "scan": s.backgroundScanSnapshot(scan),
+	})
 }
 
 func cloneDownloadForm(base url.Values) url.Values {
@@ -171,10 +160,11 @@ func crawlSleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-func (s *Server) runDownloadAll(ctx context.Context, spec downloadAllSpec) error {
+func (s *Server) runDownloadAll(ctx context.Context, spec downloadAllSpec, scan *backgroundScan) error {
 	seen := map[string]bool{}
 	urlCursor := spec.url
 	pages, queued, skipped := 0, 0, 0
+	s.updateBackgroundScan(scan, func(st *backgroundScan) { st.Phase = "scanning" })
 	for urlCursor != "" && !seen[urlCursor] {
 		seen[urlCursor] = true
 		form := cloneDownloadForm(spec.form)
@@ -192,6 +182,7 @@ func (s *Server) runDownloadAll(ctx context.Context, spec downloadAllSpec) error
 				if !errors.As(err, &limited) {
 					return err
 				}
+				s.updateBackgroundScan(scan, func(st *backgroundScan) { st.Phase = "waiting" })
 				// Recheck often so a timer change or reset takes effect promptly.
 				wait := limited.RetryAfter
 				if wait > time.Second {
@@ -260,14 +251,18 @@ func (s *Server) runDownloadAll(ctx context.Context, spec downloadAllSpec) error
 			next = page.NextURL
 		}
 		pages++
+		s.updateBackgroundScan(scan, func(st *backgroundScan) { st.Phase = "queueing" })
 		q, sk, err := s.queueCrawledPage(spec.source, form)
 		if err != nil {
 			return fmt.Errorf("page %d: %w", pages, err)
 		}
 		queued += q
 		skipped += sk
+		s.updateBackgroundScan(scan, func(st *backgroundScan) {
+			st.Phase = "scanning"
+			st.Pages, st.Queued, st.Skipped = pages, queued, skipped
+		})
 		urlCursor = next
 	}
-	logx.Infof("background download scan %s: %d pages, %d queued, %d skipped", spec.source, pages, queued, skipped)
 	return nil
 }

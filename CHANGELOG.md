@@ -2,6 +2,20 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.9.5] - 2026-12-29
+
+### Added
+- **Background scan status.** "Download all from URL" now has a tracked worker for AO3, FFN, Wattpad and Ficbook: each downloader page and the shared Download queue show phase, pages scanned, queued/skipped counts, URL/format, elapsed time, recent results/failures and a Cancel scan action. The top job bar shows a clickable scan chip.
+- The Russian README is included in the Windows installer and portable ZIP.
+
+### Changed
+- Re-clicking Download all from URL now points to the Background scans card instead of only reporting a duplicate.
+- Downloader Source and History lists share one explicit order — AO3, FanFiction.net, Wattpad, Ficbook, RanobeLIB, FanFicFare — and `/downloads` opens AO3. The order is documented in the loader standard.
+- Filled primary buttons are flat, use the active theme's accent with white text, and share one style across the app; the downloader sidebar uses the same treatment. Downloader pages no longer use fixed downloader-only colors.
+
+### Fixed
+- The theme stylesheet is requested with the active theme name, so switching themes cannot keep serving the previous `/theme.css`; downloader cards, sidebar and buttons follow every built-in theme.
+
 ## [v1.9.4] - 2026-12-29
 
 ### Added

@@ -39,7 +39,7 @@ type downloadsPageData struct {
 }
 
 func (s *Server) downloadsIndex(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/downloads/ranobelib", http.StatusFound)
+	http.Redirect(w, r, "/downloads/ao3", http.StatusFound)
 }
 
 func (s *Server) downloadsRanobePage(w http.ResponseWriter, r *http.Request) {

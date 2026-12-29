@@ -80,6 +80,9 @@ button.footer-rating-link { color: var(--fg-dim); }
   justify-content: flex-end;
 }
 .job-download { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.job-scan { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding-left: 6px; border-left: 1px solid var(--border); }
+a.job-scan { color: inherit; text-decoration: none; }
+a.job-scan:hover .job-type, a.job-scan:focus-visible .job-type { color: var(--fg); }
 .job-type, .job-progress, .job-msg, .job-done, .job-error {
   min-width: 0;
   overflow: hidden;

@@ -12,5 +12,5 @@
   <link rel="stylesheet" href="{{static "/static/books.css"}}">
   <link rel="stylesheet" href="{{static "/static/bookui.css"}}">
   <link rel="stylesheet" href="{{static "/static/polish.css"}}">
-  {{if .Theme}}<link rel="stylesheet" href="/theme.css">{{end}}
+  {{if .Theme}}<link rel="stylesheet" href="/theme.css?v={{urlquery .ThemeName}}">{{end}}
 {{end}}

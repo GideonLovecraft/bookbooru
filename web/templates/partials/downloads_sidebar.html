@@ -1,21 +1,23 @@
 {{define "partials/downloads_sidebar.html"}}
+{{/* Canonical loader order: AO3, FanFiction.net, Wattpad, Ficbook, RanobeLIB, FanFicFare.
+     Keep Source, History and the /downloads landing page in this order. */}}
 <style>
 #sidebar .dl-source-group { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0 8px; margin: 8px 0; }
 #sidebar .dl-source-group .filter-label { margin: 0 0 1px; font-size: 11px; color: var(--fg-dim); }
-#sidebar .dl-source-group .filter-btn { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 40px; padding: 10px 12px; font-size: 14px; font-weight: 600; line-height: 1.2; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-control); color: var(--fg); text-decoration: none; box-sizing: border-box; }
-#sidebar .dl-source-group .filter-btn:hover { background: var(--bg-control-hover); border-color: var(--border-strong); color: var(--fg); }
-#sidebar .dl-source-group .filter-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#sidebar .dl-source-group .filter-btn { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 40px; padding: 10px 12px; font-size: 14px; font-weight: 600; line-height: 1.2; border: 0; border-radius: 8px; background: var(--bg-control); color: var(--fg); text-decoration: none; box-sizing: border-box; }
+#sidebar .dl-source-group .filter-btn:hover { background: var(--bg-control-hover); color: var(--fg); }
+#sidebar .dl-source-group .filter-btn.active { background: var(--accent); color: #fff; }
 </style>
 <div id="sidebar-inner">
   <div class="sidebar-section">
     <h3 class="tags-filter-heading">{{t "nav.download"}}</h3>
     <nav class="filter-group dl-source-group" aria-label="{{t "downloads.sourceAria"}}">
       <span class="filter-label">{{t "downloads.source"}}</span>
-      <a class="filter-btn{{if eq .Source "ranobelib"}} active{{end}}" href="/downloads/ranobelib{{.BackQuery}}">RanobeLIB</a>
       <a class="filter-btn{{if eq .Source "ao3"}} active{{end}}" href="/downloads/ao3{{.BackQuery}}">AO3</a>
       <a class="filter-btn{{if eq .Source "ffn"}} active{{end}}" href="/downloads/ffn{{.BackQuery}}">FanFiction.net</a>
       <a class="filter-btn{{if eq .Source "wattpad"}} active{{end}}" href="/downloads/wattpad{{.BackQuery}}">Wattpad</a>
       <a class="filter-btn{{if eq .Source "ficbook"}} active{{end}}" href="/downloads/ficbook{{.BackQuery}}">Ficbook</a>
+      <a class="filter-btn{{if eq .Source "ranobelib"}} active{{end}}" href="/downloads/ranobelib{{.BackQuery}}">RanobeLIB</a>
       <a class="filter-btn{{if eq .Source "fanficfare"}} active{{end}}" href="/downloads/fanficfare{{.BackQuery}}">FanFicFare</a>
     </nav>
     <nav class="filter-group dl-source-group" aria-label="{{t "downloads.queueAria"}}">
@@ -27,8 +29,8 @@
       <a class="filter-btn{{if eq .History "ao3"}} active{{end}}" href="/downloads/ao3/history{{.BackQuery}}">{{t "downloads.ao3Downloads"}}</a>
       <a class="filter-btn{{if eq .History "ffn"}} active{{end}}" href="/downloads/ffn/history{{.BackQuery}}">{{t "downloads.ffnDownloads"}}</a>
       <a class="filter-btn{{if eq .History "wattpad"}} active{{end}}" href="/downloads/wattpad/history{{.BackQuery}}">{{t "downloads.wattpadDownloads"}}</a>
-      <a class="filter-btn{{if eq .History "ranobelib"}} active{{end}}" href="/downloads/ranobelib/history{{.BackQuery}}">{{t "downloads.ranobelibDownloads"}}</a>
       <a class="filter-btn{{if eq .History "ficbook"}} active{{end}}" href="/downloads/ficbook/history{{.BackQuery}}">{{t "downloads.ficbookDownloads"}}</a>
+      <a class="filter-btn{{if eq .History "ranobelib"}} active{{end}}" href="/downloads/ranobelib/history{{.BackQuery}}">{{t "downloads.ranobelibDownloads"}}</a>
       <a class="filter-btn{{if eq .History "fanficfare"}} active{{end}}" href="/downloads/fanficfare/history{{.BackQuery}}">{{t "fanficfare.historyTitle"}}</a>
     </nav>
     <nav class="filter-group dl-source-group" aria-label="{{t "settings.loaders.group"}}">

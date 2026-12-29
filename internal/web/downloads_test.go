@@ -23,6 +23,15 @@ func TestDownloadQueueRemove(t *testing.T) {
 	}
 }
 
+func TestDownloadsIndexOpensAO3(t *testing.T) {
+	rec := httptest.NewRecorder()
+	s := &Server{}
+	s.downloadsIndex(rec, httptest.NewRequest(http.MethodGet, "/downloads", nil))
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/downloads/ao3" {
+		t.Fatalf("code=%d location=%q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
 func TestParseRanobeInput(t *testing.T) {
 	slug, lang, err := parseRanobeInput("https://ranobelib.me/ru/book/26690--omniscient-readers-viewpoint-novel")
 	if err != nil || slug != "26690--omniscient-readers-viewpoint-novel" || lang != "ru" {

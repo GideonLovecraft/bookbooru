@@ -136,7 +136,8 @@ type Server struct {
 	fanficfare             *fanficFareManager
 	ranobeQueueMu          sync.Mutex
 	crawlsMu               sync.Mutex
-	crawls                 map[string]bool
+	crawls                 map[string]*backgroundScan
+	crawlSeq               int64
 	ranobeQueue            []downloadRequest
 	ranobeCurrent          *downloadRequest
 	queueSeq               int64
@@ -546,6 +547,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("GET /downloads/auth/window/status", s.downloadsAuthWindowStatus)
 	rt.write("POST /downloads/auth/window/cancel", s.downloadsAuthWindowCancel)
 	rt.write("POST /downloads/ao3/search", s.downloadsAO3Search)
+	rt.read("GET /downloads/scans", s.downloadsScansStatus)
+	rt.write("POST /downloads/scans/cancel", s.downloadsScanCancel)
 	rt.write("POST /downloads/queue-all", s.downloadsQueueAll)
 	rt.write("POST /downloads/ao3/queue", s.downloadsAO3Queue)
 	rt.write("POST /downloads/ffn/search", s.downloadsFFNSearch)
@@ -964,6 +967,7 @@ type baseData struct {
 	DocURL      string
 	Build       string
 	Theme       bool
+	ThemeName   string
 	ColorScheme string
 	// Server-rendered so a navigation does not flash the column before
 	// main.js runs.
@@ -1068,6 +1072,7 @@ func (s *Server) base(r *http.Request, nav, title string) baseData {
 		DocURL:              DocURL,
 		Build:               BuildLabel(),
 		Theme:               theme.Path != "",
+		ThemeName:           theme.Name,
 		ColorScheme:         s.themes.Scheme(theme),
 		SidebarCollapsed:    sidebarCollapsed(r),
 		BooksURL:            back.GalleryURL(),

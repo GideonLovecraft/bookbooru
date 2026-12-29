@@ -38,5 +38,16 @@
       {{end}}
     </span>
   {{end}}
+  {{range .Scans}}
+    <a class="job-scan" href="/downloads/queue" title="Background {{.Label}} scan: {{.URL}} — open Download queue">
+      <span class="job-type">{{.Label}} scan</span>
+      {{if eq .Phase "cancelling"}}
+        <span class="job-msg">cancelling…</span>
+      {{else}}
+        <span class="job-progress">{{.Pages}} pages · {{.Queued}} queued</span>
+      {{end}}
+      <span class="job-spin" aria-hidden="true">✦</span>
+    </a>
+  {{end}}
 </div>
 {{end}}

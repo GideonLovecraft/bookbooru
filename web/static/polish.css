@@ -26,6 +26,26 @@
 .download-page .dl-row .btn-secondary { background: var(--bg-input); border-color: var(--border-strong); }
 .download-page .dl-hint, .download-page .ffn-hint, .download-page .wattpad-hint, .download-page .ficbook-hint { opacity: 1; color: var(--fg-dim); font-size: .86rem; line-height: 1.55; }
 .download-page .dl-hint strong, .download-page .ffn-hint strong, .download-page .wattpad-hint strong { color: var(--fg); font-weight: 600; }
+.download-page .dl-scan-card { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--bg-surface)), var(--bg-surface) 72%); }
+.download-page .dl-scan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.download-page .dl-scan-head h2 { margin: 0; }
+.dl-scan-queue-link { flex: none; font-size: 12px; color: var(--link); text-decoration: none; }
+.dl-scan-queue-link:hover { text-decoration: underline; }
+.dl-scan-list { display: flex; flex-direction: column; gap: 8px; }
+.dl-scan-row { display: flex; align-items: flex-start; gap: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+.dl-scan-row:first-child { padding-top: 0; border-top: 0; }
+.dl-scan-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--fg-dim); }
+.dl-scan-row.is-running .dl-scan-dot { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); animation: dl-scan-pulse 1.1s ease-in-out infinite; }
+.dl-scan-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dl-scan-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.dl-scan-state { font-weight: 600; }
+.dl-scan-format { padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--fg-dim); font-size: 11px; }
+.dl-scan-counts, .dl-scan-url { color: var(--fg-dim); font-size: .8rem; line-height: 1.45; }
+.dl-scan-url { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.dl-scan-error { margin-top: 2px; font-size: .8rem; line-height: 1.45; }
+.dl-scan-actions { flex: none; }
+.dl-scan-actions .btn-secondary { min-height: 30px; padding: 0 10px; font-size: 12px; }
+@keyframes dl-scan-pulse { 50% { opacity: .35; } }
 .download-page .dl-error, .download-page .ffn-flash.error, .download-page .ficbook-flash.error { color: var(--error); white-space: pre-wrap; }
 .download-page .dl-ok, .download-page .ffn-flash.ok, .download-page .ficbook-flash.ok { color: var(--success); }
 .download-page .ffn-flash, .download-page .wattpad-flash, .download-page .ficbook-flash { min-height: 1.2rem; margin: .4rem 0; font-size: .86rem; }
@@ -88,7 +108,7 @@
 .download-page :is(.ffn-pages, .wattpad-pages, .ao3-pages) { display: flex; flex-wrap: wrap; gap: .35rem; margin: .55rem 0 .2rem; }
 .download-page :is(.ffn-page-btn, .wattpad-page-btn, .ao3-page-btn) { min-height: 30px; padding: 5px 10px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--fg-dim); cursor: pointer; }
 .download-page :is(.ffn-page-btn, .wattpad-page-btn, .ao3-page-btn):hover { border-color: var(--accent); color: var(--fg); }
-.download-page :is(.ffn-page-btn, .wattpad-page-btn, .ao3-page-btn).active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.download-page :is(.ffn-page-btn, .wattpad-page-btn, .ao3-page-btn).active { background: var(--accent); border-color: transparent; color: #fff; }
 
 /* Shared download history cards, matching AO3 history */
 .download-page.download-history { max-width: 1120px; }
@@ -263,6 +283,17 @@ body :is(.btn-primary):not(#topbar *) {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: .08em;
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+  filter: none;
+}
+body :is(.btn-primary):not(#topbar *):hover {
+  background: color-mix(in srgb, var(--accent) 88%, #fff);
+  filter: none;
+}
+body :is(.btn-primary):not(#topbar *):active {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
 }
 body a.btn-sm:not(#topbar *) {
   display: inline-flex;

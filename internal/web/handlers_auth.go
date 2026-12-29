@@ -45,6 +45,7 @@ func (s *Server) standalonePageData(title string, extra map[string]any) map[stri
 		"BooruName":    s.booruName(),
 		"BooruFavicon": s.themes.FaviconURL(theme),
 		"Theme":        theme.Path != "",
+		"ThemeName":    theme.Name,
 		"ColorScheme":  s.themes.Scheme(theme),
 	}
 	for k, v := range extra {

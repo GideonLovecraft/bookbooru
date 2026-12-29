@@ -22,6 +22,7 @@ type setupData struct {
 	BooruFavicon     string
 	BooruLogo        string
 	Theme            bool
+	ThemeName        string
 	ColorScheme      string
 	Lang             string
 	Err              string
@@ -127,6 +128,7 @@ func (s *Server) renderSetup(w http.ResponseWriter, r *http.Request, d setupData
 	d.BooruFavicon = s.themes.FaviconURL(theme)
 	d.BooruLogo = s.themes.LogoURL(theme)
 	d.Theme = theme.Path != ""
+	d.ThemeName = theme.Name
 	d.ColorScheme = s.themes.Scheme(theme)
 	d.Lang = i18n.Current()
 	d.Port = port
