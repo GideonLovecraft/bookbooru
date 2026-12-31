@@ -304,6 +304,7 @@ var sortLabels = map[string]string{
 	"filecreated": "File creation",
 	"filesize":    "File size",
 	"title":       "Name",
+	"author":      "Author",
 	"year":        "Year",
 	"series":      "Series",
 	"order":       "Collection order",

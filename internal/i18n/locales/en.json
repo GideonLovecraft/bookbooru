@@ -348,6 +348,7 @@
   "sort.filecreated": "File creation",
   "sort.filesize": "File size",
   "sort.title": "Name",
+  "sort.author": "Author",
   "sort.year": "Year",
   "sort.series": "Series",
   "sort.order": "Collection order",

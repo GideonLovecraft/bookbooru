@@ -360,6 +360,7 @@
   "sort.filecreated": "Дата создания файла",
   "sort.filesize": "Размер файла",
   "sort.title": "Название",
+  "sort.author": "Автор",
   "sort.year": "Год",
   "sort.series": "Серия",
   "sort.order": "Порядок в коллекции",

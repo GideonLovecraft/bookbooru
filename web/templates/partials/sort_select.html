@@ -10,6 +10,7 @@
     <button type="button" class="btn-sm sort-option{{if eq .Sort "filecreated"}} selected{{end}}" data-sort="filecreated" role="option">{{t "sort.filecreated"}}</button>
     <button type="button" class="btn-sm sort-option{{if eq .Sort "filesize"}} selected{{end}}" data-sort="filesize" role="option">{{t "sort.filesize"}}</button>
     <button type="button" class="btn-sm sort-option{{if eq .Sort "title"}} selected{{end}}" data-sort="title" role="option">{{t "sort.title"}}</button>
+    <button type="button" class="btn-sm sort-option{{if eq .Sort "author"}} selected{{end}}" data-sort="author" role="option">{{t "sort.author"}}</button>
     <button type="button" class="btn-sm sort-option{{if eq .Sort "year"}} selected{{end}}" data-sort="year" role="option">{{t "sort.year"}}</button>
     <button type="button" class="btn-sm sort-option{{if eq .Sort "series"}} selected{{end}}" data-sort="series" role="option">{{t "sort.series"}}</button>
     <button type="button" class="btn-sm sort-option{{if eq .Sort "order"}} selected{{end}}" data-sort="order" role="option">{{t "sort.order"}}</button>
@@ -21,6 +22,7 @@
     <option value="filecreated" {{if eq .Sort "filecreated"}}selected{{end}}>{{t "sort.filecreated"}}</option>
     <option value="filesize"    {{if eq .Sort "filesize"}}selected{{end}}>{{t "sort.filesize"}}</option>
     <option value="title"       {{if eq .Sort "title"}}selected{{end}}>{{t "sort.title"}}</option>
+    <option value="author"      {{if eq .Sort "author"}}selected{{end}}>{{t "sort.author"}}</option>
     <option value="year"        {{if eq .Sort "year"}}selected{{end}}>{{t "sort.year"}}</option>
     <option value="series"      {{if eq .Sort "series"}}selected{{end}}>{{t "sort.series"}}</option>
     <option value="order"       {{if eq .Sort "order"}}selected{{end}}>{{t "sort.order"}}</option>

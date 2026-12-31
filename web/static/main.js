@@ -269,6 +269,17 @@ function syncSortMenu() {
   });
 }
 
+function syncBookTypeFromURL() {
+  var select = document.getElementById('booktype');
+  if (!select) return;
+  var query = new URLSearchParams(window.location.search).get('q') || '';
+  var match = query.match(/(?:^|\s)booktype:(\S+)/i);
+  var wanted = match ? match[1].toLowerCase() : '';
+  var known = Array.from(select.options).some(function (option) { return option.value === wanted; });
+  select.value = known ? wanted : '';
+  syncSortMenu();
+}
+
 function setSearchMenu(buttonId, open) {
   Object.keys(searchMenuButtons).forEach(function (id) {
     var btn = document.getElementById(id);
@@ -495,7 +506,7 @@ if (document.readyState === 'loading') {
 function applySortChange(sortEl) {
   var orderEl = document.querySelector('#search-form select[name="order"]');
   if (orderEl) {
-    if (sortEl.value === 'order' || sortEl.value === 'title' || sortEl.value === 'year' || sortEl.value === 'series') {
+    if (sortEl.value === 'order' || sortEl.value === 'title' || sortEl.value === 'author' || sortEl.value === 'year' || sortEl.value === 'series') {
       orderEl.value = 'asc';
     } else if (sortEl.value === 'newest' || sortEl.value === 'filesize' || sortEl.value === 'filecreated') {
       orderEl.value = 'desc';
@@ -514,7 +525,7 @@ function applySortChange(sortEl) {
 function cycleSort() {
   var sortEl = document.getElementById('search-sort');
   if (!sortEl) return false;
-  var order = ['newest', 'title', 'year', 'series', 'filesize', 'filecreated', 'order', 'random'];
+  var order = ['newest', 'title', 'author', 'year', 'series', 'filesize', 'filecreated', 'order', 'random'];
   var i = order.indexOf(sortEl.value);
   var next = order[(i + 1) % order.length];
   if (next === 'random') {
@@ -2102,6 +2113,7 @@ document.body.addEventListener('htmx:historyRestore', function() {
     }
     if (seed) seedEl.value = seed;
     else if (seedEl) seedEl.remove();
+    syncBookTypeFromURL();
     readSelection();
     syncSelectionBoxes();
     updateBatchBar();
@@ -3340,6 +3352,7 @@ document.body.addEventListener('htmx:afterSettle', function(e) {
   // By afterSettle htmx has pushed the new URL, so readSelection keys on
   // the new listing.
   if (el && el.id === 'gallery-grid') {
+    syncBookTypeFromURL();
     readSelection();
     syncSelectionBoxes();
     updateBatchBar();

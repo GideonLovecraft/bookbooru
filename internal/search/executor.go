@@ -19,7 +19,7 @@ import (
 
 type Query struct {
 	Expr        Expr
-	Sort        string // "newest" | "filesize" | "random" | "order" | "similarity" | "id"
+	Sort        string // "newest" | "filecreated" | "filesize" | "title" | "author" | "year" | "series" | "random" | "order" | "similarity" | "id"
 	Order       string // "asc" | "desc"
 	RandomSeed  int64
 	Page        int // 1-based
@@ -1193,7 +1193,7 @@ func PinnedCollectionName(expr Expr) string {
 // newest or largest.
 func DefaultOrder(sort string) string {
 	switch sort {
-	case "order", "title", "year", "series":
+	case "order", "title", "author", "year", "series":
 		return "asc"
 	}
 	return "desc"
@@ -1212,6 +1212,12 @@ func buildOrder(sort, order string, randomSeed int64) string {
 		dir := sqlDir(order, "ASC")
 		expr := `COALESCE(NULLIF((SELECT bm.title FROM book_metadata bm WHERE bm.file_id = i.id), ''), i.basename_lower)`
 		return "ORDER BY CASE WHEN " + expr + " = '' THEN 1 ELSE 0 END, " + expr + " COLLATE NOCASE " + dir + ", i.id " + dir
+	case "author":
+		dir := sqlDir(order, "ASC")
+		author := `COALESCE((SELECT bm.author FROM book_metadata bm WHERE bm.file_id = i.id), '')`
+		title := `COALESCE(NULLIF((SELECT bm.title FROM book_metadata bm WHERE bm.file_id = i.id), ''), i.basename_lower)`
+		return "ORDER BY CASE WHEN " + author + " = '' THEN 1 ELSE 0 END, " + author + " COLLATE NOCASE " + dir +
+			", CASE WHEN " + title + " = '' THEN 1 ELSE 0 END, " + title + " COLLATE NOCASE " + dir + ", i.id " + dir
 	case "year":
 		dir := sqlDir(order, "ASC")
 		expr := `COALESCE((SELECT bm.year FROM book_metadata bm WHERE bm.file_id = i.id), '')`
