@@ -2,6 +2,17 @@
 
 First public release. Earlier monbooru and pre-release history is not published.
 
+## [v1.9.9] - 2026-12-31
+
+### Added
+- **Author sort.** The library sort menu now has an Author option. It orders by the book's author case-insensitively, ascending by default, with missing authors last and Name as the tie-break. The direction control can reverse the order. The sort label is localized in English and Russian and the sort is accepted by the API.
+
+### Fixed
+- **Gallery sort and book-type controls.** Sorting from the library menu no longer returns a sidebar template error after HTMX swaps. The Book type control now follows the active query after an HTMX search or browser history navigation instead of keeping its previous value.
+- **Rejected tags in conflicts and suggestions.** Rejected tags are no longer counted or listed as conflicts or same-name choices, and typing a bare tag name now resolves to a live same-name tag when one exists.
+- **Windows moves across drives.** Moving or replacing a book file now falls back to a copy when Windows reports `ERROR_NOT_SAME_DEVICE`, so a gallery and its data folder can live on different drives.
+- **Temporary upload files.** API and web multipart uploads now remove their parsed temporary files when the request finishes.
+
 ## [v1.9.8] - 2026-12-30
 
 ### Added
