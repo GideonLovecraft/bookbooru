@@ -441,12 +441,13 @@ func (s *Server) resolveCanonicalTagInput(input string, create bool) (canonicalR
 		return canonicalRef{}, err.Error()
 	}
 	type choice struct {
-		id    int64
-		label string
+		id       int64
+		label    string
+		rejected bool
 	}
 	choices, err := db.QueryAll(s.db().Read, db.ScanRow(func(c *choice) []any {
-		return []any{&c.id, &c.label}
-	}), `SELECT DISTINCT ct.id, c.name || ':' || ct.name
+		return []any{&c.id, &c.label, &c.rejected}
+	}), `SELECT DISTINCT ct.id, c.name || ':' || ct.name, ct.rejected
 	    FROM tags t
 	    JOIN tags ct ON ct.id = COALESCE(t.canonical_tag_id, t.id)
 	    JOIN tag_categories c ON c.id = ct.category_id
@@ -454,6 +455,9 @@ func (s *Server) resolveCanonicalTagInput(input string, create bool) (canonicalR
 	    ORDER BY c.name`, name, catID, catID)
 	if err != nil {
 		return canonicalRef{}, "Tag lookup failed: " + err.Error()
+	}
+	if slices.ContainsFunc(choices, func(c choice) bool { return !c.rejected }) {
+		choices = slices.DeleteFunc(choices, func(c choice) bool { return c.rejected })
 	}
 	switch len(choices) {
 	case 1:
